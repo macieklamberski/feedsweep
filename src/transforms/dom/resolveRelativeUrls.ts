@@ -1,10 +1,7 @@
 import { resolveUrl } from 'feedcanon'
 import { parseSrcset, stringifySrcset } from 'srcset'
+import { absoluteUrlRegex } from '../../common.js'
 import type { DomTransform } from '../../types.js'
-
-// Protocol-relative URLs (`//host/path`) are intentionally excluded so they
-// get upgraded to the base URL's scheme.
-const absoluteOrOpaqueUrlRegex = /^(?:https?:|data:|mailto:|tel:|javascript:)/i
 
 // `, ` (comma + whitespace) only — preserves URL-internal commas (Substack
 // CDN transforms etc.) which aren't followed by whitespace.
@@ -27,7 +24,7 @@ export const resolveRelativeUrls: DomTransform = ({ baseUrl }) => {
         const href = element.getAttribute('href')
 
         // Preserve fragment-only hrefs so in-article anchors keep scrolling locally.
-        if (href && !href.startsWith('#') && !absoluteOrOpaqueUrlRegex.test(href)) {
+        if (href && !href.startsWith('#') && !absoluteUrlRegex.test(href)) {
           const resolved = resolveUrl(href, baseUrl)
 
           if (resolved) {
@@ -38,7 +35,7 @@ export const resolveRelativeUrls: DomTransform = ({ baseUrl }) => {
 
       const src = element.getAttribute('src')
 
-      if (src && !absoluteOrOpaqueUrlRegex.test(src)) {
+      if (src && !absoluteUrlRegex.test(src)) {
         const resolved = resolveUrl(src, baseUrl)
 
         if (resolved) {
@@ -49,7 +46,7 @@ export const resolveRelativeUrls: DomTransform = ({ baseUrl }) => {
       if (localName === 'video') {
         const poster = element.getAttribute('poster')
 
-        if (poster && !absoluteOrOpaqueUrlRegex.test(poster)) {
+        if (poster && !absoluteUrlRegex.test(poster)) {
           const resolved = resolveUrl(poster, baseUrl)
 
           if (resolved) {
@@ -67,7 +64,7 @@ export const resolveRelativeUrls: DomTransform = ({ baseUrl }) => {
 
           for (const candidate of candidates) {
             const trimmed = candidate.trimStart()
-            if (trimmed && !absoluteOrOpaqueUrlRegex.test(trimmed)) {
+            if (trimmed && !absoluteUrlRegex.test(trimmed)) {
               needsResolution = true
               break
             }
