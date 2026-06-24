@@ -1,4 +1,3 @@
-import { normalizeUrl } from 'feedcanon'
 import { createEmbedPlaceholder, resolveOrKeepUrl } from '../../common.js'
 import type {
   DomTransform,
