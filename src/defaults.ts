@@ -29,6 +29,9 @@ import { jwplayerEmbedResolver } from './embeds/jwplayer.js'
 import { vimeoEmbedResolver } from './embeds/vimeo.js'
 import { youtubeEmbedResolver } from './embeds/youtube.js'
 import { hljsHighlightFn } from './highlighters/hljs.js'
+import { amebaMediaResolver } from './media/ameba.js'
+import { substackMediaResolver } from './media/substack.js'
+import { wechatMediaResolver } from './media/wechat.js'
 import { assignVideoPosters } from './transforms/dom/assignVideoPosters.js'
 import { canonicalizeAlignment } from './transforms/dom/canonicalizeAlignment.js'
 import { cleanAnchorUrls } from './transforms/dom/cleanAnchorUrls.js'
@@ -37,6 +40,7 @@ import { convertBreaksToParagraphs } from './transforms/dom/convertBreaksToParag
 import { convertCiteCards } from './transforms/dom/convertCiteCards.js'
 import { convertDatawrapperEmbeds } from './transforms/dom/convertDatawrapperEmbeds.js'
 import { convertLazyImageContainers } from './transforms/dom/convertLazyImageContainers.js'
+import { convertMediaContainers } from './transforms/dom/convertMediaContainers.js'
 import { decodeDoubleEncodedTags } from './transforms/dom/decodeDoubleEncodedTags.js'
 import { demoteHeadings } from './transforms/dom/demoteHeadings.js'
 import { enrichCitePlaceholders } from './transforms/dom/enrichCitePlaceholders.js'
@@ -108,6 +112,7 @@ import type {
   DeferredIframeSource,
   DomTransform,
   EmbedResolver,
+  MediaResolver,
   ResolveUrlFn,
   StringTransform,
 } from './types.js'
@@ -169,6 +174,10 @@ export const defaultStandardDomTransforms: Array<DomTransform> = [
   // carrying an image-shaped lazy src) before the image transforms run, so the
   // resulting <img> is dimensioned and proxied like any other.
   convertLazyImageContainers,
+  // Recovers a real <video>/<audio> from a container that names its file by an id, in the
+  // same position and for the same reason as convertLazyImageContainers above: the element
+  // it produces then goes through the media passes like any other.
+  convertMediaContainers,
   // fixLazyImages resolves the real src before resolveMediaDimensions reads a size from
   // the URL; resolveMediaDimensions runs before flattenPictureElements dissolves the
   // <picture> it reads dimensions from. flattenPictureElements last also lets its modern
@@ -318,6 +327,29 @@ export const defaultCiteResolvers: Array<CiteResolver> = [
   devtoLegacyPostCiteResolver,
   affingerCiteResolver,
   mediumCiteResolver,
+]
+
+export const defaultMediaResolvers: Array<MediaResolver> = [
+  substackMediaResolver,
+  amebaMediaResolver,
+  wechatMediaResolver,
+]
+
+// Attributes that park a media file URL on a container which then builds the player with JS,
+// so the media never appears for a reader. Counts are feeds in a 1/32 corpus sample
+// (397,652 files) unless noted; the shapes were verified in live markup 2026-08-01.
+export const defaultMediaSrcAttributes = [
+  'data-src', // Drupal audiofield (`.audiofield-wordpress-player`) and assorted themes — 40 feeds.
+  'data-video-src', // Discourse video placeholders, Discourse 3.2+ — 1 feed, but every forum on that version emits it.
+  'data-mp4', // Beaver Builder row background video (`.fl-bg-video`).
+  'data-webm', // The same widget's second source.
+  'data-audiopath', // Sonaar MP3 Audio Player, ~100k WordPress installs — 2 feeds.
+  'data-qtmplayer-file', // QTM Player — 1 feed.
+  'data-asset-url', // Squarespace audio block, Squarespace-hosted — 12 feeds.
+  'data-nectar-video-src', // Salient theme.
+  'data-videolazy-id', // Tilda, page markup only.
+  'data-mp4video', // Tilda Zero Block, page markup only.
+  'data-pswp-video-src', // PhotoSwipe video support — 1 feed.
 ]
 
 export const defaultResolveUrlFn: ResolveUrlFn = (url, baseUrl) => resolveUrl(url, baseUrl)

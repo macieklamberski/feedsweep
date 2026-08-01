@@ -98,6 +98,22 @@ export type CiteResolver = {
   extract: (element: Element) => MaybePromise<CiteResolverResult | undefined>
 }
 
+// A platform that ships its own media as a container naming the file by an id, with no url
+// anywhere in the markup, so the element renders as nothing until the id is turned into a
+// url. Unlike the embed and cite resolvers, which mint opaque placeholders, this one
+// produces an ordinary <video>/<audio> that the later media passes then treat as any other:
+// dimensioned, proxied and deduplicated against the enclosures.
+export type MediaResolverResult = {
+  tag: 'video' | 'audio'
+  src: string
+  poster?: string
+}
+
+export type MediaResolver = {
+  selector: string
+  extract: (element: Element) => MaybePromise<MediaResolverResult | undefined>
+}
+
 export type CleanUrlFn = (url: string) => string
 
 // The role a URL plays in the output, so safety policy and neutralization can differ:
@@ -128,6 +144,8 @@ export type TransformContext = {
   enclosures?: Array<Enclosure>
   embedResolvers: Array<EmbedResolver>
   citeResolvers: Array<CiteResolver>
+  mediaResolvers: Array<MediaResolver>
+  mediaSrcAttributes: Array<string>
   lazySrcAttributes: Array<string>
   lazySrcsetAttributes: Array<string>
   lazyIframeAttributes: Array<string>
@@ -161,6 +179,8 @@ export type TransformContentOptions = {
   enclosures?: Array<Enclosure>
   embedResolvers?: Array<EmbedResolver>
   citeResolvers?: Array<CiteResolver>
+  mediaResolvers?: Array<MediaResolver>
+  mediaSrcAttributes?: Array<string>
   lazySrcAttributes?: Array<string>
   lazySrcsetAttributes?: Array<string>
   lazyIframeAttributes?: Array<string>

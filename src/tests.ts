@@ -10,6 +10,8 @@ import {
   defaultLazyIframeAttributes,
   defaultLazySrcAttributes,
   defaultLazySrcsetAttributes,
+  defaultMediaResolvers,
+  defaultMediaSrcAttributes,
   defaultNonContentSelectors,
   defaultPreservedPreClasses,
   defaultResolveUrlFn,
@@ -26,6 +28,8 @@ type ParseHtml = (html: string) => Document
 export const baseContext: TransformContext = {
   embedResolvers: defaultEmbedResolvers,
   citeResolvers: defaultCiteResolvers,
+  mediaResolvers: defaultMediaResolvers,
+  mediaSrcAttributes: defaultMediaSrcAttributes,
   emojiImageHosts: defaultEmojiImageHosts,
   avatarImageHosts: defaultAvatarImageHosts,
   nonContentSelectors: defaultNonContentSelectors,
