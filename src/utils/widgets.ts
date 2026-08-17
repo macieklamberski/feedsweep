@@ -231,7 +231,7 @@ export const updateEmbedPlaceholder = (
 }
 
 // `src` is the one field a placeholder cannot be built without, so it is required inside the
-// metadata instead of passed beside it: a second argument would let the two disagree.
+// metadata rather than passed beside it: a second argument would let the two disagree.
 export const createEmbedPlaceholder = (
   document: Document,
   metadata: Partial<EmbedResolverResult> & Pick<EmbedResolverResult, 'src'>,
