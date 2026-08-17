@@ -60,7 +60,12 @@ describeForEachParser('rebuildWistiaEmbeds', (parseHtml) => {
         aspect="1.7777777777777777"
       ></wistia-player>
     `
-    const result = await transform(value)
+    const expected = html`
+      <iframe
+        src="https://fast.wistia.net/embed/iframe/zyl6xrmj10"
+        style="aspect-ratio: 1.7777777777777777/1"
+      ></iframe>
+    `
 
     expect(result).toContain('src="https://fast.wistia.net/embed/iframe/zyl6xrmj10"')
     expect(result).toContain('width="100"')
