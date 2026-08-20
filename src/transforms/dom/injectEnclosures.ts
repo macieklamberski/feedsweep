@@ -15,6 +15,7 @@ import {
   createImage,
   createMediaElement,
   isMediaResult,
+  prepareEmbedMetadata,
   setDimensions,
 } from '../../utils/widgets.js'
 
@@ -384,7 +385,9 @@ export const injectEnclosures: DomTransform = (context) => {
 
         // A resolver rebuilds the src from the parsed id. Without one the enclosure's own
         // URL stands in.
-        created.push(createEmbedPlaceholder(document, { ...metadata, src: metadata.src ?? src }))
+        const prepared = prepareEmbedMetadata(metadata, context)
+
+        created.push(createEmbedPlaceholder(document, { ...prepared, src: metadata.src ?? src }))
         continue
       }
 
