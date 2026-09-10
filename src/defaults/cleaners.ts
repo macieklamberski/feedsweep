@@ -1,3 +1,5 @@
+import { codepenFieldCleaners } from '../embeds/codepen.js'
+import { instagramFieldCleaners } from '../embeds/instagram.js'
 import { kalturaFieldCleaners } from '../embeds/kaltura.js'
 import { speakerdeckFieldCleaners } from '../embeds/speakerdeck.js'
 import { spotifyFieldCleaners } from '../embeds/spotify.js'
@@ -7,6 +9,8 @@ import type { FieldCleaner } from '../types.js'
 // stripped once where every placeholder is prepared rather than in each resolver. Declared
 // beside the resolver that knows the platform.
 export const defaultFieldCleaners: Array<FieldCleaner> = [
+  ...codepenFieldCleaners,
+  ...instagramFieldCleaners,
   ...kalturaFieldCleaners,
   ...speakerdeckFieldCleaners,
   ...spotifyFieldCleaners,
