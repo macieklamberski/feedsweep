@@ -210,12 +210,14 @@ const composeListEmbed = (list: string): EmbedResolverResult => {
 
 // `listType=user_uploads` takes a legacy username in place of a playlist id.
 const composeUploadsEmbed = (user: string): EmbedResolverResult => {
+  // The username comes out of the query decoded, and it goes into a path.
+  const segment = encodePathSegment(user)
+
   return {
     provider,
     id: `user/${user}`,
     src: `https://www.youtube.com/embed${composeQuery({ listType: 'user_uploads', list: user })}`,
-    // The username comes out of the query decoded, and it goes into a path.
-    url: `https://www.youtube.com/user/${encodePathSegment(user)}`,
+    url: segment ? `https://www.youtube.com/user/${segment}` : undefined,
     ratio: playerRatio,
   }
 }
@@ -223,25 +225,33 @@ const composeUploadsEmbed = (user: string): EmbedResolverResult => {
 const composeVideoEmbed = (
   videoId: string,
   params?: Record<string, string>,
-): EmbedResolverResult => {
+): EmbedResolverResult | undefined => {
+  // An attribute or query id comes out decoded, and it goes into the player and poster paths.
+  const segment = encodePathSegment(videoId)
+
+  if (!segment) {
+    return
+  }
+
   return {
     provider,
     id: videoId,
-    src: composeEmbedUrl(videoId, params),
+    src: composeEmbedUrl(segment, params),
     url: `https://www.youtube.com/watch${composeQuery({ v: videoId })}`,
-    thumbnail: composeThumbnailUrl(videoId),
+    thumbnail: composeThumbnailUrl(segment),
     ratio: playerRatio,
   }
 }
 
-// `segment` is the channel as the page path takes it: AMP's attribute goes in as written, and a
-// query value comes out decoded, so its caller encodes it.
-const composeChannelEmbed = (channel: string, segment = channel): EmbedResolverResult => {
+// AMP's attribute and the query value both come out decoded, and the channel goes into a path.
+const composeChannelEmbed = (channel: string): EmbedResolverResult => {
+  const segment = encodePathSegment(channel)
+
   return {
     provider,
     id: `channel/${channel}`,
     src: composeEmbedUrl('live_stream', { channel }),
-    url: `https://www.youtube.com/channel/${segment}`,
+    url: segment ? `https://www.youtube.com/channel/${segment}` : undefined,
     ratio: playerRatio,
   }
 }
@@ -255,7 +265,7 @@ const resolveCollectionEmbed = (
   const channel = getQueryParam(parsed.searchParams, 'channel')
 
   if (isAnyOf(segments[1], 'live_stream')) {
-    return channel ? composeChannelEmbed(channel, encodePathSegment(channel)) : undefined
+    return channel ? composeChannelEmbed(channel) : undefined
   }
 
   // `/embed/videoseries?list=`, `/embed/playlist?list=` and the bare `/embed/?list=` some
@@ -346,9 +356,14 @@ export const youtubeFc2EmbedResolver = createUrlEmbedResolver(
     }
 
     const title = getQueryParam(parsed.searchParams, 'title')
+    const embed = composeVideoEmbed(videoId)
+
+    if (!embed) {
+      return
+    }
 
     return {
-      ...composeVideoEmbed(videoId),
+      ...embed,
       // The shell draws no title when the query `title` is the string "undefined".
       title: title && title !== 'undefined' ? title : undefined,
     }
@@ -369,7 +384,11 @@ export const youtubeAmpEmbedResolver = createMarkupEmbedResolver(
     if (!videoId) {
       const channel = attr(element, 'data-live-channelid')
 
-      return channel ? composeChannelEmbed(channel) : undefined
+      if (!channel) {
+        return
+      }
+
+      return composeChannelEmbed(channel)
     }
 
     // `videoseries` and `live_stream` are route words that sit where a video id does.
@@ -405,9 +424,14 @@ export const youtubeMetasliderEmbedResolver = createMarkupEmbedResolver(
 
     // The plugin hands `data-start` to the player as its `start` parameter.
     const start = attr(element, 'data-start')
+    const embed = composeVideoEmbed(videoId, start ? { start } : undefined)
+
+    if (!embed) {
+      return
+    }
 
     return {
-      ...composeVideoEmbed(videoId, start ? { start } : undefined),
+      ...embed,
       // A lazy slide's poster carries the video's title as its `alt`.
       title: attr(element.querySelector('img.msDefaultImage'), 'alt'),
     }

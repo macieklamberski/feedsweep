@@ -292,6 +292,19 @@ describeForEachParser('issuuIframeEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
+    it('should keep the player and drop the url for a document that is a dot segment', async () => {
+      const value = '<iframe src="https://e.issuu.com/embed.html?u=ecosistemaurbano&d=.."></iframe>'
+
+      const expected: EmbedResolverResult = {
+        provider: 'issuu',
+        id: 'ecosistemaurbano/..',
+        src: 'https://e.issuu.com/embed.html?u=ecosistemaurbano&d=..',
+        ratio: '5/3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should return undefined for an issuu url naming no document', async () => {
       const value = '<iframe src="https://e.issuu.com/embed.html"></iframe>'
 
@@ -304,15 +317,15 @@ describeForEachParser('issuuIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should use a malformed publisher name as written, even if the player answers an error', async () => {
+    it('should keep the player and drop the url for a publisher that is a dot segment', async () => {
       const value = html`
         <iframe src="https://e.issuu.com/embed.html?u=..&d=paisaje_transversal"></iframe>
       `
+
       const expected: EmbedResolverResult = {
         provider: 'issuu',
         id: '../paisaje_transversal',
         src: 'https://e.issuu.com/embed.html?u=..&d=paisaje_transversal',
-        url: 'https://issuu.com/../docs/paisaje_transversal',
         ratio: '5/3',
       }
 

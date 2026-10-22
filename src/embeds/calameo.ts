@@ -45,12 +45,14 @@ export const calameoResolveEmbed: ResolveEmbed = (url, element) => {
     }
   }
 
+  // The code comes out of a query decoded, and it goes into a path.
+  const segment = encodePathSegment(code)
+
   return {
     provider: 'calameo',
     id: code,
     src,
-    // The code comes out of a query decoded, and it goes into a path.
-    url: `https://www.calameo.com/books/${encodePathSegment(code)}`,
+    url: segment ? `https://www.calameo.com/books/${segment}` : undefined,
     ratio: viewerRatio,
   }
 }

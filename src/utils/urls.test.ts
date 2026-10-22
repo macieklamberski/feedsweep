@@ -263,8 +263,29 @@ describe('encodePathSegment', () => {
     expect(encodePathSegment(value)).toBe(expected)
   })
 
+  it('should escape a backslash, which a url parser reads as a slash', () => {
+    const value = '..\\..\\x'
+    const expected = '..%5C..%5Cx'
+
+    expect(encodePathSegment(value)).toBe(expected)
+  })
+
   it('should leave the characters a path segment may hold as written', () => {
     const value = '35408001@N04:urn=a&b'
+
+    expect(encodePathSegment(value)).toBe(value)
+  })
+
+  it('should return undefined for a whole value of two dots', () => {
+    expect(encodePathSegment('..')).toBeUndefined()
+  })
+
+  it('should return undefined for a whole value of one dot', () => {
+    expect(encodePathSegment('.')).toBeUndefined()
+  })
+
+  it('should keep dots that are not the whole value', () => {
+    const value = '...'
 
     expect(encodePathSegment(value)).toBe(value)
   })
