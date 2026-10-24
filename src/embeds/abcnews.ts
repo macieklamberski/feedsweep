@@ -1,6 +1,6 @@
-import { composeQuery } from 'trousse'
+import { composeQuery, encodePathSegment } from 'trousse'
 import type { ResolveEmbed } from '../types.js'
-import { encodePathSegment, parseUrlOnHosts } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'abcnews'
@@ -27,13 +27,11 @@ export const abcnewsResolveEmbed: ResolveEmbed = (url) => {
     return
   }
 
-  const segment = encodePathSegment(id)
-
   return {
     provider,
     id,
     src: `https://abcnews.com/video/embed${composeQuery({ id })}`,
-    url: segment ? `https://abcnews.com/video/${segment}` : undefined,
+    url: `https://abcnews.com/video/${encodePathSegment(id)}`,
     ratio: '16/9',
   }
 }

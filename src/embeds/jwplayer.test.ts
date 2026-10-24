@@ -252,12 +252,6 @@ describeForEachParser('jwplayerAmpEmbedResolver', (parseHtml) => {
     expect(await extract(value)).toEqual(expected)
   })
 
-  it('should return undefined for a media id that is a dot segment', async () => {
-    const value = '<amp-jwplayer data-media-id=".."></amp-jwplayer>'
-
-    expect(await extract(value)).toBeUndefined()
-  })
-
   it('should return undefined for an empty media id', async () => {
     const value = html`
       <amp-jwplayer data-media-id="" data-player-id="abc12345"></amp-jwplayer>
@@ -737,6 +731,24 @@ describeForEachParser('jwplayerMountEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should keep a mount media id holding a slash inside one path segment', async () => {
+      const value = html`
+        <div
+          class="jwplayer"
+          id="jwplayer_0DG8/htfR_fuSXM6PS_20_div"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'jwplayer',
+        id: '0DG8%2FhtfR',
+        src: 'https://cdn.jwplayer.com/players/0DG8%2FhtfR.html',
+        thumbnail: 'https://cdn.jwplayer.com/v2/media/0DG8%2FhtfR/poster.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should read the media id out of a mount copied after the player ran', async () => {
       const value = html`
         <div id="jwplayer_XtkmEUkk_mFslriqe_div" class="jwplayer jw-reset jw-state-paused jw-stretch-uniform jw-breakpoint-4" role="application" aria-label="Video Player">
@@ -774,12 +786,6 @@ describeForEachParser('jwplayerMountEmbedResolver', (parseHtml) => {
           <div class="jw-media jw-reset"></div>
         </div>
       `
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
-    it('should return undefined for a mount id whose media id is a dot segment', async () => {
-      const value = '<div id="jwplayer_.._fuSXM6PS_div" class="jwplayer"></div>'
 
       expect(await extract(value)).toBeUndefined()
     })

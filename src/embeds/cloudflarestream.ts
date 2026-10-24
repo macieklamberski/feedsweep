@@ -1,9 +1,8 @@
-import { getQueryParam, isHostOrSubdomainOf, parseUrl } from 'trousse'
+import { encodePathSegment, getQueryParam, isHostOrSubdomainOf, parseUrl } from 'trousse'
 import type { EmbedRenderHint, ResolveEmbed } from '../types.js'
 import { attr, keepIfMatches } from '../utils/dom.js'
 import {
   absoluteUrlRegex,
-  encodePathSegment,
   parseUrlOnHosts,
   pickUrlParams,
   placeholderBaseUrl,
@@ -95,10 +94,6 @@ export const cloudflarestreamScriptEmbedResolver = createMarkupEmbedResolver(
 
     // The loader's `video` comes out of its query decoded, and it goes into a path.
     const segment = encodePathSegment(videoId)
-
-    if (!segment) {
-      return
-    }
 
     // The loader names no account, so the video is rebuilt on the shared host, which holds it
     // whichever account uploaded it.

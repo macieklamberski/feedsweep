@@ -1,7 +1,7 @@
-import { parseUrl } from 'trousse'
+import { encodePathSegment, parseUrl } from 'trousse'
 import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
 import { attr, flashVar } from '../utils/dom.js'
-import { encodePathSegment, parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
+import { parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'crowdsignal'
@@ -15,13 +15,9 @@ const flashPlayerPathRegex = /^\/poll\.swf$/i
 // A poll's height follows its answer count, and the frame posts none.
 const pollHeight = 533
 
-const composeEmbed = (pollId: string): EmbedResolverResult | undefined => {
+const composeEmbed = (pollId: string): EmbedResolverResult => {
   // The Flash flashvar `p` comes out decoded, and it goes into a path.
   const segment = encodePathSegment(pollId)
-
-  if (!segment) {
-    return
-  }
 
   return {
     provider,

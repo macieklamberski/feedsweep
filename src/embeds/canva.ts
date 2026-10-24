@@ -1,7 +1,7 @@
-import { isHostOf } from 'trousse'
+import { encodePathSegment, isHostOf } from 'trousse'
 import type { ResolveEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { encodePathSegment, parseUrlOnHosts } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 // Exact: `document-export.canva.com` serves the files a design exports.
@@ -46,12 +46,13 @@ export const canvaWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.canva-embed[data-design-id]',
   (element) => {
     const id = attr(element, 'data-design-id')
-    // The id comes out of its attribute decoded, and it goes into a path.
-    const segment = id ? encodePathSegment(id) : undefined
 
-    if (!id || !segment) {
+    if (!id) {
       return
     }
+
+    // The id comes out of its attribute decoded, and it goes into a path.
+    const segment = encodePathSegment(id)
 
     return {
       provider: 'canva',

@@ -1,7 +1,7 @@
-import { getPathSegments, getQueryParam, isAnyOf, isHostOf } from 'trousse'
+import { encodePathSegment, getPathSegments, getQueryParam, isAnyOf, isHostOf } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveEmbed } from '../types.js'
 import { flashVar } from '../utils/dom.js'
-import { encodePathSegment, parseUrlOnHosts } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'mrcvideo'
@@ -13,18 +13,12 @@ const mrcvideoHosts = ['mrcvideo.org', 'mrctv.org', 'www.mrctv.org']
 // The sharing snippet in the Flash player's flashvars lost the closing quote of its `src`.
 const sharingSrcRegex = /src="([^"\s]+)/
 
-const composeEmbed = (id: string): EmbedResolverResult | undefined => {
-  const segment = encodePathSegment(id)
-
-  if (!segment) {
-    return
-  }
-
+const composeEmbed = (id: string): EmbedResolverResult => {
   // No `url`: the oEmbed endpoint answers only the slug page, which the id cannot compose.
   return {
     provider,
     id,
-    src: `https://mrcvideo.org/embed/${segment}`,
+    src: `https://mrcvideo.org/embed/${encodePathSegment(id)}`,
     ratio: '16/9',
   }
 }

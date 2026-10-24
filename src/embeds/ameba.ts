@@ -1,7 +1,7 @@
-import { composeQuery, getQueryParam, parseUrl } from 'trousse'
+import { composeQuery, encodePathSegment, getQueryParam, parseUrl } from 'trousse'
 import type { ResolveEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { encodePathSegment, placeholderBaseUrl } from '../utils/urls.js'
+import { placeholderBaseUrl } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const amebaHosts = ['static.blog-video.jp']
@@ -55,9 +55,8 @@ export const amebaReblogCardEmbedResolver = createUrlEmbedResolver(amebloHosts, 
   const entryId = attr(element, 'data-entry-id')
   // A stated pair comes out of its attributes decoded, and both halves go into a path.
   const id =
-    blogId && entryId
-      ? readReblogCardId(encodePathSegment(blogId), encodePathSegment(entryId))
-      : readReblogCardId(match[1], match[2])
+    readReblogCardId(encodePathSegment(blogId ?? ''), encodePathSegment(entryId ?? '')) ??
+    readReblogCardId(match[1], match[2])
 
   if (!id) {
     return

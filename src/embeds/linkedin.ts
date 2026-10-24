@@ -1,6 +1,5 @@
-import { decodeSegment, getPathSegments, isAnyOf } from 'trousse'
+import { decodeSegment, encodePathSegment, getPathSegments, isAnyOf } from 'trousse'
 import type { ResolveEmbed } from '../types.js'
-import { encodePathSegment } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const linkedinHosts = ['linkedin.com']
@@ -25,7 +24,6 @@ const linkedinResolveEmbed: ResolveEmbed = (url) => {
     return
   }
 
-  // The urn is read out of a path, where the parser has already resolved any dot segment away.
   const urnSegment = encodePathSegment(postUrn)
 
   // No title: carriers state the boilerplate "Embedded post" in eight languages.

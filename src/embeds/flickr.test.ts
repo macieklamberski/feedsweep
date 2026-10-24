@@ -1071,44 +1071,6 @@ describeForEachParser('flickrEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
-    it('should keep the player and drop the thumbnail for a photo secret that is a dot segment', async () => {
-      const value = html`
-        <object
-          type="application/x-shockwave-flash"
-          data="https://www.flickr.com/apps/video/stewart.swf?v=49235"
-        >
-          <param
-            name="flashvars"
-            value="photo_secret=..&amp;photo_id=5123523742"
-          />
-        </object>
-      `
-
-      const expected: EmbedResolverResult = {
-        provider: 'flickr',
-        id: 'p/8NKp7f',
-        src: 'https://embedr.flickr.com/photos/5123523742?width=640&height=360',
-        url: 'https://flic.kr/p/8NKp7f',
-        ratio: '16/9',
-      }
-
-      expect(await extract(value)).toEqual(expected)
-    })
-
-    it('should return undefined for a set id that is a dot segment', async () => {
-      const value = html`
-        <iframe src="http://www.flickr.com/slideShow/index.gne?user_id=35408001@N04&amp;set_id=.."></iframe>
-      `
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
-    it('should return undefined for an owner that is a dot segment', async () => {
-      const value = '<iframe src="http://www.flickr.com/slideShow/index.gne?user_id=.."></iframe>'
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
     it('should return undefined when the config names no set', async () => {
       const value = html`
         <embed
@@ -1215,18 +1177,18 @@ describeForEachParser('flickrEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should keep the player and drop the url for a page path owner that is a dot segment', async () => {
+    it('should use a malformed owner of a traversal segment as written, even if the url answers an error', async () => {
       const value = html`
         <embed
           src="https://www.flickr.com/apps/slideshow/show.swf"
           flashvars="page_show_url=%2Fphotos%2F..%2Fsets%2F72157624341%2Fshow%2F"
         />
       `
-
       const expected: EmbedResolverResult = {
         provider: 'flickr',
         id: '../72157624341',
         src: 'https://embedr.flickr.com/photosets/72157624341?width=400&height=300',
+        url: 'https://www.flickr.com/photos/../sets/72157624341',
         width: 400,
         height: 300,
         author: '..',
@@ -1378,14 +1340,14 @@ describeForEachParser('flickrEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should use a malformed group id opening with an encoded traversal as written, even if the player answers an error', async () => {
+    it('should keep a group id opening with an encoded traversal inside one path segment', async () => {
       const value =
         '<iframe src="https://www.flickr.com/slideShow/index.gne?group_id=..%2F797770@N21"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'flickr',
         id: 'groups/../797770@N21',
-        src: 'https://embedr.flickr.com/groups/../797770@N21?width=400&height=300',
-        url: 'https://www.flickr.com/groups/../797770@N21/',
+        src: 'https://embedr.flickr.com/groups/..%2F797770@N21?width=400&height=300',
+        url: 'https://www.flickr.com/groups/..%2F797770@N21/',
         width: 400,
         height: 300,
       }
@@ -1393,14 +1355,14 @@ describeForEachParser('flickrEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should use a malformed group id closing with an encoded traversal as written, even if the player answers an error', async () => {
+    it('should keep a group id closing with an encoded traversal inside one path segment', async () => {
       const value =
         '<iframe src="https://www.flickr.com/slideShow/index.gne?group_id=797770@N21%2F.."></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'flickr',
         id: 'groups/797770@N21/..',
-        src: 'https://embedr.flickr.com/groups/797770@N21/..?width=400&height=300',
-        url: 'https://www.flickr.com/groups/797770@N21/../',
+        src: 'https://embedr.flickr.com/groups/797770@N21%2F..?width=400&height=300',
+        url: 'https://www.flickr.com/groups/797770@N21%2F../',
         width: 400,
         height: 300,
       }

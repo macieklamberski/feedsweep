@@ -1,7 +1,14 @@
-import { composeQuery, getPathSegments, getQueryParam, isAnyOf, parseUrl } from 'trousse'
+import {
+  composeQuery,
+  encodePathSegment,
+  getPathSegments,
+  getQueryParam,
+  isAnyOf,
+  parseUrl,
+} from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { encodePathSegment, placeholderBaseUrl } from '../utils/urls.js'
+import { placeholderBaseUrl } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 type FoxBrand = {
@@ -36,14 +43,12 @@ const playerRatio = '16/9'
 // `video-embed.html` is what Fox names as the player in the video page's `twitter:player` and
 // `embedUrl`. Both players answer 404 for an unknown id.
 const composeEmbed = (brand: FoxBrand, id: string): EmbedResolverResult => {
-  // The id comes out of the query decoded, and it goes into a path.
-  const segment = encodePathSegment(id)
-
   return {
     provider: brand.provider,
     id,
     src: `https://${brand.playerHost}/v/video-embed.html${composeQuery({ video_id: id })}`,
-    url: segment ? `https://${brand.pageHost}/video/${segment}` : undefined,
+    // The id comes out of the query decoded, and it goes into a path.
+    url: `https://${brand.pageHost}/video/${encodePathSegment(id)}`,
     ratio: playerRatio,
   }
 }

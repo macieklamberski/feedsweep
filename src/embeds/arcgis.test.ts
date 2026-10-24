@@ -355,12 +355,6 @@ describe('arcgisResolveEmbed', () => {
       expect(arcgisResolveEmbed(value)).toBeUndefined()
     })
 
-    it('should ignore a shell fragment whose dashboard id is a dot segment', () => {
-      const value = 'https://www.arcgis.com/apps/dashboards/index.html#/..'
-
-      expect(arcgisResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore the Dashboards app shell with no dashboard in the fragment', () => {
       const value = 'https://www.arcgis.com/apps/dashboards/index.html'
 
@@ -476,6 +470,20 @@ describe('arcgisResolveEmbed', () => {
         id: 'bda7594740fd40299423467b48e9ecf6',
         src: 'https://www.arcgis.com/apps/dashboards/bda7594740fd40299423467b48e9ecf6',
         url: 'https://www.arcgis.com/apps/dashboards/bda7594740fd40299423467b48e9ecf6',
+        height: 500,
+      }
+
+      expect(arcgisResolveEmbed(value)).toEqual(expected)
+    })
+
+    it('should keep a fragment dashboard holding a fragment sign inside one path segment', () => {
+      const value =
+        'https://www.arcgis.com/apps/dashboards/index.html#/bda7594740fd40299423467b48e9ecf6#home'
+      const expected: EmbedResolverResult = {
+        provider: 'arcgis',
+        id: 'bda7594740fd40299423467b48e9ecf6%23home',
+        src: 'https://www.arcgis.com/apps/dashboards/bda7594740fd40299423467b48e9ecf6%23home',
+        url: 'https://www.arcgis.com/apps/dashboards/bda7594740fd40299423467b48e9ecf6%23home',
         height: 500,
       }
 

@@ -156,37 +156,6 @@ describeForEachParser('yandexMusicEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toBeUndefined()
     })
-
-    it('should ignore a hash album that is a dot segment', async () => {
-      const value = '<iframe src="https://music.yandex.ru/iframe/#album/.."></iframe>'
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
-    it('should ignore a hash playlist owner that is a dot segment', async () => {
-      const value = '<iframe src="https://music.yandex.ru/iframe/#playlist/../1016"></iframe>'
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
-    it('should ignore a hash playlist kind that is a dot segment', async () => {
-      const value =
-        '<iframe src="https://music.yandex.ru/iframe/#playlist/yandexmusic/.."></iframe>'
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
-    it('should ignore a hash track that is a dot segment', async () => {
-      const value = '<iframe src="https://music.yandex.ru/iframe/#track/.."></iframe>'
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
-    it('should ignore a track whose album after a colon is a dot segment', async () => {
-      const value = '<iframe src="https://music.yandex.ru/iframe/track/1710816:.."></iframe>'
-
-      expect(await extract(value)).toBeUndefined()
-    })
   })
 
   describe('edge cases', () => {
@@ -320,6 +289,73 @@ describeForEachParser('yandexMusicEmbedResolver', (parseHtml) => {
         src: 'https://music.yandex.ru/iframe/playlist/uid-33vqrjsl/1000',
         url: 'https://music.yandex.ru/users/uid-33vqrjsl/playlists/1000',
         height: 556,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a hash album holding a query separator inside one path segment', async () => {
+      const value = '<iframe src="https://music.yandex.ru/iframe/#album/222130?x"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'yandexmusic',
+        id: 'album/222130?x',
+        src: 'https://music.yandex.ru/iframe/album/222130%3Fx',
+        url: 'https://music.yandex.ru/album/222130%3Fx',
+        height: 556,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a hash playlist owner holding a query separator inside one path segment', async () => {
+      const value =
+        '<iframe src="https://music.yandex.ru/iframe/#playlist/uid-33vqrjsl?x/1000"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'yandexmusic',
+        id: 'playlist/uid-33vqrjsl?x/1000',
+        src: 'https://music.yandex.ru/iframe/playlist/uid-33vqrjsl%3Fx/1000',
+        url: 'https://music.yandex.ru/users/uid-33vqrjsl%3Fx/playlists/1000',
+        height: 556,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a hash playlist kind holding a query separator inside one path segment', async () => {
+      const value =
+        '<iframe src="https://music.yandex.ru/iframe/#playlist/uid-33vqrjsl/1000?x"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'yandexmusic',
+        id: 'playlist/uid-33vqrjsl/1000?x',
+        src: 'https://music.yandex.ru/iframe/playlist/uid-33vqrjsl/1000%3Fx',
+        url: 'https://music.yandex.ru/users/uid-33vqrjsl/playlists/1000%3Fx',
+        height: 556,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a hash track holding a query separator inside one path segment', async () => {
+      const value = '<iframe src="https://music.yandex.ru/iframe/#track/27037167?x"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'yandexmusic',
+        id: 'track/27037167?x',
+        src: 'https://music.yandex.ru/iframe/track/27037167%3Fx',
+        url: 'https://music.yandex.ru/track/27037167%3Fx',
+        height: 244,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a hash track album holding a query separator inside one path segment', async () => {
+      const value = '<iframe src="https://music.yandex.ru/iframe/#track/2223513:221094?x"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'yandexmusic',
+        id: 'track/2223513',
+        src: 'https://music.yandex.ru/iframe/album/221094%3Fx/track/2223513',
+        url: 'https://music.yandex.ru/album/221094%3Fx/track/2223513',
+        height: 244,
       }
 
       expect(await extract(value)).toEqual(expected)

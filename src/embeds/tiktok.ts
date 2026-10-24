@@ -1,7 +1,7 @@
-import { parseUrl } from 'trousse'
+import { encodePathSegment, parseUrl } from 'trousse'
 import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
 import { attr, find, text, textNode } from '../utils/dom.js'
-import { encodePathSegment, parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
+import { parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
 import {
   atUsername,
   createMarkupEmbedResolver,
@@ -58,12 +58,13 @@ const resolveClip = (element: Element): EmbedResolverResult | undefined => {
 
   // Sanitizers empty or strip `data-video-id` while leaving the cite or a caption link intact.
   const videoId = declared ?? cited.videoId ?? linked.videoId
-  // The declared id comes out of its attribute decoded, and it goes into a path.
-  const segment = videoId ? encodePathSegment(videoId) : undefined
 
-  if (!segment) {
+  if (!videoId) {
     return
   }
+
+  // The declared id comes out of its attribute decoded, and it goes into a path.
+  const segment = encodePathSegment(videoId)
 
   const author = text(
     find(element, 'section a', (anchor) => text(anchor)?.startsWith('@') === true),
@@ -102,7 +103,7 @@ const profilePathRegex = /^\/@([^/]+)\/?$/
 // The account a blockquote names, from `data-unique-id` where the creator widget declares it,
 // otherwise from the profile anchor, the only source the half-encoded shape keeps. The attribute
 // comes out decoded, and the anchor's path is already a segment.
-const readHandle = (element: Element): { handle: string; segment?: string } | undefined => {
+const readHandle = (element: Element): { handle: string; segment: string } | undefined => {
   const declared = attr(element, 'data-unique-id')
 
   if (declared) {
@@ -123,11 +124,13 @@ const readHandle = (element: Element): { handle: string; segment?: string } | un
 }
 
 const resolveAccount = (element: Element): EmbedResolverResult | undefined => {
-  const { handle, segment } = readHandle(element) ?? {}
+  const account = readHandle(element)
 
-  if (!handle || !segment) {
+  if (!account) {
     return
   }
+
+  const { handle, segment } = account
 
   const cite = attr(element, 'cite')
   const isCitedProfile = Boolean(cite && parseUrlOnHosts(cite, tiktokHosts))
@@ -183,13 +186,7 @@ export const tiktokIframeEmbedResolver = createUrlEmbedResolver(tiktokHosts, tik
 
 // A forum's s9e MediaEmbed helper frame, naming the clip id in its url fragment.
 export const tiktokS9eEmbedResolver = createS9eEmbedResolver('tiktok', (videoId) => {
-  const segment = encodePathSegment(videoId)
-
-  if (!segment) {
-    return
-  }
-
-  return tiktokResolveEmbed(`https://www.tiktok.com/embed/v2/${segment}`)
+  return tiktokResolveEmbed(`https://www.tiktok.com/embed/v2/${encodePathSegment(videoId)}`)
 })
 
 // MetaSlider Pro's TikTok slide: a poster image that only the plugin's script swaps for the player.
@@ -197,12 +194,13 @@ export const tiktokMetasliderEmbedResolver = createMarkupEmbedResolver(
   'li.ms-tiktok div.tiktok[data-video-id]',
   (element) => {
     const videoId = attr(element, 'data-video-id')
-    // The id comes out of its attribute decoded, and it goes into a path.
-    const segment = videoId ? encodePathSegment(videoId) : undefined
 
-    if (!videoId || !segment) {
+    if (!videoId) {
       return
     }
+
+    // The id comes out of its attribute decoded, and it goes into a path.
+    const segment = encodePathSegment(videoId)
 
     const { handle } = readWatchUrl(attr(element, 'data-cite'))
     const watchPath = handle ? `@${handle}/video/${segment}` : undefined

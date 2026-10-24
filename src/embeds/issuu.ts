@@ -1,6 +1,7 @@
 import {
   composeQuery,
   decodeSegment,
+  encodePathSegment,
   getPathSegments,
   getQueryParam,
   isAnyOf,
@@ -12,7 +13,7 @@ import type { EmbedResolverResult, FieldCleaner, ResolveEmbed } from '../types.j
 const provider = 'issuu'
 
 import { attr, flashVars } from '../utils/dom.js'
-import { encodePathSegment, isFileName, parseUrlOnHosts } from '../utils/urls.js'
+import { isFileName, parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const issuuHosts = ['issuu.com']
@@ -53,20 +54,14 @@ const composeDocumentEmbed = (
     return
   }
 
-  // The iframe's `u` and `d` come out of the query decoded, and each goes into a path segment.
-  const publisherSegment = encodePathSegment(publisher)
-  const documentSegment = encodePathSegment(documentName)
-
   const query = composeQuery(trimObject({ u: publisher, d: documentName, p: page }))
 
   return {
     provider,
     id: `${publisher}/${documentName}`,
     src: `https://e.issuu.com/embed.html${query}`,
-    url:
-      publisherSegment && documentSegment
-        ? `https://issuu.com/${publisherSegment}/docs/${documentSegment}`
-        : undefined,
+    // The iframe's `u` and `d` come out of the query decoded, and each goes into a path segment.
+    url: `https://issuu.com/${encodePathSegment(publisher)}/docs/${encodePathSegment(documentName)}`,
     ratio: documentRatio,
   }
 }

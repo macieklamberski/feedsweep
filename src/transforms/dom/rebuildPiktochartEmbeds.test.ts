@@ -156,15 +156,16 @@ describeForEachParser('rebuildPiktochartEmbeds', (parseHtml) => {
 
       expect(await transform(value)).toEqualHtml(expected)
     })
+
+    it('should keep a uid holding a slash inside one path segment', async () => {
+      const value = '<div class="piktowrapper-embed" data-uid="30289406/copy"></div>'
+      const expected = '<iframe src="https://create.piktochart.com/embed/30289406%2Fcopy"></iframe>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
   })
 
   describe('sad paths', () => {
-    it('should leave a snippet whose uid is a dot segment alone', async () => {
-      const value = '<div class="piktowrapper-embed" data-uid=".."></div>'
-
-      expect(await transform(value)).toEqualHtml(value)
-    })
-
     it('should leave a snippet with a blank uid alone', async () => {
       const value = '<div class="piktowrapper-embed" data-uid=""></div>'
 

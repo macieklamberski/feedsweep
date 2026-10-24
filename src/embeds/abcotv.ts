@@ -1,6 +1,6 @@
-import { composeQuery, stripWww } from 'trousse'
+import { composeQuery, encodePathSegment, stripWww } from 'trousse'
 import type { ResolveEmbed } from '../types.js'
-import { encodePathSegment, parseUrlOnHosts } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'abcotv'
@@ -35,8 +35,6 @@ export const abcotvResolveEmbed: ResolveEmbed = (url) => {
     return
   }
 
-  const segment = encodePathSegment(pid)
-
   // A `www.` host answers with a redirect to the apex, or with a certificate that fails.
   const host = stripWww(parsed.hostname)
 
@@ -44,7 +42,7 @@ export const abcotvResolveEmbed: ResolveEmbed = (url) => {
     provider,
     id: pid,
     src: `https://${host}/video/embed${composeQuery({ pid })}`,
-    url: segment ? `https://${host}/videoClip/${segment}/` : undefined,
+    url: `https://${host}/videoClip/${encodePathSegment(pid)}/`,
     ratio: '16/9',
   }
 }

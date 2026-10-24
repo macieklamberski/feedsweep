@@ -295,28 +295,6 @@ describeForEachParser('tableauObjectEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toBeUndefined()
     })
-
-    it('should ignore a name whose workbook is a dot segment', async () => {
-      const value = html`
-        <object class="tableauViz">
-          <param name="host_url" value="https%3A%2F%2Fpublic.tableau.com%2F" />
-          <param name="name" value="../FTEDash" />
-        </object>
-      `
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
-    it('should ignore a name whose sheet is a dot segment', async () => {
-      const value = html`
-        <object class="tableauViz">
-          <param name="host_url" value="https%3A%2F%2Fpublic.tableau.com%2F" />
-          <param name="name" value="BillsData2025/.." />
-        </object>
-      `
-
-      expect(await extract(value)).toBeUndefined()
-    })
   })
 })
 
@@ -461,6 +439,20 @@ describeForEachParser('tableauIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should keep a hash workbook and sheet holding a fragment sign inside one path segment each', async () => {
+      const value = html`
+        <iframe src="https://public.tableau.com/profile/vizimpact#!/vizhome/HackerTeamClients#x/Sheet1#y"></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'tableau',
+        id: 'HackerTeamClients%23x',
+        src: 'https://public.tableau.com/views/HackerTeamClients%23x/Sheet1%23y?:embed=y&:showVizHome=no',
+        url: 'https://public.tableau.com/views/HackerTeamClients%23x/Sheet1%23y',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should ignore a hash that names a workbook and no sheet', async () => {
       const value =
         '<iframe src="https://public.tableau.com/profile/vizimpact#!/vizhome/HackerTeamClients-locationstatus"></iframe>'
@@ -485,13 +477,6 @@ describeForEachParser('tableauIframeEmbedResolver', (parseHtml) => {
     it('should ignore a profile path with a trailing segment', async () => {
       const value =
         '<iframe src="https://public.tableau.com/profile/vizimpact/x#!/vizhome/HackerTeamClients-locationstatus/Sheet1"></iframe>'
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
-    it('should ignore a vizhome hash whose sheet is a dot segment', async () => {
-      const value =
-        '<iframe src="https://public.tableau.com/profile/vizimpact#!/vizhome/HackerTeamClients-locationstatus/.."></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })

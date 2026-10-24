@@ -92,13 +92,14 @@ describe('cnnResolveEmbed', () => {
       expect(cnnResolveEmbed(value)).toBeUndefined()
     })
 
-    it('should keep the player and drop the page for a section that is a dot segment', () => {
+    it('should use a malformed section as written, even if the player answers an error', () => {
       const value =
         'https://fave.api.cnn.io/v1/fav/?video=../arts/2018/07/09/spencer-tunick-nude-art-melbourne.cnn'
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: '../arts/2018/07/09/spencer-tunick-nude-art-melbourne.cnn',
         src: 'https://fave.api.cnn.io/v1/fav/?video=../arts/2018/07/09/spencer-tunick-nude-art-melbourne.cnn&customer=cnn&edition=domestic&env=prod',
+        url: 'https://www.cnn.com/videos/../arts/2018/07/09/spencer-tunick-nude-art-melbourne.cnn',
         ratio: '16/9',
         date: '2018-07-09',
       }

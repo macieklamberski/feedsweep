@@ -223,12 +223,6 @@ describeForEachParser('vidyardImageEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
-
-    it('should ignore a uuid that is a dot segment', async () => {
-      const value = '<img class="vidyard-player-embed" data-uuid="..">'
-
-      expect(await extract(value)).toBeUndefined()
-    })
   })
 
   describe('edge cases', () => {

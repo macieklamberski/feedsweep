@@ -1,7 +1,7 @@
-import { composeQuery, getQueryParam, parseUrl } from 'trousse'
+import { composeQuery, encodePathSegment, getQueryParam, parseUrl } from 'trousse'
 import type { ResolveEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { encodePathSegment, placeholderBaseUrl } from '../utils/urls.js'
+import { placeholderBaseUrl } from '../utils/urls.js'
 import {
   createMarkupEmbedResolver,
   embedCarrierSelector,
@@ -29,18 +29,14 @@ export const kindleResolveEmbed: ResolveEmbed = (url, element) => {
     return
   }
 
-  // The ASIN comes out of the query decoded, and it goes into a path.
-  const segment = encodePathSegment(asin)
-
   // The reader host picks the storefront: `read.amazon.com` answers "This book isn't available" for
   // a book sold only on another store, and each host's oEmbed answers for its own store only.
   return {
     provider: 'kindle',
     id: `${parsed.hostname}/${asin}`,
     src: `https://${parsed.hostname}/kp/card${composeQuery({ asin })}`,
-    thumbnail: segment
-      ? `https://m.media-amazon.com/images/P/${segment}.01._SCLZZZZZZZ_.jpg`
-      : undefined,
+    // The ASIN comes out of the query decoded, and it goes into a path.
+    thumbnail: `https://m.media-amazon.com/images/P/${encodePathSegment(asin)}.01._SCLZZZZZZZ_.jpg`,
     height: 550,
     // The oEmbed writes the book's name here, never a player label.
     title: attr(element, 'title'),

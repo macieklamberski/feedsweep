@@ -1,8 +1,8 @@
-import { getPathSegments, isAnyOf, isHostOf, isPlainObject } from 'trousse'
+import { encodePathSegment, getPathSegments, isAnyOf, isHostOf, isPlainObject } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, FieldCleaner, ResolveEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
-import { encodePathSegment, isFileName, parseUrlOnHosts } from '../utils/urls.js'
+import { isFileName, parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'flourish'
@@ -45,15 +45,8 @@ export const flourishWidgetEmbedResolver = createMarkupEmbedResolver(
       return
     }
 
-    // The path is never parsed, so a dot segment in it survives into the player url.
-    const resource = encodePathSegment(match[1])
-    const id = encodePathSegment(match[2])
-
-    if (!resource || !id) {
-      return
-    }
-
-    const result = composeEmbed(resource, id)
+    // The src is read unparsed, and both halves go into a path.
+    const result = composeEmbed(encodePathSegment(match[1]), encodePathSegment(match[2]))
     // The div usually wraps a static thumbnail img, bare or inside a <noscript>.
     const thumbnail = attr(element.querySelector('img'), 'src')
 

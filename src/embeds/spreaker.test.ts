@@ -120,12 +120,13 @@ describe('spreakerResolveEmbed', () => {
     expect(spreakerResolveEmbed(value)).toEqual(expected)
   })
 
-  it('should keep the player and drop the page for an episode id that is a dot segment', () => {
-    const value = 'https://widget.spreaker.com/player?episode_id=..'
+  it('should keep an episode id holding a slash inside one page path segment', () => {
+    const value = 'https://widget.spreaker.com/player?episode_id=52842990%2Fx'
     const expected: EmbedResolverResult = {
       provider: 'spreaker',
-      id: 'episode/..',
-      src: 'https://widget.spreaker.com/player?episode_id=..',
+      id: 'episode/52842990/x',
+      src: 'https://widget.spreaker.com/player?episode_id=52842990/x',
+      url: 'https://www.spreaker.com/episode/52842990%2Fx',
       height: 200,
     }
 

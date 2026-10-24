@@ -1,6 +1,7 @@
 import {
   composeQuery,
   decodeSegment,
+  encodePathSegment,
   getPathSegments,
   getQueryParam,
   type Nullish,
@@ -11,7 +12,7 @@ import { attr, text } from '../utils/dom.js'
 
 const provider = 'bandcamp'
 
-import { encodePathSegment, parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
+import { parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 // A release is either an album or a single track.
@@ -114,18 +115,7 @@ const bandcampResolveEmbed: ResolveEmbed = (url, element) => {
   const startTrack = getPathSegments(parsed).find((segment) => startTrackRegex.test(segment))
   const start = startTrack ? `${startTrack}/` : ''
   // A query id comes out decoded, and it goes into a path.
-  const segments = new Map<string, string>()
-
-  for (const [named, value] of releases) {
-    const segment = encodePathSegment(value)
-
-    if (!segment) {
-      return
-    }
-
-    segments.set(named, segment)
-  }
-
+  const segments = new Map(releases.map(([named, value]) => [named, encodePathSegment(value)]))
   const albumId = segments.get('album')
   const trackId = segments.get('track')
   // The dialog writes the release first and a track picked off an album after the layout. Album

@@ -172,14 +172,6 @@ describeForEachParser('speakerdeckScriptEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should return undefined for a deck id that is a dot segment', async () => {
-      const value = html`
-        <script class="speakerdeck-embed" data-id=".." src="//speakerdeck.com/assets/embed.js"></script>
-      `
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
     it('should use a malformed slide suffix as written, even if the player answers an error', async () => {
       const value = html`
         <script

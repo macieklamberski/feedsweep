@@ -1,7 +1,7 @@
-import { getPathSegments, isAnyOf } from 'trousse'
+import { encodePathSegment, getPathSegments, isAnyOf } from 'trousse'
 import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { alphanumericRegex, encodePathSegment, parseUrlOnHosts } from '../utils/urls.js'
+import { alphanumericRegex, parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const typeformHosts = ['typeform.com']
@@ -15,18 +15,12 @@ const titlePropRegex = /(?:^|,)title=([^,]+)/
 // widget, so they have to be excluded before the id is read.
 const launcherAttributes = ['data-tf-popup', 'data-tf-slider', 'data-tf-popover', 'data-tf-sidetab']
 
-const composeEmbed = (id: string, title?: string): EmbedResolverResult | undefined => {
-  const segment = encodePathSegment(id)
-
-  if (!segment) {
-    return
-  }
-
+const composeEmbed = (id: string, title?: string): EmbedResolverResult => {
   const result: EmbedResolverResult = {
     provider: 'typeform',
     id,
-    src: `https://form.typeform.com/to/${segment}`,
-    url: `https://form.typeform.com/to/${segment}`,
+    src: `https://form.typeform.com/to/${encodePathSegment(id)}`,
+    url: `https://form.typeform.com/to/${encodePathSegment(id)}`,
     height: 500,
   }
 

@@ -1,14 +1,18 @@
-import { composeQuery, getPathSegments, getQueryParam, isAnyOf, toMap } from 'trousse'
+import {
+  composeQuery,
+  encodePathSegment,
+  getPathSegments,
+  getQueryParam,
+  isAnyOf,
+  toMap,
+} from 'trousse'
 import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
-import { encodePathSegment, parseUrlOnHosts } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const nprHosts = ['www.npr.org']
 
-const composeEmbed = (
-  storyId: string | undefined,
-  mediaId: string | undefined,
-): EmbedResolverResult | undefined => {
+const composeEmbed = (storyId: string, mediaId: string): EmbedResolverResult | undefined => {
   if (!storyId || !mediaId) {
     return
   }

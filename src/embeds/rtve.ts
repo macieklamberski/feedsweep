@@ -1,7 +1,14 @@
-import { getAnyOf, getPathSegments, getQueryParam, isAnyOf, parseUrl } from 'trousse'
+import {
+  encodePathSegment,
+  getAnyOf,
+  getPathSegments,
+  getQueryParam,
+  isAnyOf,
+  parseUrl,
+} from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveEmbed } from '../types.js'
 import { attr, flashVar } from '../utils/dom.js'
-import { encodePathSegment, parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
+import { parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'rtve'
@@ -98,16 +105,17 @@ const rtveFlashResolveEmbed: ResolveEmbed = (url, element) => {
     flashVar(element, 'assetID') ??
     parsed.pathname.match(flashEmbedPathRegex)?.[1]
   const match = asset?.match(flashAssetRegex)
-  const id = match ? encodePathSegment(match[1]) : undefined
 
-  if (!match || !id) {
+  if (!match) {
     return
   }
 
   // The 4.x snippet writes the asset's page link as the object's fallback, named after it.
   const title = element?.closest('object')?.querySelector(':scope > a')?.textContent?.trim()
 
-  return { ...composeEmbed(isAnyOf(match[2], 'audios') ? 'audio' : 'video', id), title }
+  const kind = isAnyOf(match[2], 'audios') ? 'audio' : 'video'
+
+  return { ...composeEmbed(kind, encodePathSegment(match[1])), title }
 }
 
 // RTVE's retired Flash player under /swf/, which names its asset as {id}_es_{audios|videos}.

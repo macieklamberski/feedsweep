@@ -1,8 +1,8 @@
-import { getPathSegments, isAnyOf, type Nullish } from 'trousse'
+import { encodePathSegment, getPathSegments, isAnyOf, type Nullish } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
 import { attr, find, isBlockElement, isBr, isElement, jsonAttr, text } from '../utils/dom.js'
 import { readObjectHeight } from '../utils/hints.js'
-import { encodePathSegment, parseUrlOnHosts } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { atUsername, createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'bluesky'
@@ -52,15 +52,8 @@ const extractBlueskyPost = (uri: string): BlueskyPost | undefined => {
     return
   }
 
-  // The URI is never parsed as a url, so a dot segment, a space or a `?` in it survives.
-  const authority = encodePathSegment(match[1])
-  const rkey = encodePathSegment(match[3])
-
-  if (!authority || !rkey) {
-    return
-  }
-
-  return { authority, rkey }
+  // The URI is never parsed as a url, so a space or a `?` in it survives.
+  return { authority: encodePathSegment(match[1]), rkey: encodePathSegment(match[3]) }
 }
 
 const extractBlueskyPostFromUrl = (link: string): BlueskyPost | undefined => {

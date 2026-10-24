@@ -1,6 +1,6 @@
-import { composeQuery, getQueryParam, isAnyOf, parseUrl } from 'trousse'
+import { composeQuery, encodePathSegment, getQueryParam, isAnyOf, parseUrl } from 'trousse'
 import type { EmbedRenderHint, ResolveEmbed } from '../types.js'
-import { encodePathSegment, pickQueryParams, pickUrlParams } from '../utils/urls.js'
+import { pickQueryParams, pickUrlParams } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 import { getPathSegmentsWithoutWorkspace } from './googledrive.js'
 
@@ -43,10 +43,6 @@ export const googleslidesResolveEmbed: ResolveEmbed = (url) => {
 
     // The file id comes out of the query decoded, and it goes into a path.
     const deckPath = encodePathSegment(fileId)
-
-    if (!deckPath) {
-      return
-    }
 
     return {
       provider,

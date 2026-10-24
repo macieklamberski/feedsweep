@@ -1,7 +1,7 @@
-import { isPresent } from 'trousse'
+import { encodePathSegment } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { attr, isElement, isSkippable, isText } from '../../utils/dom.js'
-import { absoluteUrlRegex, encodePathSegment } from '../../utils/urls.js'
+import { absoluteUrlRegex } from '../../utils/urls.js'
 import { createLink } from '../../utils/widgets.js'
 
 const gistScriptRegex = /gist\.github\.com\/(?:([^/?"]+)\/)?([^/?"#]+)\.js/i
@@ -28,27 +28,15 @@ const gistCarrierSelector = [
 
 // An attribute names the gist decoded, as an id or an `{owner}/{id}` path, and each of its
 // segments goes into the link as one.
-const encodeGistPath = (value: string): string | undefined => {
-  const segments = value.split('/').map(encodePathSegment)
-
-  if (!segments.every(isPresent)) {
-    return
-  }
-
-  return segments.join('/')
+const encodeGistPath = (value: string): string => {
+  return value.split('/').map(encodePathSegment).join('/')
 }
 
 const readGistPath = (element: Element): string | undefined => {
   // <amp-gist> names the gist by id alone, with no owner. `gist.github.com/{id}` redirects to
   // the owned URL, so the bare id makes the same link the script form does.
   if (element.localName === 'amp-gist') {
-    const gistId = element.getAttribute('data-gistid')
-
-    if (!gistId) {
-      return
-    }
-
-    return encodeGistPath(gistId)
+    return encodeGistPath(element.getAttribute('data-gistid') ?? '')
   }
 
   if (element.matches(gistMountSelector)) {

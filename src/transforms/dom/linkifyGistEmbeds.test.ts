@@ -84,10 +84,12 @@ describeForEachParser('linkifyGistEmbeds', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
-  it('should leave an amp-gist whose path holds a dot segment', async () => {
+  it('should use a malformed gist id as written, even if the link answers an error', async () => {
     const value = '<amp-gist data-gistid="../../evil"></amp-gist>'
+    const expected =
+      '<a href="https://gist.github.com/../../evil">https://gist.github.com/../../evil</a>'
 
-    expect(await transform(value)).toEqualHtml(value)
+    expect(await transform(value)).toEqualHtml(expected)
   })
 
   it('should keep a gist id holding a query separator inside its path segment', async () => {
@@ -537,18 +539,6 @@ describeForEachParser('linkifyGistEmbeds', (parseHtml) => {
         data-gist="tweakswp-12-filters-replace-plugins"
       ></div>
     `
-
-    expect(await transform(value)).toEqualHtml(value)
-  })
-
-  it('should leave a data-gist mount whose owner is a dot segment untouched', async () => {
-    const value = '<div class="gist" data-gist="../6E54093B297C0F9DF01D0C82F65B89F6"></div>'
-
-    expect(await transform(value)).toEqualHtml(value)
-  })
-
-  it('should leave a gist-embed mount whose id is a dot segment untouched', async () => {
-    const value = '<code data-gist-id=".."></code>'
 
     expect(await transform(value)).toEqualHtml(value)
   })

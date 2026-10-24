@@ -1,7 +1,7 @@
-import { composeQuery, getQueryParam, parseUrl } from 'trousse'
+import { composeQuery, encodePathSegment, getQueryParam, parseUrl } from 'trousse'
 import type { EmbedRenderHint, ResolveEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { encodePathSegment, pickQueryParams, placeholderBaseUrl } from '../utils/urls.js'
+import { pickQueryParams, placeholderBaseUrl } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'matterport'
@@ -27,8 +27,6 @@ const matterportResolveEmbed: ResolveEmbed = (url, element) => {
     return
   }
 
-  const segment = encodePathSegment(id)
-
   const query = composeQuery({ m: id, ...pickQueryParams(parsed.search, navigationParams) })
 
   return {
@@ -36,9 +34,7 @@ const matterportResolveEmbed: ResolveEmbed = (url, element) => {
     id,
     src: `https://my.matterport.com/show/${query}`,
     url: `https://my.matterport.com/show/${composeQuery({ m: id })}`,
-    thumbnail: segment
-      ? `https://my.matterport.com/api/v2/player/models/${segment}/thumb/`
-      : undefined,
+    thumbnail: `https://my.matterport.com/api/v2/player/models/${encodePathSegment(id)}/thumb/`,
     ratio: '4/3',
     title: attr(element, 'title'),
   }

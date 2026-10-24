@@ -1,7 +1,7 @@
-import { composeQuery, getQueryParam, isAnyOf } from 'trousse'
+import { composeQuery, encodePathSegment, getQueryParam, isAnyOf } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, FieldCleaner, ResolveEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { encodePathSegment, filterUrlQuery, parseUrlOnHosts } from '../utils/urls.js'
+import { filterUrlQuery, parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'kaltura'
@@ -65,10 +65,9 @@ const composeEmbed = ({ partner, entryId, parsed }: Entry): EmbedResolverResult 
     id: `${partner}/${entryId}`,
     src: `https://${host}${parsed.pathname}${query}${playback}`,
     // The poster answers 200 `image/jpeg` for a real entry, 404 for an invented or a deleted one.
-    thumbnail:
-      hasToken || !entrySegment
-        ? undefined
-        : `https://${host}/p/${partner}/thumbnail/entry_id/${entrySegment}/width/640`,
+    thumbnail: hasToken
+      ? undefined
+      : `https://${host}/p/${partner}/thumbnail/entry_id/${entrySegment}/width/640`,
     ratio: '16/9',
   }
 }

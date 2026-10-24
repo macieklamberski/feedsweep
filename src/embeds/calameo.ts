@@ -1,7 +1,7 @@
-import { composeQuery, getQueryParam, parseUrl, trimObject } from 'trousse'
+import { composeQuery, encodePathSegment, getQueryParam, parseUrl, trimObject } from 'trousse'
 import type { ResolveEmbed } from '../types.js'
 import { flashVars } from '../utils/dom.js'
-import { encodePathSegment, placeholderBaseUrl } from '../utils/urls.js'
+import { placeholderBaseUrl } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const viewerRatio = '300/194'
@@ -45,14 +45,12 @@ export const calameoResolveEmbed: ResolveEmbed = (url, element) => {
     }
   }
 
-  // The code comes out of a query decoded, and it goes into a path.
-  const segment = encodePathSegment(code)
-
   return {
     provider: 'calameo',
     id: code,
     src,
-    url: segment ? `https://www.calameo.com/books/${segment}` : undefined,
+    // The code comes out of a query decoded, and it goes into a path.
+    url: `https://www.calameo.com/books/${encodePathSegment(code)}`,
     ratio: viewerRatio,
   }
 }
