@@ -116,9 +116,22 @@ const readAuthor = (status: Status): string | undefined => {
   return atUsername(status.handle)
 }
 
-// The tweet text and the byline, which by this point are sibling paragraphs: whatever shape
-// the source used, the bare byline has been wrapped into a paragraph of its own upstream.
-// A long tweet spans several paragraphs, so every one that is not the byline is tweet text.
+// A blockquote with no paragraph of its own keeps the tweet text in the byline's paragraph,
+// ahead of the line break before the byline.
+const readLeadText = (byline: Element | null | undefined): string | undefined => {
+  const parts: Array<string> = []
+
+  for (const node of Array.from(byline?.childNodes ?? [])) {
+    if (node.nodeName === 'BR') {
+      return parts.join('').trim() || undefined
+    }
+
+    parts.push(node.textContent ?? '')
+  }
+}
+
+// The tweet text: every paragraph but the one holding the dated anchor, which is the byline once
+// the pipeline has wrapped it. A long tweet spans several paragraphs.
 const readContent = (element: Element, status: Status, anchor: Element | undefined) => {
   const byline = anchor?.parentElement
   const body = Array.from(element.querySelectorAll('p'))
@@ -128,7 +141,7 @@ const readContent = (element: Element, status: Status, anchor: Element | undefin
     .join('\n')
 
   return {
-    description: body || undefined,
+    description: body || readLeadText(byline),
     author: readAuthor(status),
   }
 }
@@ -212,6 +225,22 @@ const readPhotoUrl = (photos: SubstackTweetAttrs['photos']): string | undefined 
   return parsed?.search === '' ? url : undefined
 }
 
+const readSubstackAuthor = (attrs: SubstackTweetAttrs): string | undefined => {
+  const name = attrs.name?.trim()
+
+  if (name) {
+    return name
+  }
+
+  const username = attrs.username?.trim()
+
+  if (!username) {
+    return
+  }
+
+  return atUsername(username)
+}
+
 const extractSubstackTweet = (element: Element): EmbedResolverResult | undefined => {
   const attrs = jsonAttr<SubstackTweetAttrs>(element, 'data-attrs')
 
@@ -227,7 +256,7 @@ const extractSubstackTweet = (element: Element): EmbedResolverResult | undefined
 
   return composeEmbed(status, {
     description: readTweetText(element, attrs.full_text),
-    author: attrs.name?.trim() || attrs.username?.trim() || undefined,
+    author: readSubstackAuthor(attrs),
     avatar: attrs.profile_image_url?.trim() || undefined,
     date: attrs.date?.trim() || undefined,
     thumbnail: readPhotoUrl(attrs.photos),
@@ -263,7 +292,7 @@ export const twitterResolveEmbed: ResolveEmbed = (url) => {
 
   const status = readStatusUrl(url)
 
-  return status ? composeEmbed(status, {}) : undefined
+  return status ? composeEmbed(status, { author: readAuthor(status) }) : undefined
 }
 
 // A Twitter player iframe, or a frame of the status page, which refuses framing.

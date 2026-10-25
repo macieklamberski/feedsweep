@@ -1,6 +1,6 @@
 import { encodePathSegment, getPathSegments, isAnyOf, parseUrl } from 'trousse'
 import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
-import { attr, text } from '../utils/dom.js'
+import { attr, setInnerHtml, text } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
@@ -158,13 +158,10 @@ const readFallbackAnchors = (element: Element | undefined): Array<Element> => {
   }
 
   const container = element.ownerDocument.createElement('div')
-  container.innerHTML = element.textContent
+  setInnerHtml(container, element.textContent)
 
   return Array.from(container.querySelectorAll('a[href]'))
 }
-
-const titleRoutes = ['album', 'track']
-const artistRoute = 'artist'
 
 const readAnchorRoute = (anchor: Element): string => {
   const parsed = parseUrlOnHosts(attr(anchor, 'href'), yandexMusicHosts)
@@ -178,8 +175,8 @@ const readAnchorRoute = (anchor: Element): string => {
 
 const readFallback = (element: Element | undefined): Partial<EmbedResolverResult> => {
   const anchors = readFallbackAnchors(element)
-  const title = anchors.find((anchor) => isAnyOf(readAnchorRoute(anchor), titleRoutes))
-  const artist = anchors.find((anchor) => isAnyOf(readAnchorRoute(anchor), artistRoute))
+  const title = anchors.find((anchor) => isAnyOf(readAnchorRoute(anchor), ['album', 'track']))
+  const artist = anchors.find((anchor) => isAnyOf(readAnchorRoute(anchor), 'artist'))
 
   return {
     title: text(title),

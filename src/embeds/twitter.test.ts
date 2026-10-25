@@ -1070,7 +1070,7 @@ describeForEachParser('twitterSubstackEmbedResolver', (parseHtml) => {
         src: playerUrl,
         url: statusUrl,
         description: 'Tweet text here.',
-        author: 'user',
+        author: '@user',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -1307,6 +1307,7 @@ describe('twitterResolveEmbed', () => {
       id: statusId,
       src: playerUrl,
       url: `https://x.com/sixteencharacter/status/${statusId}`,
+      author: '@sixteencharacter',
     }
 
     expect(twitterResolveEmbed(value)).toEqual(expected)
@@ -1374,6 +1375,7 @@ describeForEachParser('twitterIframeEmbedResolver', (parseHtml) => {
         id: statusId,
         src: playerUrl,
         url: statusUrl,
+        author: '@user',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -1386,14 +1388,15 @@ describeForEachParser('twitterIframeEmbedResolver', (parseHtml) => {
         id: statusId,
         src: playerUrl,
         url: statusUrl,
+        author: '@user',
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
     // The id is the enrichment key, so a page carrier and a player carrier naming one tweet have
-    // to agree on it. Both results are stated whole: the only difference is the url, which names
-    // the page's handle and the `i` stand-in for the player.
+    // to agree on it. Both results are stated whole: the page names its handle in the url and the
+    // author, and the player has only the `i` stand-in.
     it('should give a page carrier the id its player carrier states', async () => {
       const playerValue = html`<iframe src="${playerUrl}"></iframe>`
       const pageValue = html`<iframe src="${statusUrl}"></iframe>`
@@ -1408,6 +1411,7 @@ describeForEachParser('twitterIframeEmbedResolver', (parseHtml) => {
         id: statusId,
         src: playerUrl,
         url: statusUrl,
+        author: '@user',
       }
 
       expect(await extract(playerValue)).toEqual(expectedPlayer)
@@ -1514,7 +1518,7 @@ describeForEachParser('twitterS9eEmbedResolver', (parseHtml) => {
 
 // The Atom payload is markup only after the entities are decoded, and the loader beside a
 // blockquote goes only in a later pass, so these survey shapes are asserted on the pipeline.
-describeForEachParser('twitter shapes the pipeline repairs first', (parseHtml) => {
+describeForEachParser('twitter shapes asserted on the pipeline', (parseHtml) => {
   const convert = (value: string): Promise<string> => {
     return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
@@ -1609,6 +1613,27 @@ describeForEachParser('twitter shapes the pipeline repairs first', (parseHtml) =
         url: statusUrl,
         description: 'Tweet text here.',
         author: '@user',
+      }
+
+      expect(await placeholder(value)).toEqual(expected)
+    })
+  })
+
+  describe('Variant #11: tweet text beside the byline with no paragraph of its own', () => {
+    it('should read the text before the line break as the description', async () => {
+      const value = html`
+        <blockquote class="twitter-tweet">
+          I'd love to see some serious environmental writer do a post on what good things might come from global warming. Surely there must be some.<br />
+          — Megan McArdle (@asymmetricinfo) <a href="https://twitter.com/asymmetricinfo/status/336850961828024323">May 21, 2013</a></blockquote>
+      `
+      const expected: Record<string, string> = {
+        provider: 'twitter',
+        id: '336850961828024323',
+        src: 'https://platform.twitter.com/embed/Tweet.html?id=336850961828024323',
+        url: 'https://x.com/asymmetricinfo/status/336850961828024323',
+        description:
+          "I'd love to see some serious environmental writer do a post on what good things might come from global warming. Surely there must be some.",
+        author: '@asymmetricinfo',
       }
 
       expect(await placeholder(value)).toEqual(expected)
