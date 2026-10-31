@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import type { Nullish } from 'trousse'
 import { baseContext, describeForEachParser, html } from '../tests.js'
+import type { TransformContext } from '../types.js'
 import {
   countSrcsetCandidates,
   findPosterEvidence,
@@ -215,11 +216,30 @@ describe('getImageFingerprint', () => {
     expect(glued).toBe(bare)
   })
 
-  it('should key a glued query as written when there is no cleaner', () => {
+  it('should clean through matchUrlFn in place of cleanUrlFn', () => {
+    const context: TransformContext = {
+      ...baseContext,
+      cleanUrlFn: (url) => url,
+      matchUrlFn: (url) => {
+        return url === 'https://cdn.example.org/proxy/example.com/cover.jpg'
+          ? 'https://example.com/cover.jpg'
+          : url
+      },
+    }
+    const wrapped = getImageFingerprint(
+      'https://cdn.example.org/proxy/example.com/cover.jpg',
+      context,
+    )
+    const bare = getImageFingerprint('https://example.com/cover.jpg', context)
+
+    expect(wrapped).toBe(bare)
+  })
+
+  it('should repair a glued query before keying it when there is no cleaner', () => {
     const glued = getImageFingerprint('https://example.com/photo.jpg&w=100')
     const bare = getImageFingerprint('https://example.com/photo.jpg')
 
-    expect(glued).not.toBe(bare)
+    expect(glued).toBe(bare)
   })
 
   it('should drop the query so resize variants collapse', () => {
