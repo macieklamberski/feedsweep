@@ -1,7 +1,6 @@
-import { getPathSegments, isAnyOf } from 'trousse'
+import { filterQuery, getPathSegments, isAnyOf } from 'trousse'
 import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { filterUrlQuery } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'bookcreator'
@@ -30,7 +29,7 @@ const bookcreatorResolveEmbed: ResolveUrlEmbed = (url, element) => {
 
   const id = `${userId}/${bookId}`
   // `nopreview` opens the book without the description card over it.
-  const query = filterUrlQuery(url, (name) => isAnyOf(name, 'nopreview'))
+  const query = filterQuery(url, (name) => isAnyOf(name, 'nopreview'))
 
   return {
     provider,

@@ -1,4 +1,11 @@
-import { composeQuery, encodePathSegment, getQueryParam, isAnyOf, isHostOf } from 'trousse'
+import {
+  composeQuery,
+  encodePathSegment,
+  filterQuery,
+  getQueryParam,
+  isAnyOf,
+  isHostOf,
+} from 'trousse'
 import type {
   EmbedRenderHint,
   EmbedResolverResult,
@@ -6,7 +13,7 @@ import type {
   ResolveUrlEmbed,
 } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { filterUrlQuery, parseUrlOnHosts } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'kaltura'
@@ -66,7 +73,7 @@ const composeEmbed = ({ partner, entryId, parsed }: Entry): EmbedResolverResult 
   const host = isHostOf(parsed, saasHosts) ? 'cdnapisec.kaltura.com' : parsed.hostname
   const query = composeQuery({ iframeembed: 'true', entry_id: entryId })
   const hasToken = getQueryParam(parsed.searchParams, tokenParam) !== undefined
-  const kept = filterUrlQuery(
+  const kept = filterQuery(
     parsed,
     (name) =>
       isAnyOf(name, tokenParam) || isAnyOf(name, widgetParams) || isAnyOf(name, playbackParams),

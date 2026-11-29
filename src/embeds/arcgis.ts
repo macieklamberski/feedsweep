@@ -1,6 +1,7 @@
 import {
   composeQuery,
   encodePathSegment,
+  filterQuery,
   getAnyOf,
   getPathSegments,
   getQueryParam,
@@ -12,7 +13,6 @@ import {
 } from 'trousse'
 import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { filterUrlQuery } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 type Item = {
@@ -96,7 +96,7 @@ const composeClassicSource = (
   positionParams: Array<string>,
 ): string => {
   const query = composeQuery({ webmap: webMapId })
-  const position = filterUrlQuery(url, (name) => isAnyOf(name, positionParams))
+  const position = filterQuery(url, (name) => isAnyOf(name, positionParams))
 
   return `https://www.arcgis.com${path}${query}${position.replace('?', '&')}`
 }
@@ -125,7 +125,7 @@ const composeWebMapSource = (url: URL, path: string, webMapId: string): string =
 
   const query = composeQuery({ configurableview: 'true', webmap: webMapId })
   const src = `https://www.arcgis.com/apps/mapviewer/index.html${query}`
-  const position = filterUrlQuery(url, (name) => isAnyOf(name, mapViewerPositionParams))
+  const position = filterQuery(url, (name) => isAnyOf(name, mapViewerPositionParams))
 
   return `${src}${position.replace('?', '&')}`
 }
@@ -189,7 +189,7 @@ const readItem = (url: URL): Item | undefined => {
 
   if (isHostOf(url, storyMapsHosts) && storyRoute) {
     const page = `https://storymaps.arcgis.com/${storyRoute}/${itemId}`
-    const position = filterUrlQuery(url, (name) => isAnyOf(name, collectionPositionParams))
+    const position = filterQuery(url, (name) => isAnyOf(name, collectionPositionParams))
 
     return { id: itemId, src: `${page}${position}`, url: page }
   }

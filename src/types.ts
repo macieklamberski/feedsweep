@@ -1,4 +1,4 @@
-import type { MaybePromise, Pattern } from 'trousse'
+import type { HostPattern, MaybePromise, Pattern } from 'trousse'
 
 export type EnclosureThumbnail = {
   url: string
@@ -116,10 +116,7 @@ export type ScopedAttribute = {
 }
 
 // A host and its subdomains, optionally narrowed to the paths `path` matches.
-export type UrlPattern = {
-  host: string
-  path?: RegExp
-}
+export type UrlPattern = HostPattern
 
 // The relationship a citation expresses toward the linked work. Sparse: only sources that
 // carry a real relationship set it (today only microformats h-cite, via its `u-*-of` class).

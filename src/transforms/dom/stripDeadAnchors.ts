@@ -1,5 +1,5 @@
+import { isDeadHref } from 'trousse'
 import type { DomTransform } from '../../types.js'
-import { isDeadHref } from '../../utils/urls.js'
 
 // An anchor whose href goes nowhere, which still looks clickable.
 export const stripDeadAnchors: DomTransform = () => {

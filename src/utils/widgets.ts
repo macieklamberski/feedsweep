@@ -1,10 +1,12 @@
 import {
   coerceArray,
   composeQuery,
+  fixEscapedAmpersands,
   isAnyOf,
   isString,
   type MaybePromise,
   type Nullish,
+  normalizeUrl,
   startsWithAnyOf,
   trimObject,
   trimString,
@@ -37,8 +39,7 @@ import {
   audioFileRegex,
   cleanMatchUrl,
   cleanUrl,
-  collapseSlashRuns,
-  foldEscapedAmpersands,
+  collapseSlashesOptions,
   isMediaWikiFilePage,
   parseUrlOnHosts,
   prepareUrl,
@@ -133,7 +134,7 @@ const readObjectUrl = (element: Element): string | undefined => {
 export const readCarrierUrl = (element: Element): string => {
   const url = element.localName === 'object' ? readObjectUrl(element) : element.getAttribute('src')
 
-  return collapseSlashRuns(foldEscapedAmpersands(url ?? ''))
+  return normalizeUrl(fixEscapedAmpersands(url ?? ''), collapseSlashesOptions)
 }
 
 type MatchUrl = {

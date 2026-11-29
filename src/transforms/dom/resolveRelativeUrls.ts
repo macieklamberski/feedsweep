@@ -1,11 +1,11 @@
 import { stringifySrcset } from 'srcset'
-import { isString } from 'trousse'
+import { isString, normalizeUrl } from 'trousse'
 import type { DomTransform, TransformContext } from '../../types.js'
 import { svgHrefAttribute } from '../../utils/dom.js'
 import { countSrcsetCandidates, parseSrcset } from '../../utils/images.js'
 import {
   absoluteUrlRegex,
-  collapseSlashRuns,
+  collapseSlashesOptions,
   resolveOrKeepUrl,
   urlAttributes,
 } from '../../utils/urls.js'
@@ -37,7 +37,7 @@ const resolveAttribute = (element: Element, attribute: string, context: Transfor
 
   if (attribute === 'src' && hostPrefixedSrcTags.includes(element.localName)) {
     const unprefixed = stripSiteHostPrefix(resolved)
-    element.setAttribute(attribute, collapseSlashRuns(unprefixed))
+    element.setAttribute(attribute, normalizeUrl(unprefixed, collapseSlashesOptions))
 
     return
   }
