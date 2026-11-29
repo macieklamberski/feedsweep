@@ -11,6 +11,7 @@ import {
   isHostOrSubdomainOf,
   type Nullish,
   parseUrl,
+  setKey,
 } from 'trousse'
 import type {
   EmbedRenderHint,
@@ -480,7 +481,7 @@ export const youtubeAmpEmbedResolver = createMarkupEmbedResolver(
       const value = attr(element, `data-param-${name}`)
 
       if (value) {
-        params[name] = value
+        setKey(params, name, value)
       }
     }
 
