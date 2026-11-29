@@ -236,7 +236,7 @@ const readOwnerAlias = (owner: string | undefined): string | undefined => {
 // context it was opened from and the photo secret. embedr's endpoint names the photo alone, and
 // a bare numeric segment is a photo only there: on `www` it is an owner's photostream.
 const readPhotoPlayer = (parsed: URL): { src: string; photo: FlickrPhoto } | undefined => {
-  const player = parsed.pathname.match(photoPathRegex)
+  const player = photoPathRegex.exec(parsed.pathname)
 
   if (player) {
     const photo = {
@@ -248,7 +248,7 @@ const readPhotoPlayer = (parsed: URL): { src: string; photo: FlickrPhoto } | und
     return { src: composePagePhotoPlayer(photo), photo }
   }
 
-  const embedr = isHostOf(parsed, embedrHosts) && parsed.pathname.match(embedrPhotoPathRegex)
+  const embedr = isHostOf(parsed, embedrHosts) && embedrPhotoPathRegex.exec(parsed.pathname)
 
   if (embedr) {
     return { src: composePhotoPlayer(embedr[1]), photo: { photoId: embedr[1] } }

@@ -58,9 +58,9 @@ describe('parseUrlOnHosts', () => {
 
   it('should trim whitespace around a query value', () => {
     const value = 'https://platform.example/watch?v=123 &t=10'
-    const url = parseUrlOnHosts(value, hosts)
+    const videoId = parseUrlOnHosts(value, hosts)?.searchParams.get('v')
 
-    expect(url?.searchParams.get('v')).toBe('123')
+    expect(videoId).toBe('123')
   })
 
   it('should trim whitespace around a path segment', () => {
@@ -72,10 +72,10 @@ describe('parseUrlOnHosts', () => {
 
   it('should repair a query glued onto the path after the host check', () => {
     const value = 'https://platform.example/v/123&t=6s'
-    const url = parseUrlOnHosts(value, hosts)
+    const parsed = parseUrlOnHosts(value, hosts)
 
-    expect(url?.pathname).toBe('/v/123')
-    expect(url?.searchParams.get('t')).toBe('6s')
+    expect(parsed?.pathname).toBe('/v/123')
+    expect(parsed?.searchParams.get('t')).toBe('6s')
   })
 
   it('should collapse a run of slashes in the path', () => {
@@ -94,23 +94,23 @@ describe('parseUrlOnHosts', () => {
 
   it('should fold a twice-escaped ampersand before the next parameter', () => {
     const value = 'https://platform.example/watch?v=123&amp;amp;key=abc'
-    const url = parseUrlOnHosts(value, hosts)
+    const key = parseUrlOnHosts(value, hosts)?.searchParams.get('key')
 
-    expect(url?.searchParams.get('key')).toBe('abc')
+    expect(key).toBe('abc')
   })
 
   it('should fold an ampersand WordPress wrote as a percent-encoded entity', () => {
     const value = 'https://platform.example/watch?v=123&%23038;key=abc'
-    const url = parseUrlOnHosts(value, hosts)
+    const key = parseUrlOnHosts(value, hosts)?.searchParams.get('key')
 
-    expect(url?.searchParams.get('key')).toBe('abc')
+    expect(key).toBe('abc')
   })
 
   it('should fold a percent-encoded WordPress ampersand a twice-escaped feed wrote', () => {
     const value = 'https://platform.example/watch?v=123&amp;%23038;key=abc'
-    const url = parseUrlOnHosts(value, hosts)
+    const key = parseUrlOnHosts(value, hosts)?.searchParams.get('key')
 
-    expect(url?.searchParams.get('key')).toBe('abc')
+    expect(key).toBe('abc')
   })
 
   it('should return undefined for a url on another host', () => {

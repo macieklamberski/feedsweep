@@ -40,7 +40,7 @@ const readWatchUrl = (parsed: URL | undefined): Clip => {
     return {}
   }
 
-  const [, handle, videoId] = parsed.pathname.match(watchPathRegex) ?? []
+  const [, handle, videoId] = watchPathRegex.exec(parsed.pathname) ?? []
 
   return { handle, videoId }
 }
@@ -52,7 +52,7 @@ const profilePathRegex = /^\/@([^/]+)\/?$/
 const secUidPrefix = 'MS4wLjABAAAA'
 
 const readProfileHandle = (anchor: Element | undefined): string | undefined => {
-  return parseUrlOnHosts(attr(anchor, 'href'), hosts)?.pathname.match(profilePathRegex)?.[1]
+  return profilePathRegex.exec(parseUrlOnHosts(attr(anchor, 'href'), hosts)?.pathname ?? '')?.[1]
 }
 
 const resolveClip = (
@@ -171,7 +171,7 @@ export const tiktokBlockquoteEmbedResolver = createMarkupEmbedResolver(
 
 // A post has no name: its words go to `description`, and the frame's title is not read.
 export const tiktokResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const playerId = url.pathname.match(playerPathRegex)?.[1]
+  const playerId = playerPathRegex.exec(url.pathname)?.[1]
 
   if (playerId) {
     return {

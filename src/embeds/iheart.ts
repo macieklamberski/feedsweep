@@ -43,7 +43,7 @@ const composePlayerEmbed = (
 // players, on www.iheart.com or beta.iheart.com.
 export const iheartResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const pathname = url.pathname
-  const episode = pathname.match(episodePathRegex)?.groups
+  const episode = episodePathRegex.exec(pathname)?.groups
 
   if (episode) {
     const page = `https://www.iheart.com/podcast/${episode.showId}/episode/${episode.episodeId}/`
@@ -53,7 +53,7 @@ export const iheartResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return composePlayerEmbed(id, page, sizes.episode, element)
   }
 
-  const station = pathname.match(stationPathRegex)?.groups
+  const station = stationPathRegex.exec(pathname)?.groups
 
   if (station?.kind && station.id) {
     const page = `https://www.iheart.com/${station.kind}/${station.id}/`
@@ -61,7 +61,7 @@ export const iheartResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return composePlayerEmbed(`${station.kind}/${station.id}`, page, sizes.station, element)
   }
 
-  const show = pathname.match(showPathRegex)
+  const show = showPathRegex.exec(pathname)
 
   if (!show) {
     return

@@ -74,7 +74,7 @@ export const bareHandleRegex = /@([A-Za-z0-9_.]{1,30})/
 // embed dialog joins "Post by @handle" and "View on Threads" with no space between them.
 export const findBareHandle = (element: Element): string | undefined => {
   for (const node of [element, ...element.querySelectorAll('*')]) {
-    const handle = textNode(node)?.match(bareHandleRegex)?.[1]
+    const handle = bareHandleRegex.exec(textNode(node) ?? '')?.[1]
 
     if (handle) {
       return handle

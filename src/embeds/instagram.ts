@@ -52,7 +52,7 @@ const readPostUrl = (parsed: URL | undefined): Post | undefined => {
     return
   }
 
-  const post = parsed.pathname.match(postPathRegex)?.groups
+  const post = postPathRegex.exec(parsed.pathname)?.groups
 
   if (!post) {
     return
@@ -137,7 +137,7 @@ const bylineHandleRegex = /\(@([A-Za-z0-9_.]+)\)/
 const readAnchorHandle = (anchor: Element): string | undefined => {
   const parsed = parseUrlOnHosts(attr(anchor, 'href'), hosts)
 
-  return parsed?.pathname.match(profilePathRegex)?.[1]
+  return profilePathRegex.exec(parsed?.pathname ?? '')?.[1]
 }
 
 const readProfileHandle = (element: Element): string | undefined => {
@@ -180,8 +180,8 @@ const readContent = (element: Element): Partial<EmbedResolverResult> => {
   const quoted = text(element)
   const handle =
     readProfileHandle(element) ??
-    quoted?.match(bylineHandleRegex)?.[1] ??
-    (caption ? undefined : quoted?.match(bareHandleRegex)?.[1])
+    bylineHandleRegex.exec(quoted ?? '')?.[1] ??
+    (caption ? undefined : bareHandleRegex.exec(quoted ?? '')?.[1])
 
   return {
     description: readEmojiText(caption),

@@ -125,7 +125,7 @@ const setupMountRegex = /jwplayer\(\s*["']([^"']+)["']\s*\)/
 export const jwplayerSetupEmbedResolver = createMarkupEmbedResolver('div.jwplayer', (element) => {
   const config = findConfigScript(element)?.textContent
   // The script's id goes into a path.
-  const mediaId = encodePathSegment(config?.match(setupPlaylistRegex)?.[1] ?? '')
+  const mediaId = encodePathSegment(setupPlaylistRegex.exec(config ?? '')?.[1] ?? '')
 
   if (!mediaId) {
     return
@@ -196,8 +196,8 @@ export const jwplayerLibraryEmbedResolver = createMarkupEmbedResolver(
     const afterMount = findSnippetSibling(following, 'nextElementSibling')
     const setup = findScript(following) ?? findScript(afterMount)
     const config = setup?.textContent ?? ''
-    const mountId = config.match(setupMountRegex)?.[1]
-    const mediaId = encodePathSegment(config.match(setupPlaylistRegex)?.[1] ?? '')
+    const mountId = setupMountRegex.exec(config)?.[1]
+    const mediaId = encodePathSegment(setupPlaylistRegex.exec(config)?.[1] ?? '')
 
     if (!setup || !mountId || !mediaId) {
       return
@@ -229,7 +229,7 @@ export const jwplayerMountEmbedResolver = createMarkupEmbedResolver(
     }
 
     // The mount id comes out of its attribute decoded, and both ids in it go into a path.
-    const ids = attr(element, 'id')?.match(mountIdRegex)?.groups
+    const ids = mountIdRegex.exec(attr(element, 'id') ?? '')?.groups
     const mediaId = encodePathSegment(ids?.mediaId ?? '')
 
     if (!mediaId) {

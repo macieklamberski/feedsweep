@@ -63,7 +63,7 @@ export const documentcloudEmbedResolver = createUrlEmbedResolver(hosts, (url) =>
   // host answers with a 404.
   if (partSegment) {
     const partRegex = isLegacyHost ? legacyNotePathRegex : partPathRegex
-    const partMatch = url.pathname.match(partRegex)
+    const partMatch = partRegex.exec(url.pathname)
 
     if (!partMatch) {
       return
@@ -78,7 +78,7 @@ export const documentcloudEmbedResolver = createUrlEmbedResolver(hosts, (url) =>
     }
   }
 
-  const match = documentSegment?.match(documentSegmentRegex)
+  const match = documentSegmentRegex.exec(documentSegment ?? '')
 
   if (!match) {
     return

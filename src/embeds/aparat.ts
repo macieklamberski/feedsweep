@@ -28,7 +28,7 @@ const composeEmbed = (videoHash: string): EmbedResolverResult => {
 }
 
 const readVideoHash = (url: URL | undefined, pathRegex: RegExp): string | undefined => {
-  return url?.pathname.match(pathRegex)?.[1]
+  return pathRegex.exec(url?.pathname ?? '')?.[1]
 }
 
 const aparatResolveEmbed: ResolveUrlEmbed = (url, element) => {

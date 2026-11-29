@@ -14,7 +14,7 @@ const loaderSelector = 'script[src*="/contents/js/external_video.js" i]'
 const configRegex = /extVideoConfig\s*=\s*(\{[^}]*\})/
 
 const readConfig = (script: Element): ExternalVideoConfig | undefined => {
-  const json = script.textContent?.match(configRegex)?.[1]
+  const json = configRegex.exec(script.textContent ?? '')?.[1]
 
   return parseJson<ExternalVideoConfig>(json)
 }

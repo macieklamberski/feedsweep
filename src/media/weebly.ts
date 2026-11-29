@@ -35,7 +35,7 @@ export const weeblyVideoMediaResolver: WidgetResolver = {
     // The wrapper's numeric id is the element id, not the upload name, and 404s as a file name.
     // Real wrappers carry no title="Video: …" to take the name from.
     const styleText = element.querySelector('style')?.textContent ?? ''
-    const posterUrl = styleText.match(posterUrlRegex)?.[1]?.replace(mangledPosterPrefixRegex, '')
+    const posterUrl = posterUrlRegex.exec(styleText)?.[1]?.replace(mangledPosterPrefixRegex, '')
 
     if (!posterUrl || !imageFileRegex.test(posterUrl)) {
       return

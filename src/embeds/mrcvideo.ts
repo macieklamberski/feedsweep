@@ -50,7 +50,7 @@ const readEmbedId = (url: URL | undefined): string | undefined => {
 const readSharingId = (element: Element | undefined): string | undefined => {
   const code = flashVar(element, 'sharing.code')
 
-  const src = code?.match(sharingSrcRegex)?.[1]
+  const src = sharingSrcRegex.exec(code ?? '')?.[1]
   const player = parseUrlOnHosts(src, hosts, isHostOf)
 
   return readEmbedId(player)

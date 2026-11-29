@@ -63,7 +63,7 @@ export const jotformScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="jotform" i][src*="/jsform/" i]',
   (element) => {
     const loader = parseUrlOnHosts(attr(element, 'src'), hosts)
-    const formId = loader?.pathname.match(loaderPathRegex)?.[1]
+    const formId = loaderPathRegex.exec(loader?.pathname ?? '')?.[1]
 
     if (!loader || !formId) {
       return

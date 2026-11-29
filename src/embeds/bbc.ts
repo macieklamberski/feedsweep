@@ -64,7 +64,7 @@ const readNewsFlash = (
 ): EmbedResolverResult | undefined => {
   const pid = flashVar(element, 'externalIdentifier')
   const page = parseUrlOnHosts(matchUrl(flashVar(element, 'embedPageUrl'), context), hosts)
-  const article = page?.pathname.match(newsPagePathRegex)?.groups?.article
+  const article = newsPagePathRegex.exec(page?.pathname ?? '')?.groups?.article
 
   if (!isPidSlot(pid) || !article) {
     return
@@ -85,7 +85,7 @@ export const bbcResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   // Service playlists carry no pid, and the news player names it in other flashvars.
   if (flashFileRegex.test(url.pathname)) {
     const playlist = parseUrlOnHosts(matchUrl(flashVar(element, 'playlist'), context), hosts)
-    const pid = playlist?.pathname.match(playlistPathRegex)?.[1]
+    const pid = playlistPathRegex.exec(playlist?.pathname ?? '')?.[1]
 
     if (isPid(pid)) {
       return composeProgrammesEmbed(pid, `https://www.bbc.co.uk/programmes/${pid}`)

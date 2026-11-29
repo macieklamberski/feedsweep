@@ -93,7 +93,7 @@ const resolveTarget = (url: URL, element?: Element): EmbedResolverResult | undef
       getQueryParam(parsed.searchParams, 'par') ?? '',
       placeholderBaseUrl,
     )?.pathname
-    const par = parPath?.match(flashParPathRegex)
+    const par = flashParPathRegex.exec(parPath ?? '')
 
     if (!par) {
       return
@@ -102,19 +102,19 @@ const resolveTarget = (url: URL, element?: Element): EmbedResolverResult | undef
     return composeSubject(`${par[1]}/${par[2]}`)
   }
 
-  const videoId = parsed.pathname.match(numericPathRegex)?.[1]
+  const videoId = numericPathRegex.exec(parsed.pathname)?.[1]
 
   if (videoId) {
     return composeNumeric(videoId)
   }
 
-  const legacySubject = parsed.pathname.match(legacyPathRegex)?.[1]
+  const legacySubject = legacyPathRegex.exec(parsed.pathname)?.[1]
 
   if (legacySubject) {
     return composeSubject(legacySubject)
   }
 
-  const modern = parsed.pathname.match(modernPathRegex)
+  const modern = modernPathRegex.exec(parsed.pathname)
 
   if (!modern) {
     return
@@ -126,7 +126,7 @@ const resolveTarget = (url: URL, element?: Element): EmbedResolverResult | undef
 const readPreviewVideoId = (thumbnail: string | undefined): string | undefined => {
   const previewUrl = getQueryParam(parseUrl(thumbnail, placeholderBaseUrl)?.searchParams, 'url')
 
-  return parseUrl(previewUrl, placeholderBaseUrl)?.pathname.match(previewVideoIdRegex)?.[1]
+  return previewVideoIdRegex.exec(parseUrl(previewUrl, placeholderBaseUrl)?.pathname ?? '')?.[1]
 }
 
 export const mailruResolveEmbed: ResolveUrlEmbed = (url, element) => {

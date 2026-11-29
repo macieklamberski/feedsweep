@@ -638,7 +638,7 @@ const minimumPixelSize = 10
 const maximumPixelSize = 9999
 
 export const parsePixelSize = (value: Nullish<string>): number | undefined => {
-  const digits = value?.trim().match(pixelSizeRegex)?.[1]
+  const digits = pixelSizeRegex.exec(value?.trim() ?? '')?.[1]
 
   if (!digits) {
     return
@@ -806,7 +806,7 @@ const elementRatioSources: Array<(element: Element) => string | undefined> = [
       padding = top
     }
 
-    const percent = Number(padding?.match(paddingPercentRegex)?.[1])
+    const percent = Number(paddingPercentRegex.exec(padding ?? '')?.[1])
 
     if (percent > 0 && percent < 1000) {
       return formatRatio(100, percent)
@@ -883,7 +883,7 @@ export const getPairRatio = (
 const styleLengthRegex = /^(\d+)(?:px)?$/
 
 const readStyleLength = (value: string | undefined): number | undefined => {
-  const digits = value?.match(styleLengthRegex)?.[1]
+  const digits = styleLengthRegex.exec(value ?? '')?.[1]
 
   return digits === undefined ? undefined : Number(digits)
 }

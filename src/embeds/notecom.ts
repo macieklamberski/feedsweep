@@ -83,7 +83,7 @@ export const readNotecomHeight = (data: unknown): number | undefined => {
     return
   }
 
-  const pixels = data.match(heightMessageRegex)?.[1]
+  const pixels = heightMessageRegex.exec(data)?.[1]
 
   return readPixels(Number(pixels))
 }

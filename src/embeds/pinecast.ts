@@ -17,7 +17,7 @@ const sizes = {
 // A Pinecast episode player.
 export const pinecastResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const pathname = url.pathname
-  const id = pathname.match(playerPathRegex)?.[1]
+  const id = playerPathRegex.exec(pathname)?.[1]
 
   if (!id) {
     return

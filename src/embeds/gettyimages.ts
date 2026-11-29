@@ -33,7 +33,7 @@ const readSignedQuery = (url: URL): string => {
 }
 
 const gettyImagesResolveEmbed: ResolveUrlEmbed = (url) => {
-  const itemId = url.pathname.match(embedPathRegex)?.[1]
+  const itemId = embedPathRegex.exec(url.pathname)?.[1]
 
   if (!itemId) {
     return

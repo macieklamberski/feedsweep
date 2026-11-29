@@ -16,7 +16,7 @@ const embedPathRegex = /^\/embed\/([^/]+)\/?$/i
 
 // A Namasha video player. The embed page carries `t` into the player url.
 export const namashaResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const id = url.pathname.match(embedPathRegex)?.[1]
+  const id = embedPathRegex.exec(url.pathname)?.[1]
 
   if (!id) {
     return

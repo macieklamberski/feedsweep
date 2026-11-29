@@ -50,7 +50,7 @@ const readPlayerAccount = (element: Element): string | undefined => {
 
   const loader = element.ownerDocument.querySelector(accountScriptSelector)
 
-  return attr(loader, 'src')?.match(accountScriptRegex)?.[1]
+  return accountScriptRegex.exec(attr(loader, 'src') ?? '')?.[1]
 }
 
 // The account is in the `playerKey`: its middle comma-separated segment is the id as big-endian

@@ -52,7 +52,7 @@ export const extractMegaphoneEmbed = (
     return
   }
 
-  const legacyId = url.pathname.match(legacyPlayerPathRegex)?.groups?.id
+  const legacyId = legacyPlayerPathRegex.exec(url.pathname)?.groups?.id
 
   if (!legacyId) {
     return

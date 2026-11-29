@@ -213,7 +213,7 @@ export const imgurGifvEmbedResolver = createMarkupEmbedResolver(
       return
     }
 
-    const id = parsed.pathname.match(gifvPathRegex)?.groups?.id
+    const id = gifvPathRegex.exec(parsed.pathname)?.groups?.id
 
     if (!id) {
       return

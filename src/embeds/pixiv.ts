@@ -41,7 +41,7 @@ const findAnchor = (anchors: Array<Element>, pathRegex: RegExp): Element | undef
 }
 
 const pixivResolveEmbed: ResolveUrlEmbed = (url) => {
-  const route = url.pathname.match(framePathRegex)?.[1]
+  const route = framePathRegex.exec(url.pathname)?.[1]
   const workId = getQueryParam(url.searchParams, 'id')
 
   if (!route || !workId) {

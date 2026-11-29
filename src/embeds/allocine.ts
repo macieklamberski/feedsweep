@@ -17,14 +17,14 @@ const playerPathRegex = /^\/([^/]+)\.html$/i
 // Every route names the trailer by the same `cmedia` id, in the path or in the query.
 const readCmedia = (parsed: URL): Nullish<string> => {
   if (isHostOf(parsed, 'player.allocine.fr')) {
-    return parsed.pathname.match(playerPathRegex)?.[1]
+    return playerPathRegex.exec(parsed.pathname)?.[1]
   }
 
   if (isAnyOf(parsed.pathname, '/_video/iblogvision.aspx')) {
     return getQueryParam(parsed.searchParams, 'cmedia')
   }
 
-  return parsed.pathname.match(flashPlayerPathRegex)?.[1]
+  return flashPlayerPathRegex.exec(parsed.pathname)?.[1]
 }
 
 // AlloCiné's trailer player, `player.allocine.fr/{cmedia}.html`, the embed the video page names.
