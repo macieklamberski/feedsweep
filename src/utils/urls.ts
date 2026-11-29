@@ -8,7 +8,6 @@ import {
   getQueryParam,
   imageExtensions,
   isHostOrSubdomainOf,
-  type NormalizeOptions,
   type Nullish,
   normalizeUrl,
   parseUrl,
@@ -163,10 +162,18 @@ export const groupUrlAttributesByTag = <Attribute extends UrlAttribute>(
   return grouped
 }
 
+const pathSlashRunRegex = /^https?:\/\/[^/?#]+(?=\/)[^?#]*\/\//i
+
 // A server answers a run of slashes in the path as one slash, and a resolver reading the path by
-// position refuses it. A url carried in the path keeps its `//`, and with no other option set a
-// url with no run stays as written.
-export const collapseSlashesOptions: NormalizeOptions = { collapseSlashes: true }
+// position refuses it. A url carried in the path keeps its `//`. Only an http(s) url with a run is
+// reparsed, so every other value stays byte-identical.
+export const collapseSlashRuns = (url: string): string => {
+  if (!pathSlashRunRegex.test(url)) {
+    return url
+  }
+
+  return normalizeUrl(url, { collapseSlashes: true })
+}
 
 // The class repairs every resolver reads a carrier url through: a query glued onto the path, and
 // whitespace around a path segment or a query value. A frame no resolver claims keeps its src.
@@ -215,7 +222,7 @@ export const parseUrlOnHosts = (
   }
 
   const unescaped = fixEscapedAmpersands(url)
-  const carrier = parseCarrierUrl(normalizeUrl(unescaped, collapseSlashesOptions))
+  const carrier = parseCarrierUrl(collapseSlashRuns(unescaped))
 
   if (!carrier || !isOnHost(carrier, hosts)) {
     return
@@ -236,7 +243,7 @@ export const repairUrl = (url: string): string => {
     return url
   }
 
-  const folded = normalizeUrl(fixEscapedAmpersands(url), collapseSlashesOptions)
+  const folded = collapseSlashRuns(fixEscapedAmpersands(url))
   const repaired = repairCarrierUrl(folded)
 
   return parseCarrierUrl(repaired) ? repaired : folded

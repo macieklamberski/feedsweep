@@ -3,6 +3,7 @@ import { isHostOf } from 'trousse'
 import { baseContext } from '../tests.js'
 import {
   cleanUrl,
+  collapseSlashRuns,
   parseUrlOnHosts,
   prepareUrl,
   repairCarrierUrl,
@@ -220,6 +221,21 @@ describe('resolveOrDropUrl', () => {
     const baseUrl = 'https://example.com'
 
     expect(resolveOrDropUrl(undefined, { ...baseContext, baseUrl })).toBeUndefined()
+  })
+})
+
+describe('collapseSlashRuns', () => {
+  it('should collapse a slash run in the path', () => {
+    expect(collapseSlashRuns('https://example.com//a///b')).toBe('https://example.com/a/b')
+  })
+
+  // A feed writes the carrier url, so the run test has to stay linear in its length.
+  it('should test a long host with no path in linear time', () => {
+    const value = `https://${'a'.repeat(200000)}`
+    const start = performance.now()
+
+    expect(collapseSlashRuns(value)).toBe(value)
+    expect(performance.now() - start).toBeLessThan(1000)
   })
 })
 

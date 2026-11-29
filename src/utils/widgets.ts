@@ -6,7 +6,6 @@ import {
   isString,
   type MaybePromise,
   type Nullish,
-  normalizeUrl,
   startsWithAnyOf,
   trimObject,
   trimString,
@@ -39,7 +38,7 @@ import {
   audioFileRegex,
   cleanMatchUrl,
   cleanUrl,
-  collapseSlashesOptions,
+  collapseSlashRuns,
   isMediaWikiFilePage,
   parseUrlOnHosts,
   prepareUrl,
@@ -134,7 +133,7 @@ const readObjectUrl = (element: Element): string | undefined => {
 export const readCarrierUrl = (element: Element): string => {
   const url = element.localName === 'object' ? readObjectUrl(element) : element.getAttribute('src')
 
-  return normalizeUrl(fixEscapedAmpersands(url ?? ''), collapseSlashesOptions)
+  return collapseSlashRuns(fixEscapedAmpersands(url ?? ''))
 }
 
 type MatchUrl = {
