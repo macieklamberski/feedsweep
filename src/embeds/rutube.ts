@@ -43,7 +43,7 @@ export const rutubeResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // routes carried before.
   const videoId = playlistPathRegex.test(url.pathname)
     ? getQueryParam(url.searchParams, 'pl_video')
-    : keepIfMatches(url.pathname.match(embedPathRegex)?.[1], hexRegex)
+    : keepIfMatches(embedPathRegex.exec(url.pathname)?.[1], hexRegex)
 
   if (!videoId) {
     return

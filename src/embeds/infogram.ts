@@ -51,7 +51,7 @@ const encodeChartId = (chartId: string): string => {
 export const infogramWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.infogram-embed[data-id]:not(:has(iframe, [data-embed-src]))',
   (element) => {
-    const match = attr(element, 'data-id')?.match(mountIdRegex)
+    const match = mountIdRegex.exec(attr(element, 'data-id') ?? '')
 
     if (!match) {
       return
@@ -72,7 +72,7 @@ export const infogramScriptEmbedResolver = createMarkupEmbedResolver(
       return
     }
 
-    const chartId = attr(element, 'id')?.match(scriptIdRegex)?.[1]
+    const chartId = scriptIdRegex.exec(attr(element, 'id') ?? '')?.[1]
 
     if (!chartId) {
       return

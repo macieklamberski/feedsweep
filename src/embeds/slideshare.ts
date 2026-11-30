@@ -275,7 +275,7 @@ const readWrapper = (element: Nullish<Element>): DeckWrapper => {
     ]
 
     for (const name of names) {
-      const id = name?.match(wrapperIdRegex)?.[1]
+      const id = wrapperIdRegex.exec(name ?? '')?.[1]
 
       if (!id) {
         continue

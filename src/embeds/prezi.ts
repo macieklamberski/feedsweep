@@ -68,7 +68,7 @@ export const preziResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // element ids as `prezi_{id}` and `preziEmbed_{id}`.
   if (endsWithAnyOf(url.pathname, '/bin/preziloader.swf')) {
     const flashId = flashVar(element, 'prezi_id')
-    const declaredId = flashId ? flashId : attr(element, 'id')?.match(elementIdRegex)?.[1]
+    const declaredId = flashId ? flashId : elementIdRegex.exec(attr(element, 'id') ?? '')?.[1]
     // The flashvar and the element id come out decoded, and the id goes into a path.
     const id = encodePathSegment(declaredId ?? '')
 

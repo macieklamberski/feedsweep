@@ -31,7 +31,7 @@ const composeEmbed = (slug: string): EmbedResolverResult => {
 export const threeSixtyCitiesResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   if (isAnyOf(url.pathname, '/javascripts/krpano/krpano.swf')) {
     const pano = parseUrlOnHosts(matchUrl(flashVar(element, 'pano'), context), hosts)
-    const slug = pano?.pathname.match(flashPanoPathRegex)?.[1]
+    const slug = flashPanoPathRegex.exec(pano?.pathname ?? '')?.[1]
 
     if (!slug) {
       return
@@ -40,7 +40,7 @@ export const threeSixtyCitiesResolveEmbed: ResolveUrlEmbed = (url, element, cont
     return composeEmbed(slug)
   }
 
-  const slug = url.pathname.match(framePathRegex)?.[1]
+  const slug = framePathRegex.exec(url.pathname)?.[1]
 
   if (!slug) {
     return

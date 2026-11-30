@@ -137,7 +137,7 @@ export const isMediaWikiFilePage = (value: string): boolean => {
 // The name as the wiki spells it, percent-encoding intact, which is the form `Special:FilePath`
 // and the API both take. Only the `/wiki/` spelling, since no feed carries the other on a frame.
 export const parseMediaWikiFileName = (value: string): string | undefined => {
-  return value.split(queryOrHashRegex)[0].match(filePageNameRegex)?.[1]
+  return filePageNameRegex.exec(value.split(queryOrHashRegex)[0])?.[1]
 }
 
 // Exact on purpose: Simplecast tells a current id from a legacy eight-hex one by this shape.

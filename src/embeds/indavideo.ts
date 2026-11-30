@@ -21,7 +21,7 @@ const flashPlayerPaths = [
 ]
 
 const readVideoId = (url: URL, element?: Element): string | undefined => {
-  const playerId = url.pathname.match(playerPathRegex)?.[1]
+  const playerId = playerPathRegex.exec(url.pathname)?.[1]
 
   if (playerId) {
     return playerId

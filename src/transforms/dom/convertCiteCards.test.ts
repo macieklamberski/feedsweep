@@ -10,16 +10,16 @@ const cardResolver: WidgetResolver = {
   kind: 'cite',
   selector: '.card',
   extract: (element) => {
-    const url = element.getAttribute('data-url')
+    const dataUrl = element.getAttribute('data-url')
     const title = element.getAttribute('data-title')
 
-    if (!url || !title) {
+    if (!dataUrl || !title) {
       return
     }
 
     return {
       provider: 'stub',
-      url,
+      url: dataUrl,
       title,
       icon: element.getAttribute('data-icon') ?? undefined,
       thumbnail: element.getAttribute('data-thumbnail') ?? undefined,
@@ -86,15 +86,15 @@ describeForEachParser('convertCiteCards', (parseHtml) => {
         kind: 'cite',
         selector: '.a',
         extract: (element) => {
-          const url = element.getAttribute('data-url')
+          const dataUrl = element.getAttribute('data-url')
 
-          if (!url) {
+          if (!dataUrl) {
             return
           }
 
           return {
             provider: 'a',
-            url,
+            url: dataUrl,
             title: 'A',
           }
         },
@@ -104,15 +104,15 @@ describeForEachParser('convertCiteCards', (parseHtml) => {
         kind: 'cite',
         selector: '.b',
         extract: (element) => {
-          const url = element.getAttribute('data-url')
+          const dataUrl = element.getAttribute('data-url')
 
-          if (!url) {
+          if (!dataUrl) {
             return
           }
 
           return {
             provider: 'b',
-            url,
+            url: dataUrl,
             title: 'B',
           }
         },
@@ -143,8 +143,10 @@ describeForEachParser('convertCiteCards', (parseHtml) => {
         kind: 'cite',
         selector: '.card',
         extract: (element) => {
-          const url = element.getAttribute('data-url')
-          return Promise.resolve(url ? { provider: 'async', url, title: 'Async title' } : undefined)
+          const dataUrl = element.getAttribute('data-url')
+          return Promise.resolve(
+            dataUrl ? { provider: 'async', url: dataUrl, title: 'Async title' } : undefined,
+          )
         },
       }
       const value = '<div class="card" data-url="https://example.com/post"></div>'

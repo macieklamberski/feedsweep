@@ -83,20 +83,20 @@ const rtveFlashResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
       getQueryParam(url.searchParams, 'config') ?? matchUrl(flashVar(element, 'config'), context)
     const nielsen = getQueryParam(url.searchParams, 'nielsen') ?? flashVar(element, 'nielsen')
     // The asset goes from a decoded query or flashvar into a path.
-    const id = encodePathSegment(nielsen?.match(nielsenAssetRegex)?.[1] ?? '')
+    const id = encodePathSegment(nielsenAssetRegex.exec(nielsen ?? '')?.[1] ?? '')
 
     if (!config || !endsWithAnyOf(config, '/rtve_config_audio_embed.xml') || !id) {
       return
     }
 
-    return { ...composeEmbed('audio', id), title: nielsen?.match(nielsenTitleRegex)?.[1] }
+    return { ...composeEmbed('audio', id), title: nielsenTitleRegex.exec(nielsen ?? '')?.[1] }
   }
 
   const asset =
     getQueryParam(url.searchParams, 'assetID') ??
     flashVar(element, 'assetID') ??
-    url.pathname.match(flashEmbedPathRegex)?.[1]
-  const parts = asset?.match(flashAssetRegex)?.groups
+    flashEmbedPathRegex.exec(url.pathname)?.[1]
+  const parts = flashAssetRegex.exec(asset ?? '')?.groups
 
   if (!parts) {
     return

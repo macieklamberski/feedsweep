@@ -36,7 +36,7 @@ const readFeedVideo = (value: string | undefined): EmbedResolverResult | undefin
     return
   }
 
-  const id = getPathSegments(feed).at(-1)?.match(rssFileRegex)?.[1]
+  const id = rssFileRegex.exec(getPathSegments(feed).at(-1) ?? '')?.[1]
 
   if (!id) {
     return

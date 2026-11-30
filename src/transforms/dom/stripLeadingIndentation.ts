@@ -41,7 +41,7 @@ export const stripLeadingIndentation: DomTransform = () => {
       let boundaryLength = 0
 
       while (isText(node)) {
-        const leading = node.data.match(leadingWhitespaceRegex)?.[0] ?? ''
+        const leading = leadingWhitespaceRegex.exec(node.data)?.[0] ?? ''
         combinedLeading += leading
 
         if (leading.length === node.data.length) {

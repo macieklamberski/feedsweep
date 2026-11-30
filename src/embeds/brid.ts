@@ -26,8 +26,8 @@ export const bridEmbedResolver = createMarkupEmbedResolver('div.brid[id^="Brid_"
   const containerId = attr(element, 'id') ?? ''
   const config = text.slice(text.indexOf(containerId))
   // Both go from the script into a path.
-  const playerId = encodePathSegment(config.match(playerIdRegex)?.[1] ?? '')
-  const videoId = encodePathSegment(config.match(videoIdRegex)?.[1] ?? '')
+  const playerId = encodePathSegment(playerIdRegex.exec(config)?.[1] ?? '')
+  const videoId = encodePathSegment(videoIdRegex.exec(config)?.[1] ?? '')
 
   if (!playerId || !videoId) {
     return
@@ -38,7 +38,7 @@ export const bridEmbedResolver = createMarkupEmbedResolver('div.brid[id^="Brid_"
     script?.remove()
   }
 
-  const title = config.match(titleRegex)?.[1]
+  const title = titleRegex.exec(config)?.[1]
 
   return {
     provider,

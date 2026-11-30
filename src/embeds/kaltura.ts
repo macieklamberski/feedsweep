@@ -46,7 +46,7 @@ type Entry = {
 }
 
 const readEntry = (parsed: URL | undefined): Entry | undefined => {
-  const partner = parsed?.pathname.match(partnerPathRegex)?.[1]
+  const partner = partnerPathRegex.exec(parsed?.pathname ?? '')?.[1]
   const entryId = getQueryParam(parsed?.searchParams, 'entry_id')
 
   if (!parsed || !partner || !entryId) {

@@ -35,7 +35,7 @@ const readModelUid = (parsed: URL): string | undefined => {
   }
 
   if (isAnyOf(route, '3d-models')) {
-    return modelId?.match(sluggedUidRegex)?.groups?.uid
+    return sluggedUidRegex.exec(modelId ?? '')?.groups?.uid
   }
 }
 

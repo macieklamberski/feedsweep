@@ -97,8 +97,8 @@ export const onePixelOutWidgetMediaResolver: WidgetResolver = {
           continue
         }
 
-        const soundFile = options?.match(soundFileOptionRegex)?.[2]
-        const titles = options?.match(titlesOptionRegex)?.[2]
+        const soundFile = soundFileOptionRegex.exec(options ?? '')?.[2]
+        const titles = titlesOptionRegex.exec(options ?? '')?.[2]
 
         return composeAudio(soundFile, titles)
       }

@@ -244,9 +244,9 @@ export const isSoundcloudStream = (url: string): boolean => {
 const soundcloudResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const params = url.searchParams
   const inner = getQueryParam(params, 'url')
-  const reference = inner?.match(referenceRegex)
+  const reference = referenceRegex.exec(inner ?? '')
   const referenceKind = reference?.[1]
-  const streamTrackId = url.pathname.match(streamPathRegex)?.[1]
+  const streamTrackId = streamPathRegex.exec(url.pathname)?.[1]
   const queryToken = readQueryToken(params, inner)
   const startTrack = getQueryParam(params, 'start_track')
   const result: EmbedResolverResult = { provider, src: readWrittenCarrierUrl(url, element) }

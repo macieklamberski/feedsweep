@@ -67,19 +67,19 @@ const readFlashVideoId = (element: Element | undefined, name: string): string | 
 // players, both dead: the EVP generation carrying `videoid` in its flashvars, and the older SVP2
 // carrying `VIDEO_ID`.
 export const ccmaResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const framedVideoId = url.pathname.match(embedPathRegex)?.[1]
+  const framedVideoId = embedPathRegex.exec(url.pathname)?.[1]
 
   if (framedVideoId) {
     return composeResult(framedVideoId)
   }
 
-  const legacyFramed = url.pathname.match(legacyEmbedPathRegex)
+  const legacyFramed = legacyEmbedPathRegex.exec(url.pathname)
 
   if (legacyFramed) {
     return composeResult(legacyFramed[2], !!legacyFramed[1])
   }
 
-  const audioId = url.pathname.match(audioEmbedPathRegex)?.[1]
+  const audioId = audioEmbedPathRegex.exec(url.pathname)?.[1]
 
   if (audioId) {
     return composeAudioResult(audioId)
@@ -93,7 +93,7 @@ export const ccmaResolveEmbed: ResolveUrlEmbed = (url, element) => {
     const objectId = attr(element?.closest('object'), 'id')
 
     return composeResult(
-      readFlashVideoId(element, 'VIDEO_ID') ?? objectId?.match(svpObjectIdRegex)?.[1],
+      readFlashVideoId(element, 'VIDEO_ID') ?? svpObjectIdRegex.exec(objectId ?? '')?.[1],
     )
   }
 }

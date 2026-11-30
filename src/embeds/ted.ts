@@ -61,7 +61,7 @@ const readFlashTalk = (
   // Older snippets carry no adKeys and name the talk only by its number in `ti`, which the
   // embed player redirects to the talk's slug.
   const slug =
-    getQueryParam(config, 'adKeys')?.match(adKeysTalkRegex)?.[1] ??
+    adKeysTalkRegex.exec(getQueryParam(config, 'adKeys') ?? '')?.[1] ??
     keepIfMatches(getQueryParam(config, 'ti'), digitsRegex)
 
   if (!slug) {

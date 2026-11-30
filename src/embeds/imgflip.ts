@@ -16,7 +16,7 @@ const sizes = {
 
 // The GIF frame Imgflip's embed dialog writes, imgflip.com/embed/{id}.
 const imgflipResolveEmbed: ResolveUrlEmbed = (url) => {
-  const id = url.pathname.match(gifPathRegex)?.[1]
+  const id = gifPathRegex.exec(url.pathname)?.[1]
 
   if (!id) {
     return

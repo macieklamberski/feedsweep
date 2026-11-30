@@ -22,7 +22,7 @@ const sizes = {
 }
 
 export const bunnystreamResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const match = url.pathname.match(playerPathRegex)
+  const match = playerPathRegex.exec(url.pathname)
 
   if (!match) {
     return

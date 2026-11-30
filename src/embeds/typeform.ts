@@ -51,7 +51,7 @@ const composeLiveEmbed = (
 }
 
 const readTitle = (element: Element): string | undefined => {
-  return trimString(attr(element, 'data-tf-iframe-props')?.match(titlePropRegex)?.[1])
+  return trimString(titlePropRegex.exec(attr(element, 'data-tf-iframe-props') ?? '')?.[1])
 }
 
 // Typeform's inline embed is an empty div only the SDK hydrates into an iframe.

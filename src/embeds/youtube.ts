@@ -145,8 +145,8 @@ export const extractVideoId = (url: URL | undefined): string | undefined => {
   const candidates = [
     readPathId(url),
     ...queryIdParams.map((param) => getQueryParam(url.searchParams, param)),
-    url.hash.match(hashbangIdRegex)?.[1],
-    url.hash.match(gridFragmentIdRegex)?.[1],
+    hashbangIdRegex.exec(url.hash)?.[1],
+    gridFragmentIdRegex.exec(url.hash)?.[1],
   ]
 
   return candidates

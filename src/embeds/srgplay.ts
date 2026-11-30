@@ -51,7 +51,7 @@ const readBusinessUnit = (parsed: URL): string | undefined => {
 }
 
 const composeEmbed = (urn: string | undefined, search: string): EmbedResolverResult | undefined => {
-  const unit = urn?.match(urnUnitRegex)?.[1]
+  const unit = urnUnitRegex.exec(urn ?? '')?.[1]
   const host = unit && playerHosts.get(unit.toLowerCase())
 
   if (!urn || !host) {

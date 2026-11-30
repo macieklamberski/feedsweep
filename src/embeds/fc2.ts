@@ -30,7 +30,7 @@ const composeEmbed = (contentId: string): EmbedResolverResult => {
 }
 
 const fc2IframeResolveEmbed: ResolveUrlEmbed = (url) => {
-  const contentId = url.pathname.match(embedPlayerRegex)?.[1]
+  const contentId = embedPlayerRegex.exec(url.pathname)?.[1]
 
   if (!contentId) {
     return
@@ -72,7 +72,7 @@ export const fc2PlayerScriptEmbedResolver = createMarkupEmbedResolver(
 
     // The loader plays `data-id` whenever it is present, whatever `url` names.
     const pageUrl = matchUrl(attr(element, 'url'), context)
-    const page = parseUrlOnHosts(pageUrl, videoHosts)?.pathname.match(contentPageRegex)
+    const page = contentPageRegex.exec(parseUrlOnHosts(pageUrl, videoHosts)?.pathname ?? '')
     const declaredId = attr(element, 'data-id')
     // The attribute comes out decoded, and it goes into a path beside the raw path spelling.
     const contentId = declaredId ? encodePathSegment(declaredId) : page?.[1]

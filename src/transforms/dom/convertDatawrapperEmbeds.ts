@@ -19,7 +19,7 @@ const getChartId = (url: Nullish<string>): string | undefined => {
     return
   }
 
-  return encodePathSegment(url?.match(chartIdRegex)?.[1] ?? '')
+  return encodePathSegment(chartIdRegex.exec(url ?? '')?.[1] ?? '')
 }
 
 // Datawrapper publishes a static PNG of every chart at dwcdn.net/<id>/full.png and names that
@@ -55,7 +55,7 @@ export const convertDatawrapperEmbeds: DomTransform = (context) => (document) =>
   // <noscript><img full.png> fallback.
   for (const wrapper of document.querySelectorAll('[id^="datawrapper-vis-"]')) {
     // The id comes out of its attribute decoded, and the chart id in it goes into a path.
-    const chartId = encodePathSegment(wrapper.id.match(visWrapperIdRegex)?.[1] ?? '')
+    const chartId = encodePathSegment(visWrapperIdRegex.exec(wrapper.id)?.[1] ?? '')
 
     if (!chartId) {
       continue

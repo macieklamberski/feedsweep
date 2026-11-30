@@ -28,7 +28,7 @@ export const genericCharacterEmojiResolver: EmojiResolver = {
       return { glyph: character }
     }
 
-    const codepoints = attr(element, 'class')?.match(codepointClassRegex)?.[1]
+    const codepoints = codepointClassRegex.exec(attr(element, 'class') ?? '')?.[1]
     const glyph = codepoints ? glyphFromCodepoints(codepoints.toLowerCase()) : undefined
 
     // An empty span with nothing to read is left for other passes.

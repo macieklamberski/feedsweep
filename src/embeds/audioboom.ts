@@ -46,7 +46,7 @@ export const extractAudioboomPost = (link: URL): string | undefined => {
 
   const [, postSlug] = segments.slice(marker)
 
-  return postSlug?.match(postIdRegex)?.[1]
+  return postIdRegex.exec(postSlug ?? '')?.[1]
 }
 
 // Every carrier, the older compact player and the Flash player included, is minted onto v4.

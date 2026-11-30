@@ -68,7 +68,7 @@ export const detectLanguage = (pre: Element | null, code: Element | null): strin
   }
 
   for (const element of candidates) {
-    const match = element?.className.match(languageRegex)?.[1]
+    const match = languageRegex.exec(element?.className ?? '')?.[1]
 
     if (match) {
       return match
@@ -101,7 +101,7 @@ export const detectLanguage = (pre: Element | null, code: Element | null): strin
 
   // WordPress SyntaxHighlighter Evolved: class="brush: LANG; ...".
   for (const element of [pre, code]) {
-    const match = element?.className.match(brushRegex)?.[1]
+    const match = brushRegex.exec(element?.className ?? '')?.[1]
 
     if (match) {
       return match
@@ -110,7 +110,7 @@ export const detectLanguage = (pre: Element | null, code: Element | null): strin
 
   // Crayon: class="lang:LANG" or "lang_LANG".
   for (const element of [pre, code]) {
-    const match = element?.className.match(crayonRegex)?.[1]
+    const match = crayonRegex.exec(element?.className ?? '')?.[1]
 
     if (match) {
       return match
@@ -124,7 +124,7 @@ export const detectLanguage = (pre: Element | null, code: Element | null): strin
 
   if (isElement(figure) && figure.localName === 'figure') {
     const figcaption = figure.querySelector('figcaption')
-    const extension = text(figcaption)?.match(filenameRegex)?.[1]
+    const extension = filenameRegex.exec(text(figcaption) ?? '')?.[1]
 
     if (extension) {
       return extension
@@ -149,8 +149,7 @@ export const detectLanguage = (pre: Element | null, code: Element | null): strin
     const tokens = element?.className.split(whitespaceRegex) ?? []
 
     for (const token of tokens) {
-      const language =
-        token.match(githubLanguageRegex)?.[1] ?? token.match(sphinxLanguageRegex)?.[1]
+      const language = githubLanguageRegex.exec(token)?.[1] ?? sphinxLanguageRegex.exec(token)?.[1]
 
       if (language && isSupportedLanguage(language)) {
         return language
@@ -284,7 +283,7 @@ const stripCodeGutters = (document: Document): void => {
         // Keep the code column's language when the surviving block declares none, so a
         // language that lives only on the code column (not on the wrapper) is not lost.
         const languageTarget = table.closest('code') ?? wrapperPre
-        const columnLanguage = codeColumn.className.match(languageRegex)?.[0]
+        const columnLanguage = languageRegex.exec(codeColumn.className)?.[0]
         if (columnLanguage && !languageRegex.test(languageTarget.className)) {
           languageTarget.classList.add(columnLanguage)
         }

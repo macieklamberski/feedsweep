@@ -104,11 +104,11 @@ describe('buildCite', () => {
     })
 
     it('should return undefined when the url or the title is not a string', () => {
-      const url = JSON.parse('{"provider":"stub","url":42,"title":"Page title"}')
-      const title = JSON.parse('{"provider":"stub","url":"https://example.com","title":{}}')
+      const numericUrl = JSON.parse('{"provider":"stub","url":42,"title":"Page title"}')
+      const objectTitle = JSON.parse('{"provider":"stub","url":"https://example.com","title":{}}')
 
-      expect(buildCite(url)).toBeUndefined()
-      expect(buildCite(title)).toBeUndefined()
+      expect(buildCite(numericUrl)).toBeUndefined()
+      expect(buildCite(objectTitle)).toBeUndefined()
     })
 
     it('should return undefined when the url is a bare hash', () => {
@@ -132,19 +132,19 @@ describe('buildCite', () => {
     })
 
     it('should return undefined when the url or the title is blank', () => {
-      const url = {
+      const blankUrl = {
         provider: 'stub',
         url: '  ',
         title: 'Page title',
       }
-      const title = {
+      const blankTitle = {
         provider: 'stub',
         url: 'https://example.com',
         title: ' ',
       }
 
-      expect(buildCite(url)).toBeUndefined()
-      expect(buildCite(title)).toBeUndefined()
+      expect(buildCite(blankUrl)).toBeUndefined()
+      expect(buildCite(blankTitle)).toBeUndefined()
     })
   })
 })

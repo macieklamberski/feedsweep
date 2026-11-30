@@ -17,7 +17,7 @@ const sizes = {
 // A Firstory episode player.
 export const firstoryResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const pathname = url.pathname
-  const id = pathname.match(storyPathRegex)?.[1]
+  const id = storyPathRegex.exec(pathname)?.[1]
 
   if (!id) {
     return

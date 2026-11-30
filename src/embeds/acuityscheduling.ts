@@ -49,7 +49,7 @@ export const readAcuityschedulingHeight = (data: unknown): number | undefined =>
     return
   }
 
-  return readPixels(data.match(sizingMessageRegex)?.[1])
+  return readPixels(sizingMessageRegex.exec(data)?.[1])
 }
 
 export const acuityschedulingRenderHint: EmbedRenderHint = {

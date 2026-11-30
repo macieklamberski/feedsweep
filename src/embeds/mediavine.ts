@@ -49,7 +49,7 @@ export const mediavineScriptEmbedResolver = createMarkupEmbedResolver(
   (element) => {
     // The selector matches a substring any host can carry, so the host is checked here.
     const parsed = parseUrlOnHosts(attr(element, 'src'), hosts)
-    const videoId = parsed?.pathname.match(scriptIdRegex)?.[1]
+    const videoId = scriptIdRegex.exec(parsed?.pathname ?? '')?.[1]
 
     if (!videoId) {
       return

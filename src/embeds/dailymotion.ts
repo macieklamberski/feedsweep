@@ -275,7 +275,7 @@ const readSnippetFields = (
     return
   }
 
-  const seconds = readMeta('duration')?.match(durationRegex)?.[1]
+  const seconds = durationRegex.exec(readMeta('duration') ?? '')?.[1]
 
   return {
     title: readMeta('name'),
