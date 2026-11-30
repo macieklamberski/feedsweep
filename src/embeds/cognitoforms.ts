@@ -86,7 +86,7 @@ export const cognitoformsWidgetEmbedResolver = createMarkupEmbedResolver(
     }
 
     const [route, orgKey, ...rest] = getPathSegments(loader)
-    const loadedNumber = text(element, 'script:not([src])')?.match(loadCallRegex)?.[1]
+    const loadedNumber = loadCallRegex.exec(text(element, 'script:not([src])') ?? '')?.[1]
     // The script's string goes into a path.
     const formNumber = loadedNumber ? encodePathSegment(loadedNumber) : undefined
 

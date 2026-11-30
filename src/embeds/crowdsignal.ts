@@ -36,7 +36,7 @@ const composeEmbed = (pollId: string): EmbedResolverResult => {
 
 // The poll frame, `poll.fm/{id}/embed`, and the poll page, which the snippet's <noscript> names.
 export const crowdsignalResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const pollId = url.pathname.match(pollPathRegex)?.[1]
+  const pollId = pollPathRegex.exec(url.pathname)?.[1]
 
   if (!pollId) {
     return
@@ -62,7 +62,7 @@ const readFallbackPollId = (fallback: Element, context: TransformContext): strin
     return crowdsignalResolveEmbed(frame)?.id
   }
 
-  return parseUrlOnHosts(url, 'polldaddy.com')?.pathname.match(retiredPollPathRegex)?.[1]
+  return retiredPollPathRegex.exec(parseUrlOnHosts(url, 'polldaddy.com')?.pathname ?? '')?.[1]
 }
 
 // Crowdsignal's loader script, `secure.polldaddy.com/p/{id}.js` or the same path on
@@ -72,7 +72,7 @@ export const crowdsignalScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="polldaddy.com/p/" i]',
   (element, context) => {
     const loader = parseUrlOnHosts(attr(element, 'src'), 'polldaddy.com')
-    const pollId = loader?.pathname.match(loaderPathRegex)?.[1]
+    const pollId = loaderPathRegex.exec(loader?.pathname ?? '')?.[1]
 
     if (!pollId) {
       return

@@ -52,7 +52,7 @@ const composeEmbed = (resource: string, id: string): EmbedResolverResult | undef
 export const flourishWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.flourish-embed[data-src]',
   (element) => {
-    const match = attr(element, 'data-src')?.match(widgetSrcRegex)
+    const match = widgetSrcRegex.exec(attr(element, 'data-src') ?? '')
 
     if (!match) {
       return

@@ -43,7 +43,7 @@ export const facebookElementEmojiResolver: EmojiResolver = {
   selector: `span[style*="${emojiPath}" i], i[style*="${emojiPath}" i]`,
   extract: (element) => {
     const url = bgImage(element)
-    const host = url?.match(emojiHostRegex)?.[1].toLowerCase()
+    const host = emojiHostRegex.exec(url ?? '')?.[1].toLowerCase()
 
     if (!url || !host) {
       return
@@ -119,7 +119,7 @@ export const facebookClassicEmojiResolver: EmojiResolver = {
   kind: 'emoji',
   selector: classicNames.map((name) => `span[class~="emoticon_${name}"]`).join(', '),
   extract: (element) => {
-    const name = attr(element, 'class')?.match(classicClassRegex)?.[1]
+    const name = classicClassRegex.exec(attr(element, 'class') ?? '')?.[1]
 
     // The class also rides on wrappers around pictures, which replacing would delete.
     if (!name || element.querySelector(':not(span)')) {
@@ -259,7 +259,7 @@ export const facebookLabelEmojiResolver: EmojiResolver = {
       return
     }
 
-    const name = attr(element, 'title')?.match(labelNameRegex)?.[1].toLowerCase()
+    const name = labelNameRegex.exec(attr(element, 'title') ?? '')?.[1].toLowerCase()
 
     if (!name) {
       return

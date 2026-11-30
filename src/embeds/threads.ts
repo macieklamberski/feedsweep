@@ -22,7 +22,7 @@ type Post = { path: string; code: string; handle?: string }
 
 const readPostUrl = (value: string | undefined): Post | undefined => {
   const parsed = parseUrlOnHosts(value, hosts)
-  const match = parsed?.pathname.match(postPathRegex)
+  const match = postPathRegex.exec(parsed?.pathname ?? '')
 
   if (!match) {
     return

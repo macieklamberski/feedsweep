@@ -27,7 +27,8 @@ export const jiveEmojiResolver: EmojiResolver = {
   ].join(', '),
   extract: (element) => {
     const name =
-      attr(element, '__jive_emoticon_name') ?? attr(element, 'class')?.match(nameClassRegex)?.[1]
+      attr(element, '__jive_emoticon_name') ??
+      nameClassRegex.exec(attr(element, 'class') ?? '')?.[1]
     const key = name?.toLowerCase() ?? ''
 
     // A name Jive draws as its own face is not read as a gemoji name, and a name the shared

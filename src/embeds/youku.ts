@@ -32,7 +32,7 @@ const readVideoId = (url: URL): string | undefined => {
     return encodePathSegment(videoIds)
   }
 
-  const videoId = url.pathname.match(embedPathRegex)?.[1] ?? url.pathname.match(flashPathRegex)?.[1]
+  const videoId = embedPathRegex.exec(url.pathname)?.[1] ?? flashPathRegex.exec(url.pathname)?.[1]
 
   // The enclosure probe offers a file on the player host, such as `/embed/{id}.mp4`, to this
   // resolver, and the file has to stay playable.

@@ -27,7 +27,7 @@ const composeEmbed = (formId: string): EmbedResolverResult => {
 // `my-contact-form-{id}.html`, which redirects onto the same host.
 export const oneTwoThreeFormBuilderResolveEmbed: ResolveUrlEmbed = (url) => {
   const pathname = url.pathname
-  const formId = pathname.match(formPathRegex)?.[1] ?? pathname.match(legacyFramePathRegex)?.[1]
+  const formId = formPathRegex.exec(pathname)?.[1] ?? legacyFramePathRegex.exec(pathname)?.[1]
 
   if (!formId) {
     return
@@ -42,7 +42,7 @@ export const oneTwoThreeFormBuilderScriptEmbedResolver = createMarkupEmbedResolv
   hosts.map((host) => `script[src*="${host}/embed/" i]`).join(', '),
   (element) => {
     const loader = parseUrlOnHosts(attr(element, 'src'), hosts)
-    const formId = loader?.pathname.match(loaderPathRegex)?.[1]
+    const formId = loaderPathRegex.exec(loader?.pathname ?? '')?.[1]
 
     if (!loader || !formId) {
       return

@@ -60,7 +60,7 @@ const widgetFrameKey = 'feeds'
 // VK's player, `video_ext.php?oid={ownerId}&id={videoId}`, the clip player beside it, and a
 // video's page.
 export const vkResolveEmbed: ResolveUrlEmbed = (url) => {
-  const page = url.pathname.match(videoPageRegex)?.groups
+  const page = videoPageRegex.exec(url.pathname)?.groups
   const player = players.get(page ? '/video_ext.php' : url.pathname.toLowerCase())
   const ownerId = page?.owner ?? getQueryParam(url.searchParams, 'oid') ?? ''
   const videoId = page?.video ?? getQueryParam(url.searchParams, 'id') ?? ''
@@ -152,7 +152,7 @@ export const vkWidgetEmbedResolver = createMarkupEmbedResolver(
     const scripts = [...(element.parentElement?.querySelectorAll('script') ?? [])]
     const app = scripts
       .map((script) => {
-        return script.textContent?.match(initCallRegex)?.groups?.app
+        return initCallRegex.exec(script.textContent ?? '')?.groups?.app
       })
       .find(isPresent)
 

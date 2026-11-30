@@ -62,7 +62,7 @@ export const speakerdeckLegacyScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/embed/" i]`).join(', '),
   (element) => {
     const url = parseUrlOnHosts(attr(element, 'src'), hosts)
-    const deckId = url?.pathname.match(legacyScriptPathRegex)?.[1]
+    const deckId = legacyScriptPathRegex.exec(url?.pathname ?? '')?.[1]
 
     if (!deckId) {
       return

@@ -67,7 +67,7 @@ export const lividIframeEmbedResolver = createUrlEmbedResolver(hosts, lividResol
 export const lividMetasliderEmbedResolver = createMarkupEmbedResolver(
   'li.ms-livid div.ms-livid-lazy-wrap[data-embed]',
   (element, context) => {
-    const src = attr(element, 'data-embed')?.match(iframeSrcRegex)?.[1]
+    const src = iframeSrcRegex.exec(attr(element, 'data-embed') ?? '')?.[1]
     const url = parseUrlOnHosts(matchUrl(src, context), hosts)
 
     if (!url) {

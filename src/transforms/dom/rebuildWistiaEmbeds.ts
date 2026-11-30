@@ -44,13 +44,13 @@ const readMediaId = (element: Element, context: TransformContext): string | unde
     return readSrcMediaId(attr(element, 'src'))
   }
 
-  const asyncId = element.className.match(wistiaIdRegex)?.[1]
+  const asyncId = wistiaIdRegex.exec(element.className)?.[1]
 
   if (asyncId) {
     return encodePathSegment(asyncId)
   }
 
-  return encodePathSegment(element.id.match(legacyIdRegex)?.[1] ?? '')
+  return encodePathSegment(legacyIdRegex.exec(element.id)?.[1] ?? '')
 }
 
 // Wistia's async div, legacy API div, <wistia-player> element and loader script all render

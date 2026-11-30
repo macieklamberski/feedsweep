@@ -649,13 +649,13 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
     it.each(userTabSegments)(
       'should read a user tab as the profile it belongs to (/%s)',
       async (segment) => {
-        const url = `https://soundcloud.com/anjunadeep/${segment}`
-        const value = `<iframe src="${url}"></iframe>`
+        const profileUrl = `https://soundcloud.com/anjunadeep/${segment}`
+        const value = `<iframe src="${profileUrl}"></iframe>`
         const expected: EmbedResolverResult = {
           provider: 'soundcloud',
           id: `anjunadeep/${segment}`,
           src: `https://w.soundcloud.com/player/?url=https://soundcloud.com/anjunadeep/${segment}`,
-          url,
+          url: profileUrl,
           height: 450,
         }
 

@@ -21,7 +21,7 @@ const sizes = {
 // The script embed its share dialog writes names no frame url. `/iframe/video/{id}` is the frame
 // url the loader's grammar parses, and it plays the same video.
 export const condenastResolveEmbed: ResolveUrlEmbed = (url) => {
-  const id = url.pathname.match(videoPathRegex)?.[1] ?? url.pathname.match(legacyPathRegex)?.[1]
+  const id = videoPathRegex.exec(url.pathname)?.[1] ?? legacyPathRegex.exec(url.pathname)?.[1]
 
   if (!id) {
     return

@@ -37,11 +37,11 @@ const composeThumbnail = (videoId: string, host: string): string => {
 
 const readVideoId = (parsed: URL): string | undefined => {
   if (isHostOf(parsed, deliveryPlayerHosts)) {
-    return parsed.pathname.match(deliveryPathRegex)?.[1]
+    return deliveryPathRegex.exec(parsed.pathname)?.[1]
   }
 
   if (isHostOrSubdomainOf(parsed, hosts)) {
-    return parsed.pathname.match(playerPathRegex)?.[1]
+    return playerPathRegex.exec(parsed.pathname)?.[1]
   }
 }
 

@@ -39,7 +39,7 @@ const readFlashId = (parsed: URL): string | undefined => {
 
   const movie = parseUrlOnHosts(getQueryParam(parsed.searchParams, 'moviePath'), hosts, isHostOf)
 
-  return movie?.pathname.match(movieFileRegex)?.[1]
+  return movieFileRegex.exec(movie?.pathname ?? '')?.[1]
 }
 
 // No `url` and no `thumbnail`: the deck page is `/{user}/{slug}`, and the slide images sit on a
@@ -56,7 +56,7 @@ const slideserveResolveEmbed: ResolveUrlEmbed = (url, element) => {
     id,
     src: `https://www.slideserve.com/embed/${id}`,
     ...sizes.player,
-    title: flashVar(element, 'viewkey')?.match(viewkeyRegex)?.[1],
+    title: viewkeyRegex.exec(flashVar(element, 'viewkey') ?? '')?.[1],
   }
 }
 

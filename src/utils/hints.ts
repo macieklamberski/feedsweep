@@ -72,7 +72,7 @@ export const readIframeResizerHeight = (data: unknown): number | undefined => {
     return
   }
 
-  const message = data.match(iframeResizerMessageRegex)?.groups
+  const message = iframeResizerMessageRegex.exec(data)?.groups
 
   if (!message || iframeResizerScrollEvents.includes(message.event ?? '')) {
     return

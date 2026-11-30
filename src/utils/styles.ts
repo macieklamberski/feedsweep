@@ -161,7 +161,7 @@ export const keyword = (element: Nullish<Element>, property: string): string | u
 const pixelsRegex = /^\+?([0-9]+(?:\.[0-9]+)?|\.[0-9]+)\s*(?:px)?$/i
 
 export const pixels = (element: Nullish<Element>, property: string): string | undefined => {
-  return declarations(element)[property]?.match(pixelsRegex)?.[1]
+  return pixelsRegex.exec(declarations(element)[property] ?? '')?.[1]
 }
 
 // parseFloat alone answers 0 to `0x0`, which would read as a fully transparent element.
@@ -187,7 +187,7 @@ const bgImageUrlRegex = /url\(\s*['"]?([^'")]+)/
 export const bgImage = (element: Nullish<Element>): string | undefined => {
   const styles = declarations(element)
   const background = styles['background-image'] ?? styles.background
-  return trimString(background?.match(bgImageUrlRegex)?.[1])
+  return trimString(bgImageUrlRegex.exec(background ?? '')?.[1])
 }
 
 // Every other declaration stays as the source wrote it.

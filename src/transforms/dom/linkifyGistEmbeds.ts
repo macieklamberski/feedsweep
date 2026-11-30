@@ -66,7 +66,7 @@ const readGistPath = (element: Element): string | undefined => {
   }
 
   const src = element.getAttribute('src')
-  const script = src?.match(gistScriptRegex)?.groups
+  const script = gistScriptRegex.exec(src ?? '')?.groups
 
   if (!parseUrlOnHosts(src, hosts) || !script) {
     return

@@ -53,7 +53,7 @@ const composeEmbed = (
 
 // Buzzsprout's player iframe, whose title names the episode.
 export const buzzsproutResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const match = url.pathname.match(episodePagePathRegex)
+  const match = episodePagePathRegex.exec(url.pathname)
 
   if (!match) {
     return
@@ -83,13 +83,13 @@ export const buzzsproutScriptEmbedResolver = createMarkupEmbedResolver(
       return
     }
 
-    const episode = url.pathname.match(episodeScriptPathRegex)
+    const episode = episodeScriptPathRegex.exec(url.pathname)
 
     if (episode?.[1] && episode[2]) {
       return composeEmbed(episode[1], episode[2])
     }
 
-    const show = url.pathname.match(showScriptPathRegex)
+    const show = showScriptPathRegex.exec(url.pathname)
 
     if (show?.[1]) {
       return composeEmbed(show[1], undefined, getQueryParams(url, showPlayerParams))

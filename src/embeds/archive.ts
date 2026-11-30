@@ -211,7 +211,7 @@ const readItemPlayer = (
   context: TransformContext | undefined,
 ): EmbedResolverResult | undefined => {
   const soundFile = parseUrlOnHosts(matchUrl(flashVar(element, 'soundFile'), context), hosts)
-  const [, identifier, file] = soundFile?.pathname.match(itemFilePathRegex) ?? []
+  const [, identifier, file] = itemFilePathRegex.exec(soundFile?.pathname ?? '') ?? []
 
   if (!identifier) {
     return
@@ -235,7 +235,7 @@ const archiveFlashResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
 
   // The config arrives as the `flashVars` attribute or, on the older player, as a `config` query.
   const config = flashVars(element) ?? getQueryParam(url.searchParams, 'config')
-  const identifier = config?.match(downloadIdentifierRegex)?.[1]
+  const identifier = downloadIdentifierRegex.exec(config ?? '')?.[1]
 
   if (!identifier || !config) {
     return

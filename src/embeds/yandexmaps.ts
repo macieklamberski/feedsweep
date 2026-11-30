@@ -51,7 +51,7 @@ const resolveConstructorMap = (
   position: Record<string, string>,
 ): EmbedResolverResult | undefined => {
   const constructorId =
-    getQueryParam(query, 'um')?.match(constructorIdRegex)?.[1] ?? getQueryParam(query, 'sid')
+    constructorIdRegex.exec(getQueryParam(query, 'um') ?? '')?.[1] ?? getQueryParam(query, 'sid')
 
   if (!constructorId) {
     return
@@ -112,7 +112,7 @@ export const yandexMapsScriptEmbedResolver = createMarkupEmbedResolver(
 // The frame the Constructor's iframe snippet writes, which names the map by `um` alone, the frame
 // of a short link, and a coordinate map's frame.
 export const yandexMapsIframeEmbedResolver = createUrlEmbedResolver(hosts, (url, element) => {
-  const code = url.pathname.match(shortLinkPathRegex)?.groups?.code
+  const code = shortLinkPathRegex.exec(url.pathname)?.groups?.code
 
   if (code) {
     return {

@@ -20,7 +20,7 @@ const sizes = {
 // Our World in Data's chart and explorer iframes, `/grapher/{slug}` and `/explorers/{slug}`, the
 // site's own page framed with its display query.
 const ourworldindataResolveEmbed: ResolveUrlEmbed = (url) => {
-  const match = url.pathname.match(chartPathRegex)
+  const match = chartPathRegex.exec(url.pathname)
 
   if (!match) {
     return

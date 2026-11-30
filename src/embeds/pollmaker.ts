@@ -43,7 +43,7 @@ const readPollId = (url: URL | undefined): string | undefined => {
     return
   }
 
-  return parsed.pathname.match(pollPathRegex)?.[1]
+  return pollPathRegex.exec(parsed.pathname)?.[1]
 }
 
 // Poll Maker's poll frame, `/frame{id}`, and the poll page, `/poll{id}`, framed whole.
@@ -65,7 +65,7 @@ export const pollmakerIframeEmbedResolver = createUrlEmbedResolver(hosts, pollma
 export const pollmakerFormEmbedResolver = createMarkupEmbedResolver(
   'div[id^="qp_main"]',
   (element) => {
-    const pollNumber = attr(element, 'id')?.match(snippetIdRegex)?.groups?.number
+    const pollNumber = snippetIdRegex.exec(attr(element, 'id') ?? '')?.groups?.number
 
     if (!pollNumber) {
       return

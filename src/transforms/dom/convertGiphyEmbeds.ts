@@ -10,7 +10,7 @@ const giphyPathRegex = /^\/(?:embed|media|gifs)\/([^/]+)/i
 export const convertGiphyEmbeds: DomTransform = (context) => (document) => {
   for (const iframe of document.querySelectorAll('iframe[src]')) {
     const url = readCarrierUrlOnHosts(iframe, 'giphy.com', context)
-    const segment = url?.pathname.match(giphyPathRegex)?.[1]
+    const segment = giphyPathRegex.exec(url?.pathname ?? '')?.[1]
 
     // The page url leads with a title slug, and the id itself carries no `-`.
     const gifId = segment?.split('-').at(-1)

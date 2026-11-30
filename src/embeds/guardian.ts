@@ -56,7 +56,7 @@ const sizes = {
 }
 
 export const guardianResolveEmbed: ResolveUrlEmbed = (url) => {
-  const path = url.pathname.match(playerPathRegex)?.[1]
+  const path = playerPathRegex.exec(url.pathname)?.[1]
 
   if (!path) {
     return
@@ -91,7 +91,7 @@ export const guardianFlashEmbedResolver = createUrlEmbedResolver(
     }
 
     const endpoint = parseUrlOnHosts(matchUrl(flashVar(element, 'endpoint'), context), flashHosts)
-    const path = endpoint?.pathname.match(endpointPathRegex)?.groups?.path
+    const path = endpointPathRegex.exec(endpoint?.pathname ?? '')?.groups?.path
 
     if (!path) {
       return

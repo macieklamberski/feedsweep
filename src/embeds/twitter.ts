@@ -78,13 +78,13 @@ const readStatusUrl = (parsed: URL | undefined): Status | undefined => {
     return
   }
 
-  const match = parsed.pathname.match(statusPathRegex)
+  const match = statusPathRegex.exec(parsed.pathname)
 
   if (match) {
     return { handle: match[1], id: match[2] }
   }
 
-  const handleless = parsed.pathname.match(handlelessPathRegex)
+  const handleless = handlelessPathRegex.exec(parsed.pathname)
 
   if (!handleless) {
     return

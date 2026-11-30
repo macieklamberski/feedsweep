@@ -153,7 +153,7 @@ const toolsPathRegex = /^\/embed\/v1\/([a-z]+)\/([^/]+)$/i
 // The tool wrote the storefront as `country`. A missing `country` drops the segment, and Apple
 // serves a storefront-less url from the US store.
 export const appleToolsEmbedResolver = createUrlEmbedResolver(toolsHosts, (url) => {
-  const match = url.pathname.match(toolsPathRegex)
+  const match = toolsPathRegex.exec(url.pathname)
 
   if (!match) {
     return
