@@ -32,7 +32,8 @@ export const smoreEmbedResolver = createUrlEmbedResolver(
       return
     }
 
-    const key = keySegments[0].split('-')[0]
+    const [keySegment] = keySegments
+    const key = keySegment.split('-')[0]
 
     if (!key) {
       return
