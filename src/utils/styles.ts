@@ -1,4 +1,4 @@
-import { isNonEmptyString, type Nullish, trimString } from 'trousse'
+import { isNonEmptyString, type Nullish, setKey, trimString } from 'trousse'
 
 // The explicit `undefined` stands in for noUncheckedIndexedAccess, which the project does not run.
 export type Declarations = Record<string, string | undefined>
@@ -56,7 +56,7 @@ const parseStyles = (style: string): Declarations => {
     }
 
     // A repeated property takes its last value, the way a browser resolves it.
-    styles[name] = value
+    setKey(styles, name, value)
   }
 
   // A `;` inside `url(data:…;base64,…)` or a quote ends nothing, so a split on `;` will not do.
