@@ -1,8 +1,9 @@
+import { matchesHostPattern } from 'trousse'
 import type { DomTransform, TransformContext, UrlPattern } from '../../types.js'
 import { attr, removeWithEmptyWrappers } from '../../utils/dom.js'
 import { buildMediaFingerprint, enclosureMarker } from '../../utils/enclosures.js'
 import { findPosterEvidence, getVideoThumbnail } from '../../utils/images.js'
-import { isUsableSrc, matchesUrlPattern, prepareUrl } from '../../utils/urls.js'
+import { isUsableSrc, prepareUrl } from '../../utils/urls.js'
 import { updateEmbedPlaceholder } from '../../utils/widgets.js'
 
 // A player without a resolver, like JW Player, carries no data-embed-provider to match on, and
@@ -62,7 +63,7 @@ const findVideoElement = (players: Array<Element>): Element | undefined => {
   }
   const isHostedEmbed = (player: Element) => {
     const src = player.getAttribute('data-embed-src') ?? player.getAttribute('src') ?? ''
-    return player.localName !== 'video' && matchesUrlPattern(src, videoPlayers)
+    return player.localName !== 'video' && matchesHostPattern(src, videoPlayers)
   }
 
   return players.find(isNative) ?? players.find(isHostedEmbed)

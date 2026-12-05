@@ -2,6 +2,7 @@ import {
   audioExtensions,
   documentExtensions,
   endsWithAnyOf,
+  fixEscapedAmpersands,
   fixMalformedQuery,
   flashExtensions,
   getQueryParam,
@@ -17,34 +18,14 @@ import {
   webImageExtensions,
   webVideoExtensions,
 } from 'trousse'
-import type { AssetType, ResolveUrlFn, TransformContext, UrlPattern, UrlRole } from '../types.js'
+import type { AssetType, ResolveUrlFn, TransformContext, UrlRole } from '../types.js'
 
 // A url read out of a query value or a JSON attribute often names no host of its own.
 export const placeholderBaseUrl = 'https://example.com'
 
-// Whether a url sits on one of the patterns' hosts, on a path its pattern allows. The host is
-// parsed, so a host named in another url's query or path never matches.
-export const matchesUrlPattern = (src: string, patterns: ReadonlyArray<UrlPattern>): boolean => {
-  const url = parseUrl(src, placeholderBaseUrl)
-
-  if (!url) {
-    return false
-  }
-
-  return patterns.some((pattern) => {
-    // search ignores lastIndex, so a global or sticky path regex matches every url alike.
-    return (
-      isHostOrSubdomainOf(url, pattern.host) &&
-      (!pattern.path || url.pathname.search(pattern.path) !== -1)
-    )
-  })
-}
-
 const urlShapeRegex = /[:/.]/
 const queryOrHashRegex = /[?#]/
-const pathSlashRunRegex = /^https?:\/\/[^/?#]+[^?#]*\/\//i
 const otherSchemeRegex = /^(?!https?:)[a-z][a-z\d+.-]*:/i
-const escapedAmpersandRegex = /&(?:amp;)*%23038;|&(?:amp;)+/g
 
 // Protocol-relative `//host/path` is left unmatched, so it resolves to the base url's scheme.
 export const absoluteUrlRegex = /^[a-z][a-z0-9+.-]*:/i
@@ -55,29 +36,6 @@ export const hexRegex = /^[0-9a-f]+$/i
 export const wordOrHyphenRegex = /^[\w-]+$/
 export const lettersRegex = /^[a-z]+$/i
 export const hyphenatedLettersRegex = /^[a-z]+-[a-z]+$/i
-
-// A browser trims C0 controls and spaces from both ends, so \x01javascript: runs. Inside the
-// url it drops only tabs and newlines: java\tscript: runs, java script: is a relative path.
-// See: https://url.spec.whatwg.org/#concept-basic-url-parser.
-const c0ControlOrSpaceClass = '[\\x00-\\x20]+' // C0 controls and space
-
-const urlEdgeCharsRegex = new RegExp(`^${c0ControlOrSpaceClass}|${c0ControlOrSpaceClass}$`, 'g')
-const urlTabOrNewlineRegex = /[\t\n\r]/g
-
-// The url as a browser reads its scheme, for testing it against a scheme regex.
-export const stripUrlIgnorableChars = (url: string): string => {
-  return url.replace(urlEdgeCharsRegex, '').replace(urlTabOrNewlineRegex, '')
-}
-
-const javascriptSchemeRegex = /^javascript:/i
-
-const deadHrefs = ['', '#']
-
-// An empty, bare # or javascript: href looks clickable and goes nowhere. A javascript: href is
-// left over from an interactive widget whose script context is gone.
-export const isDeadHref = (href: string): boolean => {
-  return deadHrefs.includes(href.trim()) || javascriptSchemeRegex.test(stripUrlIgnorableChars(href))
-}
 
 // No m3u8 or mpd: only Safari plays them natively, so promoting one breaks the player elsewhere.
 export const imageFileRegex = new RegExp(`\\.(${webImageExtensions.join('|')})(\\?|#|$)`, 'i')
@@ -204,6 +162,8 @@ export const groupUrlAttributesByTag = <Attribute extends UrlAttribute>(
   return grouped
 }
 
+const pathSlashRunRegex = /^https?:\/\/[^/?#]+(?=\/)[^?#]*\/\//i
+
 // A server answers a run of slashes in the path as one slash, and a resolver reading the path by
 // position refuses it. A url carried in the path keeps its `//`. Only an http(s) url with a run is
 // reparsed, so every other value stays byte-identical.
@@ -213,13 +173,6 @@ export const collapseSlashRuns = (url: string): string => {
   }
 
   return normalizeUrl(url, { collapseSlashes: true })
-}
-
-// A feed that escapes its markup twice leaves `&amp;` in the attribute, so every pair after it
-// reads as `amp;{name}`. WordPress writes `&#038;` for `&`, and a feed that then percent-encodes
-// its `#` leaves `&%23038;`. Without the fold a resolver reads another query than the url's own.
-export const foldEscapedAmpersands = (url: string): string => {
-  return url.replace(escapedAmpersandRegex, '&')
 }
 
 // The class repairs every resolver reads a carrier url through: a query glued onto the path, and
@@ -268,7 +221,7 @@ export const parseUrlOnHosts = (
     return url
   }
 
-  const unescaped = foldEscapedAmpersands(url)
+  const unescaped = fixEscapedAmpersands(url)
   const carrier = parseCarrierUrl(collapseSlashRuns(unescaped))
 
   if (!carrier || !isOnHost(carrier, hosts)) {
@@ -290,7 +243,7 @@ export const repairUrl = (url: string): string => {
     return url
   }
 
-  const folded = collapseSlashRuns(foldEscapedAmpersands(url))
+  const folded = collapseSlashRuns(fixEscapedAmpersands(url))
   const repaired = repairCarrierUrl(folded)
 
   return parseCarrierUrl(repaired) ? repaired : folded
@@ -304,21 +257,6 @@ export const parseRepairedUrl = (url: Nullish<string>): URL | undefined => {
   }
 
   return parseCarrierUrl(repairUrl(url))
-}
-
-// The publisher's query with only the parameters a player reads left in it. Each pair stays as
-// written, so a repeated name and a bracketed one such as `pwc[size]` reach the player unchanged.
-export const filterUrlQuery = (url: URL, isKept: (name: string) => boolean): string => {
-  const pairs = url.search
-    .slice(1)
-    .split('&')
-    .filter((pair) => {
-      const [name] = [...new URLSearchParams(pair).keys()]
-
-      return !!name && isKept(name)
-    })
-
-  return pairs.length > 0 ? `?${pairs.join('&')}` : ''
 }
 
 // Overloaded so a definite URL returns a string, with no undefined fallback needed at the call
