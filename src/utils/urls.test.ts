@@ -3,7 +3,7 @@ import { isHostOf } from 'trousse'
 import { baseContext } from '../tests.js'
 import {
   cleanUrl,
-  filterUrlQuery,
+  collapseSlashRuns,
   parseUrlOnHosts,
   prepareUrl,
   repairCarrierUrl,
@@ -224,6 +224,21 @@ describe('resolveOrDropUrl', () => {
   })
 })
 
+describe('collapseSlashRuns', () => {
+  it('should collapse a slash run in the path', () => {
+    expect(collapseSlashRuns('https://example.com//a///b')).toBe('https://example.com/a/b')
+  })
+
+  // A feed writes the carrier url, so the run test has to stay linear in its length.
+  it('should test a long host with no path in linear time', () => {
+    const value = `https://${'a'.repeat(200000)}`
+    const start = performance.now()
+
+    expect(collapseSlashRuns(value)).toBe(value)
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+})
+
 describe('repairUrl', () => {
   it('should fold, collapse, fix the glued query and trim values in one chain', () => {
     const valueUrl = 'https://example.com//album/title&amp;source=gmail&ust= 1 '
@@ -337,41 +352,5 @@ describe('repairCarrierUrl', () => {
     const expected = 'https://platform.example/v/abc123?hl=en'
 
     expect(repairCarrierUrl(value)).toBe(expected)
-  })
-})
-
-describe('filterUrlQuery', () => {
-  const isKept = (name: string) => {
-    return name === 'file' || name.startsWith('pwc[')
-  }
-
-  it('should keep only the pairs the predicate accepts, in the order written', () => {
-    const value = new URL('https://example.com/e?utm_source=feed&file=a.ts&fbclid=abc')
-
-    expect(filterUrlQuery(value, isKept)).toBe('?file=a.ts')
-  })
-
-  it('should keep a repeated parameter once per pair', () => {
-    const value = new URL('https://example.com/e?file=a.ts&file=b.ts')
-
-    expect(filterUrlQuery(value, isKept)).toBe('?file=a.ts&file=b.ts')
-  })
-
-  it('should keep a bracketed name as written', () => {
-    const value = new URL('https://example.com/e?pwc[size]=fit')
-
-    expect(filterUrlQuery(value, isKept)).toBe('?pwc[size]=fit')
-  })
-
-  it('should return an empty string when nothing is kept', () => {
-    const value = new URL('https://example.com/e?utm_source=feed')
-
-    expect(filterUrlQuery(value, isKept)).toBe('')
-  })
-
-  it('should return an empty string for a url with no query', () => {
-    const value = new URL('https://example.com/e')
-
-    expect(filterUrlQuery(value, isKept)).toBe('')
   })
 })

@@ -1,4 +1,11 @@
-import { getQueryParam, isAnyOf, isNonEmptyString, parseUrl, webImageExtensions } from 'trousse'
+import {
+  getQueryParam,
+  isAnyOf,
+  isNonEmptyString,
+  matchesHostPattern,
+  parseUrl,
+  webImageExtensions,
+} from 'trousse'
 import type { DomTransform } from '../../types.js'
 import {
   type ElementDimensions,
@@ -7,7 +14,7 @@ import {
   isElementHidden,
   pixelDimensionLimit,
 } from '../../utils/dom.js'
-import { matchesUrlPattern, placeholderBaseUrl } from '../../utils/urls.js'
+import { placeholderBaseUrl } from '../../utils/urls.js'
 
 const isPixelDimension = (value: number | undefined): boolean => {
   return value !== undefined && value <= pixelDimensionLimit
@@ -88,7 +95,7 @@ export const removeTrackingPixels: DomTransform = (context) => {
       if (!isContentSized(dimensions)) {
         const src = image.getAttribute('src')
 
-        if (src && matchesUrlPattern(src, entries)) {
+        if (src && matchesHostPattern(src, entries)) {
           image.remove()
         }
       }
