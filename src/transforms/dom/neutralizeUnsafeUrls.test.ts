@@ -409,7 +409,7 @@ describeForEachParser('neutralizeUnsafeUrls', (parseHtml) => {
         prepareEmbedMetadata(metadata, mintContext) as EmbedResolverResult,
       )
 
-      expect(await unchecked(document, placeholder)).toEqual([])
+      expect(await unchecked(document, placeholder)).toHaveLength(0)
     })
 
     it('should check every url a cite placeholder can mint', async () => {
@@ -420,7 +420,7 @@ describeForEachParser('neutralizeUnsafeUrls', (parseHtml) => {
         prepareCiteMetadata(metadata, mintContext) as CiteResolverResult,
       )
 
-      expect(await unchecked(document, placeholder)).toEqual([])
+      expect(await unchecked(document, placeholder)).toHaveLength(0)
     })
   })
 
