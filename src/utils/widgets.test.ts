@@ -2000,7 +2000,7 @@ describeForEachParser('embedCarrierSelector', (parseHtml) => {
       </object>
     `
 
-    expect(match(value)).toEqual([])
+    expect(match(value)).toHaveLength(0)
   })
 })
 

@@ -47,7 +47,7 @@ describe('defaults', () => {
       .filter((resolver) => document.querySelectorAll(resolver.selector).length > 0)
       .map((resolver) => resolver.selector)
 
-    expect(matched).toEqual([])
+    expect(matched).toHaveLength(0)
   })
 
   // The same for what convertWidgets itself writes: a later resolver claiming an embed
@@ -88,7 +88,7 @@ describe('defaults', () => {
       .filter((resolver) => document.querySelectorAll(resolver.selector).length > 0)
       .map((resolver) => resolver.selector)
 
-    expect(matched).toEqual([])
+    expect(matched).toHaveLength(0)
   })
 
   // Claiming a selector another resolver already owns: the later one only ever sees the
@@ -102,7 +102,7 @@ describe('defaults', () => {
       return selectors.indexOf(selector) !== index
     })
 
-    expect(duplicates).toEqual([])
+    expect(duplicates).toHaveLength(0)
   })
 
   // stripNonContentElements runs before the embed and cite transforms, so a selector
@@ -115,7 +115,7 @@ describe('defaults', () => {
       return defaultNonContentSelectors.includes(selector)
     })
 
-    expect(overlap).toEqual([])
+    expect(overlap).toHaveLength(0)
   })
 })
 

@@ -1378,13 +1378,13 @@ describeForEachParser('collectParagraphs', (parseHtml) => {
   it('should read no paragraph from the only run of a blockquote', () => {
     const value = '<blockquote>Tweet text <a href="https://example.com/">May 21</a></blockquote>'
 
-    expect(readTexts(value)).toEqual([])
+    expect(readTexts(value)).toHaveLength(0)
   })
 
   it('should read no paragraph from a run inside a heading', () => {
     const value = '<div><h2>Heading <span>text</span></h2></div>'
 
-    expect(readTexts(value)).toEqual([])
+    expect(readTexts(value)).toHaveLength(0)
   })
 
   it('should leave media at the edge of a run out of its paragraph', () => {
@@ -1701,7 +1701,7 @@ describe('parseFlashVars', () => {
   })
 
   it('should return no pairs for a missing query', () => {
-    expect([...parseFlashVars(undefined)]).toEqual([])
+    expect([...parseFlashVars(undefined)]).toHaveLength(0)
   })
 })
 
@@ -1889,6 +1889,6 @@ describe('batchSelectors', () => {
   })
 
   it('should return no batches for no selectors', () => {
-    expect(batchSelectors([])).toEqual([])
+    expect(batchSelectors([])).toHaveLength(0)
   })
 })
