@@ -350,7 +350,7 @@ describeForEachParser('convertCiteCards', (parseHtml) => {
       `
 
       expect(await transform(noDate, [cardResolver], context)).toEqualHtml(expected)
-      expect(calls).toEqual([])
+      expect(calls).toHaveLength(0)
     })
   })
 
