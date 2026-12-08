@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { describeForEachParser, html, jsonAttrValue, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
-import { appleEmbedResolver, appleResolveEmbed, appleToolsEmbedResolver } from './apple.js'
+import { appleIframeEmbedResolver, appleResolveEmbed, appleToolsEmbedResolver } from './apple.js'
 
 describe('appleResolveEmbed', () => {
   describe('happy paths', () => {
@@ -15,7 +15,7 @@ describe('appleResolveEmbed', () => {
         height: 450,
       }
 
-      expect(appleResolveEmbed(value)).toEqual(expected)
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should take the track inside an album as the id and shorten the player', () => {
@@ -28,7 +28,7 @@ describe('appleResolveEmbed', () => {
         height: 175,
       }
 
-      expect(appleResolveEmbed(value)).toEqual(expected)
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should give a standalone song the shorter player', () => {
@@ -41,7 +41,7 @@ describe('appleResolveEmbed', () => {
         height: 175,
       }
 
-      expect(appleResolveEmbed(value)).toEqual(expected)
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should leave a music video without a height', () => {
@@ -53,7 +53,7 @@ describe('appleResolveEmbed', () => {
         url: 'https://music.apple.com/us/music-video/beat-it/454551983',
       }
 
-      expect(appleResolveEmbed(value)).toEqual(expected)
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should resolve an artist', () => {
@@ -66,7 +66,7 @@ describe('appleResolveEmbed', () => {
         height: 450,
       }
 
-      expect(appleResolveEmbed(value)).toEqual(expected)
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should resolve a playlist', () => {
@@ -80,7 +80,7 @@ describe('appleResolveEmbed', () => {
         height: 450,
       }
 
-      expect(appleResolveEmbed(value)).toEqual(expected)
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should resolve a user playlist whose id carries a hyphen', () => {
@@ -93,7 +93,7 @@ describe('appleResolveEmbed', () => {
         height: 450,
       }
 
-      expect(appleResolveEmbed(value)).toEqual(expected)
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should resolve a station', () => {
@@ -106,7 +106,7 @@ describe('appleResolveEmbed', () => {
         height: 450,
       }
 
-      expect(appleResolveEmbed(value)).toEqual(expected)
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should resolve a podcast episode as its own provider', () => {
@@ -120,7 +120,7 @@ describe('appleResolveEmbed', () => {
         height: 175,
       }
 
-      expect(appleResolveEmbed(value)).toEqual(expected)
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should strip the id prefix from a show without an episode', () => {
@@ -133,7 +133,7 @@ describe('appleResolveEmbed', () => {
         height: 450,
       }
 
-      expect(appleResolveEmbed(value)).toEqual(expected)
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should resolve a slug-less url', () => {
@@ -146,11 +146,37 @@ describe('appleResolveEmbed', () => {
         height: 450,
       }
 
-      expect(appleResolveEmbed(value)).toEqual(expected)
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('edge cases', () => {
+    it('should keep a kind written in capitals as written', () => {
+      const value = 'https://embed.music.apple.com/us/Album/1195107058'
+      const expected: EmbedResolverResult = {
+        provider: 'applemusic',
+        id: 'Album/1195107058',
+        src: 'https://embed.music.apple.com/us/Album/1195107058',
+        url: 'https://music.apple.com/us/Album/1195107058',
+        height: 450,
+      }
+
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep a storefront of another length as written', () => {
+      const value = 'https://music.apple.com/usa/album/thriller/1440857781'
+      const expected: EmbedResolverResult = {
+        provider: 'applemusic',
+        id: 'album/1440857781',
+        src: 'https://embed.music.apple.com/usa/album/thriller/1440857781',
+        url: 'https://music.apple.com/usa/album/thriller/1440857781',
+        height: 450,
+      }
+
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
     it('should drop tracking parameters', () => {
       const value = 'https://embed.music.apple.com/us/album/thriller/1440857781?utm_source=feed'
       const expected: EmbedResolverResult = {
@@ -161,7 +187,7 @@ describe('appleResolveEmbed', () => {
         height: 450,
       }
 
-      expect(appleResolveEmbed(value)).toEqual(expected)
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // `searchParams` hands `i` back decoded, and the id is composed from it, so a value that is
@@ -172,30 +198,30 @@ describe('appleResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'applemusic',
         id: 'album/../../evil',
-        src: 'https://embed.music.apple.com/us/album/thriller/1440857781?i=..%2F..%2Fevil',
-        url: 'https://music.apple.com/us/album/thriller/1440857781?i=..%2F..%2Fevil',
+        src: 'https://embed.music.apple.com/us/album/thriller/1440857781?i=../../evil',
+        url: 'https://music.apple.com/us/album/thriller/1440857781?i=../../evil',
         height: 175,
       }
 
-      expect(appleResolveEmbed(value)).toEqual(expected)
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should return undefined for a kind that does not embed', () => {
       const value = 'https://music.apple.com/us/browse/1440857781'
 
-      expect(appleResolveEmbed(value)).toBeUndefined()
+      expect(appleResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a kind naming an inherited method', () => {
       const value = 'https://embed.podcasts.apple.com/us/toString/the-daily/id1200361736'
 
-      expect(appleResolveEmbed(value)).toBeUndefined()
+      expect(appleResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a kind naming the prototype itself', () => {
       const value = 'https://embed.podcasts.apple.com/us/__proto__/the-daily/id1200361736'
 
-      expect(appleResolveEmbed(value)).toBeUndefined()
+      expect(appleResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed id as written, even if the player answers an error', () => {
@@ -208,31 +234,19 @@ describe('appleResolveEmbed', () => {
         height: 450,
       }
 
-      expect(appleResolveEmbed(value)).toEqual(expected)
+      expect(appleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should return undefined for a page past the id', () => {
       const value = 'https://music.apple.com/us/artist/michael-jackson/32940/see-all'
 
-      expect(appleResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for a lookalike host', () => {
-      const value = 'https://music.apple.com.evil.test/us/album/thriller/1440857781'
-
-      expect(appleResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for an invalid url', () => {
-      const value = 'not a url'
-
-      expect(appleResolveEmbed(value)).toBeUndefined()
+      expect(appleResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
 
-describeForEachParser('appleEmbedResolver', (parseHtml) => {
-  const extract = resolverExtractor(parseHtml, appleEmbedResolver)
+describeForEachParser('appleIframeEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, appleIframeEmbedResolver)
 
   it('should resolve an apple music iframe', async () => {
     const value = html`
@@ -254,6 +268,12 @@ describeForEachParser('appleEmbedResolver', (parseHtml) => {
 
   it('should ignore a non-apple iframe', async () => {
     const value = '<iframe src="https://example.com/us/album/thriller/1440857781"></iframe>'
+
+    expect(await extract(value)).toBeUndefined()
+  })
+
+  it('should ignore an apple iframe on a route that is no player', async () => {
+    const value = '<iframe src="https://music.apple.com/us/browse"></iframe>'
 
     expect(await extract(value)).toBeUndefined()
   })
@@ -478,8 +498,8 @@ describeForEachParser('appleEmbedResolver', (parseHtml) => {
   })
 })
 
-describeForEachParser('appleEmbedResolver carrier title', (parseHtml) => {
-  const extract = resolverExtractor(parseHtml, appleEmbedResolver)
+describeForEachParser('appleIframeEmbedResolver carrier title', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, appleIframeEmbedResolver)
 
   it('should drop the label the share dialog writes in place of the name', async () => {
     const value = html`
@@ -672,42 +692,28 @@ describeForEachParser('appleToolsEmbedResolver', (parseHtml) => {
   })
 
   describe('edge cases', () => {
-    it('should lowercase a storefront the tool wrote in capitals', async () => {
+    it('should keep a storefront the tool wrote in capitals as written, even if the player renders blank', async () => {
       const value =
         '<iframe src="https://tools.applemusic.com/embed/v1/album/111492?country=GB"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'applemusic',
         id: 'album/111492',
-        src: 'https://embed.music.apple.com/gb/album/111492',
-        url: 'https://music.apple.com/gb/album/111492',
+        src: 'https://embed.music.apple.com/GB/album/111492',
+        url: 'https://music.apple.com/GB/album/111492',
         height: 450,
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should drop a storefront that is not a two-letter code', async () => {
+    it('should keep a storefront of another length as written', async () => {
       const value =
         '<iframe src="https://tools.applemusic.com/embed/v1/album/111492?country=usa"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'applemusic',
         id: 'album/111492',
-        src: 'https://embed.music.apple.com/album/111492',
-        url: 'https://music.apple.com/album/111492',
-        height: 450,
-      }
-
-      expect(await extract(value)).toEqual(expected)
-    })
-
-    it('should drop a storefront carrying an equals sign', async () => {
-      const value =
-        '<iframe src="https://tools.applemusic.com/embed/v1/album/111492?country=u%3D"></iframe>'
-      const expected: EmbedResolverResult = {
-        provider: 'applemusic',
-        id: 'album/111492',
-        src: 'https://embed.music.apple.com/album/111492',
-        url: 'https://music.apple.com/album/111492',
+        src: 'https://embed.music.apple.com/usa/album/111492',
+        url: 'https://music.apple.com/usa/album/111492',
         height: 450,
       }
 

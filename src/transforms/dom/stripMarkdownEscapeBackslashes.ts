@@ -14,7 +14,7 @@ export const stripMarkdownEscapeBackslashes: DomTransform = () => {
       const first = block.firstChild
 
       if (isText(first)) {
-        const match = first.data.match(leadingBlockBackslashRegex)
+        const match = leadingBlockBackslashRegex.exec(first.data)
 
         if (match) {
           const backslashIndex = match[1].length

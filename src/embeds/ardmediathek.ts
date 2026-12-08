@@ -1,18 +1,20 @@
-import { parseUrl } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { pickUrlParams, placeholderBaseUrl } from '../utils/urls.js'
+import { composeQuery, getQueryParams } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'ardmediathek'
 
-const ardmediathekHosts = ['ardmediathek.de']
+const sizes = {
+  player: { ratio: '16/9' },
+}
+
+const hosts = ['ardmediathek.de']
 
 // The legacy `/{channel}/embed/{id}` route 404s.
-const embedPathRegex = /^\/(?:\w+\/)?embed\/([^/]+)\/?$/
+const embedPathRegex = /^\/(?:\w+\/)?embed\/([^/]+)\/?$/i
 
-const ardmediathekResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-  const id = parsed?.pathname.match(embedPathRegex)?.[1]
+const ardmediathekResolveEmbed: ResolveUrlEmbed = (url) => {
+  const id = embedPathRegex.exec(url.pathname)?.[1]
 
   if (!id) {
     return
@@ -23,14 +25,11 @@ const ardmediathekResolveEmbed: ResolveEmbed = (url) => {
   return {
     provider,
     id,
-    src: `https://www.ardmediathek.de/embed/${id}${pickUrlParams(url, ['startTime'])}`,
+    src: `https://www.ardmediathek.de/embed/${id}${composeQuery(getQueryParams(url, ['startTime']))}`,
     url: `https://www.ardmediathek.de/video/${id}`,
-    ratio: '16/9',
+    ...sizes.player,
   }
 }
 
 // The ARD Mediathek player iframe on the `/embed/{id}` route and the legacy channel route.
-export const ardmediathekEmbedResolver = createUrlEmbedResolver(
-  ardmediathekHosts,
-  ardmediathekResolveEmbed,
-)
+export const ardmediathekEmbedResolver = createUrlEmbedResolver(hosts, ardmediathekResolveEmbed)

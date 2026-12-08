@@ -16,7 +16,7 @@ describe('ispotResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(ispotResolveEmbed(value)).toEqual(expected)
+      expect(ispotResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the query', () => {
@@ -29,7 +29,7 @@ describe('ispotResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(ispotResolveEmbed(value)).toEqual(expected)
+      expect(ispotResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the case of the id', () => {
@@ -42,7 +42,7 @@ describe('ispotResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(ispotResolveEmbed(value)).toEqual(expected)
+      expect(ispotResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the trailing slash the player answers 404 to', () => {
@@ -55,39 +55,33 @@ describe('ispotResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(ispotResolveEmbed(value)).toEqual(expected)
+      expect(ispotResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/share/IoLU'
-
-      expect(ispotResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore a path with a leading segment', () => {
       const value = 'https://www.ispot.tv/x/share/IoLU'
 
-      expect(ispotResolveEmbed(value)).toBeUndefined()
+      expect(ispotResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a path with a trailing segment', () => {
       const value = 'https://www.ispot.tv/share/IoLU/extra'
 
-      expect(ispotResolveEmbed(value)).toBeUndefined()
+      expect(ispotResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the ad page', () => {
       const value = 'https://www.ispot.tv/ad/IoLU'
 
-      expect(ispotResolveEmbed(value)).toBeUndefined()
+      expect(ispotResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the player route with no id', () => {
       const value = 'https://www.ispot.tv/share/'
 
-      expect(ispotResolveEmbed(value)).toBeUndefined()
+      expect(ispotResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -167,11 +161,11 @@ describeForEachParser('ispot player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="7V5I"
         data-embed-provider="ispot"
+        data-embed-id="7V5I"
         data-embed-src="https://www.ispot.tv/share/7V5I"
         data-embed-thumbnail="https://images-cdn.ispot.tv/ad/7V5I/default-large.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 

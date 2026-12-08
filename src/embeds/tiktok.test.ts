@@ -152,6 +152,25 @@ describeForEachParser('tiktokBlockquoteEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should recover a clip id of unusual length from the cite as written', async () => {
+      const value = html`
+        <blockquote
+          class="tiktok-embed"
+          cite="https://www.tiktok.com/@user/video/123"
+          data-video-id=""
+        ></blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'tiktok',
+        id: '@user/video/123',
+        src: 'https://www.tiktok.com/embed/v2/123',
+        url: 'https://www.tiktok.com/@user/video/123',
+        height: 738,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should read the caption and author from the paragraph-wrapped shape', async () => {
       // The shape the default pipeline hands to convertWidgets: earlier transforms have
       // wrapped the section's bare author and sound anchors into paragraphs of their own.
@@ -468,7 +487,7 @@ describeForEachParser('tiktokBlockquoteEmbedResolver', (parseHtml) => {
     })
 
     // TikTok's own snippet wrote the account's opaque secUid where the handle goes.
-    it('should read a clip whose cite names the account by its secUid', async () => {
+    it('should read a clip whose cite names the account by its secUid, with the author from the link title', async () => {
       const value = html`
         <blockquote
           class="tiktok-embed"
@@ -552,6 +571,18 @@ describeForEachParser('tiktokBlockquoteEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
+    it('should ignore a cite whose clip id is not numeric', async () => {
+      const value = html`
+        <blockquote
+          class="tiktok-embed"
+          cite="https://www.tiktok.com/@user/video/abc"
+          data-video-id=""
+        ></blockquote>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
     it('should return undefined when the video id is empty and no clip or account is named', async () => {
       const value = html`
         <blockquote
@@ -630,6 +661,7 @@ describeForEachParser('tiktokBlockquoteEmbedResolver', (parseHtml) => {
         id: '@user/video/7001234567890123456',
         src: 'https://www.tiktok.com/embed/v2/7001234567890123456',
         url: 'https://www.tiktok.com/@user/video/7001234567890123456',
+        description: 'Watch on TikTok',
         height: 738,
       }
 
@@ -659,7 +691,30 @@ describeForEachParser('tiktokBlockquoteEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should use a malformed data-video-id as written over the cite, even if the player answers an error', async () => {
+    it('should read the handle from the profile link over a byline holding a slash', async () => {
+      const value = html`
+        <blockquote
+          class="tiktok-embed"
+          data-video-id="7001234567890123456"
+        >
+          <section>
+            <a href="https://www.tiktok.com/@lynja-cooks?refer=embed">@lynja/cooks</a>
+          </section>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'tiktok',
+        id: '@lynja-cooks/video/7001234567890123456',
+        src: 'https://www.tiktok.com/embed/v2/7001234567890123456',
+        url: 'https://www.tiktok.com/@lynja-cooks/video/7001234567890123456',
+        height: 738,
+        author: '@lynja-cooks',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a data-video-id holding a slash inside one path segment over the cite', async () => {
       const value = html`
         <blockquote
           class="tiktok-embed"
@@ -669,8 +724,8 @@ describeForEachParser('tiktokBlockquoteEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'tiktok',
-        id: '@user/video/../evil',
-        src: 'https://www.tiktok.com/embed/v2/../evil',
+        id: '@user/video/..%2Fevil',
+        src: 'https://www.tiktok.com/embed/v2/..%2Fevil',
         url: 'https://www.tiktok.com/@user/video/7001234567890123456',
         height: 738,
       }
@@ -678,7 +733,7 @@ describeForEachParser('tiktokBlockquoteEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should use a malformed data-unique-id as written, even if the player answers an error', async () => {
+    it('should keep a data-unique-id holding a slash inside one path segment', async () => {
       const value = html`
         <blockquote
           class="tiktok-embed"
@@ -694,7 +749,7 @@ describeForEachParser('tiktokBlockquoteEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'tiktok',
         id: '@../evil',
-        src: 'https://www.tiktok.com/embed/@../evil',
+        src: 'https://www.tiktok.com/embed/@..%2Fevil',
         url: 'https://www.tiktok.com/@user',
         height: 478,
         author: '@../evil',
@@ -796,9 +851,9 @@ describeForEachParser('tiktokBlockquoteEmbedResolver', (parseHtml) => {
           data-embed-id="@user/video/7000000000000000000"
           data-embed-src="https://www.tiktok.com/embed/v2/7000000000000000000"
           data-embed-url="https://www.tiktok.com/@user/video/7000000000000000000"
+          data-embed-height="738"
           data-embed-description="caption text #tag"
           data-embed-author="@user"
-          data-embed-height="738"
         ></div>
       `
 
@@ -816,9 +871,9 @@ describeForEachParser('tiktokBlockquoteEmbedResolver', (parseHtml) => {
           data-embed-id="@user/video/7000000000000000000"
           data-embed-src="https://www.tiktok.com/embed/v2/7000000000000000000"
           data-embed-url="https://www.tiktok.com/@user/video/7000000000000000000"
+          data-embed-height="738"
           data-embed-description="caption text #tag"
           data-embed-author="@user"
-          data-embed-height="738"
         ></div>
       `
 
@@ -854,6 +909,122 @@ describeForEachParser('tiktokBlockquoteEmbedResolver', (parseHtml) => {
       `
 
       expect(await convert(value)).toEqualHtml(expected)
+    })
+  })
+
+  describe('the author the byline names', () => {
+    // Constructed: TikTok's snippet writes one handle in the href, the title and the text, so
+    // only a fixture that splits them shows which one is read.
+    it('should read the handle from the profile link, not its text', async () => {
+      const value = html`
+        <blockquote
+          class="tiktok-embed"
+          cite="https://www.tiktok.com/@realname/video/7001234567890123456"
+          data-video-id="7001234567890123456"
+        >
+          <section>
+            <a
+              target="_blank"
+              title="@shown"
+              href="https://www.tiktok.com/@realname?refer=embed"
+              >@shown</a
+            >
+          </section>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'tiktok',
+        id: '@realname/video/7001234567890123456',
+        src: 'https://www.tiktok.com/embed/v2/7001234567890123456',
+        url: 'https://www.tiktok.com/@realname/video/7001234567890123456',
+        author: '@realname',
+        height: 738,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('the caption as the feed ships it, before the paragraph and emoji passes', () => {
+    it('should read the caption from the loose run of a section that holds no paragraph', async () => {
+      const value = html`
+        <blockquote
+          class="tiktok-embed"
+          style="max-width: 605px; min-width: 325px;"
+          cite="https://www.tiktok.com/@examplecreator/video/7001234567890123456"
+          data-video-id="7001234567890123456"
+        >
+          <section>
+            <a
+              title="@examplecreator"
+              href="https://www.tiktok.com/@examplecreator?refer=embed"
+              target="_blank"
+              rel="noopener"
+              >@examplecreator</a
+            >
+            A scene from the festival.
+            <a
+              title="film"
+              href="https://www.tiktok.com/tag/film?refer=embed"
+              target="_blank"
+              rel="noopener"
+              >#film</a
+            >
+          </section>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'tiktok',
+        id: '@examplecreator/video/7001234567890123456',
+        src: 'https://www.tiktok.com/embed/v2/7001234567890123456',
+        url: 'https://www.tiktok.com/@examplecreator/video/7001234567890123456',
+        description: '@examplecreator A scene from the festival. #film',
+        author: '@examplecreator',
+        height: 738,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read an emoji image in the caption by its alt', async () => {
+      const value = html`
+        <blockquote
+          class="tiktok-embed"
+          cite="https://www.tiktok.com/@examplebaker/video/7001234567890123456"
+          data-video-id="7001234567890123456"
+          data-embed-from="oembed"
+        >
+          <section>
+            <a
+              target="_blank"
+              title="@examplebaker"
+              href="https://www.tiktok.com/@examplebaker?refer=embed"
+              >@examplebaker</a
+            >
+            <p>
+              Purin
+              <img
+                src="https://example.com/emoji/72x72/1f36e.png"
+                alt="🍮"
+                class="wp-smiley"
+                style="height: 1em; max-height: 1em;"
+              />
+              the best wobbly pudding
+            </p>
+          </section>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'tiktok',
+        id: '@examplebaker/video/7001234567890123456',
+        src: 'https://www.tiktok.com/embed/v2/7001234567890123456',
+        url: 'https://www.tiktok.com/@examplebaker/video/7001234567890123456',
+        description: 'Purin 🍮 the best wobbly pudding',
+        author: '@examplebaker',
+        height: 738,
+      }
+
+      expect(await extract(value)).toEqual(expected)
     })
   })
 })
@@ -1058,25 +1229,25 @@ describeForEachParser('tiktokIframeEmbedResolver', (parseHtml) => {
     // The host is TikTok's and the resolver now reads more than the player path, so every
     // shape that is not a clip has to be refused by name rather than by the host gate.
     it('should return undefined for a profile page framed directly', async () => {
-      const value = html`<iframe src="https://www.tiktok.com/@user"></iframe>`
+      const value = '<iframe src="https://www.tiktok.com/@user"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
 
     it('should return undefined for a hashtag page', async () => {
-      const value = html`<iframe src="https://www.tiktok.com/tag/dance"></iframe>`
+      const value = '<iframe src="https://www.tiktok.com/tag/dance"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
 
     it('should return undefined for a search page', async () => {
-      const value = html`<iframe src="https://www.tiktok.com/search?q=dance"></iframe>`
+      const value = '<iframe src="https://www.tiktok.com/search?q=dance"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
 
     it('should return undefined for the site root', async () => {
-      const value = html`<iframe src="https://www.tiktok.com/"></iframe>`
+      const value = '<iframe src="https://www.tiktok.com/"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -1143,11 +1314,11 @@ describeForEachParser('tiktokIframeEmbedResolver', (parseHtml) => {
       const expected = html`
         <div
           data-enclosure=""
-          data-embed-height="738"
-          data-embed-url="https://www.tiktok.com/@user/video/7000000000000000000"
-          data-embed-id="@user/video/7000000000000000000"
           data-embed-provider="tiktok"
+          data-embed-id="@user/video/7000000000000000000"
           data-embed-src="https://www.tiktok.com/embed/v2/7000000000000000000"
+          data-embed-url="https://www.tiktok.com/@user/video/7000000000000000000"
+          data-embed-height="738"
         ></div>
       `
       const result = await transformContent('', {
@@ -1363,6 +1534,25 @@ describeForEachParser('tiktokMetasliderEmbedResolver', (parseHtml) => {
         provider: 'tiktok',
         id: '7636550859958045972',
         src: 'https://www.tiktok.com/embed/v2/7636550859958045972',
+        height: 738,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a slide video id holding a slash inside one path segment', async () => {
+      const value = html`
+        <li class="ms-tiktok">
+          <div
+            class="tiktok"
+            data-video-id="7636550859958045972/x"
+          ></div>
+        </li>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'tiktok',
+        id: '7636550859958045972/x',
+        src: 'https://www.tiktok.com/embed/v2/7636550859958045972%2Fx',
         height: 738,
       }
 

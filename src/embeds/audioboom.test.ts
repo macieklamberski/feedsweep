@@ -13,61 +13,54 @@ import {
 describe('extractAudioboomPost', () => {
   it('should read the current player', () => {
     const value = 'https://embeds.audioboom.com/posts/8292430/embed/v4'
-    const expected = { id: '8292430', isCurrent: true }
+    const expected = '8292430'
 
-    expect(extractAudioboomPost(value)).toEqual(expected)
+    expect(extractAudioboomPost(new URL(value))).toEqual(expected)
   })
 
   it('should read the compact player', () => {
     const value = 'https://embeds.audioboom.com/posts/8292430/embed'
-    const expected = { id: '8292430', isCurrent: false }
+    const expected = '8292430'
 
-    expect(extractAudioboomPost(value)).toEqual(expected)
+    expect(extractAudioboomPost(new URL(value))).toEqual(expected)
   })
 
   it('should read the pre-rename boos spelling', () => {
     const value = 'https://audioboo.fm/boos/123456/embed'
-    const expected = { id: '123456', isCurrent: false }
+    const expected = '123456'
 
-    expect(extractAudioboomPost(value)).toEqual(expected)
+    expect(extractAudioboomPost(new URL(value))).toEqual(expected)
   })
 
   it('should drop the episode slug the share code hangs off the id', () => {
     const value =
       'https://embeds.audioboom.com/posts/6479208-eddie-jones-england-s-forward-power/embed/v4'
-    const expected = { id: '6479208', isCurrent: true }
+    const expected = '6479208'
 
-    expect(extractAudioboomPost(value)).toEqual(expected)
+    expect(extractAudioboomPost(new URL(value))).toEqual(expected)
   })
 
   it('should drop the episode slug on the pre-rename boos spelling too', () => {
     const value = 'https://audioboo.fm/boos/2682680-joyous-jingles/embed'
-    const expected = { id: '2682680', isCurrent: false }
+    const expected = '2682680'
 
-    expect(extractAudioboomPost(value)).toEqual(expected)
+    expect(extractAudioboomPost(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a segment that starts with the slug', () => {
     const value = 'https://embeds.audioboom.com/posts/joyous-jingles/embed'
 
-    expect(extractAudioboomPost(value)).toBeUndefined()
+    expect(extractAudioboomPost(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for an audioboom url naming no post', () => {
     const value = 'https://audioboom.com/channels/something'
 
-    expect(extractAudioboomPost(value)).toBeUndefined()
-  })
-
-  it('should return undefined for a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(extractAudioboomPost(value)).toBeUndefined()
+    expect(extractAudioboomPost(new URL(value))).toBeUndefined()
   })
 })
 
 describe('audioboomResolveEmbed', () => {
-  // The url names the player version and the version decides the height.
   it('should size the current player at its own height', () => {
     const value = 'https://embeds.audioboom.com/posts/8292430/embed/v4'
     const expected: EmbedResolverResult = {
@@ -77,19 +70,19 @@ describe('audioboomResolveEmbed', () => {
       height: 300,
     }
 
-    expect(audioboomResolveEmbed(value)).toEqual(expected)
+    expect(audioboomResolveEmbed(new URL(value))).toEqual(expected)
   })
 
-  it('should size the compact player shorter', () => {
+  it('should rebuild the compact player onto the current one', () => {
     const value = 'https://embeds.audioboom.com/posts/8292430/embed'
     const expected: EmbedResolverResult = {
       provider: 'audioboom',
       id: '8292430',
-      src: 'https://embeds.audioboom.com/posts/8292430/embed',
-      height: 95,
+      src: 'https://embeds.audioboom.com/posts/8292430/embed/v4',
+      height: 300,
     }
 
-    expect(audioboomResolveEmbed(value)).toEqual(expected)
+    expect(audioboomResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should mint the bare id from a slugged url', () => {
@@ -102,13 +95,13 @@ describe('audioboomResolveEmbed', () => {
       height: 300,
     }
 
-    expect(audioboomResolveEmbed(value)).toEqual(expected)
+    expect(audioboomResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a audioboom url naming no post', () => {
     const value = 'https://audioboom.com/about'
 
-    expect(audioboomResolveEmbed(value)).toBeUndefined()
+    expect(audioboomResolveEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -128,8 +121,8 @@ describeForEachParser('audioboomWidgetEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'audioboom',
         id: '2158735',
-        src: 'https://embeds.audioboom.com/posts/2158735/embed',
-        height: 95,
+        src: 'https://embeds.audioboom.com/posts/2158735/embed/v4',
+        height: 300,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -198,8 +191,8 @@ describeForEachParser('audioboomFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'audioboom',
         id: '88571',
-        src: 'https://embeds.audioboom.com/posts/88571/embed',
-        height: 95,
+        src: 'https://embeds.audioboom.com/posts/88571/embed/v4',
+        height: 300,
         title: 'Andrew S, tech entrepreneur, Silicon Valley',
         author: 'maaritroiha',
       }
@@ -226,8 +219,8 @@ describeForEachParser('audioboomFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'audioboom',
         id: '695470',
-        src: 'https://embeds.audioboom.com/posts/695470/embed',
-        height: 95,
+        src: 'https://embeds.audioboom.com/posts/695470/embed/v4',
+        height: 300,
         title: '9 Ways to Avoid Being a Victim of a Tax Scam',
         author: 'TechAccountant',
       }
@@ -249,10 +242,66 @@ describeForEachParser('audioboomFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'audioboom',
         id: '1078895',
-        src: 'https://embeds.audioboom.com/posts/1078895/embed',
-        height: 95,
+        src: 'https://embeds.audioboom.com/posts/1078895/embed/v4',
+        height: 300,
         title: 'Test Audioboo',
         author: 'ropofam',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the player served path-style from its bucket on S3', async () => {
+      const value = html`
+        <embed
+          src="https://s3.amazonaws.com/boos.audioboo.fm/swf/fullsize_player.swf"
+          flashvars="mp3=https%3A%2F%2Faudioboo.fm%2Fboos%2F1920440-audio-interview-the-regeneration-of-tottenham.mp3%3Fsource%3Dwordpress&amp;mp3Author=JSandlerClarke&amp;mp3Duration=147.096&amp;mp3LinkURL=https%3A%2F%2Faudioboo.fm%2Fboos%2F1920440-audio-interview-the-regeneration-of-tottenham&amp;mp3Time=06.19pm+13+Feb+2014&amp;mp3Title=Audio+interview%3A+the+regeneration+of+Tottenham"
+          width="400"
+          height="160"
+          type="application/x-shockwave-flash"
+        >
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'audioboom',
+        id: '1920440',
+        src: 'https://embeds.audioboom.com/posts/1920440/embed/v4',
+        height: 300,
+        title: 'Audio interview: the regeneration of Tottenham',
+        author: 'JSandlerClarke',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it("should read the player path-style from S3's host written with a trailing dot", async () => {
+      const value = html`
+        <embed
+          src="https://s3.amazonaws.com./boos.audioboo.fm/swf/fullsize_player.swf"
+          flashvars="mp3LinkURL=https%3A%2F%2Faudioboo.fm%2Fboos%2F1920440-audio-interview-the-regeneration-of-tottenham"
+        >
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'audioboom',
+        id: '1920440',
+        src: 'https://embeds.audioboom.com/posts/1920440/embed/v4',
+        height: 300,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the player on its own host written with a trailing dot', async () => {
+      const value = html`
+        <embed
+          src="http://boos.audioboo.fm./swf/fullsize_player.swf"
+          flashvars="mp3LinkURL=https%3A%2F%2Faudioboo.fm%2Fboos%2F1920440-audio-interview-the-regeneration-of-tottenham"
+        >
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'audioboom',
+        id: '1920440',
+        src: 'https://embeds.audioboom.com/posts/1920440/embed/v4',
+        height: 300,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -273,8 +322,8 @@ describeForEachParser('audioboomFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'audioboom',
         id: '10535',
-        src: 'https://embeds.audioboom.com/posts/10535/embed',
-        height: 95,
+        src: 'https://embeds.audioboom.com/posts/10535/embed/v4',
+        height: 300,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -292,8 +341,8 @@ describeForEachParser('audioboomFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'audioboom',
         id: '695470',
-        src: 'https://embeds.audioboom.com/posts/695470/embed',
-        height: 95,
+        src: 'https://embeds.audioboom.com/posts/695470/embed/v4',
+        height: 300,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -311,8 +360,8 @@ describeForEachParser('audioboomFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'audioboom',
         id: '695470',
-        src: 'https://embeds.audioboom.com/posts/695470/embed',
-        height: 95,
+        src: 'https://embeds.audioboom.com/posts/695470/embed/v4',
+        height: 300,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -328,6 +377,28 @@ describeForEachParser('audioboomFlashEmbedResolver', (parseHtml) => {
             value="mp3LinkURL=http%3A%2F%2Faudioboo.fm%2Fboos%2F695470-9-ways-to-avoid-being-a-victim-of-a-tax-scam"
           />
         </object>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore the player in another bucket served path-style from S3', async () => {
+      const value = html`
+        <embed
+          src="https://s3.amazonaws.com/evil-bucket/swf/fullsize_player.swf"
+          flashvars="mp3=https%3A%2F%2Faudioboo.fm%2Fboos%2F1920440-audio-interview-the-regeneration-of-tottenham.mp3%3Fsource%3Dwordpress&amp;mp3Author=JSandlerClarke&amp;mp3Duration=147.096&amp;mp3LinkURL=https%3A%2F%2Faudioboo.fm%2Fboos%2F1920440-audio-interview-the-regeneration-of-tottenham&amp;mp3Time=06.19pm+13+Feb+2014&amp;mp3Title=Audio+interview%3A+the+regeneration+of+Tottenham"
+        >
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it("should ignore the player on another bucket's S3 host", async () => {
+      const value = html`
+        <embed
+          src="https://evil-bucket.s3.amazonaws.com/swf/fullsize_player.swf"
+          flashvars="mp3=https%3A%2F%2Faudioboo.fm%2Fboos%2F1920440-audio-interview-the-regeneration-of-tottenham.mp3%3Fsource%3Dwordpress&amp;mp3Author=JSandlerClarke&amp;mp3Duration=147.096&amp;mp3LinkURL=https%3A%2F%2Faudioboo.fm%2Fboos%2F1920440-audio-interview-the-regeneration-of-tottenham&amp;mp3Time=06.19pm+13+Feb+2014&amp;mp3Title=Audio+interview%3A+the+regeneration+of+Tottenham"
+        >
       `
 
       expect(await extract(value)).toBeUndefined()
@@ -388,8 +459,8 @@ describeForEachParser('audioboom through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-id="6479208"
         data-embed-provider="audioboom"
+        data-embed-id="6479208"
         data-embed-src="https://embeds.audioboom.com/posts/6479208/embed/v4"
         data-embed-height="300"
       ></div>
@@ -418,10 +489,10 @@ describeForEachParser('audioboom through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-id="88571"
         data-embed-provider="audioboom"
-        data-embed-src="https://embeds.audioboom.com/posts/88571/embed"
-        data-embed-height="95"
+        data-embed-id="88571"
+        data-embed-src="https://embeds.audioboom.com/posts/88571/embed/v4"
+        data-embed-height="300"
         data-embed-title="Andrew S, tech entrepreneur, Silicon Valley"
         data-embed-author="maaritroiha"
       ></div>
@@ -436,10 +507,10 @@ describeForEachParser('audioboom through the pipeline', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-id="1078557"
         data-embed-provider="audioboom"
-        data-embed-src="https://embeds.audioboom.com/posts/1078557/embed"
-        data-embed-height="95"
+        data-embed-id="1078557"
+        data-embed-src="https://embeds.audioboom.com/posts/1078557/embed/v4"
+        data-embed-height="300"
         data-embed-title="La minute gourmande du 27 novembre : la faim, on peut la convoquer !"
         data-embed-author="ArianeGrumbach"
       ></div>
@@ -519,6 +590,27 @@ describeForEachParser('audioboomIframeEmbedResolver carrier title', (parseHtml) 
       provider: 'audioboom',
       id: '8292430',
       src: 'https://embeds.audioboom.com/posts/8292430/embed/v4',
+      height: 300,
+    }
+
+    expect(await extract(value)).toEqual(expected)
+  })
+
+  it('should drop the label the player wrote under its pre-rename name', async () => {
+    const value = html`
+      <iframe
+        style="margin: 0px; padding: 0px; border: none; display: block; width: 100%; height: 89px;"
+        allowtransparency="allowtransparency"
+        frameborder="0"
+        scrolling="no"
+        src="https://audioboom.com/posts/8388499-satyadaka-and-sarvananda-sharing-a-dharma-life/embed"
+        title="Audioboo player"
+      ></iframe>
+    `
+    const expected: EmbedResolverResult = {
+      provider: 'audioboom',
+      id: '8388499',
+      src: 'https://embeds.audioboom.com/posts/8388499/embed/v4',
       height: 300,
     }
 

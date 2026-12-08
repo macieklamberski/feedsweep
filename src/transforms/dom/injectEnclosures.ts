@@ -1,4 +1,12 @@
-import { decodeSegment, getPathSegments, isHostOrSubdomainOf, parseUrl } from 'trousse'
+import {
+  decodeSegment,
+  getPathSegments,
+  isHostOrSubdomainOf,
+  isString,
+  type Nullish,
+  parseUrl,
+  trimString,
+} from 'trousse'
 import type {
   DomTransform,
   EmbedResolverResult,
@@ -6,15 +14,15 @@ import type {
   TransformContext,
   WidgetResolver,
 } from '../../types.js'
-import { enclosureMarker, isEnclosureKind, prepareEnclosures } from '../../utils/enclosures.js'
-import { findPosterEvidence, getImageFingerprint } from '../../utils/images.js'
 import {
-  cleanUrl,
-  flashFileRegex,
-  imageFileRegex,
-  resolveOrDropUrl,
-  resolveOrKeepUrl,
-} from '../../utils/urls.js'
+  buildUrlFingerprint,
+  enclosureMarker,
+  isEnclosureKind,
+  isFileElement,
+  prepareEnclosures,
+} from '../../utils/enclosures.js'
+import { findPosterEvidence, getImageFingerprint } from '../../utils/images.js'
+import { cleanUrl, flashFileRegex, imageFileRegex, resolveOrDropUrl } from '../../utils/urls.js'
 import {
   createCaptionedFigure,
   createEmbedPlaceholder,
@@ -22,6 +30,7 @@ import {
   createImage,
   createMediaElement,
   prepareEmbedMetadata,
+  prepareMediaMetadata,
   resolveEmbedProbe,
   setDimensions,
 } from '../../utils/widgets.js'
@@ -37,18 +46,27 @@ const placeholderCaptions = [
 // A single token holding a digit, an underscore or a hyphen: an upload's file name.
 const fileNameRegex = /^[\w.-]*[\d_-][\w.-]*$/
 
+const whitespaceRunRegex = /\s+/g
+
 // The audio and video enclosure branches below produce the native element for a media result.
 const resolveEnclosure = (
   url: string,
   enclosure: Enclosure,
   resolvers: ReadonlyArray<WidgetResolver>,
   document: Document,
+  context: TransformContext,
 ): Promise<EmbedResolverResult | undefined> => {
   const probe = document.createElement('iframe')
   probe.setAttribute('src', url)
   setDimensions(probe, enclosure)
 
-  return resolveEmbedProbe(probe, resolvers)
+  // The feed's MIME type, the one hint an item url serving every kind has about which player
+  // fits. `type` is the attribute an `<embed>` or `<object>` carrier states it in.
+  if (enclosure.type) {
+    probe.setAttribute('type', enclosure.type)
+  }
+
+  return resolveEmbedProbe(probe, resolvers, context)
 }
 
 // TODO: render the enclosure title and description, <audio> and <video> have no caption slot.
@@ -59,15 +77,18 @@ const createNativeMediaElement = (
   enclosure: Enclosure,
   context: TransformContext,
 ): HTMLElement => {
-  const poster = resolveOrKeepUrl(enclosure.thumbnails?.[0]?.url, context)
+  const metadata = prepareMediaMetadata(
+    {
+      tag,
+      src,
+      poster: enclosure.thumbnails?.[0]?.url,
+      width: enclosure.width,
+      height: enclosure.height,
+    },
+    context,
+  )
 
-  return createMediaElement(document, {
-    tag,
-    src: cleanUrl(src, context),
-    poster,
-    width: enclosure.width,
-    height: enclosure.height,
-  })
+  return createMediaElement(document, metadata)
 }
 
 // The src arrives resolved from the loop, the way createNativeMediaElement takes its own: an
@@ -97,11 +118,11 @@ const readImageCaption = (
   document: Document,
   context: TransformContext,
 ): string | undefined => {
-  const normalize = (value: string | null | undefined): string => {
-    return (value ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
+  const normalize = (value: Nullish<string>): string => {
+    return (value ?? '').trim().toLowerCase().replace(whitespaceRunRegex, ' ')
   }
 
-  const caption = enclosure.description?.trim()
+  const caption = trimString(enclosure.description)
   const normalized = normalize(caption)
 
   if (!caption || placeholderCaptions.includes(normalized)) {
@@ -174,7 +195,7 @@ export const injectEnclosures: DomTransform = (context) => {
   }
 
   const feedImageFingerprints = new Set(
-    context.feedImageUrls?.map((url) => getImageFingerprint(url, context.cleanUrlFn)),
+    context.feedImageUrls?.map((url) => getImageFingerprint(url, context)),
   )
 
   return async (document) => {
@@ -191,7 +212,7 @@ export const injectEnclosures: DomTransform = (context) => {
       // doesn't honor the required-`url` type, so guard before any URL handling.
       const embedSource = enclosure.playerUrl ?? enclosure.url
 
-      if (typeof embedSource !== 'string' || embedSource === '') {
+      if (!isString(embedSource) || !embedSource) {
         continue
       }
 
@@ -208,6 +229,7 @@ export const injectEnclosures: DomTransform = (context) => {
         enclosure,
         context.widgetResolvers,
         document,
+        context,
       )
 
       // Only an enclosure no resolver claimed reaches the Flash checks, and a resolver rebuilds
@@ -254,7 +276,7 @@ export const injectEnclosures: DomTransform = (context) => {
       if (!isEnclosureKind(enclosure, 'image')) {
         files.push(
           createFilePlaceholder(document, {
-            url: mediaSource,
+            url: cleanUrl(mediaSource, context),
             name: getFileName(enclosure, mediaSource),
             type: enclosure.type ?? enclosure.medium,
             size: enclosure.length,
@@ -267,7 +289,7 @@ export const injectEnclosures: DomTransform = (context) => {
       // fills the enclosure of a post with no cover with the publication logo.
       if (
         isHostOrSubdomainOf(embedSource, context.avatarImageHosts) ||
-        feedImageFingerprints.has(getImageFingerprint(embedSource, context.cleanUrlFn))
+        feedImageFingerprints.has(getImageFingerprint(embedSource, context))
       ) {
         continue
       }
@@ -276,14 +298,14 @@ export const injectEnclosures: DomTransform = (context) => {
       // Beside a player's thumbnail only the image tied to that player is its poster again, and a
       // featured photo still shows.
       const isThumbnail = thumbnailed.some((player) => {
-        return findPosterEvidence(mediaSource, player, context.cleanUrlFn)
+        return findPosterEvidence(mediaSource, player, context)
       })
 
       if (hasContentImage || isThumbnail) {
         continue
       }
 
-      const imageElement = injectImageEnclosure(document, enclosure, mediaSource)
+      const imageElement = injectImageEnclosure(document, enclosure, cleanUrl(mediaSource, context))
 
       if (!imageElement) {
         continue
@@ -299,15 +321,15 @@ export const injectEnclosures: DomTransform = (context) => {
 
     // A source already on the page, put there by a previous run or by an earlier entry in this
     // one, would show up twice. A feed naming one file twice does it, and so does an item whose
-    // enclosures all inherit the same media:embed. Sources compare cleaned, so a tracking
-    // parameter does not make two copies of one file look like two files.
+    // enclosures all inherit the same media:embed. Sources compare by fingerprint, so a tracking
+    // parameter or a second spelling does not make two copies of one file look like two files.
     const injectedSources = new Set<string>()
 
     for (const element of document.querySelectorAll(`[${enclosureMarker}]`)) {
       const source = getInjectedSource(element)
 
       if (source) {
-        injectedSources.add(cleanUrl(source, { cleanUrlFn: context.cleanUrlFn }))
+        injectedSources.add(buildUrlFingerprint(source, isFileElement(element), context))
       }
     }
 
@@ -318,13 +340,13 @@ export const injectEnclosures: DomTransform = (context) => {
         return true
       }
 
-      const key = cleanUrl(source, { cleanUrlFn: context.cleanUrlFn })
+      const fingerprint = buildUrlFingerprint(source, isFileElement(element), context)
 
-      if (injectedSources.has(key)) {
+      if (injectedSources.has(fingerprint)) {
         return false
       }
 
-      injectedSources.add(key)
+      injectedSources.add(fingerprint)
 
       return true
     }

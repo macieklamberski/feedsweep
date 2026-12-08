@@ -1,16 +1,16 @@
-import { parseUrl } from 'trousse'
-import type { MediaResolver, MediaResolverResult } from '../types.js'
-import { flashVars } from '../utils/dom.js'
+import { decodeBase64UrlBinary, getQueryParam, parseUrl } from 'trousse'
+import type { MediaResolverResult, WidgetResolver } from '../types.js'
+import { attr, flashVars, parseFlashVars } from '../utils/dom.js'
 import { flashFileRegex, parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
-import { readCarrierUrl } from '../utils/widgets.js'
+import { pluginCarrierSelector, readRepairedCarrierUrl } from '../utils/widgets.js'
 
 // Weebly's own copy has a resolver of its own, later in the list.
-const weeblyHost = 'weebly.com'
+const weeblyHosts = ['weebly.com']
 
 const httpUrlRegex = /^https?:\/\//i
 const embedCallRegex = /AudioPlayer\.embed\(\s*["']([^"']+)["']\s*,\s*\{([^}]*)\}/g
-const soundFileOptionRegex = /\bsoundFile\s*:\s*(["'])(.*?)\1/
-const titlesOptionRegex = /\btitles\s*:\s*(["'])(.*?)\1/
+const soundFileOptionRegex = /\bsoundFile\s*:\s*(["'])(.*?)\1/i
+const titlesOptionRegex = /\btitles\s*:\s*(["'])(.*?)\1/i
 
 // See: https://plugins.svn.wordpress.org/audio-player/tags/2.0.4.6/audio-player.php.
 // `encodeSource` writes the file list as unpadded base64url, plus a stray `A` when the bit count
@@ -18,14 +18,13 @@ const titlesOptionRegex = /\btitles\s*:\s*(["'])(.*?)\1/
 const decodeSource = (value: string): string => {
   const trimmed = value.length % 4 === 1 ? value.slice(0, -1) : value
 
-  try {
-    const binary = atob(trimmed.replaceAll('-', '+').replaceAll('_', '/'))
-    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
+  const binary = decodeBase64UrlBinary(trimmed)
 
-    return new TextDecoder().decode(bytes)
-  } catch {
+  if (binary === undefined) {
     return value
   }
+
+  return new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)))
 }
 
 // The player splits `soundFile` and `titles` on commas into a playlist and starts at the first.
@@ -48,38 +47,40 @@ const composeAudio = (
 
 // The 1 Pixel Out audio player, a `.swf` any publisher can host, which names its file in the
 // `soundFile` flashvar or the swf url's query. Flash no longer runs, so the bar renders nothing.
-export const onePixelOutFlashMediaResolver: MediaResolver = {
+export const onePixelOutFlashMediaResolver: WidgetResolver = {
+  step: 'block',
   kind: 'media',
-  selector: 'object[data*=".swf" i], embed[src*=".swf" i]',
-  extract: (element) => {
-    const carrierUrl = readCarrierUrl(element)
+  selector: pluginCarrierSelector,
+  extract: (element, context) => {
+    const carrierUrl = readRepairedCarrierUrl(element, context)
     const player = parseUrl(carrierUrl, placeholderBaseUrl)
 
     if (!player || !flashFileRegex.test(player.pathname)) {
       return
     }
 
-    if (parseUrlOnHosts(carrierUrl, weeblyHost)) {
+    if (parseUrlOnHosts(carrierUrl, weeblyHosts)) {
       return
     }
 
-    // A feed that escapes the markup twice leaves `&amp;` between the flashvars.
-    const config = new URLSearchParams(flashVars(element)?.replaceAll('&amp;', '&'))
-    const soundFile = config.get('soundFile') ?? player.searchParams.get('soundFile')
+    const config = parseFlashVars(flashVars(element))
+    const soundFile =
+      getQueryParam(config, 'soundFile') ?? getQueryParam(player.searchParams, 'soundFile')
 
-    return composeAudio(soundFile ?? undefined, config.get('titles') ?? undefined)
+    return composeAudio(soundFile, getQueryParam(config, 'titles'))
   },
 }
 
 // Version 2 of the WordPress plugin writes a `<p id="audioplayer_N">` holding fallback text, and
 // an `AudioPlayer.embed` call naming that id swaps it for the player. The Joomla `rapid1pixelout`
 // plugin writes `onepixeloutaudioplayer_{hex}`.
-export const onePixelOutWidgetMediaResolver: MediaResolver = {
+export const onePixelOutWidgetMediaResolver: WidgetResolver = {
+  step: 'block',
   kind: 'media',
   selector: [
-    'p[id^="audioplayer_"]',
-    'div[id^="audioplayer_"]',
-    'p[id^="onepixeloutaudioplayer_"]',
+    'p[id^="audioplayer_" i]',
+    'div[id^="audioplayer_" i]',
+    'p[id^="onepixeloutaudioplayer_" i]',
   ].join(', '),
   extract: (element) => {
     // Some copies also write a native player into the mount for browsers without Flash.
@@ -87,15 +88,17 @@ export const onePixelOutWidgetMediaResolver: MediaResolver = {
       return
     }
 
+    const mountId = attr(element, 'id')
+
     // The call sits in a script beside the mount, or beside a wrapper around it.
     for (const script of element.ownerDocument.querySelectorAll('script')) {
       for (const [, id, options] of script.textContent?.matchAll(embedCallRegex) ?? []) {
-        if (id !== element.id) {
+        if (id !== mountId) {
           continue
         }
 
-        const soundFile = options?.match(soundFileOptionRegex)?.[2]
-        const titles = options?.match(titlesOptionRegex)?.[2]
+        const soundFile = soundFileOptionRegex.exec(options ?? '')?.[2]
+        const titles = titlesOptionRegex.exec(options ?? '')?.[2]
 
         return composeAudio(soundFile, titles)
       }

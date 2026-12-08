@@ -20,7 +20,7 @@ describe('formmailerResolveEmbed', () => {
         url: 'https://ssl.form-mailer.jp/fms/6662b06a268383',
       }
 
-      expect(formmailerResolveEmbed(value)).toEqual(expected)
+      expect(formmailerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should build the form on the pro host', () => {
@@ -32,7 +32,7 @@ describe('formmailerResolveEmbed', () => {
         url: 'https://pro.form-mailer.jp/fms/d47fd8f1163544',
       }
 
-      expect(formmailerResolveEmbed(value)).toEqual(expected)
+      expect(formmailerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should carry a prefill over in the frame only', () => {
@@ -45,11 +45,23 @@ describe('formmailerResolveEmbed', () => {
         url: 'https://ssl.form-mailer.jp/fms/00db3f63809293',
       }
 
-      expect(formmailerResolveEmbed(value)).toEqual(expected)
+      expect(formmailerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should drop the loader display setting', () => {
+    it('should pass the loader display setting through with the rest of the query', () => {
       const value = 'https://ssl.form-mailer.jp/fms/6662b06a268383?errorScroll=0'
+      const expected: EmbedResolverResult = {
+        provider: 'formmailer',
+        id: '6662b06a268383',
+        src: 'https://ssl.form-mailer.jp/fms/6662b06a268383?errorScroll=0',
+        url: 'https://ssl.form-mailer.jp/fms/6662b06a268383',
+      }
+
+      expect(formmailerResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should drop a port the carrier names from the form host', () => {
+      const value = 'https://ssl.form-mailer.jp:8443/fms/6662b06a268383'
       const expected: EmbedResolverResult = {
         provider: 'formmailer',
         id: '6662b06a268383',
@@ -57,7 +69,7 @@ describe('formmailerResolveEmbed', () => {
         url: 'https://ssl.form-mailer.jp/fms/6662b06a268383',
       }
 
-      expect(formmailerResolveEmbed(value)).toEqual(expected)
+      expect(formmailerResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -65,25 +77,19 @@ describe('formmailerResolveEmbed', () => {
     it('should ignore another route on the host', () => {
       const value = 'https://ssl.form-mailer.jp/notaroute/6662b06a268383'
 
-      expect(formmailerResolveEmbed(value)).toBeUndefined()
+      expect(formmailerResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the form route with no hash', () => {
       const value = 'https://ssl.form-mailer.jp/fms/'
 
-      expect(formmailerResolveEmbed(value)).toBeUndefined()
+      expect(formmailerResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a route below the form', () => {
       const value = 'https://ssl.form-mailer.jp/fms/6662b06a268383/extra'
 
-      expect(formmailerResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore the form path on another host of the domain', () => {
-      const value = 'https://www.form-mailer.jp/fms/6662b06a268383'
-
-      expect(formmailerResolveEmbed(value)).toBeUndefined()
+      expect(formmailerResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -139,7 +145,7 @@ describeForEachParser('formmailerWidgetEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'formmailer',
         id: '9f273042809537',
-        src: 'https://ssl.form-mailer.jp/fms/9f273042809537?%E3%82%BF%E3%82%A4%E3%83%88%E3%83%AB[0]=12%E6%9C%882%E6%97%A5',
+        src: 'https://ssl.form-mailer.jp/fms/9f273042809537?%E3%82%BF%E3%82%A4%E3%83%88%E3%83%AB[0]=12%E6%9C%882%E6%97%A5&',
         url: 'https://ssl.form-mailer.jp/fms/9f273042809537',
       }
 
@@ -170,6 +176,24 @@ describeForEachParser('formmailerWidgetEmbedResolver', (parseHtml) => {
       `
 
       expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should keep a hash holding slashes inside one path segment', async () => {
+      const value = html`
+        <div
+          class="formmailer-embed"
+          data-form-hash="../fms/44a9f70e243271"
+          data-form-host="pro.form-mailer.jp"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'formmailer',
+        id: '..%2Ffms%2F44a9f70e243271',
+        src: 'https://pro.form-mailer.jp/fms/..%2Ffms%2F44a9f70e243271',
+        url: 'https://pro.form-mailer.jp/fms/..%2Ffms%2F44a9f70e243271',
+      }
+
+      expect(await extract(value)).toEqual(expected)
     })
   })
 })
@@ -206,30 +230,52 @@ describeForEachParser('formmailerIframeEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toBeUndefined()
     })
+
+    it('should ignore the form path on another host of the domain', async () => {
+      const value = '<iframe src="https://www.form-mailer.jp/fms/6662b06a268383"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
   })
 })
 
 describe('readFormmailerHeight', () => {
   it('should read the height out of the form message', () => {
-    const value = { app: 'formmailer', message: 'heightChanged', params: { height: 1443 } }
+    const value = {
+      app: 'formmailer',
+      message: 'heightChanged',
+      params: { height: 1443 },
+    }
 
     expect(readFormmailerHeight(value)).toBe(1443)
   })
 
   it('should ignore a message from another app', () => {
-    const value = { app: 'other', message: 'heightChanged', params: { height: 1443 } }
+    const value = {
+      app: 'other',
+      message: 'heightChanged',
+      params: { height: 1443 },
+    }
 
     expect(readFormmailerHeight(value)).toBeUndefined()
   })
 
   it('should ignore the error scroll message', () => {
-    const value = { app: 'formmailer', message: 'errorScroll', params: { height: 1443 } }
+    const value = {
+      app: 'formmailer',
+      message: 'errorScroll',
+      params: { height: 1443 },
+    }
 
     expect(readFormmailerHeight(value)).toBeUndefined()
   })
 
   it('should ignore a message with no params', () => {
-    const value = { app: 'formmailer', message: 'heightChanged', height: 1443 }
+    const value = {
+      app: 'formmailer',
+      message: 'heightChanged',
+      height: 1443,
+    }
 
     expect(readFormmailerHeight(value)).toBeUndefined()
   })
@@ -260,10 +306,10 @@ describeForEachParser('formmailer through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-url="https://pro.form-mailer.jp/fms/44a9f70e243271"
-        data-embed-id="44a9f70e243271"
         data-embed-provider="formmailer"
+        data-embed-id="44a9f70e243271"
         data-embed-src="https://pro.form-mailer.jp/fms/44a9f70e243271"
+        data-embed-url="https://pro.form-mailer.jp/fms/44a9f70e243271"
       ></div>
     `
 
@@ -283,10 +329,10 @@ describeForEachParser('formmailer through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-url="https://ssl.form-mailer.jp/fms/6662b06a268383"
-        data-embed-id="6662b06a268383"
         data-embed-provider="formmailer"
+        data-embed-id="6662b06a268383"
         data-embed-src="https://ssl.form-mailer.jp/fms/6662b06a268383"
+        data-embed-url="https://ssl.form-mailer.jp/fms/6662b06a268383"
       ></div>
     `
 

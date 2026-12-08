@@ -1,11 +1,15 @@
-import { getPathSegments } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
-import { parseUrlOnHosts, pickUrlParams } from '../utils/urls.js'
+import { composeQuery, getPathSegments, getQueryParam, getQueryParams, isAnyOf } from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'radioradicale'
 
-const radioradicaleHosts = ['radioradicale.it']
+const hosts = ['radioradicale.it']
+
+const sizes = {
+  player: { ratio: '16/9' },
+}
 
 // The player's own script reads these from its query: the first and last playlist item, the
 // speech, and the start and end second. It also reads `a` and `m`, autoplay and branding.
@@ -17,14 +21,14 @@ const composeEmbed = (id: string, query = ''): EmbedResolverResult => {
     id,
     src: `https://www.radioradicale.it/scheda/${id}/iframe${query}`,
     url: `https://www.radioradicale.it/scheda/${id}`,
-    ratio: '16/9',
+    ...sizes.player,
   }
 }
 
 // The Flowplayer configuration, `/scheda/embedcfg/{id}/{clip}`, that the Flash object names in its
 // `config` query. The clip picks a stretch of the recording whose seconds only that config holds.
 const readFlashId = (parsed: URL): string | undefined => {
-  const config = parseUrlOnHosts(parsed.searchParams.get('config') ?? '', radioradicaleHosts)
+  const config = parseUrlOnHosts(getQueryParam(parsed.searchParams, 'config'), hosts)
 
   if (!config) {
     return
@@ -32,7 +36,7 @@ const readFlashId = (parsed: URL): string | undefined => {
 
   const [scheda, embedcfg, id, , ...rest] = getPathSegments(config)
 
-  if (scheda !== 'scheda' || embedcfg !== 'embedcfg' || rest.length > 0) {
+  if (!isAnyOf(scheda, 'scheda') || !isAnyOf(embedcfg, 'embedcfg') || rest.length > 0) {
     return
   }
 
@@ -40,32 +44,22 @@ const readFlashId = (parsed: URL): string | undefined => {
 }
 
 // Radio Radicale's archive player, `/scheda/{id}/iframe`, which 301s to the same path with the
-// recording's slug inserted. The page `/scheda/{id}` does the same. The server matches the route
-// words in their own case only: `/IFRAME` lands on the page, which refuses framing. The Flash
-// player took the same id, so it is rebuilt onto the current one.
-export const radioradicaleResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, radioradicaleHosts)
-
-  if (!parsed) {
-    return
-  }
-
-  const flashId = readFlashId(parsed)
+// recording's slug inserted. The page `/scheda/{id}` does the same. The server folds the case of
+// the route words. The Flash player took the same id, so it is rebuilt onto the current one.
+export const radioradicaleResolveEmbed: ResolveUrlEmbed = (url) => {
+  const flashId = readFlashId(url)
 
   if (flashId) {
     return composeEmbed(flashId)
   }
 
-  const [scheda, id, iframe, ...rest] = getPathSegments(parsed)
+  const [scheda, id, iframe, ...rest] = getPathSegments(url)
 
-  if (scheda !== 'scheda' || iframe !== 'iframe' || rest.length > 0) {
+  if (!isAnyOf(scheda, 'scheda') || !isAnyOf(iframe, 'iframe') || rest.length > 0) {
     return
   }
 
-  return composeEmbed(id, pickUrlParams(parsed.href, playbackParams))
+  return composeEmbed(id, composeQuery(getQueryParams(url, playbackParams)))
 }
 
-export const radioradicaleEmbedResolver = createUrlEmbedResolver(
-  radioradicaleHosts,
-  radioradicaleResolveEmbed,
-)
+export const radioradicaleEmbedResolver = createUrlEmbedResolver(hosts, radioradicaleResolveEmbed)

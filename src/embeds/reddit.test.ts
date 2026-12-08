@@ -297,6 +297,28 @@ describeForEachParser('redditWidgetEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should read an author whose profile link is spelled with u', async () => {
+      const value = html`
+        <blockquote class="reddit-embed-bq">
+          <a href="https://www.reddit.com/r/Birdwatching/comments/1x9y8z7/heron_at_dawn/">Heron at dawn</a>
+          <br>
+          by
+          <a href="https://www.reddit.com/u/early_riser/">u/early_riser</a>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'reddit',
+        id: 'r/Birdwatching/comments/1x9y8z7',
+        src: 'https://embed.reddit.com/r/Birdwatching/comments/1x9y8z7/',
+        url: 'https://www.reddit.com/r/Birdwatching/comments/1x9y8z7/',
+        title: 'Heron at dawn',
+        author: 'u/early_riser',
+        publisher: 'r/Birdwatching',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should state no author when the byline links the profile root with no name', async () => {
       const value = html`
         <blockquote class="reddit-embed-bq">
@@ -461,7 +483,7 @@ describe('redditResolveEmbed', () => {
       publisher: 'r/Birdwatching',
     }
 
-    expect(redditResolveEmbed(value)).toEqual(expected)
+    expect(redditResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // Reddit's post counter started at one base36 character, so the oldest permalinks a feed still
@@ -476,7 +498,7 @@ describe('redditResolveEmbed', () => {
       publisher: 'r/Birdwatching',
     }
 
-    expect(redditResolveEmbed(value)).toEqual(expected)
+    expect(redditResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should resolve a subreddit name longer than Reddit lets anyone pick today', () => {
@@ -490,7 +512,7 @@ describe('redditResolveEmbed', () => {
       publisher: 'r/aVeryLongSubredditNameLongerThanReddit',
     }
 
-    expect(redditResolveEmbed(value)).toEqual(expected)
+    expect(redditResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should drop the query naming the embedding page', () => {
@@ -504,37 +526,50 @@ describe('redditResolveEmbed', () => {
       publisher: 'r/Birdwatching',
     }
 
-    expect(redditResolveEmbed(value)).toEqual(expected)
+    expect(redditResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should rebuild a profile post spelled with u onto the user route', () => {
+    const value = 'https://www.reddit.com/u/photo_poster/comments/hj7k2p/a_long_exposure_test/'
+    const expected: EmbedResolverResult = {
+      provider: 'reddit',
+      id: 'user/photo_poster/comments/hj7k2p',
+      src: 'https://embed.reddit.com/user/photo_poster/comments/hj7k2p/',
+      url: 'https://www.reddit.com/user/photo_poster/comments/hj7k2p/',
+      publisher: 'u/photo_poster',
+    }
+
+    expect(redditResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should ignore a reddit url that names no post', () => {
     const value = 'https://www.reddit.com/'
 
-    expect(redditResolveEmbed(value)).toBeUndefined()
+    expect(redditResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should ignore a subreddit page that is not a discussion', () => {
     const value = 'https://www.reddit.com/r/pics/wiki/index/'
 
-    expect(redditResolveEmbed(value)).toBeUndefined()
+    expect(redditResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should ignore a discussion path with no post id', () => {
     const value = 'https://www.reddit.com/r/pics/comments/'
 
-    expect(redditResolveEmbed(value)).toBeUndefined()
+    expect(redditResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should ignore a permalink under a scope that is neither a subreddit nor an account', () => {
     const value = 'https://www.reddit.com/x/pics/comments/dq4m1v/my_garden/'
 
-    expect(redditResolveEmbed(value)).toBeUndefined()
+    expect(redditResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should ignore a subreddit route naming no subreddit', () => {
     const value = 'https://www.reddit.com/r/'
 
-    expect(redditResolveEmbed(value)).toBeUndefined()
+    expect(redditResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should use a malformed subreddit name as written, even if the player answers an error', () => {
@@ -547,7 +582,7 @@ describe('redditResolveEmbed', () => {
       publisher: 'r/pics%2F..%2Fadmin',
     }
 
-    expect(redditResolveEmbed(value)).toEqual(expected)
+    expect(redditResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should use a malformed post id as written, even if the player answers an error', () => {
@@ -560,7 +595,7 @@ describe('redditResolveEmbed', () => {
       publisher: 'r/pics',
     }
 
-    expect(redditResolveEmbed(value)).toEqual(expected)
+    expect(redditResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should use a malformed comment id as written, even if the player answers an error', () => {
@@ -573,19 +608,13 @@ describe('redditResolveEmbed', () => {
       publisher: 'r/pics',
     }
 
-    expect(redditResolveEmbed(value)).toEqual(expected)
+    expect(redditResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should ignore the media host serving a post its attachments', () => {
     const value = 'https://g.redditmedia.com/f1cqmjhrnoshoediji58x/poster.jpg'
 
-    expect(redditResolveEmbed(value)).toBeUndefined()
-  })
-
-  it('should ignore another host carrying the permalink path', () => {
-    const value = 'https://embed.reddit.com.evil.test/r/pics/comments/dq4m1v/my_garden/'
-
-    expect(redditResolveEmbed(value)).toBeUndefined()
+    expect(redditResolveEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -735,6 +764,15 @@ describe('readRedditHeight', () => {
   // The first resize arrives before the post is in.
   it('should read nothing out of the empty first resize', () => {
     expect(readRedditHeight({ type: 'resize.embed', data: 0 })).toBeUndefined()
+  })
+
+  it('should read nothing from a message of another type', () => {
+    const value = {
+      type: 'resize',
+      data: 480,
+    }
+
+    expect(readRedditHeight(value)).toBeUndefined()
   })
 })
 

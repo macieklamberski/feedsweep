@@ -1,13 +1,17 @@
-import type { EmbedRenderHint, FieldCleaner, ResolveEmbed } from '../types.js'
+import { encodePathSegment, getQueryParam, isAnyOf } from 'trousse'
+import type { EmbedRenderHint, FieldCleaner, ResolveUrlEmbed } from '../types.js'
 import { attr, flashVar } from '../utils/dom.js'
-import { parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'indavideo'
 
-const indavideoHosts = ['indavideo.hu']
+const sizes = {
+  player: { ratio: '16/9' },
+}
 
-const playerPathRegex = /^\/player\/video\/([^/]+)\/?$/
+const hosts = ['indavideo.hu']
+
+const playerPathRegex = /^\/player\/video\/([^/]+)\/?$/i
 
 // The retired Flash players, which name the video in a `vID` flashvar or query value.
 const flashPlayerPaths = [
@@ -17,29 +21,30 @@ const flashPlayerPaths = [
 ]
 
 const readVideoId = (url: URL, element?: Element): string | undefined => {
-  const playerId = url.pathname.match(playerPathRegex)?.[1]
+  const playerId = playerPathRegex.exec(url.pathname)?.[1]
 
   if (playerId) {
     return playerId
   }
 
-  if (!flashPlayerPaths.includes(url.pathname)) {
+  if (!isAnyOf(url.pathname, flashPlayerPaths)) {
     return
   }
 
-  return url.searchParams.get('vID') ?? flashVar(element, 'vID')
+  const flashId = getQueryParam(url.searchParams, 'vID') ?? flashVar(element, 'vID')
+
+  // The Flash id comes out of its query or flashvars decoded, and it goes into a path.
+  if (!flashId) {
+    return
+  }
+
+  return encodePathSegment(flashId)
 }
 
 // An Indavideo player: the iframe on indavideo.hu or embed.indavideo.hu, or the retired Flash
 // player, whose video id plays on the current one.
-export const indavideoResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrlOnHosts(url, indavideoHosts)
-
-  if (!parsed) {
-    return
-  }
-
-  const id = readVideoId(parsed, element)
+export const indavideoResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const id = readVideoId(url, element)
 
   if (!id) {
     return
@@ -50,12 +55,12 @@ export const indavideoResolveEmbed: ResolveEmbed = (url, element) => {
     id,
     src: `https://indavideo.hu/player/video/${id}/`,
     url: `https://indavideo.hu/video/${id}`,
-    ratio: '16/9',
+    ...sizes.player,
     title: attr(element, 'title'),
   }
 }
 
-export const indavideoEmbedResolver = createUrlEmbedResolver(indavideoHosts, indavideoResolveEmbed)
+export const indavideoEmbedResolver = createUrlEmbedResolver(hosts, indavideoResolveEmbed)
 
 export const indavideoFieldCleaners: Array<FieldCleaner> = [
   { provider, field: 'title', drop: 'indavideo video player' },

@@ -29,6 +29,26 @@ describeForEachParser('umapEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should drop the port of a self-hosted instance from the src and the id', async () => {
+      const value = html`
+        <iframe
+          width="100%"
+          height="300px"
+          frameborder="0"
+          src="https://umap.example.org:8443/fr/map/les-hautes-chaumes_13219?scaleControl=false"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'umap',
+        id: 'umap.example.org/13219',
+        src: 'https://umap.example.org/fr/map/les-hautes-chaumes_13219',
+        url: 'https://umap.example.org/fr/map/les-hautes-chaumes_13219',
+        height: 300,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should claim a map on Framacarte', async () => {
       const value = html`
         <iframe
@@ -99,7 +119,7 @@ describeForEachParser('umapEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'umap',
         id: 'umap.openstreetmap.fr/760715',
-        src: 'https://umap.openstreetmap.fr/fr/map/sceaux-parcours-pedagogique-srav-savoir-rouler-a-v_760715?datalayers=08eb5610-a785-4b17-b4d5-c31baa8a2a38%2C1f323303-bd3c-4e91-8ab7-0a9bdd0fee82&feature=depart',
+        src: 'https://umap.openstreetmap.fr/fr/map/sceaux-parcours-pedagogique-srav-savoir-rouler-a-v_760715?datalayers=08eb5610-a785-4b17-b4d5-c31baa8a2a38,1f323303-bd3c-4e91-8ab7-0a9bdd0fee82&feature=depart',
         url: 'https://umap.openstreetmap.fr/fr/map/sceaux-parcours-pedagogique-srav-savoir-rouler-a-v_760715',
         height: 300,
       }
@@ -191,8 +211,8 @@ describeForEachParser('umapEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should ignore a scheme other than http', async () => {
-      const value = '<iframe src="ftp://umap.openstreetmap.fr/fr/map/maison_203723"></iframe>'
+    it('should ignore a map path on a url with no host', async () => {
+      const value = '<iframe src="javascript:/fr/map/maison_203723"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -201,6 +221,21 @@ describeForEachParser('umapEmbedResolver', (parseHtml) => {
       const value = '<iframe src="//umap.openstreetmap.fr/fr/map/maison_203723"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
+    })
+  })
+
+  describe('edge cases', () => {
+    it('should mint the https map for a scheme other than http', async () => {
+      const value = '<iframe src="ftp://umap.openstreetmap.fr/fr/map/maison_203723"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'umap',
+        id: 'umap.openstreetmap.fr/203723',
+        src: 'https://umap.openstreetmap.fr/fr/map/maison_203723',
+        url: 'https://umap.openstreetmap.fr/fr/map/maison_203723',
+        height: 300,
+      }
+
+      expect(await extract(value)).toEqual(expected)
     })
   })
 })
@@ -223,11 +258,11 @@ describeForEachParser('umap through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="300"
-        data-embed-url="https://umap.openstreetmap.fr/fr/map/maison-des-associations_203723"
-        data-embed-id="umap.openstreetmap.fr/203723"
         data-embed-provider="umap"
+        data-embed-id="umap.openstreetmap.fr/203723"
         data-embed-src="https://umap.openstreetmap.fr/fr/map/maison-des-associations_203723#16/49.1799/-0.3700"
+        data-embed-url="https://umap.openstreetmap.fr/fr/map/maison-des-associations_203723"
+        data-embed-height="300"
       ></div>
     `
 
@@ -245,11 +280,11 @@ describeForEachParser('umap through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="300"
-        data-embed-url="https://umap.openstreetmap.de/de/map/interaktive-karte-von-zinnowitz-historische-bauwer_145587"
-        data-embed-id="umap.openstreetmap.de/145587"
         data-embed-provider="umap"
+        data-embed-id="umap.openstreetmap.de/145587"
         data-embed-src="https://umap.openstreetmap.de/de/map/interaktive-karte-von-zinnowitz-historische-bauwer_145587#15/54.076425/13.914957"
+        data-embed-url="https://umap.openstreetmap.de/de/map/interaktive-karte-von-zinnowitz-historische-bauwer_145587"
+        data-embed-height="300"
       ></div>
     `
 

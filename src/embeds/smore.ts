@@ -1,24 +1,28 @@
-import { getPathSegments, isHostOf } from 'trousse'
+import { getPathSegments, isAnyOf, isHostOf } from 'trousse'
 import type { FieldCleaner } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'smore'
 
-const legacyHost = 'www.smore.com'
+const legacyHosts = ['www.smore.com']
 
-// The newsletter page posts no height to its parent, so a long newsletter scrolls inside the frame.
-const newsletterHeight = 600
+const sizes = {
+  // The newsletter page posts no height to its parent, so a long newsletter scrolls inside the
+  // frame.
+  player: { height: 600 },
+}
 
 // A newsletter is `www.smore.com/{key}-{slug}` on the legacy host and `/n/{key}-{slug}` on
 // `app.smore.com` and `secure.smore.com`. The slug is cosmetic and the key is case-sensitive.
 export const smoreEmbedResolver = createUrlEmbedResolver(
-  [legacyHost, 'app.smore.com', 'secure.smore.com'],
+  [...legacyHosts, 'app.smore.com', 'secure.smore.com'],
   (url, element) => {
     const segments = getPathSegments(url)
-    const isLegacy = isHostOf(url, [legacyHost])
+    const [route] = segments
+    const isLegacy = isHostOf(url, legacyHosts)
 
-    if (!isLegacy && segments[0] !== 'n') {
+    if (!isLegacy && !isAnyOf(route, 'n')) {
       return
     }
 
@@ -28,7 +32,8 @@ export const smoreEmbedResolver = createUrlEmbedResolver(
       return
     }
 
-    const key = keySegments[0].split('-')[0]
+    const [keySegment] = keySegments
+    const key = keySegment.split('-')[0]
 
     if (!key) {
       return
@@ -39,7 +44,7 @@ export const smoreEmbedResolver = createUrlEmbedResolver(
       id: key,
       src: `https://app.smore.com/n/${key}?embedded`,
       url: `https://app.smore.com/n/${key}`,
-      height: newsletterHeight,
+      ...sizes.player,
       title: attr(element, 'title'),
     }
   },

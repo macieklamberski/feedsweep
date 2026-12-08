@@ -55,6 +55,25 @@ describeForEachParser('tickettailorScriptEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should read the widget div whose class carries surrounding spaces', async () => {
+      const value = html`
+        <div class=" tt-widget ">
+          <script
+            src="https://cdn.tickettailor.com/js/widgets/min/widget.js"
+            data-url="https://www.tickettailor.com/events/aneti/2443115/select-date?ref=website_widget"
+          ></script>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'tickettailor',
+        id: 'aneti/2443115',
+        src: 'https://www.tickettailor.com/events/aneti/2443115/select-date?widget=true',
+        url: 'https://www.tickettailor.com/events/aneti/2443115/select-date',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should build the checkout widget with no page url, since it needs its checksum', async () => {
       const value = html`
         <div class="tt-widget">
@@ -325,7 +344,7 @@ describeForEachParser('the fallback the Ticket Tailor snippet carries', (parseHt
       </div>
     `
     const expected =
-      '<div data-embed-url="https://www.tickettailor.com/all-tickets/aneti/" data-embed-id="aneti" data-embed-provider="tickettailor" data-embed-src="https://www.tickettailor.com/all-tickets/aneti/?widget=true"></div>'
+      '<div data-embed-provider="tickettailor" data-embed-id="aneti" data-embed-src="https://www.tickettailor.com/all-tickets/aneti/?widget=true" data-embed-url="https://www.tickettailor.com/all-tickets/aneti/"></div>'
 
     expect(await convert(value)).toEqualHtml(expected)
   })
@@ -367,7 +386,7 @@ describeForEachParser('the fallback the Ticket Tailor snippet carries', (parseHt
       </div>
     `
     const expected =
-      '<p><a href="https://www.tickettailor.com/all-tickets/otherbox/">Click here to buy tickets</a></p><div data-embed-url="https://www.tickettailor.com/all-tickets/aneti/" data-embed-id="aneti" data-embed-provider="tickettailor" data-embed-src="https://www.tickettailor.com/all-tickets/aneti/?widget=true"></div>'
+      '<p><a href="https://www.tickettailor.com/all-tickets/otherbox/">Click here to buy tickets</a></p><div data-embed-provider="tickettailor" data-embed-id="aneti" data-embed-src="https://www.tickettailor.com/all-tickets/aneti/?widget=true" data-embed-url="https://www.tickettailor.com/all-tickets/aneti/"></div>'
 
     expect(await convert(value)).toEqualHtml(expected)
   })
@@ -412,10 +431,10 @@ describeForEachParser('tickettailor through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-url="https://www.tickettailor.com/all-tickets/rivalthereimaginingvalueactionlab/"
-        data-embed-id="rivalthereimaginingvalueactionlab"
         data-embed-provider="tickettailor"
+        data-embed-id="rivalthereimaginingvalueactionlab"
         data-embed-src="https://www.tickettailor.com/all-tickets/rivalthereimaginingvalueactionlab/?widget=true"
+        data-embed-url="https://www.tickettailor.com/all-tickets/rivalthereimaginingvalueactionlab/"
       ></div>
     `
 
@@ -435,10 +454,10 @@ describeForEachParser('tickettailor through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-url="https://www.tickettailor.com/events/witneyconservativesassociation/2143010/select-date"
-        data-embed-id="witneyconservativesassociation/2143010"
         data-embed-provider="tickettailor"
+        data-embed-id="witneyconservativesassociation/2143010"
         data-embed-src="https://www.tickettailor.com/events/witneyconservativesassociation/2143010/select-date?widget=true"
+        data-embed-url="https://www.tickettailor.com/events/witneyconservativesassociation/2143010/select-date"
       ></div>
     `
 

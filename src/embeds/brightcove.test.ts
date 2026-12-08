@@ -7,6 +7,7 @@ import {
   brightcoveFlashEmbedResolver,
   brightcoveIframeEmbedResolver,
   brightcoveResolveEmbed,
+  brightcoveSkyEmbedResolver,
   brightcoveVideoJsEmbedResolver,
 } from './brightcove.js'
 
@@ -19,6 +20,25 @@ describeForEachParser('brightcoveFlashEmbedResolver', (parseHtml) => {
         <embed
           src="http://c.brightcove.com/services/viewer/federated_f9/19517958001?isVid=1&publisherID=1660622131"
           flashVars="@videoPlayer=19521637001&playerID=19517958001&domain=embed&"
+          width="300"
+          height="250"
+        />
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'brightcove',
+        id: '1660622131/19521637001',
+        src: 'https://players.brightcove.net/1660622131/default_default/index.html?videoId=19521637001',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should strip the whitespace around the video id in flashVars', async () => {
+      const value = html`
+        <embed
+          src="http://c.brightcove.com/services/viewer/federated_f9/19517958001?isVid=1&publisherID=1660622131"
+          flashVars="@videoPlayer=19521637001 &playerID=19517958001&domain=embed&"
           width="300"
           height="250"
         />
@@ -106,7 +126,7 @@ describeForEachParser('brightcoveFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'brightcove',
         id: '1660622131/ref:my-video',
-        src: 'https://players.brightcove.net/1660622131/default_default/index.html?videoId=ref%3Amy-video',
+        src: 'https://players.brightcove.net/1660622131/default_default/index.html?videoId=ref:my-video',
         ratio: '16/9',
       }
 
@@ -261,7 +281,7 @@ describe('brightcoveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(brightcoveResolveEmbed(value)).toEqual(expected)
+      expect(brightcoveResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep a named player rather than assuming the default', () => {
@@ -274,7 +294,46 @@ describe('brightcoveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(brightcoveResolveEmbed(value)).toEqual(expected)
+      expect(brightcoveResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read a playlist player and key it as a playlist', () => {
+      const value =
+        'https://players.brightcove.net/78144477/rJTUsTUa_default/index.html?playlistId=5542458508001'
+      const expected: EmbedResolverResult = {
+        provider: 'brightcove',
+        id: '78144477/playlist/5542458508001',
+        src: 'https://players.brightcove.net/78144477/rJTUsTUa_default/index.html?playlistId=5542458508001',
+        ratio: '16/9',
+      }
+
+      expect(brightcoveResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep the playlist start video', () => {
+      const value =
+        'https://players.brightcove.net/78144477/rJTUsTUa_default/index.html?playlistId=5542458508001&playlistVideoId=5535319443001'
+      const expected: EmbedResolverResult = {
+        provider: 'brightcove',
+        id: '78144477/playlist/5542458508001',
+        src: 'https://players.brightcove.net/78144477/rJTUsTUa_default/index.html?playlistId=5542458508001&playlistVideoId=5535319443001',
+        ratio: '16/9',
+      }
+
+      expect(brightcoveResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should prefer the video id when the url names a playlist too', () => {
+      const value =
+        'https://players.brightcove.net/1234567890/default_default/index.html?playlistId=5542458508001&videoId=6098765432'
+      const expected: EmbedResolverResult = {
+        provider: 'brightcove',
+        id: '1234567890/6098765432',
+        src: 'https://players.brightcove.net/1234567890/default_default/index.html?videoId=6098765432',
+        ratio: '16/9',
+      }
+
+      expect(brightcoveResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the other player parameters', () => {
@@ -286,7 +345,7 @@ describe('brightcoveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(brightcoveResolveEmbed(value)).toEqual(expected)
+      expect(brightcoveResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read a short account and video id out of the player url', () => {
@@ -298,7 +357,7 @@ describe('brightcoveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(brightcoveResolveEmbed(value)).toEqual(expected)
+      expect(brightcoveResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -309,17 +368,17 @@ describe('brightcoveResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'brightcove',
         id: '1234567890/ref:my-video',
-        src: 'https://players.brightcove.net/1234567890/default_default/index.html?videoId=ref%3Amy-video',
+        src: 'https://players.brightcove.net/1234567890/default_default/index.html?videoId=ref:my-video',
         ratio: '16/9',
       }
 
-      expect(brightcoveResolveEmbed(value)).toEqual(expected)
+      expect(brightcoveResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should return undefined when the url names no video', () => {
       const value = 'https://players.brightcove.net/1234567890/default_default/index.html'
 
-      expect(brightcoveResolveEmbed(value)).toBeUndefined()
+      expect(brightcoveResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed account as written, even if the player answers an error', () => {
@@ -332,33 +391,27 @@ describe('brightcoveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(brightcoveResolveEmbed(value)).toEqual(expected)
+      expect(brightcoveResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // `{player}_{embed}` is one segment holding two ids.
     it('should return undefined when the player segment is not a player path', () => {
       const value = 'https://players.brightcove.net/1234567890/index.html?videoId=6098765432'
 
-      expect(brightcoveResolveEmbed(value)).toBeUndefined()
+      expect(brightcoveResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined when the player segment names no player id', () => {
       const value =
         'https://players.brightcove.net/1234567890/_default_default/index.html?videoId=6098765432'
 
-      expect(brightcoveResolveEmbed(value)).toBeUndefined()
+      expect(brightcoveResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for another brightcove.net host', () => {
       const value = 'https://studio.brightcove.net/1234567890/default_default/index.html?videoId=1'
 
-      expect(brightcoveResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for a url that cannot be parsed', () => {
-      const value = 'https://['
-
-      expect(brightcoveResolveEmbed(value)).toBeUndefined()
+      expect(brightcoveResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -443,6 +496,96 @@ describeForEachParser('brightcoveVideoJsEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should mint a playlist player from an older video element', async () => {
+      const value = html`
+        <video
+          id="brightcove-video-player-5e673a6d04"
+          data-account="6103636748001"
+          data-playlist-id="1862619660780412498"
+          data-player="zf2tqmk2"
+          data-application-id=""
+          class="video-js"
+          data-embed="default"
+          controls=""
+          muted
+          playsinline
+          style="width: 100%; aspect-ratio: 16 / 9;"
+        ></video>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'brightcove',
+        id: '6103636748001/playlist/1862619660780412498',
+        src: 'https://players.brightcove.net/6103636748001/zf2tqmk2_default/index.html?playlistId=1862619660780412498',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should mint a playlist player from a video-js element', async () => {
+      const value = html`
+        <video-js
+          id="myPlayerID"
+          data-playlist-id="2764931906001"
+          data-account="1752604059001"
+          data-player="H1TMG31PW"
+          data-embed="default"
+          data-application-id
+          class="video-js"
+          controls
+        ></video-js>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'brightcove',
+        id: '1752604059001/playlist/2764931906001',
+        src: 'https://players.brightcove.net/1752604059001/H1TMG31PW_default/index.html?playlistId=2764931906001',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    // Brightcove's own snippet writes an empty `data-playlist-id` beside the video id.
+    it('should read the video id beside an empty playlist id', async () => {
+      const value = html`
+        <video-js
+          data-account="6101674909001"
+          data-player="jo35ggX8qg"
+          data-embed="default"
+          controls=""
+          data-video-id="6363078307112"
+          data-playlist-id=""
+          data-application-id=""
+        ></video-js>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'brightcove',
+        id: '6101674909001/6363078307112',
+        src: 'https://players.brightcove.net/6101674909001/jo35ggX8qg_default/index.html?videoId=6363078307112',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should prefer the video id when the element names a playlist too', async () => {
+      const value = html`
+        <video-js
+          data-account="1234567890"
+          data-video-id="6098765432"
+          data-playlist-id="2764931906001"
+        ></video-js>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'brightcove',
+        id: '1234567890/6098765432',
+        src: 'https://players.brightcove.net/1234567890/default_default/index.html?videoId=6098765432',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should default the player and embed ids when the element omits them', async () => {
       const value = html`
         <video-js
@@ -470,6 +613,40 @@ describeForEachParser('brightcoveVideoJsEmbedResolver', (parseHtml) => {
         provider: 'brightcove',
         id: '1234567890/6098765432',
         src: 'https://players.brightcove.net/1234567890/default_default/index.html?videoId=6098765432',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should key a reference id that ends in digits under its account', async () => {
+      const value = html`
+        <video-js
+          data-account="1234567890"
+          data-video-id="ref:6098765432"
+        ></video-js>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'brightcove',
+        id: '1234567890/ref:6098765432',
+        src: 'https://players.brightcove.net/1234567890/default_default/index.html?videoId=ref:6098765432',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should use a free-text reference id as written', async () => {
+      const value = html`
+        <video-js
+          data-account="1234567890"
+          data-video-id="ref:Spring launch/2024 #1"
+        ></video-js>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'brightcove',
+        id: '1234567890/ref:Spring launch/2024 #1',
+        src: 'https://players.brightcove.net/1234567890/default_default/index.html?videoId=ref:Spring%20launch/2024%20%231',
         ratio: '16/9',
       }
 
@@ -562,6 +739,22 @@ describeForEachParser('brightcoveVideoJsEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+    it('should key a numeric video id of any length under its account', async () => {
+      const value = html`
+        <video-js
+          data-account="1234"
+          data-video-id="42"
+        ></video-js>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'brightcove',
+        id: '1234/42',
+        src: 'https://players.brightcove.net/1234/default_default/index.html?videoId=42',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
   })
 
   describe('sad paths', () => {
@@ -584,11 +777,48 @@ describeForEachParser('brightcoveVideoJsEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should return undefined for a reference id that ends in digits', async () => {
+    it('should return undefined when the playlist id is not a brightcove id', async () => {
       const value = html`
         <video-js
           data-account="1234567890"
-          data-video-id="ref:6098765432"
+          data-playlist-id="uJkJUw7u"
+        ></video-js>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    // Mediavine writes digit playlist ids on a div. The account is constructed to reach past the
+    // account check.
+    it('should return undefined for a mediavine playlist mount', async () => {
+      const value = html`
+        <div
+          class="mv-video-target mv-playlist-id-262"
+          data-playlist-id="262"
+          data-account="1234567890"
+        ></div>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should return undefined for a reference prefix with no id after it', async () => {
+      const value = html`
+        <video-js
+          data-account="1234567890"
+          data-video-id="ref:"
+        ></video-js>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    // Brightcove's player answers "resource not found" for `REF:` on an id that plays as `ref:`.
+    it('should return undefined for an uppercase reference prefix', async () => {
+      const value = html`
+        <video-js
+          data-account="1234567890"
+          data-video-id="REF:6098765432"
         ></video-js>
       `
 
@@ -622,19 +852,6 @@ describeForEachParser('brightcoveVideoJsEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
-
-    // The carriers that name Brightcove take any id. This element names nothing, so
-    // the floor stands here and hand-numbered ids stay with whoever emitted them.
-    it('should return undefined for hand-numbered ids the other carriers would take', async () => {
-      const value = html`
-        <video-js
-          data-account="1234"
-          data-video-id="42"
-        ></video-js>
-      `
-
-      expect(await extract(value)).toBeUndefined()
-    })
   })
 })
 
@@ -656,10 +873,306 @@ describeForEachParser('brightcove video-js through the pipeline', (parseHtml) =>
 
     const expected = html`
       <div
-        data-embed-src="https://players.brightcove.net/1234567890/default_default/index.html?videoId=6098765432"
         data-embed-provider="brightcove"
         data-embed-id="1234567890/6098765432"
+        data-embed-src="https://players.brightcove.net/1234567890/default_default/index.html?videoId=6098765432"
         data-embed-ratio="16/9"
+      ></div>
+    `
+
+    expect(result).toEqualHtml(expected)
+  })
+})
+
+describeForEachParser('brightcove video-js playlist through the pipeline', (parseHtml) => {
+  it('should become a playlist placeholder', async () => {
+    const value = html`
+      <video
+        data-account="6103636748001"
+        data-playlist-id="1862619660780412498"
+        data-player="zf2tqmk2"
+        class="video-js"
+        data-embed="default"
+      ></video>
+    `
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+    })
+
+    const expected = html`
+      <div
+        data-embed-provider="brightcove"
+        data-embed-id="6103636748001/playlist/1862619660780412498"
+        data-embed-src="https://players.brightcove.net/6103636748001/zf2tqmk2_default/index.html?playlistId=1862619660780412498"
+        data-embed-ratio="16/9"
+      ></div>
+    `
+
+    expect(result).toEqualHtml(expected)
+  })
+})
+
+describeForEachParser('brightcoveSkyEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, brightcoveSkyEmbedResolver)
+
+  describe('the sdc-site-video widget', () => {
+    it('should mint the player page from the widget attributes', async () => {
+      const value = html`
+        <div
+          class="sdc-site-video sdc-article-widget callfn"
+          data-fn="sdc-site-video"
+          data-video-id="ref:QzMThsajE6ZPSBF0Puv1kQthTGUq21ZI"
+          data-account-id="6058004172001"
+          data-provider="brightcove"
+          data-player-id="RC9PQUaJ6"
+        >
+          <p class="sdc-site-video__accessibility-message">Please use Chrome browser for a more accessible video player</p>
+          <div class="sdc-site-video__inner">
+            <div
+              class="sdc-site-video__content"
+              style="padding-bottom: calc(100% / ());"
+            >
+              <span class="sdc-site-video__poster">
+                <img
+                  src="https://images.example.com/20/07/768x432/quarantine_5052935.jpg"
+                  class="sdc-site-video__poster-img"
+                >
+              </span>
+              <video
+                id="id_QzMThsajE6ZPSBF0Puv1kQthTGUq21ZI"
+                data-embed="default"
+                class="video-js sdc-site-video__tag"
+                controls
+                playsinline
+              ></video>
+            </div>
+            <figcaption class="sdc-site-video__caption">
+              <span
+                class="sdc-site-video__caption-text"
+                data-role="caption-text"
+              >July 2020: 'Chief medical officer was concerned about Spain'</span>
+            </figcaption>
+          </div>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'brightcove',
+        id: '6058004172001/ref:QzMThsajE6ZPSBF0Puv1kQthTGUq21ZI',
+        src: 'https://players.brightcove.net/6058004172001/RC9PQUaJ6_default/index.html?videoId=ref:QzMThsajE6ZPSBF0Puv1kQthTGUq21ZI',
+        thumbnail: 'https://images.example.com/20/07/768x432/quarantine_5052935.jpg',
+        ratio: '16/9',
+        title: "July 2020: 'Chief medical officer was concerned about Spain'",
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should take the stated caption over the caption text', async () => {
+      const value = html`
+        <div
+          class="sdc-article-widget sdc-site-video sdc-article-widget callfn"
+          data-account-id="6057984924001"
+          data-caption="Sky Sports News&apos; Geraint Hughes explains what England will experience at altitude."
+          data-provider="brightcove"
+          data-player-id="DESF5xFjJ"
+          data-video-id="ref:cea463a6-2379-461a-87e4-3487b6240e8c"
+        >
+          <figcaption class="sdc-site-video__caption ui-media-caption">
+            <span
+              class="ui-media-caption__caption-text"
+              data-role="caption-text"
+            >Sky Sports News&#8217; Geraint Hughes explains what England will experience at altitude.</span>
+          </figcaption>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'brightcove',
+        id: '6057984924001/ref:cea463a6-2379-461a-87e4-3487b6240e8c',
+        src: 'https://players.brightcove.net/6057984924001/DESF5xFjJ_default/index.html?videoId=ref:cea463a6-2379-461a-87e4-3487b6240e8c',
+        ratio: '16/9',
+        title: "Sky Sports News' Geraint Hughes explains what England will experience at altitude.",
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('the ui-video-player Sky News writes now', () => {
+    it('should load the bare id on the root as a reference id', async () => {
+      const value = html`
+        <div
+          class="sdc-article-widget sdc-site-video"
+          data-testid="site-video"
+        >
+          <div
+            id="vjs_video_3"
+            class="ui-video-player"
+            data-component-name="ui-video-player"
+            data-account-id="6058004172001"
+            data-player-id="FeuO55X2f"
+            data-video-id="5da0547e-7367-4623-9993-e7e9e2340378"
+          ></div>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'brightcove',
+        id: '6058004172001/ref:5da0547e-7367-4623-9993-e7e9e2340378',
+        src: 'https://players.brightcove.net/6058004172001/FeuO55X2f_default/index.html?videoId=ref:5da0547e-7367-4623-9993-e7e9e2340378',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the stated title and the poster image', async () => {
+      const value = html`
+        <div
+          class="ui-video-player"
+          data-component-name="ui-video-player"
+          data-account-id="6058004172001"
+          data-player-id="FeuO55X2f"
+          data-video-id="5da0547e-7367-4623-9993-e7e9e2340378"
+          data-title="Post Office Scandal: DWP review"
+        >
+          <button
+            class="ui-video-player-poster"
+            title="Post Office Scandal: DWP review"
+          >
+            <img
+              src="https://images.example.com/25/08/768x432/review_6986192.jpg"
+              class="ui-video-player-poster-image"
+              alt=""
+            >
+            <span>2:27</span>
+          </button>
+          <div class="ui-video-player-body">
+            <video-js
+              class="ui-video-player-tag"
+              playsinline
+            ></video-js>
+          </div>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'brightcove',
+        id: '6058004172001/ref:5da0547e-7367-4623-9993-e7e9e2340378',
+        src: 'https://players.brightcove.net/6058004172001/FeuO55X2f_default/index.html?videoId=ref:5da0547e-7367-4623-9993-e7e9e2340378',
+        thumbnail: 'https://images.example.com/25/08/768x432/review_6986192.jpg',
+        ratio: '16/9',
+        title: 'Post Office Scandal: DWP review',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('sad paths', () => {
+    it('should ignore an sdc-site-video widget on another provider', async () => {
+      const value = html`
+        <div
+          class="sdc-site-video"
+          data-video-id="ref:QzMThsajE6ZPSBF0Puv1kQthTGUq21ZI"
+          data-account-id="6058004172001"
+          data-provider="ooyala"
+          data-player-id="RC9PQUaJ6"
+        ></div>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore the widget shell a feed copied without its attributes', async () => {
+      const value = html`
+        <div class="sdc-article-widget sdc-site-video callfn">
+          <div class="sdc-site-video__inner">
+            <p class="sdc-site-video__accessibility-message">Please use Chrome browser for a more accessible video player</p>
+          </div>
+        </div>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a widget that names no account', async () => {
+      const value = html`
+        <div
+          class="sdc-site-video"
+          data-video-id="ref:QzMThsajE6ZPSBF0Puv1kQthTGUq21ZI"
+          data-provider="brightcove"
+          data-player-id="RC9PQUaJ6"
+        ></div>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a player that names no video', async () => {
+      const value = html`
+        <div
+          class="ui-video-player"
+          data-account-id="6058004172001"
+          data-player-id="FeuO55X2f"
+          data-video-id=""
+        ></div>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+  })
+})
+
+// The widget holds a `video.video-js` the Video.js passes see first, so only a run proves the
+// whole widget, its poster, caption and notice included, comes out as one placeholder.
+describeForEachParser('brightcove sky widget through the pipeline', (parseHtml) => {
+  it('should replace the whole widget with one placeholder', async () => {
+    const value = html`
+      <div
+        class="sdc-site-video sdc-article-widget callfn"
+        data-video-id="ref:953c249f-651b-474a-a8b5-30546a0a8ae9"
+        data-account-id="6058004172001"
+        data-provider="brightcove"
+        data-player-id="RC9PQUaJ6"
+      >
+        <p class="sdc-site-video__accessibility-message">Please use Chrome browser for a more accessible video player</p>
+        <div class="sdc-site-video__inner">
+          <div class="sdc-site-video__content">
+            <span class="sdc-site-video__poster">
+              <img
+                src="https://images.example.com/21/01/768x432/transport_5238009.jpg"
+                class="sdc-site-video__poster-img"
+              >
+            </span>
+            <video
+              id="id_953c249f-651b-474a-a8b5-30546a0a8ae9"
+              data-embed="default"
+              class="video-js sdc-site-video__tag"
+              controls
+              playsinline
+            ></video>
+          </div>
+          <figcaption class="sdc-site-video__caption">
+            <span
+              class="sdc-site-video__caption-text"
+              data-role="caption-text"
+            >Minister on Brazil variant and travel ban</span>
+          </figcaption>
+        </div>
+      </div>
+    `
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+    })
+
+    const expected = html`
+      <div
+        data-embed-provider="brightcove"
+        data-embed-id="6058004172001/ref:953c249f-651b-474a-a8b5-30546a0a8ae9"
+        data-embed-src="https://players.brightcove.net/6058004172001/RC9PQUaJ6_default/index.html?videoId=ref:953c249f-651b-474a-a8b5-30546a0a8ae9"
+        data-embed-thumbnail="https://images.example.com/21/01/768x432/transport_5238009.jpg"
+        data-embed-ratio="16/9"
+        data-embed-title="Minister on Brazil variant and travel ban"
       ></div>
     `
 
@@ -769,7 +1282,7 @@ describeForEachParser('brightcoveExperienceEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'brightcove',
         id: '1265527910001/ref:my-video',
-        src: 'https://players.brightcove.net/1265527910001/default_default/index.html?videoId=ref%3Amy-video',
+        src: 'https://players.brightcove.net/1265527910001/default_default/index.html?videoId=ref:my-video',
         ratio: '16/9',
       }
 
@@ -797,9 +1310,9 @@ describeForEachParser('brightcove experience through the pipeline', (parseHtml) 
 
     const expected = html`
       <div
-        data-embed-src="https://players.brightcove.net/1265527910001/default_default/index.html?videoId=4188894097001"
         data-embed-provider="brightcove"
         data-embed-id="1265527910001/4188894097001"
+        data-embed-src="https://players.brightcove.net/1265527910001/default_default/index.html?videoId=4188894097001"
         data-embed-ratio="16/9"
       ></div>
     `

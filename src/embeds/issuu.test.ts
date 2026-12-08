@@ -71,7 +71,7 @@ describeForEachParser('issuuWidgetEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'issuu',
         id: 'pub/do/c',
-        src: 'https://e.issuu.com/embed.html?u=pub&d=do%2Fc',
+        src: 'https://e.issuu.com/embed.html?u=pub&d=do/c',
         url: 'https://issuu.com/pub/docs/do%2Fc',
         ratio: '5/3',
       }
@@ -334,7 +334,7 @@ describeForEachParser('issuuIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'issuu',
         id: 'ecosistemaurbano/../../evil',
-        src: 'https://e.issuu.com/embed.html?u=ecosistemaurbano&d=..%2F..%2Fevil',
+        src: 'https://e.issuu.com/embed.html?u=ecosistemaurbano&d=../../evil',
         url: 'https://issuu.com/ecosistemaurbano/docs/..%2F..%2Fevil',
         ratio: '5/3',
       }
@@ -511,6 +511,24 @@ describeForEachParser('issuuIframeEmbedResolver', (parseHtml) => {
         url: 'https://issuu.com/HughMcEwen/docs/linescatalogue',
         ratio: '5/3',
         title: 'LINES Exhibition Catalogue',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should strip the whitespace around the document the flashvars name', async () => {
+      const value = html`
+        <embed
+          flashvars="mode=embed&amp;docName=linescatalogue &amp;username=HughMcEwen"
+          src="http://static.issuu.com/webembed/viewers/style1/v1/IssuuViewer.swf"
+        ></embed>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'issuu',
+        id: 'HughMcEwen/linescatalogue',
+        src: 'https://e.issuu.com/embed.html?u=HughMcEwen&d=linescatalogue',
+        url: 'https://issuu.com/HughMcEwen/docs/linescatalogue',
+        ratio: '5/3',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -769,12 +787,12 @@ describeForEachParser('the Flash reader through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-title="Ramarro, supermasohero, in Moscow"
-        data-embed-ratio="5/3"
-        data-embed-url="https://issuu.com/giuseppepalumbo/docs/ramarromosca"
-        data-embed-id="giuseppepalumbo/ramarromosca"
         data-embed-provider="issuu"
+        data-embed-id="giuseppepalumbo/ramarromosca"
         data-embed-src="https://e.issuu.com/embed.html?u=giuseppepalumbo&amp;d=ramarromosca"
+        data-embed-url="https://issuu.com/giuseppepalumbo/docs/ramarromosca"
+        data-embed-ratio="5/3"
+        data-embed-title="Ramarro, supermasohero, in Moscow"
       ></div>
     `
 

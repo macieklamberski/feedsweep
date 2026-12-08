@@ -1,11 +1,13 @@
-import { parseUrl } from 'trousse'
+import { getQueryParam, type Nullish } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { attr, jsonAttr } from '../../utils/dom.js'
-import { isUrlShaped, placeholderBaseUrl } from '../../utils/urls.js'
+import { isUrlShaped, parseUrlOnHosts } from '../../utils/urls.js'
 import { createIframe, createLink } from '../../utils/widgets.js'
 
+const embedlyHosts = ['cdn.embedly.com']
+
 const embedlyCarrierSelector = [
-  'iframe[src*="cdn.embedly.com/widgets/media.html"]',
+  'iframe[src*="cdn.embedly.com/widgets/media.html" i]',
   'div[data-type="embedly"]',
 ].join(', ')
 
@@ -15,7 +17,7 @@ type EmbedlyPayload = {
   thumbnail_url?: string
 }
 
-const isUsableUrl = (value: string | null | undefined): value is string => {
+const isUsableUrl = (value: Nullish<string>): value is string => {
   return !!value && isUrlShaped(value)
 }
 
@@ -30,39 +32,44 @@ const composeIframe = (document: Document, source: string, poster?: string): Ele
 }
 
 // Embedly ships an embed as a wrapper iframe or as an empty div only the publishing client fills.
+// Unwrapping the wrapper's url to the embed it holds is the caller's cleanUrlFn's, through
+// urlpurify's embedProxyUnwrappers.
 export const rebuildEmbedlyEmbeds: DomTransform = () => (document) => {
   for (const element of document.querySelectorAll(embedlyCarrierSelector)) {
     if (element.localName === 'iframe') {
-      // The wrapper's query holds the embed as src, its poster as image and the canonical as url.
-      const params = parseUrl(attr(element, 'src') ?? '', placeholderBaseUrl)?.searchParams
-      const inner = params?.get('src')
+      const params = parseUrlOnHosts(attr(element, 'src'), embedlyHosts)?.searchParams
 
-      if (!isUsableUrl(inner)) {
+      if (!params) {
         continue
       }
 
-      const poster = params?.get('image')
+      // Embedly titles the wrapper for itself, such as `YouTube embed`, not for the item.
+      element.removeAttribute('title')
 
-      element.replaceWith(composeIframe(document, inner, isUsableUrl(poster) ? poster : undefined))
+      // The wrapper's query holds its poster as image, which the url the cleaner unwraps it to
+      // does not carry.
+      const poster = getQueryParam(params, 'image')
+
+      if (isUsableUrl(poster)) {
+        element.setAttribute('data-thumbnail', poster)
+      }
+
       continue
     }
 
     // The div's data attribute carries an oEmbed payload.
     const payload = jsonAttr<EmbedlyPayload>(element, 'data')
 
-    // A link payload, or one with no type, is a cite the cite pass claims.
+    // A link payload, or one with no type, is a cite a cite resolver claims.
     if (payload && (payload.type === undefined || payload.type === 'link')) {
       continue
     }
 
     if (payload && isUsableUrl(payload.url)) {
-      element.replaceWith(
-        composeIframe(
-          document,
-          payload.url,
-          isUsableUrl(payload.thumbnail_url) ? payload.thumbnail_url : undefined,
-        ),
-      )
+      const thumbnail = isUsableUrl(payload.thumbnail_url) ? payload.thumbnail_url : undefined
+      const iframe = composeIframe(document, payload.url, thumbnail)
+
+      element.replaceWith(iframe)
       continue
     }
 

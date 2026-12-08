@@ -17,7 +17,7 @@ describe('subsplashResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(subsplashResolveEmbed(value)).toEqual(expected)
+      expect(subsplashResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the audio layout flag the player ignores', () => {
@@ -30,7 +30,7 @@ describe('subsplashResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(subsplashResolveEmbed(value)).toEqual(expected)
+      expect(subsplashResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the start position', () => {
@@ -43,20 +43,20 @@ describe('subsplashResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(subsplashResolveEmbed(value)).toEqual(expected)
+      expect(subsplashResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should fold the case of the short code in the key only', () => {
+    it('should keep the case of the short code in the key', () => {
       const value = 'https://subsplash.com/u/-677XD4/media/embed/d/9XVBXMG?'
       const expected: EmbedResolverResult = {
         provider: 'subsplash',
-        id: '9xvbxmg',
+        id: '9XVBXMG',
         src: 'https://subsplash.com/u/-677XD4/media/embed/d/9XVBXMG',
-        url: 'https://subspla.sh/9xvbxmg',
+        url: 'https://subspla.sh/9XVBXMG',
         ratio: '16/9',
       }
 
-      expect(subsplashResolveEmbed(value)).toEqual(expected)
+      expect(subsplashResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the older app route and key it by the short code', () => {
@@ -70,82 +70,76 @@ describe('subsplashResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(subsplashResolveEmbed(value)).toEqual(expected)
+      expect(subsplashResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/u/cbcponca/media/embed/d/zrgcjnm'
-
-      expect(subsplashResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore a path with a leading segment', () => {
       const value = 'https://subsplash.com/x/u/cbcponca/media/embed/d/zrgcjnm'
 
-      expect(subsplashResolveEmbed(value)).toBeUndefined()
+      expect(subsplashResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a path with a trailing segment', () => {
       const value = 'https://subsplash.com/u/cbcponca/media/embed/d/zrgcjnm/extra'
 
-      expect(subsplashResolveEmbed(value)).toBeUndefined()
+      expect(subsplashResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a media path under another first route word', () => {
       const value = 'https://subsplash.com/x/cbcponca/media/embed/d/zrgcjnm'
 
-      expect(subsplashResolveEmbed(value)).toBeUndefined()
+      expect(subsplashResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore an embed path under another section', () => {
       const value = 'https://subsplash.com/u/cbcponca/x/embed/d/zrgcjnm'
 
-      expect(subsplashResolveEmbed(value)).toBeUndefined()
+      expect(subsplashResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a media path that is not an embed', () => {
       const value = 'https://subsplash.com/u/cbcponca/media/x/d/zrgcjnm'
 
-      expect(subsplashResolveEmbed(value)).toBeUndefined()
+      expect(subsplashResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore an embed of another kind than a media item', () => {
       const value = 'https://subsplash.com/u/cbcponca/media/embed/x/zrgcjnm'
 
-      expect(subsplashResolveEmbed(value)).toBeUndefined()
+      expect(subsplashResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the giving form', () => {
       const value = 'https://subsplash.com/u/cbcponca/give?embed=true'
 
-      expect(subsplashResolveEmbed(value)).toBeUndefined()
+      expect(subsplashResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore an older route whose app key has no plus sign', () => {
       const value = 'https://subsplash.com/754a/embed/mi/+r58c2x5?audio'
 
-      expect(subsplashResolveEmbed(value)).toBeUndefined()
+      expect(subsplashResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the lightbox, which opens the media page', () => {
       const value = 'https://subsplash.com/+754a/lb/mi/+r58c2x5?autoplay=true'
 
-      expect(subsplashResolveEmbed(value)).toBeUndefined()
+      expect(subsplashResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore an older embed of another kind than a media item', () => {
       const value = 'https://subsplash.com/+754a/embed/x/+r58c2x5?audio'
 
-      expect(subsplashResolveEmbed(value)).toBeUndefined()
+      expect(subsplashResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a file on the media CDN', () => {
       const value =
         'https://cdn.subsplash.com/audios/BNBD8V/2dc8100c-528c-4108-97b0-7959cd2e2da9/audio.mp3'
 
-      expect(subsplashResolveEmbed(value)).toBeUndefined()
+      expect(subsplashResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -206,11 +200,11 @@ describeForEachParser('subsplash player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://subspla.sh/r58c2x5"
-        data-embed-id="r58c2x5"
         data-embed-provider="subsplash"
+        data-embed-id="r58c2x5"
         data-embed-src="https://subsplash.com/+754a/embed/mi/+r58c2x5"
+        data-embed-url="https://subspla.sh/r58c2x5"
+        data-embed-ratio="16/9"
       ></div>
     `
 

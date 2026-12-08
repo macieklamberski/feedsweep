@@ -1,15 +1,19 @@
-import { getPathSegments, isAnyOf, isHostOf, parseUrl } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
+import { getPathSegments, isAnyOf, isHostOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { filterUrlQuery, isFileName, placeholderBaseUrl } from '../utils/urls.js'
+import { filterUrlQuery, isFileName, parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
+
+const provider = 'stackblitz'
 
 // `blog.stackblitz.com` and `developer.stackblitz.com` are prose, and a project's running preview
 // lives on `*.stackblitz.io`, so only the bare host and its `www.` spelling name a project.
-const stackblitzHosts = ['stackblitz.com', 'www.stackblitz.com']
+const hosts = ['stackblitz.com', 'www.stackblitz.com']
 
-// What the share dialog writes beside `width="100%"`.
-const defaultProjectHeight = 500
+const sizes = {
+  // What the share dialog writes beside `width="100%"`.
+  project: { height: 500 },
+}
 
 // The options that pick where the project opens and what it runs, looked up in any case as current
 // instances do: the open file, which may repeat once per tab, the path the preview loads, and the
@@ -22,33 +26,33 @@ type StackblitzTarget = {
   query: string
 }
 
-const parseTarget = (value: string | undefined): StackblitzTarget | undefined => {
-  const parsed = parseUrl(value ?? '', placeholderBaseUrl)
+const parseTarget = (value: URL | undefined): StackblitzTarget | undefined => {
+  const parsed = parseUrlOnHosts(value, hosts, isHostOf)
 
-  if (!parsed || !isHostOf(parsed, stackblitzHosts)) {
+  if (!parsed) {
     return
   }
 
-  const [first, second] = getPathSegments(parsed)
+  const [route, slug] = getPathSegments(parsed)
 
   // /github/{owner}/{repo} renders, but its id is a key the oEmbed endpoint answers 404 on.
-  if ((first !== 'edit' && first !== 'run') || !second) {
+  if (!isAnyOf(route, ['edit', 'run']) || !slug) {
     return
   }
 
   // The enclosure probe offers every attachment on this host, and a file's name reads as a slug.
-  if (isFileName(second)) {
+  if (isFileName(slug)) {
     return
   }
 
   const options = filterUrlQuery(parsed, (name) => isAnyOf(name, stackblitzEmbedParams))
 
   // `embed=1` is what the share dialog writes, and it opens the embed view at any width.
-  return { id: second, query: `?embed=1${options.replace('?', '&')}` }
+  return { id: slug, query: `?embed=1${options.replace('?', '&')}` }
 }
 
 // StackBlitz's editor iframe, whose retired /run/{slug} route answers 404 while /edit/ serves.
-export const stackblitzResolveEmbed: ResolveEmbed = (url, element) => {
+export const stackblitzResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const target = parseTarget(url)
 
   if (!target) {
@@ -59,16 +63,13 @@ export const stackblitzResolveEmbed: ResolveEmbed = (url, element) => {
   const project = `https://stackblitz.com/edit/${target.id}`
 
   return {
-    provider: 'stackblitz',
+    provider,
     id: target.id,
     src: `${project}${target.query}`,
     url: project,
-    height: defaultProjectHeight,
+    ...sizes.project,
     title,
   }
 }
 
-export const stackblitzIframeEmbedResolver = createUrlEmbedResolver(
-  ['stackblitz.com'],
-  stackblitzResolveEmbed,
-)
+export const stackblitzIframeEmbedResolver = createUrlEmbedResolver(hosts, stackblitzResolveEmbed)

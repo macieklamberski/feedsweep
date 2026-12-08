@@ -1,23 +1,23 @@
-import { parseUrl } from 'trousse'
-import type { FieldCleaner, ResolveEmbed } from '../types.js'
+import type { FieldCleaner, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { placeholderBaseUrl } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'firstory'
 
 // The player moved from `open.firstory.me`, which redirects every path onto `open.firstory.fm`.
-const firstoryHosts = ['open.firstory.fm', 'open.firstory.me']
+const hosts = ['open.firstory.fm', 'open.firstory.me']
 
-const storyPathRegex = /^\/embed\/story\/([^/]+)\/?$/
+const storyPathRegex = /^\/embed\/story\/([^/]+)\/?$/i
 
-// The episode bar stays this tall at any width.
-const playerHeight = 182
+const sizes = {
+  // The episode bar stays this tall at any width.
+  player: { height: 182 },
+}
 
 // A Firstory episode player.
-export const firstoryResolveEmbed: ResolveEmbed = (url, element) => {
-  const pathname = parseUrl(url, placeholderBaseUrl)?.pathname ?? ''
-  const id = pathname.match(storyPathRegex)?.[1]
+export const firstoryResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const pathname = url.pathname
+  const id = storyPathRegex.exec(pathname)?.[1]
 
   if (!id) {
     return
@@ -28,12 +28,12 @@ export const firstoryResolveEmbed: ResolveEmbed = (url, element) => {
     id,
     src: `https://open.firstory.fm/embed/story/${id}`,
     url: `https://open.firstory.fm/story/${id}`,
-    height: playerHeight,
+    ...sizes.player,
     title: attr(element, 'title'),
   }
 }
 
-export const firstoryEmbedResolver = createUrlEmbedResolver(firstoryHosts, firstoryResolveEmbed)
+export const firstoryEmbedResolver = createUrlEmbedResolver(hosts, firstoryResolveEmbed)
 
 export const firstoryFieldCleaners: Array<FieldCleaner> = [
   { provider, field: 'title', drop: 'Firstory' },

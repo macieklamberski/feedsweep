@@ -1,4 +1,4 @@
-import { getPathSegments, isHostOf, parseUrl } from 'trousse'
+import { getPathSegments, isAnyOf, isHostOf } from 'trousse'
 import type { EmbedRenderHint } from '../types.js'
 import { readObjectHeight } from '../utils/hints.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
@@ -6,14 +6,18 @@ import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'documentcloud'
 
+const sizes = {
+  document: { ratio: '17/22' },
+}
+
 const legacyHosts = ['www.documentcloud.org']
 
-const documentcloudHosts = ['embed.documentcloud.org', ...legacyHosts]
+const hosts = ['embed.documentcloud.org', ...legacyHosts]
 
 // s3.documentcloud.org serves the page image under the slug in the exact case the path spells it.
-const documentSegmentRegex = /^(\d+)-(.+?)(\.html)?$/
-const partPathRegex = /^\/documents\/(\d+)\/(annotations|pages)\/([^/]+)\/?$/
-const legacyNotePathRegex = /^\/documents\/(\d+)-[^/]+\/(annotations)\/([^/]+)\.html$/
+const documentSegmentRegex = /^(\d+)-(.+?)(\.html)?$/i
+const partPathRegex = /^\/documents\/(\d+)\/(annotations|pages)\/([^/]+)\/?$/i
+const legacyNotePathRegex = /^\/documents\/(\d+)-[^/]+\/(annotations)\/([^/]+)\.html$/i
 
 // The embed host renders every route as an embed, so the `embed=1` the dialog writes restates it.
 // See: https://github.com/MuckRock/documentcloud-frontend/blob/main/src/lib/utils/embed.ts.
@@ -27,12 +31,12 @@ const composeViewerUrl = (id: string, slug: string): string => {
 // The loader.js still served on s3.documentcloud.org frames that id and slug, read from the last
 // two path segments with the slug cut at its first dot.
 // See: https://s3.documentcloud.org/viewer/loader.js.
-export const composeLoaderViewerUrl = (url: string | undefined): string | undefined => {
+export const composeEmbedUrl = (url: string | undefined): string | undefined => {
   const parsed = parseUrlOnHosts(url, legacyHosts)
   const [route, document = ''] = parsed ? getPathSegments(parsed).slice(-2) : []
   const hyphen = document.indexOf('-')
 
-  if (route !== 'documents' || hyphen === -1) {
+  if (!isAnyOf(route, 'documents') || hyphen === -1) {
     return
   }
 
@@ -44,19 +48,13 @@ export const composeLoaderViewerUrl = (url: string | undefined): string | undefi
 // DocumentCloud's viewer iframe, `embed.documentcloud.org/documents/{id}-{slug}/`, and the older
 // `www.documentcloud.org/documents/{id}-{slug}.html`, which redirects to it. The carrier `title`
 // is the document's own name with `" (Hosted by DocumentCloud)"` appended, so it is left unread.
-export const documentcloudEmbedResolver = createUrlEmbedResolver(documentcloudHosts, (url) => {
-  const parsed = parseUrl(url)
-
-  if (!parsed) {
-    return
-  }
-
+export const documentcloudEmbedResolver = createUrlEmbedResolver(hosts, (url) => {
   const isLegacyHost = isHostOf(url, legacyHosts)
   const [route, documentSegment, partSegment] = getPathSegments(url)
 
   // A project id lands in the documents id space, so without this route check
   // `projects/2345-jail-records` mints another document's page image.
-  if (route !== 'documents') {
+  if (!isAnyOf(route, 'documents')) {
     return
   }
 
@@ -65,7 +63,7 @@ export const documentcloudEmbedResolver = createUrlEmbedResolver(documentcloudHo
   // host answers with a 404.
   if (partSegment) {
     const partRegex = isLegacyHost ? legacyNotePathRegex : partPathRegex
-    const partMatch = parsed.pathname.match(partRegex)
+    const partMatch = partRegex.exec(url.pathname)
 
     if (!partMatch) {
       return
@@ -80,7 +78,7 @@ export const documentcloudEmbedResolver = createUrlEmbedResolver(documentcloudHo
     }
   }
 
-  const match = documentSegment?.match(documentSegmentRegex)
+  const match = documentSegmentRegex.exec(documentSegment ?? '')
 
   if (!match) {
     return
@@ -99,7 +97,7 @@ export const documentcloudEmbedResolver = createUrlEmbedResolver(documentcloudHo
     id,
     src: composeViewerUrl(id, slug),
     thumbnail: `https://s3.documentcloud.org/documents/${id}/pages/${slug}-p1-normal.gif`,
-    ratio: '17/22',
+    ...sizes.document,
   }
 })
 

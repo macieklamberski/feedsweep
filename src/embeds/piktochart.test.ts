@@ -93,12 +93,12 @@ describeForEachParser('piktochartIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should fold the case of the uid in the key only', async () => {
+    it('should keep the case of the uid in the key', async () => {
       const value =
         '<iframe src="https://create.piktochart.com/embed/30289406-NEW-PIKTOCHART-COPY"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'piktochart',
-        id: '30289406-new-piktochart-copy',
+        id: '30289406-NEW-PIKTOCHART-COPY',
         src: 'https://create.piktochart.com/embed/30289406-NEW-PIKTOCHART-COPY',
         url: 'https://create.piktochart.com/output/30289406-NEW-PIKTOCHART-COPY',
         ratio: '1/2',
@@ -190,11 +190,11 @@ describeForEachParser('piktochart through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="1/2"
-        data-embed-url="https://create.piktochart.com/output/22324966-santos-imperiet"
-        data-embed-id="22324966-santos-imperiet"
         data-embed-provider="piktochart"
+        data-embed-id="22324966-santos-imperiet"
         data-embed-src="https://create.piktochart.com/embed/22324966-santos-imperiet"
+        data-embed-url="https://create.piktochart.com/output/22324966-santos-imperiet"
+        data-embed-ratio="1/2"
       ></div>
     `
 

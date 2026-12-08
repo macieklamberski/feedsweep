@@ -1,13 +1,13 @@
-import type { EmbedRenderHint, ResolveEmbed } from '../types.js'
+import { composeQuery, getQueryParam, getQueryParams, isAnyOf, isString } from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
 import { readPixels } from '../utils/hints.js'
-import { parseUrlOnHosts, pickUrlParams } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'acuityscheduling'
 
 // The page host only, since `embed.acuityscheduling.com` serves the sizing script and the
 // "Book now" button script, which opens the scheduler in an overlay.
-const acuityschedulingHosts = ['app.acuityscheduling.com']
+const hosts = ['app.acuityscheduling.com']
 
 // Each picks what the scheduler offers: one appointment type or a category of them, one
 // calendar, one location.
@@ -17,17 +17,16 @@ const sizingMessageRegex = /^sizing:(\d+)$/
 
 // The scheduler, `schedule.php?owner={id}`, as the embed code writes it. It redirects to a
 // `/schedule/{hash}` path that only the server can derive from the owner.
-export const acuityschedulingResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, acuityschedulingHosts)
-  const owner = parsed?.searchParams.get('owner')
+export const acuityschedulingResolveEmbed: ResolveUrlEmbed = (url) => {
+  const owner = getQueryParam(url.searchParams, 'owner')
 
-  if (parsed?.pathname !== '/schedule.php' || !owner) {
+  if (!isAnyOf(url.pathname, '/schedule.php') || !owner) {
     return
   }
 
   // The embed code repeats `owner`, and the first one is kept.
-  const query = pickUrlParams(parsed.href, schedulerParams)
-  const appointmentType = parsed.searchParams.get('appointmentType')
+  const query = composeQuery(getQueryParams(url, schedulerParams))
+  const appointmentType = getQueryParam(url.searchParams, 'appointmentType')
 
   return {
     provider,
@@ -39,18 +38,18 @@ export const acuityschedulingResolveEmbed: ResolveEmbed = (url) => {
 
 // Acuity Scheduling's inline scheduler iframe, sized by a script that feeds strip.
 export const acuityschedulingEmbedResolver = createUrlEmbedResolver(
-  acuityschedulingHosts,
+  hosts,
   acuityschedulingResolveEmbed,
 )
 
 // The scheduler posts its rendered height unasked, as the string `sizing:{height}`, again on
 // each step it changes to.
 export const readAcuityschedulingHeight = (data: unknown): number | undefined => {
-  if (typeof data !== 'string') {
+  if (!isString(data)) {
     return
   }
 
-  return readPixels(data.match(sizingMessageRegex)?.[1])
+  return readPixels(sizingMessageRegex.exec(data)?.[1])
 }
 
 export const acuityschedulingRenderHint: EmbedRenderHint = {

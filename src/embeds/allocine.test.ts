@@ -15,7 +15,7 @@ describe('allocineResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(allocineResolveEmbed(value)).toEqual(expected)
+      expect(allocineResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should claim the player on its own host', () => {
@@ -27,7 +27,7 @@ describe('allocineResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(allocineResolveEmbed(value)).toEqual(expected)
+      expect(allocineResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should rebuild the Flash player onto the current one', () => {
@@ -39,7 +39,7 @@ describe('allocineResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(allocineResolveEmbed(value)).toEqual(expected)
+      expect(allocineResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop everything in the query but the id', () => {
@@ -52,99 +52,105 @@ describe('allocineResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(allocineResolveEmbed(value)).toEqual(expected)
+      expect(allocineResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read the blog player in capitals and mint the player in lowercase', () => {
+      const value = 'https://www.allocine.fr/_VIDEO/IBLOGVISION.ASPX?cmedia=19546104'
+      const expected: EmbedResolverResult = {
+        provider: 'allocine',
+        id: '19546104',
+        src: 'https://player.allocine.fr/19546104.html',
+        ratio: '16/9',
+      }
+
+      expect(allocineResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read the id under an uppercase name', () => {
+      const value = 'https://www.allocine.fr/_video/iblogvision.aspx?CMEDIA=19546104'
+      const expected: EmbedResolverResult = {
+        provider: 'allocine',
+        id: '19546104',
+        src: 'https://player.allocine.fr/19546104.html',
+        ratio: '16/9',
+      }
+
+      expect(allocineResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read the Flash player in capitals and mint the player in lowercase', () => {
+      const value = 'https://www.allocine.fr/BLOGVISION/18823127'
+      const expected: EmbedResolverResult = {
+        provider: 'allocine',
+        id: '18823127',
+        src: 'https://player.allocine.fr/18823127.html',
+        ratio: '16/9',
+      }
+
+      expect(allocineResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should return undefined for a foreign host carrying the blog player path', () => {
-      const value = 'https://evil.test/_video/iblogvision.aspx?cmedia=19546104'
-
-      expect(allocineResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should return undefined for a blog player with no id', () => {
       const value = 'https://www.allocine.fr/_video/iblogvision.aspx'
 
-      expect(allocineResolveEmbed(value)).toBeUndefined()
+      expect(allocineResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the blog player below another segment', () => {
       const value = 'https://www.allocine.fr/fr/_video/iblogvision.aspx?cmedia=19546104'
 
-      expect(allocineResolveEmbed(value)).toBeUndefined()
+      expect(allocineResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a segment after the blog player', () => {
       const value = 'https://www.allocine.fr/_video/iblogvision.aspx/extra?cmedia=19546104'
 
-      expect(allocineResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for the blog player in capitals, which the server answers 404', () => {
-      const value = 'https://www.allocine.fr/_VIDEO/IBLOGVISION.ASPX?cmedia=19546104'
-
-      expect(allocineResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for the id under an uppercase name, which the server answers 404', () => {
-      const value = 'https://www.allocine.fr/_video/iblogvision.aspx?CMEDIA=19546104'
-
-      expect(allocineResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for a foreign host carrying the Flash player path', () => {
-      const value = 'https://evil.test/blogvision/18823127'
-
-      expect(allocineResolveEmbed(value)).toBeUndefined()
+      expect(allocineResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the Flash player below another segment', () => {
       const value = 'https://www.allocine.fr/video/blogvision/18823127'
 
-      expect(allocineResolveEmbed(value)).toBeUndefined()
+      expect(allocineResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a segment after the Flash player id', () => {
       const value = 'https://www.allocine.fr/blogvision/18823127/extra'
 
-      expect(allocineResolveEmbed(value)).toBeUndefined()
+      expect(allocineResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the Flash player with no id', () => {
       const value = 'https://www.allocine.fr/blogvision/'
 
-      expect(allocineResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for the Flash player in capitals, which the server answers 404', () => {
-      const value = 'https://www.allocine.fr/BLOGVISION/18823127'
-
-      expect(allocineResolveEmbed(value)).toBeUndefined()
+      expect(allocineResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the player below another segment', () => {
       const value = 'https://player.allocine.fr/video/19546104.html'
 
-      expect(allocineResolveEmbed(value)).toBeUndefined()
+      expect(allocineResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a segment after the player', () => {
       const value = 'https://player.allocine.fr/19546104.html/extra'
 
-      expect(allocineResolveEmbed(value)).toBeUndefined()
+      expect(allocineResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the player without its extension', () => {
       const value = 'https://player.allocine.fr/19546104'
 
-      expect(allocineResolveEmbed(value)).toBeUndefined()
+      expect(allocineResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a page on the main host shaped like the player', () => {
       const value = 'https://www.allocine.fr/19546104.html'
 
-      expect(allocineResolveEmbed(value)).toBeUndefined()
+      expect(allocineResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -158,7 +164,7 @@ describe('allocineResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(allocineResolveEmbed(value)).toEqual(expected)
+      expect(allocineResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should pass a Flash player id that is not a number as written', () => {
@@ -170,7 +176,7 @@ describe('allocineResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(allocineResolveEmbed(value)).toEqual(expected)
+      expect(allocineResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
@@ -271,10 +277,10 @@ describeForEachParser('allocine player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="19546104"
         data-embed-provider="allocine"
+        data-embed-id="19546104"
         data-embed-src="https://player.allocine.fr/19546104.html"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -294,10 +300,10 @@ describeForEachParser('allocine player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="19349765"
         data-embed-provider="allocine"
+        data-embed-id="19349765"
         data-embed-src="https://player.allocine.fr/19349765.html"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -319,10 +325,10 @@ describeForEachParser('allocine player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="18822093"
         data-embed-provider="allocine"
+        data-embed-id="18822093"
         data-embed-src="https://player.allocine.fr/18822093.html"
+        data-embed-ratio="16/9"
       ></div>
     `
 

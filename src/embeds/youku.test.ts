@@ -42,7 +42,6 @@ describeForEachParser('youkuEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    // Youku has minted ids of several lengths, so only the `X` is checked.
     it('should read an id longer than the ones minted so far', async () => {
       const value =
         '<iframe src="https://player.youku.com/embed/XNDUyNTczMDEyOFdvcmtpbmdMb25nZXI="></iframe>'
@@ -72,10 +71,17 @@ describeForEachParser('youkuEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should ignore a video id that is not one', async () => {
+    it('should use an id without the leading X as written', async () => {
       const value = '<iframe src="https://player.youku.com/embed/watch"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'youku',
+        id: 'watch',
+        src: 'https://player.youku.com/embed/watch',
+        url: 'https://v.youku.com/v_show/id_watch.html',
+        ratio: '16/9',
+      }
 
-      expect(await extract(value)).toBeUndefined()
+      expect(await extract(value)).toEqual(expected)
     })
 
     it('should ignore the player api script path', async () => {
@@ -115,6 +121,12 @@ describeForEachParser('youkuEmbedResolver', (parseHtml) => {
     it('should ignore a static-host swf that is not a player', async () => {
       const value =
         '<embed src="http://static.youku.com/v1.0.0080/v/swf/loader.swf?VideoIDS=XMTE4Mzc2NTcy">'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore an embed template its script never filled', async () => {
+      const value = '<iframe src="https://player.youku.com/embed/$1"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -205,6 +217,25 @@ describeForEachParser('youkuEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+
+    it('should repair the qplayer swf on the static host spelled with a trailing dot', async () => {
+      const value = html`
+        <embed
+          src="http://static.youku.com./v1.0.0080/v/swf/qplayer.swf?VideoIDS=XMTE4Mzc2NTcy&embedid=-&showAd=0"
+          width="530"
+          height="440"
+        >
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youku',
+        id: 'XMTE4Mzc2NTcy',
+        src: 'https://player.youku.com/embed/XMTE4Mzc2NTcy',
+        url: 'https://v.youku.com/v_show/id_XMTE4Mzc2NTcy.html',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
   })
 })
 
@@ -225,12 +256,12 @@ describeForEachParser('youku through the pipeline', (parseHtml) => {
       <p>Body</p>
     `
 
-    expect(
-      await transformContent('<p>Body</p>', {
-        parseHtmlFn: parseHtml,
-        baseUrl: 'https://example.com/post',
-        enclosures,
-      }),
-    ).toEqualHtml(expected)
+    const result = await transformContent('<p>Body</p>', {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      enclosures,
+    })
+
+    expect(result).toEqualHtml(expected)
   })
 })

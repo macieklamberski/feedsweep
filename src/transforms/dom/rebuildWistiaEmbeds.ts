@@ -1,10 +1,12 @@
+import { encodePathSegment, isPresent } from 'trousse'
 import { composeEmbedUrl, readSrcMediaId } from '../../embeds/wistia.js'
-import type { DomTransform } from '../../types.js'
+import type { DomTransform, TransformContext } from '../../types.js'
 import { attr, parseRatio } from '../../utils/dom.js'
-import { createIframe } from '../../utils/widgets.js'
+import { createIframe, matchUrl, readCarrierUrl } from '../../utils/widgets.js'
 
-// Pulls the hashed id out of the `wistia_async_{id}` class the facade carries.
-const wistiaIdRegex = /\bwistia_async_([A-Za-z0-9]+)/
+// Pulls the hashed id out of the `wistia_async_{id}` class the facade carries, up to the end of
+// the class token.
+const wistiaIdRegex = /\bwistia_async_(\S+)/
 // Pulls the id out of the `wistia_{id}` id the legacy API embed's mount div carries.
 const legacyIdRegex = /^wistia_(.+)/
 
@@ -23,36 +25,38 @@ const wistiaSelector = [
   'div.wistia_embed[id^="wistia_"]:not(.wistia_embed_initialized)',
   'div.wistia-video[id^="wistia_"]',
   'wistia-player[media-id]',
-  'script[src*="/embed/medias/"]',
-  'iframe[src*="wistia"]',
+  'script[src*="/embed/medias/" i]',
+  'iframe[src]',
 ].join(', ')
 
-// Both carry the media id in the src path, which the platform module reads: the selector matches
-// them on a substring, so nothing before `readSrcMediaId` has looked at the host.
-const srcCarrierTags = new Set(['script', 'iframe'])
-
-const readMediaId = (element: Element): string | undefined => {
+// A src path is already a segment. An attribute comes out decoded, and its id goes into a path.
+const readMediaId = (element: Element, context: TransformContext): string | undefined => {
   if (element.localName === 'wistia-player') {
-    return attr(element, 'media-id')
+    return encodePathSegment(attr(element, 'media-id') ?? '')
   }
 
-  if (srcCarrierTags.has(element.localName)) {
+  // A script or a frame carries the media id in its src path, and `readSrcMediaId` checks the host.
+  if (element.localName === 'iframe') {
+    return readSrcMediaId(matchUrl(readCarrierUrl(element), context))
+  }
+
+  if (element.localName === 'script') {
     return readSrcMediaId(attr(element, 'src'))
   }
 
-  const asyncId = element.className.match(wistiaIdRegex)?.[1]
+  const asyncId = wistiaIdRegex.exec(element.className)?.[1]
 
   if (asyncId) {
-    return asyncId
+    return encodePathSegment(asyncId)
   }
 
-  return element.id.match(legacyIdRegex)?.[1]
+  return encodePathSegment(legacyIdRegex.exec(element.id)?.[1] ?? '')
 }
 
 // Wistia's async div, legacy API div, <wistia-player> element and loader script all render
 // nothing without JS, and the legacy div's Flash fallback needs a plugin no browser ships.
 // Wistia's poster needs the media JSON hop, so none of them states a thumbnail.
-export const rebuildWistiaEmbeds: DomTransform = () => (document) => {
+export const rebuildWistiaEmbeds: DomTransform = (context) => (document) => {
   const elements = Array.from(document.querySelectorAll(wistiaSelector))
 
   // An id already carried by a div, a custom element or a real iframe. Collected before any
@@ -61,8 +65,8 @@ export const rebuildWistiaEmbeds: DomTransform = () => (document) => {
   const carried = new Set(
     elements
       .filter((element) => element.localName !== 'script')
-      .map((element) => readMediaId(element)?.toLowerCase())
-      .filter((mediaId): mediaId is string => mediaId !== undefined),
+      .map((element) => readMediaId(element, context)?.toLowerCase())
+      .filter(isPresent),
   )
 
   for (const element of elements) {
@@ -70,7 +74,7 @@ export const rebuildWistiaEmbeds: DomTransform = () => (document) => {
       continue
     }
 
-    const mediaId = readMediaId(element)
+    const mediaId = readMediaId(element, context)
 
     if (!mediaId) {
       continue

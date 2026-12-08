@@ -16,7 +16,7 @@ describe('zenoResolveEmbed', () => {
         height: 250,
       }
 
-      expect(zenoResolveEmbed(value)).toEqual(expected)
+      expect(zenoResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should fold the www host onto the one the widget dialog writes', () => {
@@ -29,7 +29,7 @@ describe('zenoResolveEmbed', () => {
         height: 250,
       }
 
-      expect(zenoResolveEmbed(value)).toEqual(expected)
+      expect(zenoResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should pass the slug on as written, case included', () => {
@@ -42,7 +42,7 @@ describe('zenoResolveEmbed', () => {
         height: 250,
       }
 
-      expect(zenoResolveEmbed(value)).toEqual(expected)
+      expect(zenoResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop a segment after the slug, which the widget ignores', () => {
@@ -55,27 +55,21 @@ describe('zenoResolveEmbed', () => {
         height: 250,
       }
 
-      expect(zenoResolveEmbed(value)).toEqual(expected)
+      expect(zenoResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/player/halshack'
-
-      expect(zenoResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore the station page', () => {
       const value = 'https://zeno.fm/radio/halshack/'
 
-      expect(zenoResolveEmbed(value)).toBeUndefined()
+      expect(zenoResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the player route with no slug', () => {
       const value = 'https://zeno.fm/player/'
 
-      expect(zenoResolveEmbed(value)).toBeUndefined()
+      expect(zenoResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -178,11 +172,11 @@ describeForEachParser('zeno through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="250"
-        data-embed-url="https://zeno.fm/radio/radio-panamericana-bolivia/"
-        data-embed-id="radio-panamericana-bolivia"
         data-embed-provider="zeno"
+        data-embed-id="radio-panamericana-bolivia"
         data-embed-src="https://zeno.fm/player/radio-panamericana-bolivia"
+        data-embed-url="https://zeno.fm/radio/radio-panamericana-bolivia/"
+        data-embed-height="250"
       ></div>
     `
 

@@ -1,14 +1,22 @@
-import { getPathSegments, isHttpUrl, parseUrl } from 'trousse'
+import {
+  composeQuery,
+  getOrigin,
+  getPathSegments,
+  getQueryParams,
+  isAnyOf,
+  parseUrl,
+} from 'trousse'
 import type { EmbedRenderHint } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { pickUrlParams, uuidRegex } from '../utils/urls.js'
-import { createMarkupEmbedResolver, readCarrierUrl } from '../utils/widgets.js'
+import { uuidRegex } from '../utils/urls.js'
+import { createMarkupEmbedResolver, readRepairedCarrierUrl } from '../utils/widgets.js'
 
 const provider = 'peertube'
 
 type PeertubeVideo = {
   origin: string
   id: string
+  isPlaylist: boolean
 }
 
 // The two spellings PeerTube writes a video id in: the uuid, and the 22-character short form its
@@ -18,57 +26,99 @@ type PeertubeVideo = {
 const shortIdRegex = /^[1-9A-HJ-NP-Za-km-z]{22}$/
 
 // `/videos/watch/{id}` is the watch page PeerTube served before 4.0 and still answers on.
-const videoRoutes = new Set(['embed', 'watch'])
+const videoRoutes = ['embed', 'watch']
 
-// A vertical upload gets the same landscape player as any other: an instance's oEmbed answers
-// 560x315 for a video whose own aspectRatio is 0.5625, so a carrier's portrait box never fills.
-const playerRatio = '16/9'
+const sizes = {
+  // A vertical upload gets the same landscape player as any other: an instance's oEmbed answers
+  // 560x315 for a video whose own aspectRatio is 0.5625, so a carrier's portrait box never fills.
+  player: { ratio: '16/9' },
+}
 
 const isVideoId = (segment: string | undefined): segment is string => {
   return !!segment && (uuidRegex.test(segment) || shortIdRegex.test(segment))
 }
 
-const readPathId = (segments: Array<string>): string | undefined => {
-  if (segments[0] === 'w') {
-    return segments[1]
+// A playlist's player, `/video-playlists/embed/{id}`, and its watch page, `/w/p/{id}`.
+const readPlaylistId = (segments: Array<string>): string | undefined => {
+  const [route, subroute, playlistId] = segments
+
+  if (isAnyOf(route, 'w') && isAnyOf(subroute, 'p')) {
+    return playlistId
   }
 
-  if (segments[0] === 'videos' && videoRoutes.has(segments[1])) {
-    return segments[2]
+  if (isAnyOf(route, 'video-playlists') && isAnyOf(subroute, 'embed')) {
+    return playlistId
   }
 }
 
-const parseVideo = (link: string): PeertubeVideo | undefined => {
-  const url = parseUrl(link)
+const readPathId = (segments: Array<string>): string | undefined => {
+  const [route, idOrRoute, routedId] = segments
 
-  // A javascript: url parses with a matching pathname, and its origin is the string null.
-  if (!url || !isHttpUrl(url)) {
+  if (isAnyOf(route, 'w')) {
+    return idOrRoute
+  }
+
+  if (isAnyOf(route, 'videos') && isAnyOf(idOrRoute, videoRoutes)) {
+    return routedId
+  }
+}
+
+const parseVideo = (url: URL): PeertubeVideo | undefined => {
+  const origin = getOrigin(url)
+
+  if (!origin) {
     return
   }
 
-  const id = readPathId(getPathSegments(url))
+  const segments = getPathSegments(url)
+  const playlistId = readPlaylistId(segments)
+
+  if (isVideoId(playlistId)) {
+    return { origin, id: playlistId, isPlaylist: true }
+  }
+
+  const id = readPathId(segments)
 
   if (!isVideoId(id)) {
     return
   }
 
-  return { origin: url.origin, id }
+  return { origin, id, isPlaylist: false }
 }
 
-// Where playback starts and stops, and the subtitle track. The rest of the query sets the
-// player's chrome, which is the reader's to choose.
-const peertubeEmbedParams = ['start', 'stop', 'subtitle']
+// Where playback starts and stops, and whether it loops. The rest is the reader's to choose.
+const peertubeEmbedParams = ['start', 'stop', 'loop']
 
-// A PeerTube video, framed as the bare player or as the watch page. A framed watch page loads the
-// instance's whole page, header and comments around the player, so the src is rebuilt either way.
+// The video the playlist player opens on.
+const peertubePlaylistParams = ['playlistPosition']
+
+// A PeerTube video or playlist, framed as the bare player or as the watch page. A framed watch
+// page loads the instance's whole page, header and comments around the player, so the src is
+// rebuilt either way.
 export const peertubeEmbedResolver = createMarkupEmbedResolver(
-  'iframe[src*="/videos/embed/"], iframe[src*="/videos/watch/"], iframe[src*="/w/"]',
-  (element) => {
-    const link = readCarrierUrl(element)
-    const video = parseVideo(link)
+  'iframe[src]',
+  (element, context) => {
+    const url = parseUrl(readRepairedCarrierUrl(element, context))
+
+    if (!url) {
+      return
+    }
+
+    const video = parseVideo(url)
 
     if (!video) {
       return
+    }
+
+    if (video.isPlaylist) {
+      return {
+        provider,
+        id: `playlist/${video.id}`,
+        src: `${video.origin}/video-playlists/embed/${video.id}${composeQuery(getQueryParams(url, peertubePlaylistParams))}`,
+        url: `${video.origin}/w/p/${video.id}`,
+        ...sizes.player,
+        title: attr(element, 'title'),
+      }
     }
 
     // Both watch routes reach the player on the id they carry, which is what the instance's own
@@ -77,9 +127,9 @@ export const peertubeEmbedResolver = createMarkupEmbedResolver(
     return {
       provider,
       id: video.id,
-      src: `${video.origin}/videos/embed/${video.id}${pickUrlParams(link, peertubeEmbedParams)}`,
+      src: `${video.origin}/videos/embed/${video.id}${composeQuery(getQueryParams(url, peertubeEmbedParams))}`,
       url: `${video.origin}/w/${video.id}`,
-      ratio: playerRatio,
+      ...sizes.player,
       title: attr(element, 'title'),
     }
   },

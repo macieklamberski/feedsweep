@@ -1,17 +1,27 @@
-import type { EmbedRenderHint, EmbedResolverResult, FieldCleaner, ResolveEmbed } from '../types.js'
+import { composeQuery, encodePathSegment, getQueryParam, isAnyOf, isHostOf } from 'trousse'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  FieldCleaner,
+  ResolveUrlEmbed,
+} from '../types.js'
 import { attr } from '../utils/dom.js'
-import { composeQuery, encodePathSegment, filterUrlQuery, parseUrlOnHosts } from '../utils/urls.js'
+import { filterUrlQuery, parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'kaltura'
 
-const partnerPathRegex = /^\/p\/([^/]+)\//
+const sizes = {
+  player: { ratio: '16/9' },
+}
 
-const kalturaHost = 'kaltura.com'
+const partnerPathRegex = /^\/p\/([^/]+)\//i
+
+const hosts = ['kaltura.com']
 
 // The SaaS hosts all serve the player and the thumbnail from `cdnapisec.kaltura.com`; a regional
 // API host (`api.ca.kaltura.com`) serves them only itself, so the carrier's host is kept there.
-const saasHosts = new Set(['kaltura.com', 'www.kaltura.com', 'cdnapi.kaltura.com'])
+const saasHosts = ['kaltura.com', 'www.kaltura.com', 'cdnapi.kaltura.com']
 
 // The clip's start and end, as the embedIframeJs player and the embedPlaykitJs player read them.
 const playbackParams = [
@@ -35,23 +45,31 @@ type Entry = {
   parsed: URL
 }
 
-const readEntry = (url: string | undefined): Entry | undefined => {
-  const parsed = parseUrlOnHosts(url, kalturaHost)
-  const partner = parsed?.pathname.match(partnerPathRegex)?.[1]
-  const entryId = parsed?.searchParams.get('entry_id')
+const readEntry = (parsed: URL | undefined): Entry | undefined => {
+  const partner = partnerPathRegex.exec(parsed?.pathname ?? '')?.[1]
+  const entryId = getQueryParam(parsed?.searchParams, 'entry_id')
 
-  return parsed && partner && entryId ? { partner, entryId, parsed } : undefined
+  if (!parsed || !partner || !entryId) {
+    return
+  }
+
+  return {
+    partner,
+    entryId,
+    parsed,
+  }
 }
 
 // The player path names the partner and the player config. Without `iframeembed=true` the same
 // route answers the auto-embed script, not a player.
 const composeEmbed = ({ partner, entryId, parsed }: Entry): EmbedResolverResult => {
-  const host = saasHosts.has(parsed.hostname) ? 'cdnapisec.kaltura.com' : parsed.hostname
+  const host = isHostOf(parsed, saasHosts) ? 'cdnapisec.kaltura.com' : parsed.hostname
   const query = composeQuery({ iframeembed: 'true', entry_id: entryId })
-  const hasToken = parsed.searchParams.has(tokenParam)
+  const hasToken = getQueryParam(parsed.searchParams, tokenParam) !== undefined
   const kept = filterUrlQuery(
     parsed,
-    (name) => name === tokenParam || widgetParams.includes(name) || playbackParams.includes(name),
+    (name) =>
+      isAnyOf(name, tokenParam) || isAnyOf(name, widgetParams) || isAnyOf(name, playbackParams),
   )
   const playback = kept.replace('?', '&')
   // The entry comes out of the query decoded, and it goes into a path.
@@ -66,11 +84,11 @@ const composeEmbed = ({ partner, entryId, parsed }: Entry): EmbedResolverResult 
     thumbnail: hasToken
       ? undefined
       : `https://${host}/p/${partner}/thumbnail/entry_id/${entrySegment}/width/640`,
-    ratio: '16/9',
+    ...sizes.player,
   }
 }
 
-export const kalturaResolveEmbed: ResolveEmbed = (url, element) => {
+export const kalturaResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const entry = readEntry(url)
 
   if (!entry) {
@@ -83,16 +101,17 @@ export const kalturaResolveEmbed: ResolveEmbed = (url, element) => {
 // Kaltura's embedIframeJs and embedPlaykitJs iframes, which render and only lack a poster.
 // The Flash-era `index.php/kwidget/…` and `extwidget/embedIframe/…` routes have lost their
 // player libraries, and the entry alone does not mint a working player.
-export const kalturaIframeEmbedResolver = createUrlEmbedResolver([kalturaHost], kalturaResolveEmbed)
+export const kalturaIframeEmbedResolver = createUrlEmbedResolver(hosts, kalturaResolveEmbed)
 
 // Kaltura's auto-embed script, which writes the iframe into an empty div at load time. Feeds strip
 // the script, and the emptied div dies as an empty tag with the video.
 export const kalturaScriptEmbedResolver = createMarkupEmbedResolver(
-  'script[src*="kaltura.com/p/"]',
+  hosts.map((host) => `script[src*="${host}/p/" i]`).join(', '),
   (element) => {
-    const entry = readEntry(attr(element, 'src'))
+    const scriptUrl = parseUrlOnHosts(attr(element, 'src'), hosts)
+    const entry = readEntry(scriptUrl)
 
-    if (entry?.parsed.searchParams.get('autoembed') !== 'true') {
+    if (!entry || !isAnyOf(getQueryParam(entry.parsed.searchParams, 'autoembed'), 'true')) {
       return
     }
 

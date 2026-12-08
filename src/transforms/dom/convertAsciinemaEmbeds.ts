@@ -6,7 +6,7 @@ import {
   extractRenderCastId,
 } from '../../embeds/asciinema.js'
 import type { DomTransform } from '../../types.js'
-import { attr } from '../../utils/dom.js'
+import { attr, text } from '../../utils/dom.js'
 import { createLinkedImage } from '../../utils/widgets.js'
 
 // Publishers pair the loader with their own copy of the render, in a <noscript> or a bare link,
@@ -24,7 +24,7 @@ const findFallback = (script: Element, castId: string) => {
     }
 
     // A caption or a link elsewhere is the publisher's own content, which the render lacks.
-    if (sibling.textContent?.trim()) {
+    if (text(sibling)) {
       continue
     }
 
@@ -39,7 +39,7 @@ const findFallback = (script: Element, castId: string) => {
 // asciinema's embed is a `<script src="asciinema.org/a/{id}.js">` that draws the player client
 // side. The cast's static SVG render stands in.
 export const convertAsciinemaEmbeds: DomTransform = () => (document) => {
-  for (const script of document.querySelectorAll('script[src*="asciinema.org/a/"]')) {
+  for (const script of document.querySelectorAll('script[src*="asciinema.org/a/" i]')) {
     const castId = extractLoaderCastId(attr(script, 'src'))
 
     if (!castId) {

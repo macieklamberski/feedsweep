@@ -1,20 +1,22 @@
 import {
+  coerceArray,
+  composeQuery,
   isAnyOf,
-  isHostOrSubdomainOf,
+  isString,
   type MaybePromise,
+  type Nullish,
   startsWithAnyOf,
-  toMap,
   trimObject,
+  trimString,
 } from 'trousse'
 import type {
   CiteResolverResult,
-  EmbedResolver,
+  DomTransform,
   EmbedResolverResult,
   FieldCleaner,
-  MediaResolver,
   MediaResolverResult,
   ParseDateFn,
-  ResolveEmbed,
+  ResolveUrlEmbed,
   TransformContext,
   WidgetResolver,
   WidgetResolverResult,
@@ -26,21 +28,35 @@ import {
   getPairRatio,
   getStylePairRatio,
   getWrapperRatio,
+  hasText,
   isPercentageSized,
+  paramValue,
+  textNode,
 } from './dom.js'
 import {
+  audioFileRegex,
+  cleanMatchUrl,
   cleanUrl,
-  collapseLeadingSlashes,
+  collapseSlashRuns,
+  foldEscapedAmpersands,
+  isMediaWikiFilePage,
   parseUrlOnHosts,
+  prepareUrl,
+  repairUrl,
   resolveOrDropUrl,
   resolveOrKeepUrl,
+  videoFileRegex,
 } from './urls.js'
 
 const parseOrKeepDate = (
   date: string | undefined,
   parseDateFn: ParseDateFn | undefined,
 ): string | undefined => {
-  return date ? (parseDateFn?.(date) ?? date) : undefined
+  if (!date) {
+    return
+  }
+
+  return parseDateFn?.(date) ?? date
 }
 
 const leadingAtRegex = /^@+/
@@ -52,6 +68,20 @@ export const atUsername = (name: string): string => {
   return `@${name.replace(leadingAtRegex, '')}`
 }
 
+export const bareHandleRegex = /@([A-Za-z0-9_.]{1,30})/
+
+// The first `@handle` in an element's text, read one element's own text at a time: a minified
+// embed dialog joins "Post by @handle" and "View on Threads" with no space between them.
+export const findBareHandle = (element: Element): string | undefined => {
+  for (const node of [element, ...element.querySelectorAll('*')]) {
+    const handle = bareHandleRegex.exec(textNode(node) ?? '')?.[1]
+
+    if (handle) {
+      return handle
+    }
+  }
+}
+
 const s9eHelperHost = 's9e.github.io'
 
 // A forum's s9e MediaEmbed helper frame, `s9e.github.io/iframe/2/{platform}.min.html#{id}`, names
@@ -59,45 +89,153 @@ const s9eHelperHost = 's9e.github.io'
 export const readS9eFragment = (element: Element): string | undefined => {
   const src = attr(element, 'src')
 
-  return parseUrlOnHosts(src, s9eHelperHost) ? src?.split('#')[1] : undefined
+  if (!parseUrlOnHosts(src, s9eHelperHost)) {
+    return
+  }
+
+  return src?.split('#')[1]
 }
 
-const embedCarriers = toMap({
-  iframe: 'src',
-  embed: 'src',
-  object: 'data',
-})
+// An object without `data` names its player in a `<param>`. One holding another player is left
+// to it, since that player renders today in place of the dead plugin.
+export const paramObjectSelector =
+  'object:not([data]):not(:has(embed, object, iframe, video, audio, img, [data-embed-src]))'
 
 // Legacy Flash markup nests an `<embed>` inside an `<object>`, and both match: the outer wins
 // by document order and takes the inner with it.
-export const embedCarrierSelector = [...embedCarriers]
-  .map(([tag, attribute]) => `${tag}[${attribute}]`)
-  .join(', ')
+export const embedCarrierSelector = [
+  'iframe[src]',
+  'embed[src]',
+  'object[data]',
+  paramObjectSelector,
+].join(', ')
+
+// The elements a browser plugin such as Flash ran in.
+export const pluginCarrierSelector = 'embed[src], object[data]'
+
+// Internet Explorer's Flash snippet names the player only in `<param name="movie">`. An object
+// holding text shows it as the fallback today, often the rest of the post an unclosed tag took
+// in, so it keeps its markup.
+const readObjectUrl = (element: Element): string | undefined => {
+  const data = element.getAttribute('data')
+
+  if (data !== null) {
+    return data
+  }
+
+  if (hasText(element)) {
+    return
+  }
+
+  return paramValue(element, 'movie')
+}
 
 export const readCarrierUrl = (element: Element): string => {
-  const url = element.getAttribute(embedCarriers.get(element.localName) ?? 'src') ?? ''
+  const url = element.localName === 'object' ? readObjectUrl(element) : element.getAttribute('src')
 
-  return collapseLeadingSlashes(url)
+  return collapseSlashRuns(foldEscapedAmpersands(url ?? ''))
+}
+
+type MatchUrl = {
+  (url: string, context: Nullish<TransformContext>): string
+  (url: Nullish<string>, context: Nullish<TransformContext>): string | undefined
+}
+
+// Held off the document, so a carrier no resolver claims keeps the url its publisher wrote. Keyed
+// by the context, whose hooks and base url decide the result, then by the url read.
+const matchedUrls = new WeakMap<TransformContext, Map<string, string>>()
+
+const applyMatcher = (url: string, context: TransformContext): string => {
+  if (!context.matchUrlFn && !context.cleanUrlFn) {
+    return url
+  }
+
+  // A matcher reads the host, which a protocol-relative or site-relative url names only once
+  // resolved.
+  const resolved = resolveOrKeepUrl(repairUrl(url), context)
+  const matched = cleanMatchUrl(resolved, context)
+
+  // A matcher that changes nothing past the repairs leaves the url as written, which is what a
+  // resolver reads with no matcher.
+  if (matched === repairUrl(resolved)) {
+    return url
+  }
+
+  return matched
+}
+
+// A url a resolver reads to recognise it, through the caller's matchUrlFn, so a resolver reads the
+// url an embed or image proxy wraps once the matcher unwraps it. The resolver reads the value from
+// whatever source holds it. Only for recognition: a url the resolver hands on is read as written,
+// and prepareUrl cleans it.
+export const matchUrl: MatchUrl = ((url: Nullish<string>, context: Nullish<TransformContext>) => {
+  // A helper a resolver shares with a context-free caller reads the url as written.
+  if (!url || !context) {
+    return url ?? undefined
+  }
+
+  let urls = matchedUrls.get(context)
+
+  if (!urls) {
+    urls = new Map()
+    matchedUrls.set(context, urls)
+  }
+
+  let matched = urls.get(url)
+
+  if (matched === undefined) {
+    matched = applyMatcher(url, context)
+    urls.set(url, matched)
+  }
+
+  return matched
+}) as MatchUrl
+
+// The carrier url a resolver recognises, matched, with the class repairs applied. A frame no
+// resolver claims keeps the url `readCarrierUrl` gives.
+export const readRepairedCarrierUrl = (element: Element, context: TransformContext): string => {
+  return repairUrl(matchUrl(readCarrierUrl(element), context))
+}
+
+// The url a resolver hands back whole, read from the carrier as written: the matcher may unwrap a
+// proxy or drop a prefix the output keeps, and the output step cleans it through `cleanUrlFn`. A
+// url the resolver built itself, with no carrier, stands as given.
+export const readWrittenCarrierUrl = (url: URL, element: Nullish<Element>): string => {
+  return element ? repairUrl(readCarrierUrl(element)) : url.href
+}
+
+// The matched carrier url, parsed, when it sits on one of the hosts.
+export const readCarrierUrlOnHosts = (
+  element: Element,
+  hosts: string | ReadonlyArray<string>,
+  context: TransformContext,
+  isOnHost?: (url: URL, hosts: string | ReadonlyArray<string>) => boolean,
+): URL | undefined => {
+  return parseUrlOnHosts(matchUrl(readCarrierUrl(element), context), hosts, isOnHost)
 }
 
 type ResolverOptions = {
-  // Deep handling only: the carrier's declared box replaces the resolver's size. Pass it on a
-  // carrier the publisher sized for the player that loads, never on a retired tool's or dead
-  // route's.
+  // Deep handling, and imgflip, whose own snippet writes each GIF's box: the carrier's declared
+  // box replaces the resolver's size. Pass it on a carrier the publisher sized for the player that
+  // loads, never on a retired tool's or dead route's.
   readCarrierSize?: boolean
+  // A url resolver matches its hosts and their subdomains. Pass `isHostOf` where a subdomain of
+  // the platform serves files or machinery instead of the player.
+  isOnHost?: (url: URL, hosts: string | ReadonlyArray<string>) => boolean
 }
 
 // A resolver whose selector names the platform's own markup.
 export const createMarkupEmbedResolver = (
   selector: string,
-  extract: (element: Element) => EmbedResolverResult | undefined,
+  extract: (element: Element, context: TransformContext) => EmbedResolverResult | undefined,
   options: ResolverOptions = {},
-): EmbedResolver => {
+): WidgetResolver => {
   return {
+    step: 'block',
     kind: 'embed',
     selector,
-    extract: (element) => {
-      return decideSize(element, extract(element), options.readCarrierSize)
+    extract: (element, context) => {
+      return decideSize(element, extract(element, context), options.readCarrierSize)
     },
   }
 }
@@ -106,7 +244,7 @@ export const createMarkupEmbedResolver = (
 export const createS9eEmbedResolver = (
   platform: string,
   compose: (fragment: string) => EmbedResolverResult | undefined,
-): EmbedResolver => {
+): WidgetResolver => {
   return createMarkupEmbedResolver(`iframe[data-s9e-mediaembed="${platform}"]`, (element) => {
     const fragment = readS9eFragment(element)
 
@@ -182,7 +320,7 @@ export const getEmbedSize = (element: Element, wrapperDepth?: number): EmbedSize
   }
 
   // `width="0" height="360"` claims a height only, and Flickr renders nothing for a zero width.
-  const size = trimObject(dimensions, Boolean)
+  const size = trimObject(dimensions, { keep: Boolean })
 
   if (size) {
     return size
@@ -208,32 +346,36 @@ export const setDimensions = (
   }
 }
 
+const unfilledTemplateRegex = /[/=]\$\d+(?=[/?&#]|$)/
+
 // An iframe's `title` is the one field a publisher's snippet states that the url does not carry.
 export const createUrlEmbedResolver = (
   hosts: Array<string>,
-  extract: ResolveEmbed,
+  extract: ResolveUrlEmbed,
   options: ResolverOptions = {},
-): EmbedResolver => {
+): WidgetResolver => {
   return {
+    step: 'block',
     kind: 'embed',
     selector: embedCarrierSelector,
-    extract: (element) => {
-      const src = readCarrierUrl(element)
+    extract: (element, context) => {
+      const src = matchUrl(readCarrierUrl(element), context)
+      const url = parseUrlOnHosts(src, hosts, options.isOnHost)
 
-      if (!isHostOrSubdomainOf(src, hosts)) {
+      // A script that never filled its template, `embed/$1`, names no item, and its frame stays
+      // as written.
+      if (!url || unfilledTemplateRegex.test(src)) {
         return
       }
 
-      return decideSize(element, extract(src, element), options.readCarrierSize)
+      return decideSize(element, extract(url, element, context), options.readCarrierSize)
     },
   }
 }
 
 const playerResolverKinds: Array<WidgetResolver['kind']> = ['embed', 'media']
 
-export const isEmbedOrMediaResolver = (
-  resolver: WidgetResolver,
-): resolver is EmbedResolver | MediaResolver => {
+export const isEmbedOrMediaResolver = (resolver: WidgetResolver): boolean => {
   return playerResolverKinds.includes(resolver.kind)
 }
 
@@ -242,9 +384,10 @@ export const isEmbedOrMediaResolver = (
 export const isResolvedIframe = async (
   iframe: Element,
   resolvers: ReadonlyArray<WidgetResolver>,
+  context: TransformContext,
 ): Promise<boolean> => {
   for (const resolver of resolvers) {
-    if (iframe.matches(resolver.selector) && (await resolver.extract(iframe))) {
+    if (iframe.matches(resolver.selector) && (await resolver.extract(iframe, context))) {
       return true
     }
   }
@@ -256,23 +399,64 @@ export const isMediaResult = (result: WidgetResolverResult): result is MediaReso
   return 'tag' in result
 }
 
+// A card about another page carries its url and title, and names no player and no file.
+export const isCiteResult = (result: WidgetResolverResult): result is CiteResolverResult => {
+  return 'url' in result && 'title' in result && !('src' in result) && !('id' in result)
+}
+
+export const getMediaTag = (url: string): MediaResolverResult['tag'] | undefined => {
+  if (isMediaWikiFilePage(url)) {
+    return
+  }
+
+  if (videoFileRegex.test(url)) {
+    return 'video'
+  }
+
+  if (audioFileRegex.test(url)) {
+    return 'audio'
+  }
+}
+
 // The player a url-keyed resolver makes of a probe frame. A media result is skipped: it names a
 // file, not an embeddable player page.
 export const resolveEmbedProbe = async (
   probe: Element,
   resolvers: ReadonlyArray<WidgetResolver>,
+  context: TransformContext,
 ): Promise<EmbedResolverResult | undefined> => {
-  for (const resolver of resolvers.filter(isEmbedOrMediaResolver)) {
-    if (!probe.matches(resolver.selector)) {
+  for (const resolver of resolvers) {
+    if (!isEmbedOrMediaResolver(resolver) || !probe.matches(resolver.selector)) {
       continue
     }
 
-    const metadata = await resolver.extract(probe)
+    const metadata = await resolver.extract(probe, context)
 
     if (metadata && !isMediaResult(metadata)) {
       return metadata
     }
   }
+}
+
+// The player an embed names. A player with no id names no one item.
+export const toPlayerKey = (embed: EmbedResolverResult | undefined): string | undefined => {
+  if (!embed?.id) {
+    return
+  }
+
+  return `${embed.provider}/${embed.id}`
+}
+
+// The player a frame names, as the resolvers read it. The copy keeps a resolver from removing
+// companion markup while it is asked.
+export const readPlayer = async (
+  frame: Element,
+  resolvers: ReadonlyArray<WidgetResolver>,
+  context: TransformContext,
+): Promise<string | undefined> => {
+  const probe = frame.cloneNode(true) as Element
+
+  return toPlayerKey(await resolveEmbedProbe(probe, resolvers, context))
 }
 
 // Not used by the injectEnclosures probe: anything set here would change what every resolver sees.
@@ -281,6 +465,17 @@ export const createIframe = (document: Document, src: string): HTMLElement => {
   iframe.setAttribute('src', src)
 
   return iframe
+}
+
+export const prepareMediaMetadata = (
+  metadata: MediaResolverResult,
+  context: TransformContext,
+): MediaResolverResult => {
+  return {
+    ...metadata,
+    src: prepareUrl(metadata.src, context),
+    poster: prepareUrl(metadata.poster, context),
+  }
 }
 
 // The one native player every pass mints, whether the media came out of the markup or out of an
@@ -332,15 +527,16 @@ export const createImage = (document: Document, fields: ImageFields): HTMLElemen
 }
 
 // An <img>, an <audio> and a <video> have nowhere of their own to show a human-readable caption.
+// The caption is text, or the nodes of a caption the feed wrote with its own markup.
 export const createCaptionedFigure = (
   document: Document,
-  element: HTMLElement,
-  caption: string,
+  element: Element,
+  caption: string | Array<Node>,
 ): HTMLElement => {
   const figure = document.createElement('figure')
   const figcaption = document.createElement('figcaption')
 
-  figcaption.textContent = caption
+  figcaption.append(...coerceArray<Node | string>(caption))
   figure.append(element, figcaption)
 
   return figure
@@ -368,20 +564,51 @@ export const createLinkedImage = (
   return link
 }
 
+// Every write lays the kind's attributes out again in the key order of `fields`, then any the
+// element already had that `fields` does not name. linkedom puts a new attribute first and jsdom
+// last, so the attributes are written once and, when they came out reversed, again backwards.
 export const updatePlaceholder = <Type extends object>(
   element: Element,
   type: GeneratedWrapperType,
   fields: Type,
 ): void => {
+  const prefix = `data-${type}-`
+  const attributes: Array<[string, string]> = []
+
   // Trimming here lets resolvers pass extracted text as-is. A value that is only
   // whitespace trims to an empty string and is skipped with the other empty fields.
   for (const [key, value] of Object.entries(fields)) {
-    const name = `data-${type}-${key}`
-    const cleaned = typeof value === 'string' ? value.trim() : value
+    const name = `${prefix}${key}`
+    const cleaned = isString(value) ? value.trim() : value
+    const kept = cleaned ? String(cleaned) : element.getAttribute(name)
 
-    if (cleaned) {
-      element.setAttribute(name, cleaned)
+    if (kept !== null) {
+      attributes.push([name, kept])
     }
+  }
+
+  for (const name of element.getAttributeNames()) {
+    if (name.startsWith(prefix) && !attributes.some(([written]) => written === name)) {
+      attributes.push([name, element.getAttribute(name) ?? ''])
+    }
+  }
+
+  const write = (ordered: Array<[string, string]>) => {
+    for (const [name] of ordered) {
+      element.removeAttribute(name)
+    }
+
+    for (const [name, value] of ordered) {
+      element.setAttribute(name, value)
+    }
+  }
+
+  write(attributes)
+
+  const names = element.getAttributeNames().filter((name) => name.startsWith(prefix))
+
+  if (names.length > 1 && names[0] !== attributes[0][0]) {
+    write([...attributes].reverse())
   }
 }
 
@@ -396,17 +623,17 @@ export const createPlaceholder = <Type extends object>(
   return element
 }
 
-// Key order is the attribute write order.
+// Key order is the attribute order, the order EmbedResolverResult declares its fields in.
 export const normalizeEmbedFields = (
   metadata: Partial<EmbedResolverResult>,
 ): Record<string, string | undefined> => {
-  const params = new URLSearchParams(metadata.params).toString()
+  const params = composeQuery(metadata.params).slice(1)
 
   return {
-    src: metadata.src,
-    params: params || undefined,
     provider: metadata.provider,
     id: metadata.id,
+    src: metadata.src,
+    params: params || undefined,
     url: metadata.url,
     thumbnail: metadata.thumbnail,
     width: metadata.width ? String(metadata.width) : undefined,
@@ -453,7 +680,7 @@ export const updateEmbedPlaceholder = (
 type CleanableResult = { provider?: string; title?: string; description?: string }
 
 const stripPrefix = (value: string, prefix: string): string => {
-  return startsWithAnyOf(value, [prefix]) ? value.slice(prefix.length) : value
+  return startsWithAnyOf(value, prefix) ? value.slice(prefix.length) : value
 }
 
 // A field the platform's snippet may have filled with its own label rather than the item's.
@@ -469,12 +696,12 @@ const cleanField = (
       continue
     }
 
-    if (cleaner.drop && isAnyOf(value, [cleaner.drop])) {
+    if (cleaner.drop && isAnyOf(value, cleaner.drop)) {
       return
     }
 
     if (cleaner.strip) {
-      value = stripPrefix(value, cleaner.strip).trim() || undefined
+      value = trimString(stripPrefix(value, cleaner.strip))
     }
   }
 
@@ -504,8 +731,8 @@ export const prepareEmbedMetadata = (
     ...cleanResultFields(metadata, context),
     src: cleanUrl(src, context),
     url: cleanUrl(resolveOrDropUrl(metadata.url, context), context),
-    thumbnail: resolveOrKeepUrl(metadata.thumbnail, context),
-    avatar: resolveOrKeepUrl(metadata.avatar, context),
+    thumbnail: cleanUrl(resolveOrKeepUrl(metadata.thumbnail, context), context),
+    avatar: cleanUrl(resolveOrKeepUrl(metadata.avatar, context), context),
     date: parseOrKeepDate(metadata.date, context.parseDateFn),
   }
 }
@@ -520,22 +747,22 @@ export const createEmbedPlaceholder = (
   return element
 }
 
-// Key order is the attribute write order.
+// Key order is the attribute order, the order CiteResolverResult declares its fields in.
 export const normalizeCiteFields = (
   result: Partial<CiteResolverResult>,
 ): Record<string, string | undefined> => {
   return {
     provider: result.provider,
+    url: result.url,
+    title: result.title,
     description: result.description,
     caption: result.caption,
     author: result.author,
     publisher: result.publisher,
     date: result.date,
-    kind: result.kind,
-    url: result.url,
-    title: result.title,
     icon: result.icon,
     thumbnail: result.thumbnail,
+    kind: result.kind,
   }
 }
 
@@ -549,8 +776,8 @@ export const prepareCiteMetadata = (
   return {
     ...cleanResultFields(metadata, context),
     url: cleanUrl(resolveOrKeepUrl(metadata.url, context), context),
-    icon: resolveOrKeepUrl(metadata.icon, context),
-    thumbnail: resolveOrKeepUrl(metadata.thumbnail, context),
+    icon: cleanUrl(resolveOrKeepUrl(metadata.icon, context), context),
+    thumbnail: cleanUrl(resolveOrKeepUrl(metadata.thumbnail, context), context),
     date: parseOrKeepDate(metadata.date, context.parseDateFn),
   }
 }
@@ -594,8 +821,8 @@ export const createPlaceholderEnricher = <TRef, TData>(
   readRef: (element: Element) => TRef,
   enrich: (refs: Array<TRef>) => MaybePromise<Array<TData | undefined>>,
   update: (element: Element, data: TData) => void,
-) => {
-  return async (document: Document): Promise<void> => {
+): ReturnType<DomTransform> => {
+  return async (document) => {
     const placeholders = document.querySelectorAll(selector)
     const count = placeholders.length
 

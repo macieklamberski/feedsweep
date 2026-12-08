@@ -1,13 +1,12 @@
-import { getPathSegments, isHostOf, parseUrl } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
+import { encodePathSegment, getPathSegments, isAnyOf, isHostOf } from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, text } from '../utils/dom.js'
-import { placeholderBaseUrl } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'tenor'
 
 // Listed exactly, not by subdomain: media.tenor.com and media1.tenor.com serve the GIF's files.
-const tenorHosts = ['tenor.com', 'www.tenor.com']
+const hosts = ['tenor.com', 'www.tenor.com']
 
 const composeEmbed = (postId: string): EmbedResolverResult => {
   return {
@@ -21,16 +20,10 @@ const composeEmbed = (postId: string): EmbedResolverResult => {
 }
 
 // The frame a publisher pastes once the snippet has already run.
-export const tenorResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
+export const tenorResolveEmbed: ResolveUrlEmbed = (url) => {
+  const [route, postId] = getPathSegments(url)
 
-  if (!parsed || !isHostOf(parsed, tenorHosts)) {
-    return
-  }
-
-  const [route, postId] = getPathSegments(parsed)
-
-  if (route !== 'embed') {
+  if (!isAnyOf(route, 'embed')) {
     return
   }
 
@@ -56,10 +49,13 @@ export const tenorWidgetEmbedResolver = createMarkupEmbedResolver(
     // Tenor writes the GIF's name as the text of its own `/view/` link. The other anchor is a
     // search link, which names a query and not this GIF.
     return {
-      ...composeEmbed(postId),
-      title: text(element, 'a[href*="tenor.com/view/"]'),
+      // The id comes out of its attribute decoded, and it goes into a path.
+      ...composeEmbed(encodePathSegment(postId)),
+      title: text(element, 'a[href*="tenor.com/view/" i]'),
     }
   },
 )
 
-export const tenorIframeEmbedResolver = createUrlEmbedResolver(tenorHosts, tenorResolveEmbed)
+export const tenorIframeEmbedResolver = createUrlEmbedResolver(hosts, tenorResolveEmbed, {
+  isOnHost: isHostOf,
+})

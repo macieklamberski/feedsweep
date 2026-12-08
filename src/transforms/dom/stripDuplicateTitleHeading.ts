@@ -1,9 +1,20 @@
 import type { DomTransform } from '../../types.js'
-import { headingSelector, isElement, isNonWhitespaceText, NodeFilter } from '../../utils/dom.js'
+import {
+  headingSelector,
+  isElement,
+  isNonWhitespaceText,
+  NodeFilter,
+  placeholderSelector,
+  setInnerHtml,
+} from '../../utils/dom.js'
 
-const mediaSelector = 'img, picture, video, audio, iframe, svg'
+const mediaSelector = `img, picture, video, audio, iframe, svg, ${placeholderSelector}`
 
-const normalize = (value: string): string => value.trim().toLowerCase().replace(/\s+/g, ' ')
+const whitespaceRunRegex = /\s+/g
+
+const normalize = (value: string): string => {
+  return value.trim().toLowerCase().replace(whitespaceRunRegex, ' ')
+}
 
 const markupRegex = /[&<]/
 
@@ -15,7 +26,7 @@ const getTitleText = (document: Document, value: string): string => {
   }
 
   const container = document.createElement('div')
-  container.innerHTML = value
+  setInnerHtml(container, value)
 
   return container.textContent ?? ''
 }

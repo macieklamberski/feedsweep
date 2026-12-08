@@ -1,31 +1,31 @@
-import { isHostOrSubdomainOf, parseUrl } from 'trousse'
-import type { EmbedRenderHint, ResolveEmbed } from '../types.js'
-import { attr, keepIfMatches } from '../utils/dom.js'
 import {
-  absoluteUrlRegex,
+  composeQuery,
   encodePathSegment,
-  parseUrlOnHosts,
-  pickUrlParams,
-  placeholderBaseUrl,
-} from '../utils/urls.js'
+  getQueryParam,
+  getQueryParams,
+  isHostOf,
+  isHostOrSubdomainOf,
+} from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
+import { attr, keepIfMatches } from '../utils/dom.js'
+import { absoluteUrlRegex, parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'cloudflarestream'
-const playerRatio = '16/9'
 
-const cloudflarestreamHosts = [
+const sizes = {
+  player: { ratio: '16/9' },
+}
+
+const hosts = [
   'cloudflarestream.com', // Every publisher's own `customer-{accountCode}` subdomain
   'videodelivery.net',
 ]
 
 // On the shared host the player answers under `iframe.` only: the bare host 404s the same path.
-const deliveryPlayerHost = 'iframe.videodelivery.net'
+const deliveryPlayerHosts = ['iframe.videodelivery.net']
 
-// `iframe.videodelivery.net/{videoId}/thumbnails/thumbnail.jpg` answers with the player page.
-// The image is served from the bare host.
-const deliveryThumbnailHost = 'videodelivery.net'
-
-const playerPathRegex = /^\/([^/]+)\/iframe\/?$/
+const playerPathRegex = /^\/([^/]+)\/iframe\/?$/i
 const deliveryPathRegex = /^\/([^/]+)\/?$/
 
 // The start position and whether the video repeats, the playback parameters the player reads.
@@ -36,58 +36,54 @@ const composeThumbnail = (videoId: string, host: string): string => {
 }
 
 const readVideoId = (parsed: URL): string | undefined => {
-  if (parsed.hostname === deliveryPlayerHost) {
-    return parsed.pathname.match(deliveryPathRegex)?.[1]
+  if (isHostOf(parsed, deliveryPlayerHosts)) {
+    return deliveryPathRegex.exec(parsed.pathname)?.[1]
   }
 
-  if (isHostOrSubdomainOf(parsed, cloudflarestreamHosts)) {
-    return parsed.pathname.match(playerPathRegex)?.[1]
+  if (isHostOrSubdomainOf(parsed, hosts)) {
+    return playerPathRegex.exec(parsed.pathname)?.[1]
   }
 }
 
-export const cloudflarestreamResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-
-  if (!parsed) {
-    return
-  }
-
-  const videoId = readVideoId(parsed)
+export const cloudflarestreamResolveEmbed: ResolveUrlEmbed = (url) => {
+  const videoId = readVideoId(url)
 
   if (!videoId) {
     return
   }
 
-  const isDelivery = parsed.hostname === deliveryPlayerHost
+  const isDelivery = isHostOf(url, deliveryPlayerHosts)
   const playerPath = isDelivery ? `/${videoId}` : `/${videoId}/iframe`
-  const thumbnailHost = isDelivery ? deliveryThumbnailHost : parsed.hostname
+  // `iframe.videodelivery.net/{videoId}/thumbnails/thumbnail.jpg` answers with the player page.
+  // The image is served from the bare host.
+  const thumbnailHost = isDelivery ? 'videodelivery.net' : url.hostname
   // A relative `poster` would resolve against the feed, not the player, so it is not read.
-  const poster = keepIfMatches(parsed.searchParams.get('poster'), absoluteUrlRegex)
+  const poster = keepIfMatches(getQueryParam(url.searchParams, 'poster'), absoluteUrlRegex)
 
   return {
     provider,
     // The bare `videodelivery.net` serves every account's video, so the id needs no account code.
     id: videoId,
-    src: `https://${parsed.hostname}${playerPath}${pickUrlParams(url, playbackParams)}`,
+    src: `https://${url.hostname}${playerPath}${composeQuery(getQueryParams(url, playbackParams))}`,
     thumbnail: poster ?? composeThumbnail(videoId, thumbnailHost),
-    ratio: playerRatio,
+    ...sizes.player,
   }
 }
 
 // The Cloudflare Stream iframe, naming the video in its path.
 export const cloudflarestreamIframeEmbedResolver = createUrlEmbedResolver(
-  cloudflarestreamHosts,
+  hosts,
   cloudflarestreamResolveEmbed,
 )
 
 // Cloudflare Stream's loader script, which writes the player into an empty sibling div. A reader
 // runs no script, so the video is only in the loader's own `?video=`.
 export const cloudflarestreamScriptEmbedResolver = createMarkupEmbedResolver(
-  'script[src*="videodelivery.net/embed/"], script[src*="cloudflarestream.com/embed/"]',
+  'script[src*="videodelivery.net/embed/" i], script[src*="cloudflarestream.com/embed/" i]',
   (element) => {
     // The selector matches a substring any host can carry, so the host is checked here.
-    const parsed = parseUrlOnHosts(attr(element, 'src'), cloudflarestreamHosts)
-    const videoId = parsed?.searchParams.get('video')
+    const parsed = parseUrlOnHosts(attr(element, 'src'), hosts)
+    const videoId = getQueryParam(parsed?.searchParams, 'video')
 
     if (!videoId) {
       return
@@ -101,9 +97,9 @@ export const cloudflarestreamScriptEmbedResolver = createMarkupEmbedResolver(
     return {
       provider,
       id: videoId,
-      src: `https://${deliveryPlayerHost}/${segment}`,
-      thumbnail: composeThumbnail(segment, deliveryThumbnailHost),
-      ratio: playerRatio,
+      src: `https://iframe.videodelivery.net/${segment}`,
+      thumbnail: composeThumbnail(segment, 'videodelivery.net'),
+      ...sizes.player,
     }
   },
 )

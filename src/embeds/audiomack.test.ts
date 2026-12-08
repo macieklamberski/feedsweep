@@ -17,7 +17,7 @@ describe('audiomackResolveEmbed', () => {
         author: 'larrynorman',
       }
 
-      expect(audiomackResolveEmbed(value)).toEqual(expected)
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should size an album taller than a song', () => {
@@ -31,33 +31,21 @@ describe('audiomackResolveEmbed', () => {
         author: 'chuuwee',
       }
 
-      expect(audiomackResolveEmbed(value)).toEqual(expected)
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/embed/larrynorman/song/burn-2'
-
-      expect(audiomackResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore a route word that is not the player', () => {
       const value = 'https://audiomack.com/widget/larrynorman/song/burn-2'
 
-      expect(audiomackResolveEmbed(value)).toBeUndefined()
+      expect(audiomackResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore an audiomack url naming no player', () => {
       const value = 'https://audiomack.com/search?q=burn'
 
-      expect(audiomackResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore a url that cannot be parsed', () => {
-      const value = 'https://['
-
-      expect(audiomackResolveEmbed(value)).toBeUndefined()
+      expect(audiomackResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -65,25 +53,25 @@ describe('audiomackResolveEmbed', () => {
     it('should refuse a kind the player does not have', () => {
       const value = 'https://audiomack.com/embed/larrynorman/mixtape/burn-2'
 
-      expect(audiomackResolveEmbed(value)).toBeUndefined()
+      expect(audiomackResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should refuse a kind naming an inherited method', () => {
       const value = 'https://audiomack.com/embed/larrynorman/toString/burn-2'
 
-      expect(audiomackResolveEmbed(value)).toBeUndefined()
+      expect(audiomackResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should refuse a kind naming the prototype itself', () => {
       const value = 'https://audiomack.com/embed/larrynorman/__proto__/burn-2'
 
-      expect(audiomackResolveEmbed(value)).toBeUndefined()
+      expect(audiomackResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should refuse an embed path with no slug', () => {
       const value = 'https://audiomack.com/embed/larrynorman/song'
 
-      expect(audiomackResolveEmbed(value)).toBeUndefined()
+      expect(audiomackResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed slug as written, even if the player answers an error', () => {
@@ -97,7 +85,7 @@ describe('audiomackResolveEmbed', () => {
         author: 'larrynorman',
       }
 
-      expect(audiomackResolveEmbed(value)).toEqual(expected)
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should use a malformed artist as written, even if the player answers an error', () => {
@@ -111,7 +99,21 @@ describe('audiomackResolveEmbed', () => {
         author: 'larry%2Fnorman',
       }
 
-      expect(audiomackResolveEmbed(value)).toEqual(expected)
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read the kind in any case and write it as the feed wrote it', () => {
+      const value = 'https://audiomack.com/embed/larrynorman/Song/burn-2'
+      const expected: EmbedResolverResult = {
+        provider: 'audiomack',
+        id: 'larrynorman/Song/burn-2',
+        src: 'https://audiomack.com/embed/larrynorman/Song/burn-2',
+        url: 'https://audiomack.com/larrynorman/Song/burn-2',
+        height: 252,
+        author: 'larrynorman',
+      }
+
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -127,7 +129,7 @@ describe('audiomackResolveEmbed', () => {
         author: 'larrynorman',
       }
 
-      expect(audiomackResolveEmbed(value)).toEqual(expected)
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the private-link key in the player and link no page beside it', () => {
@@ -140,7 +142,7 @@ describe('audiomackResolveEmbed', () => {
         author: 'mlgmusiz',
       }
 
-      expect(audiomackResolveEmbed(value)).toEqual(expected)
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the background setting with the rest', () => {
@@ -155,7 +157,7 @@ describe('audiomackResolveEmbed', () => {
         author: 'mlgmusiz',
       }
 
-      expect(audiomackResolveEmbed(value)).toEqual(expected)
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // Which order the path is in is decided by whether the second segment is a kind, so a handle
@@ -171,7 +173,7 @@ describe('audiomackResolveEmbed', () => {
         author: 'toString',
       }
 
-      expect(audiomackResolveEmbed(value)).toEqual(expected)
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should take a playlist at the album height', () => {
@@ -185,11 +187,25 @@ describe('audiomackResolveEmbed', () => {
         author: 'team-bigga-rankin',
       }
 
-      expect(audiomackResolveEmbed(value)).toEqual(expected)
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('Variant #2: the retired players, which the route word alone types', () => {
+    it('should read embed2 as a song', () => {
+      const value = 'http://www.audiomack.com/embed2/knightstalker/defcon-2?btn=ff8a00&bg=34342e'
+      const expected: EmbedResolverResult = {
+        provider: 'audiomack',
+        id: 'knightstalker/song/defcon-2',
+        src: 'https://audiomack.com/embed/knightstalker/song/defcon-2',
+        url: 'https://audiomack.com/knightstalker/song/defcon-2',
+        height: 252,
+        author: 'knightstalker',
+      }
+
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
     it('should read embed3 as a song', () => {
       const value = 'http://www.audiomack.com/embed3/hhs1987/pound-cake-freestyle-2?c1=fc881e'
       const expected: EmbedResolverResult = {
@@ -201,7 +217,13 @@ describe('audiomackResolveEmbed', () => {
         author: 'hhs1987',
       }
 
-      expect(audiomackResolveEmbed(value)).toEqual(expected)
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should return undefined for a retired player naming the artist but no track', () => {
+      const value = 'http://www.audiomack.com/embed3/hhs1987'
+
+      expect(audiomackResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should read embed3-album as an album', () => {
@@ -215,7 +237,7 @@ describe('audiomackResolveEmbed', () => {
         author: 'chuuwee',
       }
 
-      expect(audiomackResolveEmbed(value)).toEqual(expected)
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read embed4-large as a song', () => {
@@ -229,7 +251,7 @@ describe('audiomackResolveEmbed', () => {
         author: 'costill8nine',
       }
 
-      expect(audiomackResolveEmbed(value)).toEqual(expected)
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read embed4-album as an album', () => {
@@ -244,7 +266,7 @@ describe('audiomackResolveEmbed', () => {
         author: 'creative-soul-music-group-1',
       }
 
-      expect(audiomackResolveEmbed(value)).toEqual(expected)
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the retired colour parameters, which the current player ignores', () => {
@@ -258,7 +280,7 @@ describe('audiomackResolveEmbed', () => {
         author: 'jhoss',
       }
 
-      expect(audiomackResolveEmbed(value)).toEqual(expected)
+      expect(audiomackResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
@@ -365,8 +387,8 @@ describeForEachParser('audiomack through the pipeline', (parseHtml) => {
     const value = '<iframe src="https://audiomack.com/embed/chuuwee/album/cool-world"></iframe>'
     const expected = html`
       <div
-        data-embed-id="chuuwee/album/cool-world"
         data-embed-provider="audiomack"
+        data-embed-id="chuuwee/album/cool-world"
         data-embed-src="https://audiomack.com/embed/chuuwee/album/cool-world"
         data-embed-url="https://audiomack.com/chuuwee/album/cool-world"
         data-embed-height="400"

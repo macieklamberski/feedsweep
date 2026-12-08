@@ -20,7 +20,7 @@ describe('foxnewsResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(foxnewsResolveEmbed(value)).toEqual(expected)
+      expect(foxnewsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // The embedding page's location and referrer ride along in the pasted iframe and are
@@ -36,7 +36,7 @@ describe('foxnewsResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(foxnewsResolveEmbed(value)).toEqual(expected)
+      expect(foxnewsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should build the Fox Business placeholder from the Fox Business script url', () => {
@@ -49,69 +49,90 @@ describe('foxnewsResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(foxnewsResolveEmbed(value)).toEqual(expected)
+      expect(foxnewsResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should name the brand from a player host written with a trailing dot', () => {
+      const value = 'https://video.foxbusiness.com./v/video-embed.html?video_id=6355436296112'
+      const expected: EmbedResolverResult = {
+        provider: 'foxbusiness',
+        id: '6355436296112',
+        src: 'https://video.foxbusiness.com/v/video-embed.html?video_id=6355436296112',
+        url: 'https://www.foxbusiness.com/video/6355436296112',
+        ratio: '16/9',
+      }
+
+      expect(foxnewsResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should rebuild the video page onto the player', () => {
+      const value = 'https://video.foxnews.com/v/5406119088001/'
+      const expected: EmbedResolverResult = {
+        provider: 'foxnews',
+        id: '5406119088001',
+        src: 'https://video.foxnews.com/v/video-embed.html?video_id=5406119088001',
+        url: 'https://www.foxnews.com/video/5406119088001',
+        ratio: '16/9',
+      }
+
+      expect(foxnewsResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should rebuild a Fox Business video page and drop its fragment', () => {
+      const value = 'https://video.foxbusiness.com/v/6297488565001#sp=show-clips'
+      const expected: EmbedResolverResult = {
+        provider: 'foxbusiness',
+        id: '6297488565001',
+        src: 'https://video.foxbusiness.com/v/video-embed.html?video_id=6297488565001',
+        url: 'https://www.foxbusiness.com/video/6297488565001',
+        ratio: '16/9',
+      }
+
+      expect(foxnewsResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should return undefined for the video page itself', () => {
-      const value = 'https://video.foxnews.com/v/5406119088001/'
-
-      expect(foxnewsResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should return undefined for a script carrying no id', () => {
       const value = 'https://video.foxnews.com/v/embed.js?w=466&h=263'
 
-      expect(foxnewsResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for a url that does not parse', () => {
-      const value = 'http://['
-
-      expect(foxnewsResolveEmbed(value)).toBeUndefined()
+      expect(foxnewsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a lookalike host', () => {
       const value = 'https://video.foxnews.com.evil.test/v/embed.js?id=5406119088001'
 
-      expect(foxnewsResolveEmbed(value)).toBeUndefined()
+      expect(foxnewsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a subdomain of the Fox News player host', () => {
       const value = 'https://cdn.video.foxnews.com/v/embed.js?id=5406119088001'
 
-      expect(foxnewsResolveEmbed(value)).toBeUndefined()
+      expect(foxnewsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a subdomain of the Fox Business player host', () => {
       const value = 'https://cdn.video.foxbusiness.com/v/embed.js?id=6355436296112'
 
-      expect(foxnewsResolveEmbed(value)).toBeUndefined()
+      expect(foxnewsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the retired root embed.js route', () => {
       const value = 'https://video.foxnews.com/embed.js?id=11896855&w=432&h=266'
 
-      expect(foxnewsResolveEmbed(value)).toBeUndefined()
+      expect(foxnewsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the player script outside the player route', () => {
       const value = 'https://video.foxnews.com/static/embed.js?id=5406119088001'
 
-      expect(foxnewsResolveEmbed(value)).toBeUndefined()
+      expect(foxnewsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for another page under the player route', () => {
       const value = 'https://video.foxbusiness.com/v/other.html?id=6355436296112'
 
-      expect(foxnewsResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for a Fox Business video page linked in prose', () => {
-      const value = 'https://video.foxbusiness.com/v/6297488565001#sp=show-clips'
-
-      expect(foxnewsResolveEmbed(value)).toBeUndefined()
+      expect(foxnewsResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -127,7 +148,7 @@ describe('foxnewsResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(foxnewsResolveEmbed(value)).toEqual(expected)
+      expect(foxnewsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should use a malformed id as written, even if the player answers an error', () => {
@@ -140,7 +161,7 @@ describe('foxnewsResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(foxnewsResolveEmbed(value)).toEqual(expected)
+      expect(foxnewsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep a decoded id carrying a separator in one path segment', () => {
@@ -148,12 +169,12 @@ describe('foxnewsResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'foxnews',
         id: '5406119088001/../x',
-        src: 'https://video.foxnews.com/v/video-embed.html?video_id=5406119088001%2F..%2Fx',
+        src: 'https://video.foxnews.com/v/video-embed.html?video_id=5406119088001/../x',
         url: 'https://www.foxnews.com/video/5406119088001%2F..%2Fx',
         ratio: '16/9',
       }
 
-      expect(foxnewsResolveEmbed(value)).toEqual(expected)
+      expect(foxnewsResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
@@ -197,12 +218,35 @@ describeForEachParser('foxnewsScriptEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+    it('should read the id off a snippet whose query is glued on with a second question mark', async () => {
+      const value = html`
+        <script
+          type="text/javascript"
+          src="https://video.foxbusiness.com/v/embed.js?id=6355436296112?w=466&#038;h=263"
+        ></script>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'foxbusiness',
+        id: '6355436296112',
+        src: 'https://video.foxbusiness.com/v/video-embed.html?video_id=6355436296112',
+        url: 'https://www.foxbusiness.com/video/6355436296112',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
   })
 
   describe('sad paths', () => {
     it('should ignore a foreign host carrying the same path', async () => {
       const value =
         '<script src="https://evil.test/v/embed.js?id=5406119088001&video.foxnews.com/v/embed.js"></script>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a src that does not parse', async () => {
+      const value = '<script src="https://[video.foxnews.com/v/embed.js?id=5406119088001"></script>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -247,8 +291,44 @@ describeForEachParser('foxnewsIframeEmbedResolver', (parseHtml) => {
     expect(await extract(value)).toEqual(expected)
   })
 
-  it('should ignore an iframe framing the video page', async () => {
+  it('should rebuild an iframe framing the video page onto the player', async () => {
     const value = '<iframe src="https://video.foxnews.com/v/5406119088001/"></iframe>'
+    const expected: EmbedResolverResult = {
+      provider: 'foxnews',
+      id: '5406119088001',
+      src: 'https://video.foxnews.com/v/video-embed.html?video_id=5406119088001',
+      url: 'https://www.foxnews.com/video/5406119088001',
+      ratio: '16/9',
+    }
+
+    expect(await extract(value)).toEqual(expected)
+  })
+
+  it('should rebuild the legacy Fox Business video page onto its player', async () => {
+    const value = html`
+      <iframe
+        frameborder="0"
+        height="249"
+        marginheight="0"
+        marginwidth="0"
+        scrolling="no"
+        src="http://video.foxbusiness.com/v/2717779528001/will-obamacare-hurt-productivity-in-america/"
+        width="400"
+      ></iframe>
+    `
+    const expected: EmbedResolverResult = {
+      provider: 'foxbusiness',
+      id: '2717779528001',
+      src: 'https://video.foxbusiness.com/v/video-embed.html?video_id=2717779528001',
+      url: 'https://www.foxbusiness.com/video/2717779528001',
+      ratio: '16/9',
+    }
+
+    expect(await extract(value)).toEqual(expected)
+  })
+
+  it('should ignore a page segment that is not an id', async () => {
+    const value = '<iframe src="https://video.foxnews.com/v/zzpage/"></iframe>'
 
     expect(await extract(value)).toBeUndefined()
   })
@@ -269,11 +349,11 @@ describeForEachParser('foxnews through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://www.foxbusiness.com/video/6355436296112"
-        data-embed-id="6355436296112"
         data-embed-provider="foxbusiness"
+        data-embed-id="6355436296112"
         data-embed-src="https://video.foxbusiness.com/v/video-embed.html?video_id=6355436296112"
+        data-embed-url="https://www.foxbusiness.com/video/6355436296112"
+        data-embed-ratio="16/9"
       ></div>
       <p><noscript>Watch the latest video at <a href="https://www.foxbusiness.com">foxbusiness.com</a></noscript></p>
     `

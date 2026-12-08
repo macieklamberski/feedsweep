@@ -15,7 +15,7 @@ describe('rsscomResolveEmbed', () => {
         url: 'https://rss.com/podcasts/allouttabubblegum/2949933/',
       }
 
-      expect(rsscomResolveEmbed(value)).toEqual(expected)
+      expect(rsscomResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should rebuild the older player onto the current one', () => {
@@ -27,7 +27,7 @@ describe('rsscomResolveEmbed', () => {
         url: 'https://rss.com/podcasts/annotations/1590822/',
       }
 
-      expect(rsscomResolveEmbed(value)).toEqual(expected)
+      expect(rsscomResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the show player with its episode list', () => {
@@ -39,7 +39,56 @@ describe('rsscomResolveEmbed', () => {
         url: 'https://rss.com/podcasts/duckrabbits-talk-back/',
       }
 
-      expect(rsscomResolveEmbed(value)).toEqual(expected)
+      expect(rsscomResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    // The player plays the whole show for any word in place of the episode id.
+    it('should mint the show player for a second segment that is not an episode id', () => {
+      const value = 'https://player.rss.com/allouttabubblegum/episodes?v=2'
+      const expected: EmbedResolverResult = {
+        provider: 'rsscom',
+        id: 'allouttabubblegum',
+        src: 'https://player.rss.com/allouttabubblegum?v=2',
+        url: 'https://rss.com/podcasts/allouttabubblegum/',
+      }
+
+      expect(rsscomResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should mint the show player for an episode id with a prefix', () => {
+      const value = 'https://player.rss.com/allouttabubblegum/x2949933?v=2'
+      const expected: EmbedResolverResult = {
+        provider: 'rsscom',
+        id: 'allouttabubblegum',
+        src: 'https://player.rss.com/allouttabubblegum?v=2',
+        url: 'https://rss.com/podcasts/allouttabubblegum/',
+      }
+
+      expect(rsscomResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should mint the show player for an episode id with a suffix', () => {
+      const value = 'https://player.rss.com/allouttabubblegum/2949933x?v=2'
+      const expected: EmbedResolverResult = {
+        provider: 'rsscom',
+        id: 'allouttabubblegum',
+        src: 'https://player.rss.com/allouttabubblegum?v=2',
+        url: 'https://rss.com/podcasts/allouttabubblegum/',
+      }
+
+      expect(rsscomResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should mint the show player for the newest-episode segment in capitals', () => {
+      const value = 'https://player.rss.com/allouttabubblegum/LATEST?v=2'
+      const expected: EmbedResolverResult = {
+        provider: 'rsscom',
+        id: 'allouttabubblegum',
+        src: 'https://player.rss.com/allouttabubblegum?v=2',
+        url: 'https://rss.com/podcasts/allouttabubblegum/',
+      }
+
+      expect(rsscomResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the start position', () => {
@@ -51,7 +100,7 @@ describe('rsscomResolveEmbed', () => {
         url: 'https://rss.com/podcasts/thecosafashow/2909608/',
       }
 
-      expect(rsscomResolveEmbed(value)).toEqual(expected)
+      expect(rsscomResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop a trailing slash', () => {
@@ -63,7 +112,7 @@ describe('rsscomResolveEmbed', () => {
         url: 'https://rss.com/podcasts/duckrabbits-talk-back/2882683/',
       }
 
-      expect(rsscomResolveEmbed(value)).toEqual(expected)
+      expect(rsscomResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should pass the slug on as written', () => {
@@ -75,45 +124,28 @@ describe('rsscomResolveEmbed', () => {
         url: 'https://rss.com/podcasts/AllOuttaBubbleGum/2949933/',
       }
 
-      expect(rsscomResolveEmbed(value)).toEqual(expected)
+      expect(rsscomResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a second segment that is not an episode id', () => {
-      const value = 'https://player.rss.com/allouttabubblegum/episodes?v=2'
+    // The player plays the newest episode alone there, and the page url 404s.
+    it('should ignore the newest-episode segment', () => {
+      const value = 'https://player.rss.com/allouttabubblegum/latest?v=2'
 
-      expect(rsscomResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore an episode id with a prefix', () => {
-      const value = 'https://player.rss.com/allouttabubblegum/x2949933?v=2'
-
-      expect(rsscomResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore an episode id with a suffix', () => {
-      const value = 'https://player.rss.com/allouttabubblegum/2949933x?v=2'
-
-      expect(rsscomResolveEmbed(value)).toBeUndefined()
+      expect(rsscomResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore an episode path with a trailing segment', () => {
       const value = 'https://player.rss.com/allouttabubblegum/2949933/extra?v=2'
 
-      expect(rsscomResolveEmbed(value)).toBeUndefined()
+      expect(rsscomResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the player root', () => {
       const value = 'https://player.rss.com/?v=2'
 
-      expect(rsscomResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/allouttabubblegum/2949933?theme=dark&v=2'
-
-      expect(rsscomResolveEmbed(value)).toBeUndefined()
+      expect(rsscomResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })

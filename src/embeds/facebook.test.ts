@@ -30,14 +30,14 @@ describeForEachParser('facebookWidgetEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/BlowflyOfficial/posts/10153426898243990:0',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FBlowflyOfficial%2Fposts%2F10153426898243990%3A0',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/BlowflyOfficial/posts/10153426898243990:0',
         url: 'https://www.facebook.com/BlowflyOfficial/posts/10153426898243990:0',
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should keep the href query encoded in the plugin url', async () => {
+    it('should keep the href query as written in the plugin url', async () => {
       const value = html`
         <div
           class="fb-post"
@@ -47,7 +47,7 @@ describeForEachParser('facebookWidgetEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/renodancecompany/photos/317243261734291/?type=1',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2Frenodancecompany%2Fphotos%2F317243261734291%2F%3Ftype%3D1',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/renodancecompany/photos/317243261734291/?type=1',
         url: 'https://www.facebook.com/renodancecompany/photos/317243261734291/?type=1',
       }
 
@@ -67,8 +67,81 @@ describeForEachParser('facebookWidgetEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/PageName/posts/123',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
         url: '//www.facebook.com/PageName/posts/123',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    // Publishers paste a video url into the post div too. The post plugin refuses to frame some
+    // of those ids and the video plugin plays them, so a video href takes the video plugin.
+    it('should mint the video plugin url from an fb.watch short link', async () => {
+      const value = html`
+        <div
+          class="fb-post"
+          data-href="https://fb.watch/abcDEF123/"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://fb.watch/abcDEF123/',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://fb.watch/abcDEF123/',
+        url: 'https://fb.watch/abcDEF123/',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should mint the video plugin url from a video path', async () => {
+      const value = html`
+        <div
+          class="fb-post"
+          data-href="https://www.facebook.com/PageName/videos/123/"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/video.php?v=123',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/PageName/videos/123/',
+        url: 'https://www.facebook.com/PageName/videos/123/',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    // A page's vanity name may contain a route word, and only a whole label or segment counts.
+    it('should mint the post plugin url for a page named after reels', async () => {
+      const value = html`
+        <div
+          class="fb-post"
+          data-href="https://www.facebook.com/reel-big-fish/posts/123/"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/reel-big-fish/posts/123/',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/reel-big-fish/posts/123/',
+        url: 'https://www.facebook.com/reel-big-fish/posts/123/',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should mint the post plugin url for a dotted page named after videos', async () => {
+      const value = html`
+        <div
+          class="fb-post"
+          data-href="https://www.facebook.com/video.game.news/posts/123/"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/video.game.news/posts/123/',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/video.game.news/posts/123/',
+        url: 'https://www.facebook.com/video.game.news/posts/123/',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -87,8 +160,8 @@ describeForEachParser('facebookWidgetEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: 'https://www.facebook.com/WillowbankRaceway/videos/732638203506014/',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2FWillowbankRaceway%2Fvideos%2F732638203506014%2F',
+        id: 'https://www.facebook.com/video.php?v=732638203506014',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/WillowbankRaceway/videos/732638203506014/',
         url: 'https://www.facebook.com/WillowbankRaceway/videos/732638203506014/',
         ratio: '16/9',
       }
@@ -107,7 +180,7 @@ describeForEachParser('facebookWidgetEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://fb.watch/abcDEF123/',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Ffb.watch%2FabcDEF123%2F',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://fb.watch/abcDEF123/',
         url: 'https://fb.watch/abcDEF123/',
         ratio: '16/9',
       }
@@ -119,13 +192,13 @@ describeForEachParser('facebookWidgetEmbedResolver', (parseHtml) => {
   describe('the dialog fallback blockquote inside the div', () => {
     // The fallback is the only readable copy of the post, so replacing the widget without it
     // would lose the text outright.
-    it('should lift the text, the page and the date out of it', async () => {
+    it('should lift the text and the page username out of it, and not the localised date', async () => {
       const value = html`
         <div class="fb-post" data-href="https://www.facebook.com/PageName/posts/123">
           <div class="fb-xfbml-parse-ignore">
             <blockquote cite="https://www.facebook.com/PageName/posts/123">
               <p>Caption text about the thing.</p>
-              Posted by <a href="https://www.facebook.com/PageName/">PageName</a> on
+              Posted by <a href="https://www.facebook.com/PageName/">Page Name</a> on
               <a href="https://www.facebook.com/PageName/posts/123">Tuesday, 3 June 2026</a>
             </blockquote>
           </div>
@@ -134,11 +207,56 @@ describeForEachParser('facebookWidgetEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/PageName/posts/123',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
         url: 'https://www.facebook.com/PageName/posts/123',
         description: 'Caption text about the thing.',
         author: 'PageName',
-        date: 'Tuesday, 3 June 2026',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should claim no author from a page named by its numeric profile id', async () => {
+      const value = html`
+        <div class="fb-post" data-href="https://www.facebook.com/PageName/posts/123">
+          <div class="fb-xfbml-parse-ignore">
+            <blockquote cite="https://www.facebook.com/PageName/posts/123">
+              <p>Caption text about the thing.</p>
+              Posted by <a href="https://www.facebook.com/profile.php?id=100064">Page Name</a> on
+              <a href="https://www.facebook.com/PageName/posts/123">Tuesday, 3 June 2026</a>
+            </blockquote>
+          </div>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/PageName/posts/123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
+        url: 'https://www.facebook.com/PageName/posts/123',
+        description: 'Caption text about the thing.',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should claim no author from a page named under the pages route', async () => {
+      const value = html`
+        <div class="fb-post" data-href="https://www.facebook.com/PageName/posts/123">
+          <div class="fb-xfbml-parse-ignore">
+            <blockquote cite="https://www.facebook.com/PageName/posts/123">
+              <p>Caption text about the thing.</p>
+              Posted by <a href="https://www.facebook.com/pages/Rai4/175278142499856">Rai4</a> on
+              <a href="https://www.facebook.com/PageName/posts/123">Tuesday, 3 June 2026</a>
+            </blockquote>
+          </div>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/PageName/posts/123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
+        url: 'https://www.facebook.com/PageName/posts/123',
+        description: 'Caption text about the thing.',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -159,7 +277,7 @@ describeForEachParser('facebookWidgetEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/PageName/posts/123',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
         url: 'https://www.facebook.com/PageName/posts/123',
         description: 'Caption only, no byline anchors.',
       }
@@ -237,6 +355,51 @@ describeForEachParser('facebookWidgetEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
   })
+
+  describe('the fallback as the feed ships it, before the paragraph passes', () => {
+    it('should read the caption from the loose link ahead of an empty paragraph', async () => {
+      const value = html`
+        <div
+          class="fb-post"
+          data-href="https://www.facebook.com/123456789/posts/987654321"
+          data-width="500"
+          data-show-text="true"
+        >
+          <blockquote
+            cite="https://www.facebook.com/123456789/posts/987654321"
+            class="fb-xfbml-parse-ignore"
+          >
+            <a
+              href="https://www.facebook.com/123456789/posts/987654321"
+              target="_blank"
+              >On our way to the coast in the morning!</a
+            >
+            <p></p>
+            Posted by
+            <a
+              href="https://www.facebook.com/app_scoped_user_id/123456789/"
+              target="_blank"
+              >Example Person</a
+            >
+            on&nbsp;<a
+              href="https://www.facebook.com/123456789/posts/987654321"
+              target="_blank"
+              >12 Mar 2019, 05:29</a
+            >
+          </blockquote>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/123456789/posts/987654321',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/123456789/posts/987654321',
+        url: 'https://www.facebook.com/123456789/posts/987654321',
+        description: 'On our way to the coast in the morning!',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
 })
 
 describeForEachParser('facebookXfbmlEmbedResolver', (parseHtml) => {
@@ -248,7 +411,7 @@ describeForEachParser('facebookXfbmlEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/PageName/posts/123',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
         url: 'https://www.facebook.com/PageName/posts/123',
       }
 
@@ -280,7 +443,7 @@ describeForEachParser('facebookAmpEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/PageName/posts/123',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
         url: 'https://www.facebook.com/PageName/posts/123',
       }
 
@@ -296,8 +459,8 @@ describeForEachParser('facebookAmpEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: 'https://www.facebook.com/PageName/videos/123/',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fvideos%2F123%2F',
+        id: 'https://www.facebook.com/video.php?v=123',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/PageName/videos/123/',
         url: 'https://www.facebook.com/PageName/videos/123/',
         ratio: '16/9',
       }
@@ -307,7 +470,7 @@ describeForEachParser('facebookAmpEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
-    // A comment thread is page chrome, not the article's content.
+    // Facebook no longer serves a comment embed, so there is no player to mint.
     it('should leave a comment embed unresolved', async () => {
       const value = html`
         <amp-facebook
@@ -344,19 +507,18 @@ describeForEachParser('facebookBlockquoteEmbedResolver', (parseHtml) => {
           class="fb-xfbml-parse-ignore"
         >
           <p>A video caption.</p>
-          Posted by <a href="https://www.facebook.com/PageName/">PageName</a> on
+          Posted by <a href="https://www.facebook.com/PageName/">Page Name</a> on
           <a href="https://www.facebook.com/PageName/videos/123/">Wednesday, 4 June 2026</a>
         </blockquote>
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: 'https://www.facebook.com/PageName/videos/123/',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fvideos%2F123%2F',
+        id: 'https://www.facebook.com/video.php?v=123',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/PageName/videos/123/',
         url: 'https://www.facebook.com/PageName/videos/123/',
         ratio: '16/9',
         description: 'A video caption.',
         author: 'PageName',
-        date: 'Wednesday, 4 June 2026',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -374,8 +536,133 @@ describeForEachParser('facebookBlockquoteEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/PageName/posts/123',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
         url: 'https://www.facebook.com/PageName/posts/123',
+        description: 'A post caption.',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read a photo route that names its post in the query', async () => {
+      const value = html`
+        <blockquote
+          cite="https://www.facebook.com/photo.php?fbid=2957968630947197&amp;type=3"
+          class="fb-xfbml-parse-ignore"
+        >
+          <p>A photo caption.</p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/photo.php?fbid=2957968630947197&type=3',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/photo.php?fbid=2957968630947197%26type=3',
+        url: 'https://www.facebook.com/photo.php?fbid=2957968630947197&type=3',
+        description: 'A photo caption.',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the photo route without .php', async () => {
+      // Constructed: the lab holds one `photo.php` cite and no `photo/?fbid=` one.
+      const value = html`
+        <blockquote
+          cite="https://www.facebook.com/photo/?fbid=1234567890&amp;set=a.1"
+          class="fb-xfbml-parse-ignore"
+        >
+          <p>A photo caption.</p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/photo/?fbid=1234567890&set=a.1',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/photo/?fbid=1234567890%26set=a.1',
+        url: 'https://www.facebook.com/photo/?fbid=1234567890&set=a.1',
+        description: 'A photo caption.',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the watch route as the video plugin', async () => {
+      const value = html`
+        <blockquote
+          cite="https://www.facebook.com/watch/?v=10153231379946729"
+          class="fb-xfbml-parse-ignore"
+        >
+          <p>A video caption.</p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/video.php?v=10153231379946729',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=10153231379946729',
+        url: 'https://www.facebook.com/watch/?v=10153231379946729',
+        ratio: '16/9',
+        description: 'A video caption.',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read an fb.watch short link as the video plugin', async () => {
+      // Constructed: no lab feed cites an fb.watch link in this blockquote.
+      const value = html`
+        <blockquote
+          cite="https://fb.watch/abcDEF123/"
+          class="fb-xfbml-parse-ignore"
+        >
+          <p>A video caption.</p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://fb.watch/abcDEF123/',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://fb.watch/abcDEF123/',
+        url: 'https://fb.watch/abcDEF123/',
+        ratio: '16/9',
+        description: 'A video caption.',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    // A page's vanity name may contain a route word, and only a whole label or segment counts.
+    it('should read the post plugin for a page named after reels', async () => {
+      const value = html`
+        <blockquote
+          cite="https://www.facebook.com/reel-big-fish/posts/123/"
+          class="fb-xfbml-parse-ignore"
+        >
+          <p>A post caption.</p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/reel-big-fish/posts/123/',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/reel-big-fish/posts/123/',
+        url: 'https://www.facebook.com/reel-big-fish/posts/123/',
+        description: 'A post caption.',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the post plugin for a dotted page named after videos', async () => {
+      const value = html`
+        <blockquote
+          cite="https://www.facebook.com/video.game.news/posts/123/"
+          class="fb-xfbml-parse-ignore"
+        >
+          <p>A post caption.</p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/video.game.news/posts/123/',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/video.game.news/posts/123/',
+        url: 'https://www.facebook.com/video.game.news/posts/123/',
         description: 'A post caption.',
       }
 
@@ -396,7 +683,7 @@ describeForEachParser('facebookBlockquoteEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/PageName/posts/123',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
         url: '//www.facebook.com/PageName/posts/123',
         description: 'A post caption.',
       }
@@ -414,6 +701,24 @@ describeForEachParser('facebookBlockquoteEmbedResolver', (parseHtml) => {
         >
           <p>Not a facebook post.</p>
         </blockquote>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should leave the Page plugin fallback, which cites a page', async () => {
+      const value = html`
+        <div
+          class="fb-page"
+          data-href="https://www.facebook.com/spiritalivegr/"
+        >
+          <blockquote
+            cite="https://www.facebook.com/spiritalivegr/"
+            class="fb-xfbml-parse-ignore"
+          >
+            <a href="https://www.facebook.com/spiritalivegr/">Spirit Alive</a>
+          </blockquote>
+        </div>
       `
 
       expect(await extract(value)).toBeUndefined()
@@ -440,7 +745,7 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       const expected = {
         provider: 'facebook',
         id: 'https://www.facebook.com/PageName/posts/123',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
         url: 'https://www.facebook.com/PageName/posts/123',
       }
 
@@ -456,7 +761,7 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/PageName/posts/123',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
         url: 'https://www.facebook.com/PageName/posts/123',
       }
 
@@ -475,7 +780,7 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/PageName/posts/123',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
         url: '//www.facebook.com/PageName/posts/123',
       }
 
@@ -490,8 +795,8 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: 'https://www.facebook.com/dale.ghent/videos/1547460739144960/',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fdale.ghent%2Fvideos%2F1547460739144960%2F&t=1',
+        id: 'https://www.facebook.com/video.php?v=1547460739144960',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/dale.ghent/videos/1547460739144960/&t=1',
         url: 'https://www.facebook.com/dale.ghent/videos/1547460739144960/',
         ratio: '16/9',
       }
@@ -507,8 +812,8 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: 'https://www.facebook.com/nolimitblades/videos/835543906514182/',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fnolimitblades%2Fvideos%2F835543906514182%2F&t=0',
+        id: 'https://www.facebook.com/video.php?v=835543906514182',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/nolimitblades/videos/835543906514182/&t=0',
         url: 'https://www.facebook.com/nolimitblades/videos/835543906514182/',
         ratio: '16/9',
       }
@@ -524,8 +829,8 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: 'https://www.facebook.com/seantierney/videos/10153391162780883/',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fseantierney%2Fvideos%2F10153391162780883%2F',
+        id: 'https://www.facebook.com/video.php?v=10153391162780883',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/seantierney/videos/10153391162780883/',
         url: 'https://www.facebook.com/seantierney/videos/10153391162780883/',
         ratio: '16/9',
       }
@@ -541,8 +846,8 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: 'https://www.facebook.com/PageName/videos/123/',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fvideos%2F123%2F',
+        id: 'https://www.facebook.com/video.php?v=123',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/PageName/videos/123/',
         url: 'https://www.facebook.com/PageName/videos/123/',
         ratio: '16/9',
       }
@@ -561,7 +866,7 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/PageName/posts/123',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
         url: 'https://www.facebook.com/PageName/posts/123',
       }
 
@@ -576,8 +881,8 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: 'https://www.facebook.com/PageName/videos/123/',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fvideos%2F123%2F',
+        id: 'https://www.facebook.com/video.php?v=123',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/PageName/videos/123/',
         url: 'https://www.facebook.com/PageName/videos/123/',
         ratio: '16/9',
       }
@@ -591,8 +896,8 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       const value = '<iframe src="https://www.facebook.com/video/embed?video_id=123456"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: '123456',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D123456',
+        id: 'https://www.facebook.com/video.php?v=123456',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=123456',
         url: 'https://www.facebook.com/watch/?v=123456',
         ratio: '16/9',
       }
@@ -612,8 +917,8 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: '377994148950512',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D377994148950512',
+        id: 'https://www.facebook.com/video.php?v=377994148950512',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=377994148950512',
         url: 'https://www.facebook.com/watch/?v=377994148950512',
         ratio: '16/9',
       }
@@ -632,8 +937,8 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: '203603585296',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D203603585296',
+        id: 'https://www.facebook.com/video.php?v=203603585296',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=203603585296',
         url: 'https://www.facebook.com/watch/?v=203603585296',
         ratio: '16/9',
       }
@@ -656,7 +961,7 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/PageName/posts/123',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
         url: 'https://www.facebook.com/PageName/posts/123',
       }
 
@@ -671,8 +976,8 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: 'https://www.facebook.com/PageName/videos/123/',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fvideos%2F123%2F',
+        id: 'https://www.facebook.com/video.php?v=123',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/PageName/videos/123/',
         url: 'https://www.facebook.com/PageName/videos/123/',
         ratio: '16/9',
       }
@@ -690,8 +995,8 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: 'https://www.facebook.com/reel/123/',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Freel%2F123%2F',
+        id: 'https://www.facebook.com/video.php?v=123',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/reel/123/',
         url: 'https://www.facebook.com/reel/123/',
         ratio: '16/9',
       }
@@ -708,7 +1013,7 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/PageName/posts/123',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
         url: 'https://www.facebook.com/PageName/posts/123',
       }
 
@@ -806,8 +1111,8 @@ describeForEachParser('facebookFlashEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: '17731186132',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D17731186132',
+        id: 'https://www.facebook.com/video.php?v=17731186132',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=17731186132',
         url: 'https://www.facebook.com/watch/?v=17731186132',
         ratio: '16/9',
         title: 'BADHDHALVUMUM VEJJE DHEEVAANA',
@@ -839,8 +1144,8 @@ describeForEachParser('facebookFlashEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: '9169571469',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D9169571469',
+        id: 'https://www.facebook.com/video.php?v=9169571469',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=9169571469',
         url: 'https://www.facebook.com/watch/?v=9169571469',
         ratio: '16/9',
         title: 'janey dhoovijaan',
@@ -861,8 +1166,8 @@ describeForEachParser('facebookFlashEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: '17731186132',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D17731186132',
+        id: 'https://www.facebook.com/video.php?v=17731186132',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=17731186132',
         url: 'https://www.facebook.com/watch/?v=17731186132',
         ratio: '16/9',
       }
@@ -930,7 +1235,7 @@ describeForEachParser('facebookS9eEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/Bob/posts/1699244425543753',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FBob%2Fposts%2F1699244425543753',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/Bob/posts/1699244425543753',
         url: 'https://www.facebook.com/Bob/posts/1699244425543753',
       }
 
@@ -947,7 +1252,7 @@ describeForEachParser('facebookS9eEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/Bob/posts/783697877354329',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FBob%2Fposts%2F783697877354329',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/Bob/posts/783697877354329',
         url: 'https://www.facebook.com/Bob/posts/783697877354329',
       }
 
@@ -963,8 +1268,8 @@ describeForEachParser('facebookS9eEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: 'https://www.facebook.com/watch/?v=506931837457674',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D506931837457674',
+        id: 'https://www.facebook.com/video.php?v=506931837457674',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=506931837457674',
         url: 'https://www.facebook.com/watch/?v=506931837457674',
         ratio: '16/9',
       }
@@ -982,7 +1287,7 @@ describeForEachParser('facebookS9eEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/batterymooch/posts/2091705384452370',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2Fbatterymooch%2Fposts%2F2091705384452370',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/batterymooch/posts/2091705384452370',
         url: 'https://www.facebook.com/batterymooch/posts/2091705384452370',
       }
 
@@ -999,7 +1304,7 @@ describeForEachParser('facebookS9eEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/john.doe/posts/2091705384452370',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2Fjohn.doe%2Fposts%2F2091705384452370',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/john.doe/posts/2091705384452370',
         url: 'https://www.facebook.com/john.doe/posts/2091705384452370',
       }
 
@@ -1016,7 +1321,7 @@ describeForEachParser('facebookS9eEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'facebook',
         id: 'https://www.facebook.com/example/posts/1699244425543753',
-        src: 'https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2Fexample%2Fposts%2F1699244425543753',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/example/posts/1699244425543753',
         url: 'https://www.facebook.com/example/posts/1699244425543753',
       }
 
@@ -1032,8 +1337,8 @@ describeForEachParser('facebookS9eEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: 'https://www.facebook.com/watch/?v=1574979536826284',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D1574979536826284',
+        id: 'https://www.facebook.com/video.php?v=1574979536826284',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=1574979536826284',
         url: 'https://www.facebook.com/watch/?v=1574979536826284',
         ratio: '16/9',
       }
@@ -1050,8 +1355,8 @@ describeForEachParser('facebookS9eEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'facebook',
-        id: 'https://www.facebook.com/watch/?v=1574979536826284',
-        src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D1574979536826284',
+        id: 'https://www.facebook.com/video.php?v=1574979536826284',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=1574979536826284',
         url: 'https://www.facebook.com/watch/?v=1574979536826284',
         ratio: '16/9',
       }
@@ -1086,29 +1391,23 @@ describeForEachParser('facebookS9eEmbedResolver', (parseHtml) => {
 })
 
 describe('facebookResolveEmbed', () => {
-  it('should return undefined for a url that does not parse', () => {
-    const value = 'not a url'
-
-    expect(facebookResolveEmbed(value)).toBeUndefined()
-  })
-
   it('should return undefined for a legacy video frame with no video_id', () => {
     const value = 'https://www.facebook.com/video/embed?autoplay=1'
 
-    expect(facebookResolveEmbed(value)).toBeUndefined()
+    expect(facebookResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should use a malformed legacy video id as written, even if the player answers an error', () => {
     const value = 'https://www.facebook.com/video/embed?video_id=../etc'
     const expected: EmbedResolverResult = {
       provider: 'facebook',
-      id: '../etc',
-      src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D..%252Fetc',
-      url: 'https://www.facebook.com/watch/?v=..%2Fetc',
+      id: 'https://www.facebook.com/watch/?v=../etc',
+      src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=../etc',
+      url: 'https://www.facebook.com/watch/?v=../etc',
       ratio: '16/9',
     }
 
-    expect(facebookResolveEmbed(value)).toEqual(expected)
+    expect(facebookResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should use a malformed watch id as written, even if the player answers an error', () => {
@@ -1116,117 +1415,110 @@ describe('facebookResolveEmbed', () => {
     const expected: EmbedResolverResult = {
       provider: 'facebook',
       id: 'https://www.facebook.com/watch/?v=banana',
-      src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3Dbanana',
+      src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=banana',
       url: 'https://www.facebook.com/watch/?v=banana',
       ratio: '16/9',
     }
 
-    expect(facebookResolveEmbed(value)).toEqual(expected)
+    expect(facebookResolveEmbed(new URL(value))).toEqual(expected)
   })
 
-  it('should use a malformed watch id of one space as written, even if the player answers an error', () => {
+  it('should return undefined for a watch id of one space', () => {
     const value = 'https://www.facebook.com/watch/?v=%20'
-    const expected: EmbedResolverResult = {
-      provider: 'facebook',
-      id: 'https://www.facebook.com/watch/?v=%20',
-      src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D%2520',
-      url: 'https://www.facebook.com/watch/?v=%20',
-      ratio: '16/9',
-    }
 
-    expect(facebookResolveEmbed(value)).toEqual(expected)
+    expect(facebookResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for the legacy video path under another segment', () => {
     const value = 'https://www.facebook.com/x/video/embed?video_id=123456'
 
-    expect(facebookResolveEmbed(value)).toBeUndefined()
+    expect(facebookResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a path below the legacy video frame', () => {
     const value = 'https://www.facebook.com/video/embed/extra?video_id=123456'
 
-    expect(facebookResolveEmbed(value)).toBeUndefined()
+    expect(facebookResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should use a malformed Flash video id as written, even if the player answers an error', () => {
     const value = 'https://www.facebook.com/v/banana'
     const expected: EmbedResolverResult = {
       provider: 'facebook',
-      id: 'banana',
-      src: 'https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3Dbanana',
+      id: 'https://www.facebook.com/watch/?v=banana',
+      src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=banana',
       url: 'https://www.facebook.com/watch/?v=banana',
       ratio: '16/9',
     }
 
-    expect(facebookResolveEmbed(value)).toEqual(expected)
+    expect(facebookResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for the Flash video path under another segment', () => {
     const value = 'https://www.facebook.com/x/v/377994148950512'
 
-    expect(facebookResolveEmbed(value)).toBeUndefined()
+    expect(facebookResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for an fb.watch short link under the Flash path', () => {
     const value = 'https://fb.watch/v/6Rhfg0Bzq'
 
-    expect(facebookResolveEmbed(value)).toBeUndefined()
+    expect(facebookResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a path below the Flash video', () => {
     const value = 'https://www.facebook.com/v/377994148950512/extra'
 
-    expect(facebookResolveEmbed(value)).toBeUndefined()
+    expect(facebookResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for the plugin path under another segment', () => {
     const value =
       'https://www.facebook.com/x/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123'
 
-    expect(facebookResolveEmbed(value)).toBeUndefined()
+    expect(facebookResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a path below the plugin', () => {
     const value =
       'https://www.facebook.com/plugins/post.php/extra?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123'
 
-    expect(facebookResolveEmbed(value)).toBeUndefined()
+    expect(facebookResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for the watch path under another segment', () => {
     const value = 'https://www.facebook.com/x/watch/?v=1010445561578533'
 
-    expect(facebookResolveEmbed(value)).toBeUndefined()
+    expect(facebookResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a path below the watch page', () => {
     const value = 'https://www.facebook.com/watch/extra?v=1010445561578533'
 
-    expect(facebookResolveEmbed(value)).toBeUndefined()
+    expect(facebookResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   // A carrier framing the page itself, which is what a publisher pastes from the address bar.
   // Facebook refuses to be framed, so each of these has to become a plugin url or the reader
   // gets a blank frame. The path decides which plugin: the watch page, a page's video and a
   // reel are the player, a page's post is the post.
-  const videoPageUrls = [
-    'https://www.facebook.com/watch/?v=1010445561578533',
-    'https://www.facebook.com/100067727304035/videos/797784661900446/',
-    'https://www.facebook.com/balloonspider/videos/vb.609918550/10153047276/',
-    'https://www.facebook.com/reel/873906321076441',
+  const videoPageUrls: Array<[string, string]> = [
+    ['https://www.facebook.com/watch/?v=1010445561578533', '1010445561578533'],
+    ['https://www.facebook.com/100067727304035/videos/797784661900446/', '797784661900446'],
+    ['https://www.facebook.com/balloonspider/videos/vb.609918550/10153047276/', '10153047276'],
+    ['https://www.facebook.com/reel/873906321076441', '873906321076441'],
   ]
 
-  it.each(videoPageUrls)('should mint the video plugin url from %s', (value) => {
+  it.each(videoPageUrls)('should mint the video plugin url from %s', (value, videoId) => {
     const expected = {
       provider: 'facebook',
-      id: value,
-      src: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(value)}`,
+      id: `https://www.facebook.com/video.php?v=${videoId}`,
+      src: `https://www.facebook.com/plugins/video.php?href=${value}`,
       url: value,
       ratio: '16/9',
     }
 
-    expect(facebookResolveEmbed(value)).toEqual(expected)
+    expect(facebookResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should mint the post plugin url from a page post', () => {
@@ -1234,11 +1526,11 @@ describe('facebookResolveEmbed', () => {
     const expected = {
       provider: 'facebook',
       id: value,
-      src: `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(value)}`,
+      src: `https://www.facebook.com/plugins/post.php?href=${value}`,
       url: value,
     }
 
-    expect(facebookResolveEmbed(value)).toEqual(expected)
+    expect(facebookResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // A page's vanity name may contain a route word. The plugin is chosen by the whole segment,
@@ -1252,11 +1544,11 @@ describe('facebookResolveEmbed', () => {
     const expected: EmbedResolverResult = {
       provider: 'facebook',
       id: value,
-      src: `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(value)}`,
+      src: `https://www.facebook.com/plugins/post.php?href=${value}`,
       url: value,
     }
 
-    expect(facebookResolveEmbed(value)).toEqual(expected)
+    expect(facebookResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // Everything else the host serves. A share or like button is the publisher's own chrome, the
@@ -1282,7 +1574,7 @@ describe('facebookResolveEmbed', () => {
   ]
 
   it.each(unmintableUrls)('should return undefined for %s', (value) => {
-    expect(facebookResolveEmbed(value)).toBeUndefined()
+    expect(facebookResolveEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -1333,9 +1625,9 @@ describeForEachParser('facebook through the pipeline', (parseHtml) => {
     const value = '<fb:post href="https://www.facebook.com/PageName/posts/123"></fb:post>'
     const expected = html`
       <div
-        data-embed-src="https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123"
         data-embed-provider="facebook"
         data-embed-id="https://www.facebook.com/PageName/posts/123"
+        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123"
         data-embed-url="https://www.facebook.com/PageName/posts/123"
       ></div>
     `
@@ -1350,9 +1642,9 @@ describeForEachParser('facebook through the pipeline', (parseHtml) => {
       '&lt;iframe src="https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123"&gt;&lt;/iframe&gt;'
     const expected = html`
       <div
-        data-embed-src="https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123"
         data-embed-provider="facebook"
         data-embed-id="https://www.facebook.com/PageName/posts/123"
+        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123"
         data-embed-url="https://www.facebook.com/PageName/posts/123"
       ></div>
     `

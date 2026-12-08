@@ -5,7 +5,7 @@ import type { EmbedResolverResult } from '../types.js'
 import {
   isVkReady,
   readVkHeight,
-  vkEmbedResolver,
+  vkIframeEmbedResolver,
   vkRenderHint,
   vkResolveEmbed,
   vkWidgetEmbedResolver,
@@ -23,7 +23,7 @@ describe('vkResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(vkResolveEmbed(value)).toEqual(expected)
+      expect(vkResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the hash in the player alone and drop the rest', () => {
@@ -37,7 +37,34 @@ describe('vkResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(vkResolveEmbed(value)).toEqual(expected)
+      expect(vkResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep a start position in the player as written', () => {
+      const value =
+        'https://vkvideo.ru/video_ext.php?oid=-227210256&id=456239068&hash=84252005194333bb&hd=2&t=14s'
+      const expected: EmbedResolverResult = {
+        provider: 'vk',
+        id: '-227210256_456239068',
+        src: 'https://vk.ru/video_ext.php?oid=-227210256&id=456239068&hash=84252005194333bb&t=14s',
+        url: 'https://vkvideo.ru/video-227210256_456239068',
+        ratio: '16/9',
+      }
+
+      expect(vkResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep a start position in seconds as written', () => {
+      const value = 'https://vk.com/video_ext.php?oid=237504171&id=456239204&hd=2&t=485'
+      const expected: EmbedResolverResult = {
+        provider: 'vk',
+        id: '237504171_456239204',
+        src: 'https://vk.ru/video_ext.php?oid=237504171&id=456239204&t=485',
+        url: 'https://vkvideo.ru/video237504171_456239204',
+        ratio: '16/9',
+      }
+
+      expect(vkResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the video_embed route onto the player', () => {
@@ -50,7 +77,7 @@ describe('vkResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(vkResolveEmbed(value)).toEqual(expected)
+      expect(vkResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should open a clip on the clip page', () => {
@@ -63,27 +90,84 @@ describe('vkResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(vkResolveEmbed(value)).toEqual(expected)
+      expect(vkResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it("should mint a video's page onto its player", () => {
+      const value = 'https://vk.com/video-1_2'
+      const expected: EmbedResolverResult = {
+        provider: 'vk',
+        id: '-1_2',
+        src: 'https://vk.ru/video_ext.php?oid=-1&id=2',
+        url: 'https://vkvideo.ru/video-1_2',
+        ratio: '16/9',
+      }
+
+      expect(vkResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it("should drop the query of a video's page", () => {
+      const value = 'https://vk.com/video-42258342_456239658?list=729f142272f3de38ec'
+      const expected: EmbedResolverResult = {
+        provider: 'vk',
+        id: '-42258342_456239658',
+        src: 'https://vk.ru/video_ext.php?oid=-42258342&id=456239658',
+        url: 'https://vkvideo.ru/video-42258342_456239658',
+        ratio: '16/9',
+      }
+
+      expect(vkResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it("should carry a start position from a video's page onto the player", () => {
+      const value = 'https://vkvideo.ru/video-42258342_456239658?list=729f142272f3de38ec&t=1m30s'
+      const expected: EmbedResolverResult = {
+        provider: 'vk',
+        id: '-42258342_456239658',
+        src: 'https://vk.ru/video_ext.php?oid=-42258342&id=456239658&t=1m30s',
+        url: 'https://vkvideo.ru/video-42258342_456239658',
+        ratio: '16/9',
+      }
+
+      expect(vkResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
+    it('should ignore a wall post', () => {
+      const value = 'https://vk.com/wall534385176_47599'
+
+      expect(vkResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it("should ignore a community's video list", () => {
+      const value = 'https://vk.com/videos-214240511'
+
+      expect(vkResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should ignore a video page under another path', () => {
+      const value = 'https://vk.com/x/video-214240511_456239169'
+
+      expect(vkResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should ignore a path past the video page', () => {
+      const value = 'https://vk.com/video-214240511_456239169/extra'
+
+      expect(vkResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
     it('should ignore a path that is not a player', () => {
       const value = 'https://vk.com/al_video.php?oid=1&id=2'
 
-      expect(vkResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore the video page itself', () => {
-      const value = 'https://vk.com/video-1_2'
-
-      expect(vkResolveEmbed(value)).toBeUndefined()
+      expect(vkResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a player naming no video', () => {
       const value = 'https://vk.com/video_ext.php?oid=-1'
 
-      expect(vkResolveEmbed(value)).toBeUndefined()
+      expect(vkResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed owner id as written, even if the player answers an error', () => {
@@ -91,12 +175,12 @@ describe('vkResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'vk',
         id: '../1_2',
-        src: 'https://vk.ru/video_ext.php?oid=..%2F1&id=2',
+        src: 'https://vk.ru/video_ext.php?oid=../1&id=2',
         url: 'https://vkvideo.ru/video..%2F1_2',
         ratio: '16/9',
       }
 
-      expect(vkResolveEmbed(value)).toEqual(expected)
+      expect(vkResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should use a malformed video id as written, even if the player answers an error', () => {
@@ -104,18 +188,18 @@ describe('vkResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'vk',
         id: '-1_../2',
-        src: 'https://vk.ru/video_ext.php?oid=-1&id=..%2F2',
+        src: 'https://vk.ru/video_ext.php?oid=-1&id=../2',
         url: 'https://vkvideo.ru/video-1_..%2F2',
         ratio: '16/9',
       }
 
-      expect(vkResolveEmbed(value)).toEqual(expected)
+      expect(vkResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
 
-describeForEachParser('vkEmbedResolver', (parseHtml) => {
-  const extract = resolverExtractor(parseHtml, vkEmbedResolver)
+describeForEachParser('vkIframeEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, vkIframeEmbedResolver)
 
   describe('happy paths', () => {
     it('should mint the player on the vkvideo.ru host onto vk.ru', async () => {
@@ -240,6 +324,23 @@ describeForEachParser('vkWidgetEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should match the call to a div whose id carries a trailing space', async () => {
+      const value = html`
+        <div id="vk_post_-211296925_60 "></div>
+        <script type="text/javascript">
+          VK.Widgets.Post("vk_post_-211296925_60", -211296925, 60, 'bVYhst3km4JT6iZGIjNrIdnZCDT1');
+        </script>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'vk',
+        id: 'wall-211296925_60',
+        src: 'https://vk.ru/widget_post.php?owner_id=-211296925&post_id=60&hash=bVYhst3km4JT6iZGIjNrIdnZCDT1',
+        url: 'https://vk.ru/wall-211296925_60',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should read the call from a paragraph after the div', async () => {
       const value = html`
         <div id="vk_post_-62353676_2228"></div>
@@ -291,6 +392,81 @@ describeForEachParser('vkWidgetEmbedResolver', (parseHtml) => {
         provider: 'vk',
         id: 'audio_playlist-113047006_85410764',
         src: 'https://vk.ru/widget_playlist.php?oid=-113047006&pid=85410764&hash=c2c936956e79205795',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should mint the podcast widget from its episode with no page url', async () => {
+      const value = html`
+        <div id="vk_podcast_-136292562_456240468"></div>
+        <script
+          type="text/javascript"
+          src="https://vk.com/js/api/openapi.js?173"
+        ></script>
+        <script type="text/javascript">
+          (function() {
+            VK.Widgets.Podcast("vk_podcast_-136292562_456240468", "-136292562_456240468", 'b51ba7de0bf5661ab1');
+          })();
+        </script>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'vk',
+        id: 'podcast-136292562_456240468',
+        src: 'https://vk.ru/widget_podcast.php?episode=-136292562_456240468',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should mint the poll widget from the poll its call names', async () => {
+      const value = html`
+        <div id="vk_poll">&nbsp;</div>
+        <script type="text/javascript">
+          VK.Widgets.Poll("vk_poll", {}, "457398901_cb701bff78497d0d33");
+        </script>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'vk',
+        id: 'widget_poll457398901_cb701bff78497d0d33',
+        src: 'https://vk.ru/al_widget_poll.php?poll_id=457398901_cb701bff78497d0d33',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the poll past the options its call sets', async () => {
+      const value = html`
+        <div id="vk_poll"></div>
+        <script type="text/javascript">
+          VK.Widgets.Poll("vk_poll", {width: 300}, "77166200_bf5be0f785d3b41854");
+        </script>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'vk',
+        id: 'widget_poll77166200_bf5be0f785d3b41854',
+        src: 'https://vk.ru/al_widget_poll.php?poll_id=77166200_bf5be0f785d3b41854',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep the app id a poll is scoped to', async () => {
+      const value = html`
+        <center>
+          <script type="text/javascript">
+            VK.init({apiId: 6265444, onlyWidgets: true});
+          </script>
+          <div id="vk_poll"></div>
+          <script type="text/javascript">
+            VK.Widgets.Poll("vk_poll", {width: "500"}, "279233795_821d0bb875ce1e1ece");
+          </script>
+        </center>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'vk',
+        id: 'widget_poll279233795_821d0bb875ce1e1ece',
+        src: 'https://vk.ru/al_widget_poll.php?app=6265444&poll_id=279233795_821d0bb875ce1e1ece',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -397,7 +573,7 @@ describeForEachParser('vkWidgetEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should pass an empty hash through as written', async () => {
+    it('should drop an empty hash', async () => {
       const value = html`
         <div id="vk_playlist_-224301543_164"></div>
         <script type="text/javascript">
@@ -407,7 +583,7 @@ describeForEachParser('vkWidgetEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'vk',
         id: 'audio_playlist-224301543_164',
-        src: 'https://vk.ru/widget_playlist.php?oid=-224301543&pid=164&hash=',
+        src: 'https://vk.ru/widget_playlist.php?oid=-224301543&pid=164',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -512,10 +688,10 @@ describeForEachParser('vk widgets through the pipeline', (parseHtml) => {
     const expected = html`
       <p>Летний лагерь</p>
       <div
-        data-embed-url="https://vk.ru/wall-211296925_60"
-        data-embed-id="wall-211296925_60"
         data-embed-provider="vk"
+        data-embed-id="wall-211296925_60"
         data-embed-src="https://vk.ru/widget_post.php?owner_id=-211296925&post_id=60&hash=bVYhst3km4JT6iZGIjNrIdnZCDT1"
+        data-embed-url="https://vk.ru/wall-211296925_60"
       ></div>
     `
 
@@ -570,5 +746,114 @@ describeForEachParser('vk widgets through the pipeline', (parseHtml) => {
     const sources = [...placeholders].map((element) => element.getAttribute('data-embed-src'))
 
     expect(sources).toEqual(expected)
+  })
+})
+
+describeForEachParser('vk video pages through the pipeline', (parseHtml) => {
+  const convert = (value: string) => {
+    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+  }
+
+  it('should replace a video naming a video page with the player', async () => {
+    const value = html`
+      <video
+        class="elementor-video"
+        src="https://vk.com/video-42258342_456239658?list=729f142272f3de38ec"
+        controls=""
+        preload="metadata"
+      ></video>
+    `
+    const expected = html`
+      <div
+        data-embed-provider="vk"
+        data-embed-id="-42258342_456239658"
+        data-embed-src="https://vk.ru/video_ext.php?oid=-42258342&id=456239658"
+        data-embed-url="https://vkvideo.ru/video-42258342_456239658"
+        data-embed-ratio="16/9"
+      ></div>
+    `
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should replace a video whose source names a video page with the player', async () => {
+    const value = html`
+      <p>
+        <video controls="controls">
+          <source src="https://vk.com/video-214240511_456239169">
+        </video>
+      </p>
+    `
+    const expected = html`
+      <div
+        data-embed-provider="vk"
+        data-embed-id="-214240511_456239169"
+        data-embed-src="https://vk.ru/video_ext.php?oid=-214240511&id=456239169"
+        data-embed-url="https://vkvideo.ru/video-214240511_456239169"
+        data-embed-ratio="16/9"
+      ></div>
+    `
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it("should keep the video's poster as the thumbnail", async () => {
+    const value = html`
+      <video
+        poster="https://example.com/poster.jpg"
+        src="https://vk.com/video-42258342_456239658"
+      ></video>
+    `
+    const expected = html`
+      <div
+        data-embed-provider="vk"
+        data-embed-id="-42258342_456239658"
+        data-embed-src="https://vk.ru/video_ext.php?oid=-42258342&id=456239658"
+        data-embed-url="https://vkvideo.ru/video-42258342_456239658"
+        data-embed-thumbnail="https://example.com/poster.jpg"
+        data-embed-ratio="16/9"
+      ></div>
+    `
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should drop a video naming the page of a video the post already frames', async () => {
+    const value = html`
+      <iframe src="https://vk.com/video_ext.php?oid=-42258342&id=456239658&hash=8cb3638a83a93268"></iframe>
+      <video src="https://vk.com/video-42258342_456239658"></video>
+    `
+    const expected = html`
+      <div
+        data-embed-provider="vk"
+        data-embed-id="-42258342_456239658"
+        data-embed-src="https://vk.ru/video_ext.php?oid=-42258342&id=456239658&hash=8cb3638a83a93268"
+        data-embed-url="https://vkvideo.ru/video-42258342_456239658"
+        data-embed-ratio="16/9"
+      ></div>
+    `
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should leave a video that also names a file it plays', async () => {
+    const value = html`
+      <video controls>
+        <source src="https://vk.com/video-214240511_456239169">
+        <source
+          src="https://example.com/video.mp4"
+          type="video/mp4"
+        >
+      </video>
+    `
+
+    expect(await convert(value)).toEqualHtml(value)
+  })
+
+  it('should leave a vk file a video plays', async () => {
+    const value =
+      '<video controls src="https://vk.com/doc197234991_445357396?hash=effcf1ff05569f2f20&mp4=1"></video>'
+
+    expect(await convert(value)).toEqualHtml(value)
   })
 })

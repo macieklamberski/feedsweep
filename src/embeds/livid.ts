@@ -1,23 +1,26 @@
-import { getPathSegments } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { attr } from '../utils/dom.js'
+import { getPathSegments, isAnyOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
+import { attr, find } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'livid'
-const playerRatio = '16/9'
 
-const lividHosts = ['livid.com']
+const sizes = {
+  video: { ratio: '16/9' },
+}
+
+const hosts = ['livid.com']
 
 // `watch` is the video page and `embed` the player, both served in any case, and both take the
 // video id next.
-const videoRoutes = new Set(['watch', 'embed'])
+const videoRoutes = ['watch', 'embed']
 
 const iframeSrcRegex = /<iframe\s[^>]*?\bsrc="([^"]+)"/i
 
-export const lividResolveEmbed: ResolveEmbed = (url, element) => {
+export const lividResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const segments = getPathSegments(url)
-  const route = segments[0]?.toLowerCase()
+  const [route, videoId] = segments
 
   // MetaSlider's Livid slide writes its own translated player label as the iframe `title`.
   const isMetasliderSlide = Boolean(element?.closest('li.ms-livid'))
@@ -26,10 +29,10 @@ export const lividResolveEmbed: ResolveEmbed = (url, element) => {
   // The older player route, `oe/{account}/video/{number}`, still plays. Livid assigns the video's
   // current id itself, so the route cannot be rebuilt onto it and the player url is kept. The
   // number names a video only together with its account.
-  if (route === 'oe') {
+  if (isAnyOf(route, 'oe')) {
     const [, account, kind, number] = segments
 
-    if (kind?.toLowerCase() !== 'video' || !number) {
+    if (!isAnyOf(kind, 'video') || !number) {
       return
     }
 
@@ -37,14 +40,12 @@ export const lividResolveEmbed: ResolveEmbed = (url, element) => {
       provider,
       id: `${account}/${number}`,
       src: `https://livid.com/oe/${account}/video/${number}`,
-      ratio: playerRatio,
+      ...sizes.video,
       title,
     }
   }
 
-  const videoId = segments[1]
-
-  if (!route || !videoRoutes.has(route) || !videoId) {
+  if (!route || !isAnyOf(route, videoRoutes) || !videoId) {
     return
   }
 
@@ -53,27 +54,27 @@ export const lividResolveEmbed: ResolveEmbed = (url, element) => {
     id: videoId,
     src: `https://livid.com/embed/${videoId}`,
     url: `https://livid.com/watch/${videoId}`,
-    ratio: playerRatio,
+    ...sizes.video,
     title,
   }
 }
 
 // A Livid player iframe, or a frame of a video page.
-export const lividIframeEmbedResolver = createUrlEmbedResolver(lividHosts, lividResolveEmbed)
+export const lividIframeEmbedResolver = createUrlEmbedResolver(hosts, lividResolveEmbed)
 
 // MetaSlider's lazy Livid slide parks the player iframe as markup in `data-embed`, beside a poster
 // image, and only the plugin's script swaps them.
 export const lividMetasliderEmbedResolver = createMarkupEmbedResolver(
   'li.ms-livid div.ms-livid-lazy-wrap[data-embed]',
-  (element) => {
-    const src = attr(element, 'data-embed')?.match(iframeSrcRegex)?.[1]
-    const url = parseUrlOnHosts(src, lividHosts)
+  (element, context) => {
+    const src = iframeSrcRegex.exec(attr(element, 'data-embed') ?? '')?.[1]
+    const url = parseUrlOnHosts(matchUrl(src, context), hosts)
 
     if (!url) {
       return
     }
 
-    const result = lividResolveEmbed(url.href)
+    const result = lividResolveEmbed(url)
 
     if (!result) {
       return
@@ -81,7 +82,7 @@ export const lividMetasliderEmbedResolver = createMarkupEmbedResolver(
 
     return {
       ...result,
-      thumbnail: attr(element.querySelector('img.msDefaultImage'), 'src'),
+      thumbnail: attr(find(element, 'img.msDefaultImage'), 'src'),
     }
   },
 )

@@ -11,61 +11,64 @@ import {
 describe('extractCaptivateEmbed', () => {
   it('should read an episode player', () => {
     const value = 'https://player.captivate.fm/episode/db5bc483-785d-4c8c-9f7b-c0ff2fab72e6/'
-    const expected = { kind: 'episode', id: 'db5bc483-785d-4c8c-9f7b-c0ff2fab72e6' }
+    const expected = {
+      kind: 'episode',
+      id: 'db5bc483-785d-4c8c-9f7b-c0ff2fab72e6',
+    }
 
-    expect(extractCaptivateEmbed(value)).toEqual(expected)
+    expect(extractCaptivateEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read a show player', () => {
     const value = 'https://player.captivate.fm/show/7fa2e8ef-c3e0-4d27-aad0-35dad879c65c'
-    const expected = { kind: 'show', id: '7fa2e8ef-c3e0-4d27-aad0-35dad879c65c' }
+    const expected = {
+      kind: 'show',
+      id: '7fa2e8ef-c3e0-4d27-aad0-35dad879c65c',
+    }
 
-    expect(extractCaptivateEmbed(value)).toEqual(expected)
+    expect(extractCaptivateEmbed(new URL(value))).toEqual(expected)
   })
 
   // Nothing downstream reads which kind it is, so a kind Captivate adds later reaches the same
   // player instead of falling through to a carrier that has lost its height.
   it('should read a kind the platform has not published yet', () => {
     const value = 'https://player.captivate.fm/clip/db5bc483-785d-4c8c-9f7b-c0ff2fab72e6'
-    const expected = { kind: 'clip', id: 'db5bc483-785d-4c8c-9f7b-c0ff2fab72e6' }
+    const expected = {
+      kind: 'clip',
+      id: 'db5bc483-785d-4c8c-9f7b-c0ff2fab72e6',
+    }
 
-    expect(extractCaptivateEmbed(value)).toEqual(expected)
+    expect(extractCaptivateEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for an id that is not a uuid', () => {
     const value = 'https://player.captivate.fm/episode/12345'
 
-    expect(extractCaptivateEmbed(value)).toBeUndefined()
+    expect(extractCaptivateEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a captivate url that is not a player', () => {
     const value = 'https://captivate.fm/pricing'
 
-    expect(extractCaptivateEmbed(value)).toBeUndefined()
+    expect(extractCaptivateEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a kind with a digit after the word', () => {
     const value = 'https://player.captivate.fm/episode1/db5bc483-785d-4c8c-9f7b-c0ff2fab72e6'
 
-    expect(extractCaptivateEmbed(value)).toBeUndefined()
+    expect(extractCaptivateEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a kind with a digit before the word', () => {
     const value = 'https://player.captivate.fm/1episode/db5bc483-785d-4c8c-9f7b-c0ff2fab72e6'
 
-    expect(extractCaptivateEmbed(value)).toBeUndefined()
+    expect(extractCaptivateEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a first segment that is not a route word', () => {
     const value = 'https://player.captivate.fm/2024/db5bc483-785d-4c8c-9f7b-c0ff2fab72e6'
 
-    expect(extractCaptivateEmbed(value)).toBeUndefined()
-  })
-
-  it('should return undefined for a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(extractCaptivateEmbed(value)).toBeUndefined()
+    expect(extractCaptivateEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -79,13 +82,13 @@ describe('captivateResolveEmbed', () => {
       height: 200,
     }
 
-    expect(captivateResolveEmbed(value)).toEqual(expected)
+    expect(captivateResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a captivate url naming no episode', () => {
     const value = 'https://player.captivate.fm/about'
 
-    expect(captivateResolveEmbed(value)).toBeUndefined()
+    expect(captivateResolveEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -123,8 +126,7 @@ describeForEachParser('captivateEmbedResolver', (parseHtml) => {
   })
 
   describe('the size a publisher states', () => {
-    // The 200 the resolver states is the corpus-typical box, and the carrier's height is not read.
-    it('should keep the stated height over the carrier height', async () => {
+    it('should state the show height over the carrier height', async () => {
       const value = html`
         <iframe
           src="https://player.captivate.fm/show/7fa2e8ef-c3e0-4d27-aad0-35dad879c65c"
@@ -136,7 +138,34 @@ describeForEachParser('captivateEmbedResolver', (parseHtml) => {
         provider: 'captivate',
         id: 'show/7fa2e8ef-c3e0-4d27-aad0-35dad879c65c',
         src: 'https://player.captivate.fm/show/7fa2e8ef-c3e0-4d27-aad0-35dad879c65c',
+        height: 600,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('the title the carrier states', () => {
+    it('should read the episode name WordPress writes on the frame', async () => {
+      const value = html`
+        <iframe
+          class="wp-embedded-content"
+          sandbox="allow-scripts"
+          security="restricted"
+          title="Speaker Showcase: Strategies for Navigating Disputes in Contested Matters with Steve Malech and Matt Smith"
+          frameborder="0"
+          scrolling="no"
+          src="https://player.captivate.fm/episode/da911323-a816-4e01-96cc-047abe51c62f/#?secret=nkygyFAPpV"
+          data-secret="nkygyFAPpV"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'captivate',
+        id: 'episode/da911323-a816-4e01-96cc-047abe51c62f',
+        src: 'https://player.captivate.fm/episode/da911323-a816-4e01-96cc-047abe51c62f',
         height: 200,
+        title:
+          'Speaker Showcase: Strategies for Navigating Disputes in Contested Matters with Steve Malech and Matt Smith',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -164,12 +193,12 @@ describeForEachParser('captivate through the pipeline', (parseHtml) => {
       <p>Body</p>
     `
 
-    expect(
-      await transformContent('<p>Body</p>', {
-        parseHtmlFn: parseHtml,
-        baseUrl: 'https://example.com/post',
-        enclosures,
-      }),
-    ).toEqualHtml(expected)
+    const result = await transformContent('<p>Body</p>', {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      enclosures,
+    })
+
+    expect(result).toEqualHtml(expected)
   })
 })

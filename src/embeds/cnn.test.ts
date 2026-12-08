@@ -13,17 +13,32 @@ describe('cnnResolveEmbed', () => {
   describe('happy paths', () => {
     it('should build the placeholder from the current player url', () => {
       const value =
-        '//fave.api.cnn.io/v1/fav/?video=arts/2018/07/09/spencer-tunick-nude-art-melbourne.cnn&customer=cnn&edition=international&env=prod'
+        'https://fave.api.cnn.io/v1/fav/?video=arts/2018/07/09/spencer-tunick-nude-art-melbourne.cnn&customer=cnn&edition=international&env=prod'
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: 'arts/2018/07/09/spencer-tunick-nude-art-melbourne.cnn',
-        src: 'https://fave.api.cnn.io/v1/fav/?video=arts%2F2018%2F07%2F09%2Fspencer-tunick-nude-art-melbourne.cnn&customer=cnn&edition=domestic&env=prod',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=arts/2018/07/09/spencer-tunick-nude-art-melbourne.cnn&customer=cnn&edition=domestic&env=prod',
         url: 'https://www.cnn.com/videos/arts/2018/07/09/spencer-tunick-nude-art-melbourne.cnn',
         ratio: '16/9',
         date: '2018-07-09',
       }
 
-      expect(cnnResolveEmbed(value)).toEqual(expected)
+      expect(cnnResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should claim a video whose suffix is written in capitals', () => {
+      const value =
+        'https://fave.api.cnn.io/v1/fav/?video=arts/2018/07/09/spencer-tunick-nude-art-melbourne.CNN&customer=cnn&edition=international&env=prod'
+      const expected: EmbedResolverResult = {
+        provider: 'cnn',
+        id: 'arts/2018/07/09/spencer-tunick-nude-art-melbourne.CNN',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=arts/2018/07/09/spencer-tunick-nude-art-melbourne.CNN&customer=cnn&edition=domestic&env=prod',
+        url: 'https://www.cnn.com/videos/arts/2018/07/09/spencer-tunick-nude-art-melbourne.CNN',
+        ratio: '16/9',
+        date: '2018-07-09',
+      }
+
+      expect(cnnResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should move the 2014 player onto the current one', () => {
@@ -32,13 +47,13 @@ describe('cnnResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: 'living/2014/01/11/ac-intv-fallon-neuroscientist-finds-psychopathy.cnn',
-        src: 'https://fave.api.cnn.io/v1/fav/?video=living%2F2014%2F01%2F11%2Fac-intv-fallon-neuroscientist-finds-psychopathy.cnn&customer=cnn&edition=domestic&env=prod',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=living/2014/01/11/ac-intv-fallon-neuroscientist-finds-psychopathy.cnn&customer=cnn&edition=domestic&env=prod',
         url: 'https://www.cnn.com/videos/living/2014/01/11/ac-intv-fallon-neuroscientist-finds-psychopathy.cnn',
         ratio: '16/9',
         date: '2014-01-11',
       }
 
-      expect(cnnResolveEmbed(value)).toEqual(expected)
+      expect(cnnResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should move the 2008 player onto the current one', () => {
@@ -47,13 +62,13 @@ describe('cnnResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: 'business/2008/04/22/tucker.nau.nola.cnn',
-        src: 'https://fave.api.cnn.io/v1/fav/?video=business%2F2008%2F04%2F22%2Ftucker.nau.nola.cnn&customer=cnn&edition=domestic&env=prod',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=business/2008/04/22/tucker.nau.nola.cnn&customer=cnn&edition=domestic&env=prod',
         url: 'https://www.cnn.com/videos/business/2008/04/22/tucker.nau.nola.cnn',
         ratio: '16/9',
         date: '2008-04-22',
       }
 
-      expect(cnnResolveEmbed(value)).toEqual(expected)
+      expect(cnnResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should build the placeholder for a video in a hyphenated section', () => {
@@ -62,13 +77,13 @@ describe('cnnResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: 'cnn-en-espanol/2018/02/16/caminata-espacial-en-la-eei.cnn',
-        src: 'https://fave.api.cnn.io/v1/fav/?video=cnn-en-espanol%2F2018%2F02%2F16%2Fcaminata-espacial-en-la-eei.cnn&customer=cnn&edition=domestic&env=prod',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=cnn-en-espanol/2018/02/16/caminata-espacial-en-la-eei.cnn&customer=cnn&edition=domestic&env=prod',
         url: 'https://www.cnn.com/videos/cnn-en-espanol/2018/02/16/caminata-espacial-en-la-eei.cnn',
         ratio: '16/9',
         date: '2018-02-16',
       }
 
-      expect(cnnResolveEmbed(value)).toEqual(expected)
+      expect(cnnResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -77,19 +92,19 @@ describe('cnnResolveEmbed', () => {
       const value =
         'https://www.cnn.com/videos/us/2013/11/22/nr-rowlands-charles-manson-fiance-speaks.cnn'
 
-      expect(cnnResolveEmbed(value)).toBeUndefined()
+      expect(cnnResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a player naming no video', () => {
       const value = 'https://fave.api.cnn.io/v1/fav/?customer=cnn&edition=domestic&env=prod'
 
-      expect(cnnResolveEmbed(value)).toBeUndefined()
+      expect(cnnResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for an id that is not a video path', () => {
       const value = 'https://fave.api.cnn.io/v1/fav/?video=19701&customer=cnn'
 
-      expect(cnnResolveEmbed(value)).toBeUndefined()
+      expect(cnnResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed section as written, even if the player answers an error', () => {
@@ -98,20 +113,34 @@ describe('cnnResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: '../arts/2018/07/09/spencer-tunick-nude-art-melbourne.cnn',
-        src: 'https://fave.api.cnn.io/v1/fav/?video=..%2Farts%2F2018%2F07%2F09%2Fspencer-tunick-nude-art-melbourne.cnn&customer=cnn&edition=domestic&env=prod',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=../arts/2018/07/09/spencer-tunick-nude-art-melbourne.cnn&customer=cnn&edition=domestic&env=prod',
         url: 'https://www.cnn.com/videos/../arts/2018/07/09/spencer-tunick-nude-art-melbourne.cnn',
         ratio: '16/9',
         date: '2018-07-09',
       }
 
-      expect(cnnResolveEmbed(value)).toEqual(expected)
+      expect(cnnResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep a slug holding a query separator inside its page path segment', () => {
+      const value = 'https://fave.api.cnn.io/v1/fav/?video=arts/2018/07/09/spencer-tunick%3Fx.cnn'
+      const expected: EmbedResolverResult = {
+        provider: 'cnn',
+        id: 'arts/2018/07/09/spencer-tunick?x.cnn',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=arts/2018/07/09/spencer-tunick?x.cnn&customer=cnn&edition=domestic&env=prod',
+        url: 'https://www.cnn.com/videos/arts/2018/07/09/spencer-tunick%3Fx.cnn',
+        ratio: '16/9',
+        date: '2018-07-09',
+      }
+
+      expect(cnnResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should return undefined for an id followed by another query pair', () => {
       const value =
         'https://fave.api.cnn.io/v1/fav/?video=arts/2018/07/09/spencer-tunick-nude-art-melbourne.cnn%26env%3Ddev'
 
-      expect(cnnResolveEmbed(value)).toBeUndefined()
+      expect(cnnResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed slug as written, even if the player answers an error', () => {
@@ -120,13 +149,13 @@ describe('cnnResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: 'arts/2018/07/09/spencer-tunick&env=dev.cnn',
-        src: 'https://fave.api.cnn.io/v1/fav/?video=arts%2F2018%2F07%2F09%2Fspencer-tunick%26env%3Ddev.cnn&customer=cnn&edition=domestic&env=prod',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=arts/2018/07/09/spencer-tunick%26env=dev.cnn&customer=cnn&edition=domestic&env=prod',
         url: 'https://www.cnn.com/videos/arts/2018/07/09/spencer-tunick&env=dev.cnn',
         ratio: '16/9',
         date: '2018-07-09',
       }
 
-      expect(cnnResolveEmbed(value)).toEqual(expected)
+      expect(cnnResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -136,12 +165,12 @@ describe('cnnResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: 'arts/2018/13/09/spencer-tunick.cnn',
-        src: 'https://fave.api.cnn.io/v1/fav/?video=arts%2F2018%2F13%2F09%2Fspencer-tunick.cnn&customer=cnn&edition=domestic&env=prod',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=arts/2018/13/09/spencer-tunick.cnn&customer=cnn&edition=domestic&env=prod',
         url: 'https://www.cnn.com/videos/arts/2018/13/09/spencer-tunick.cnn',
         ratio: '16/9',
       }
 
-      expect(cnnResolveEmbed(value)).toEqual(expected)
+      expect(cnnResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should date the video from the segments in front of the slug, not from an earlier year', () => {
@@ -149,13 +178,13 @@ describe('cnnResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: 'specials/2016/2018/07/09/retro.cnn',
-        src: 'https://fave.api.cnn.io/v1/fav/?video=specials%2F2016%2F2018%2F07%2F09%2Fretro.cnn&customer=cnn&edition=domestic&env=prod',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=specials/2016/2018/07/09/retro.cnn&customer=cnn&edition=domestic&env=prod',
         url: 'https://www.cnn.com/videos/specials/2016/2018/07/09/retro.cnn',
         ratio: '16/9',
         date: '2018-07-09',
       }
 
-      expect(cnnResolveEmbed(value)).toEqual(expected)
+      expect(cnnResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should date the video from the segments in front of the slug, not from an earlier date', () => {
@@ -163,13 +192,13 @@ describe('cnnResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: 'specials/2016/05/04/2018/07/09/retro.cnn',
-        src: 'https://fave.api.cnn.io/v1/fav/?video=specials%2F2016%2F05%2F04%2F2018%2F07%2F09%2Fretro.cnn&customer=cnn&edition=domestic&env=prod',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=specials/2016/05/04/2018/07/09/retro.cnn&customer=cnn&edition=domestic&env=prod',
         url: 'https://www.cnn.com/videos/specials/2016/05/04/2018/07/09/retro.cnn',
         ratio: '16/9',
         date: '2018-07-09',
       }
 
-      expect(cnnResolveEmbed(value)).toEqual(expected)
+      expect(cnnResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should date a video from the thirtieth of the month', () => {
@@ -178,13 +207,13 @@ describe('cnnResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: 'world/2009/07/30/ctw.perry.beruit.party.tour.cnn',
-        src: 'https://fave.api.cnn.io/v1/fav/?video=world%2F2009%2F07%2F30%2Fctw.perry.beruit.party.tour.cnn&customer=cnn&edition=domestic&env=prod',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=world/2009/07/30/ctw.perry.beruit.party.tour.cnn&customer=cnn&edition=domestic&env=prod',
         url: 'https://www.cnn.com/videos/world/2009/07/30/ctw.perry.beruit.party.tour.cnn',
         ratio: '16/9',
         date: '2009-07-30',
       }
 
-      expect(cnnResolveEmbed(value)).toEqual(expected)
+      expect(cnnResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
@@ -197,13 +226,13 @@ describe('cnnFlashResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: 'bestoftv/2011/05/31/exp.nr.cell.phone.carcinogen.cnn',
-        src: 'https://fave.api.cnn.io/v1/fav/?video=bestoftv%2F2011%2F05%2F31%2Fexp.nr.cell.phone.carcinogen.cnn&customer=cnn&edition=domestic&env=prod',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=bestoftv/2011/05/31/exp.nr.cell.phone.carcinogen.cnn&customer=cnn&edition=domestic&env=prod',
         url: 'https://www.cnn.com/videos/bestoftv/2011/05/31/exp.nr.cell.phone.carcinogen.cnn',
         ratio: '16/9',
         date: '2011-05-31',
       }
 
-      expect(cnnFlashResolveEmbed(value)).toEqual(expected)
+      expect(cnnFlashResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the video out of the swf query', () => {
@@ -212,13 +241,13 @@ describe('cnnFlashResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: 'politics/2011/02/27/rs.book.google.power.cnn',
-        src: 'https://fave.api.cnn.io/v1/fav/?video=politics%2F2011%2F02%2F27%2Frs.book.google.power.cnn&customer=cnn&edition=domestic&env=prod',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=politics/2011/02/27/rs.book.google.power.cnn&customer=cnn&edition=domestic&env=prod',
         url: 'https://www.cnn.com/videos/politics/2011/02/27/rs.book.google.power.cnn',
         ratio: '16/9',
         date: '2011-02-27',
       }
 
-      expect(cnnFlashResolveEmbed(value)).toEqual(expected)
+      expect(cnnFlashResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -227,27 +256,27 @@ describe('cnnFlashResolveEmbed', () => {
       const value =
         'http://i.cdn.turner.com/v5cache/TBS/cvp/teamcoco_drupal_embed.swf?context=teamcoco_embed_offsite&videoId=19701'
 
-      expect(cnnFlashResolveEmbed(value)).toBeUndefined()
+      expect(cnnFlashResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a swf naming no video', () => {
       const value = 'http://i.cdn.turner.com/cnn/.element/apps/cvp/3.0/swf/cnn_416x234_embed.swf'
 
-      expect(cnnFlashResolveEmbed(value)).toBeUndefined()
+      expect(cnnFlashResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the player path under another segment', () => {
       const value =
         'http://i.cdn.turner.com/x/cnn/.element/apps/cvp/3.0/swf/cnn_416x234_embed.swf?context=embed&videoId=politics/2011/02/27/rs.book.google.power.cnn'
 
-      expect(cnnFlashResolveEmbed(value)).toBeUndefined()
+      expect(cnnFlashResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a path below the player swf', () => {
       const value =
         'http://i.cdn.turner.com/cnn/.element/apps/cvp/3.0/swf/cnn_416x234_embed.swf/extra?context=embed&videoId=politics/2011/02/27/rs.book.google.power.cnn'
 
-      expect(cnnFlashResolveEmbed(value)).toBeUndefined()
+      expect(cnnFlashResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -267,7 +296,7 @@ describeForEachParser('cnnIframeEmbedResolver', (parseHtml) => {
     const expected: EmbedResolverResult = {
       provider: 'cnn',
       id: 'us/2018/06/24/finding-hope-suicide-special-report-full-show.cnn',
-      src: 'https://fave.api.cnn.io/v1/fav/?video=us%2F2018%2F06%2F24%2Ffinding-hope-suicide-special-report-full-show.cnn&customer=cnn&edition=domestic&env=prod',
+      src: 'https://fave.api.cnn.io/v1/fav/?video=us/2018/06/24/finding-hope-suicide-special-report-full-show.cnn&customer=cnn&edition=domestic&env=prod',
       url: 'https://www.cnn.com/videos/us/2018/06/24/finding-hope-suicide-special-report-full-show.cnn',
       ratio: '16/9',
       date: '2018-06-24',
@@ -285,7 +314,7 @@ describeForEachParser('cnnIframeEmbedResolver', (parseHtml) => {
     const expected: EmbedResolverResult = {
       provider: 'cnn',
       id: 'us/2018/06/24/finding-hope-suicide-special-report-full-show.cnn',
-      src: 'https://fave.api.cnn.io/v1/fav/?video=us%2F2018%2F06%2F24%2Ffinding-hope-suicide-special-report-full-show.cnn&customer=cnn&edition=domestic&env=prod',
+      src: 'https://fave.api.cnn.io/v1/fav/?video=us/2018/06/24/finding-hope-suicide-special-report-full-show.cnn&customer=cnn&edition=domestic&env=prod',
       url: 'https://www.cnn.com/videos/us/2018/06/24/finding-hope-suicide-special-report-full-show.cnn',
       ratio: '16/9',
       date: '2018-06-24',
@@ -325,7 +354,7 @@ describeForEachParser('cnnFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: 'politics/2011/02/27/rs.book.google.power.cnn',
-        src: 'https://fave.api.cnn.io/v1/fav/?video=politics%2F2011%2F02%2F27%2Frs.book.google.power.cnn&customer=cnn&edition=domestic&env=prod',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=politics/2011/02/27/rs.book.google.power.cnn&customer=cnn&edition=domestic&env=prod',
         url: 'https://www.cnn.com/videos/politics/2011/02/27/rs.book.google.power.cnn',
         ratio: '16/9',
         date: '2011-02-27',
@@ -344,7 +373,7 @@ describeForEachParser('cnnFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: 'us/2012/01/14/pkg-candiotti-gay-man-faces-deportation.cnn',
-        src: 'https://fave.api.cnn.io/v1/fav/?video=us%2F2012%2F01%2F14%2Fpkg-candiotti-gay-man-faces-deportation.cnn&customer=cnn&edition=domestic&env=prod',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=us/2012/01/14/pkg-candiotti-gay-man-faces-deportation.cnn&customer=cnn&edition=domestic&env=prod',
         url: 'https://www.cnn.com/videos/us/2012/01/14/pkg-candiotti-gay-man-faces-deportation.cnn',
         ratio: '16/9',
         date: '2012-01-14',
@@ -378,7 +407,7 @@ describeForEachParser('cnnScriptEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'cnn',
         id: 'politics/2009/05/21/obama.guantanamo.cnn',
-        src: 'https://fave.api.cnn.io/v1/fav/?video=politics%2F2009%2F05%2F21%2Fobama.guantanamo.cnn&customer=cnn&edition=domestic&env=prod',
+        src: 'https://fave.api.cnn.io/v1/fav/?video=politics/2009/05/21/obama.guantanamo.cnn&customer=cnn&edition=domestic&env=prod',
         url: 'https://www.cnn.com/videos/politics/2009/05/21/obama.guantanamo.cnn',
         ratio: '16/9',
         date: '2009-05-21',
@@ -415,7 +444,7 @@ describeForEachParser('cnnIframeEmbedResolver carrier title', (parseHtml) => {
     const expected: EmbedResolverResult = {
       provider: 'cnn',
       id: 'politics/2020/11/07/biden-wins-election-vpx.cnn',
-      src: 'https://fave.api.cnn.io/v1/fav/?video=politics%2F2020%2F11%2F07%2Fbiden-wins-election-vpx.cnn&customer=cnn&edition=domestic&env=prod',
+      src: 'https://fave.api.cnn.io/v1/fav/?video=politics/2020/11/07/biden-wins-election-vpx.cnn&customer=cnn&edition=domestic&env=prod',
       url: 'https://www.cnn.com/videos/politics/2020/11/07/biden-wins-election-vpx.cnn',
       ratio: '16/9',
       title: 'Biden wins the election',

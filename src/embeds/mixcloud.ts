@@ -1,16 +1,30 @@
-import { decodeSegment, getPathSegments, parseUrl } from 'trousse'
-import type { EmbedRenderHint, ResolveEmbed } from '../types.js'
-import { attr } from '../utils/dom.js'
+import {
+  composeQuery,
+  decodeSegment,
+  getPathSegments,
+  getQueryParam,
+  isAnyOf,
+  parseUrl,
+} from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
+import { attr, flashVar } from '../utils/dom.js'
 import { isFileName, placeholderBaseUrl } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'mixcloud'
 
-const mixcloudHosts = ['mixcloud.com']
+// Without the publisher's `mini`, `hide_cover`, `hide_artwork` and `light`, the widget is the cover
+// player, which fills whatever box it gets. 120 is the height Mixcloud's oEmbed states for its
+// widget.
+const sizes = {
+  player: { height: 120 },
+}
+
+const hosts = ['mixcloud.com']
 
 // An account's sections sit where a show slug does, and the widget answers {user}/uploads with the
 // same empty shell as a fabricated slug.
-const sectionSlugs = new Set([
+const sectionSlugs = [
   'activity',
   'community',
   'dashboard',
@@ -25,20 +39,12 @@ const sectionSlugs = new Set([
   'subscribe',
   'tracks',
   'uploads',
-])
+]
 
 // Site pages at the show shape: `genres/{x}` in any case, `categories/{x}` and `tag/{x}` that
 // redirect to it, and the widget's own url when a carrier loses its `feed` parameter. `media` and
 // `search` are real users with shows, so they stay off the list.
-const siteSegments = new Set([
-  'categories',
-  'discover',
-  'genres',
-  'live',
-  'tag',
-  'upload',
-  'widget',
-])
+const siteSegments = ['categories', 'discover', 'genres', 'live', 'tag', 'upload', 'widget']
 
 type Show = { key: string; path: string }
 
@@ -54,19 +60,18 @@ const readShow = (segments: Array<string>): Show | undefined => {
   const user = decodeSegment(rawUser) ?? rawUser
   const slug = decodeSegment(rawSlug) ?? rawSlug
 
-  if (siteSegments.has(user.toLowerCase()) || sectionSlugs.has(slug.toLowerCase())) {
+  if (isAnyOf(user, siteSegments) || isAnyOf(slug, sectionSlugs)) {
     return
   }
 
   return { key: `${user}/${slug}`, path: `${rawUser}/${rawSlug}` }
 }
 
-const readShowUrl = (link: string): Show | undefined => {
-  const parsed = parseUrl(link)
+const readShowUrl = (url: URL, flashFeed?: string): Show | undefined => {
   // The feed parameter holds a path in the newer embeds and a whole url in the Flash
-  // mixcloudLoader.swf one.
-  const feed = parsed?.searchParams.get('feed')
-  const source = feed ? parseUrl(feed, placeholderBaseUrl) : parsed
+  // mixcloudLoader.swf one, which takes it in its query or in its flashvars.
+  const feed = getQueryParam(url.searchParams, 'feed') ?? flashFeed
+  const source = feed ? parseUrl(feed, placeholderBaseUrl) : url
 
   // Mixcloud serves the show audio and the artwork from subdomains of mixcloud.com.
   // A file path has a show's two segments, so a claimed enclosure would lose its element.
@@ -77,23 +82,18 @@ const readShowUrl = (link: string): Show | undefined => {
   return readShow(getPathSegments(source))
 }
 
-export const extractMixcloudShow = (link: string): string | undefined => {
-  return readShowUrl(link)?.key
+export const extractMixcloudShow = (url: URL): string | undefined => {
+  return readShowUrl(url)?.key
 }
 
-// Without the publisher's `mini`, `hide_cover`, `hide_artwork` and `light`, the widget is the cover
-// player, which fills whatever box it gets. 120 is the height Mixcloud's oEmbed states for its
-// widget.
-const playerHeight = 120
-
-export const mixcloudResolveEmbed: ResolveEmbed = (url, element) => {
-  const show = readShowUrl(url)
+export const mixcloudResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
+  const show = readShowUrl(url, matchUrl(flashVar(element, 'feed'), context))
 
   if (!show) {
     return
   }
 
-  const query = new URLSearchParams({ feed: `/${show.key}/` })
+  const query = composeQuery({ feed: `/${show.key}/` })
 
   const title = attr(element, 'title')
   const [author] = show.key.split('/')
@@ -102,16 +102,16 @@ export const mixcloudResolveEmbed: ResolveEmbed = (url, element) => {
     provider,
     id: show.key,
     // The www url 301s to player-widget.mixcloud.com, a host one redirect away from changing.
-    src: `https://www.mixcloud.com/widget/iframe/?${query}`,
+    src: `https://www.mixcloud.com/widget/iframe/${query}`,
     url: `https://www.mixcloud.com/${show.path}/`,
-    height: playerHeight,
+    ...sizes.player,
     author,
     title,
   }
 }
 
 // Mixcloud's widget iframe, its Flash player and a bare mixcloud.com/{user}/{slug} show url.
-export const mixcloudEmbedResolver = createUrlEmbedResolver(mixcloudHosts, mixcloudResolveEmbed)
+export const mixcloudEmbedResolver = createUrlEmbedResolver(hosts, mixcloudResolveEmbed)
 
 export const mixcloudRenderHint: EmbedRenderHint = {
   provider,

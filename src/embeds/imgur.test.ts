@@ -4,6 +4,7 @@ import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
   imgurBlockquoteEmbedResolver,
+  imgurGifvEmbedResolver,
   imgurIframeEmbedResolver,
   imgurResolveEmbed,
   imgurS9eEmbedResolver,
@@ -51,7 +52,7 @@ describeForEachParser('imgurBlockquoteEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, imgurBlockquoteEmbedResolver)
 
   describe('a single post', () => {
-    it('should derive the player and the poster from the id', async () => {
+    it('should derive the player and the poster from the id and drop the dialog label', async () => {
       const value = html`
         <blockquote
           class="imgur-embed-pub"
@@ -72,13 +73,12 @@ describeForEachParser('imgurBlockquoteEmbedResolver', (parseHtml) => {
         src: 'https://imgur.com/pVa2rXL/embed',
         url: 'https://imgur.com/pVa2rXL',
         thumbnail: 'https://i.imgur.com/pVa2rXLm.jpg',
-        title: 'View post on imgur.com',
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should carry whatever the anchor states, including the dialog label', async () => {
+    it('should carry the title the author set', async () => {
       const value = html`
         <blockquote
           class="imgur-embed-pub"
@@ -145,6 +145,7 @@ describeForEachParser('imgurBlockquoteEmbedResolver', (parseHtml) => {
         id: 'a/16lVn5E',
         src: 'https://imgur.com/a/16lVn5E/embed',
         url: 'https://imgur.com/a/16lVn5E',
+        height: 500,
         title: 'Album title',
       }
 
@@ -172,7 +173,7 @@ describeForEachParser('imgurBlockquoteEmbedResolver', (parseHtml) => {
   })
 
   describe('edge cases', () => {
-    it('should use a malformed id as written, even if the player answers an error', async () => {
+    it('should keep an id holding a slash inside one path segment', async () => {
       const value = html`
         <blockquote
           class="imgur-embed-pub"
@@ -181,16 +182,16 @@ describeForEachParser('imgurBlockquoteEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'imgur',
-        id: '../evil',
-        src: 'https://imgur.com/../evil/embed',
-        url: 'https://imgur.com/../evil',
-        thumbnail: 'https://i.imgur.com/../evilm.jpg',
+        id: '..%2Fevil',
+        src: 'https://imgur.com/..%2Fevil/embed',
+        url: 'https://imgur.com/..%2Fevil',
+        thumbnail: 'https://i.imgur.com/..%2Fevilm.jpg',
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should use a malformed id carrying an encoded slash as written, even if the player answers an error', async () => {
+    it('should leave the percent sign of an id carrying an encoded slash as written', async () => {
       const value = html`
         <blockquote
           class="imgur-embed-pub"
@@ -221,7 +222,7 @@ describe('imgurResolveEmbed', () => {
       thumbnail: 'https://i.imgur.com/pVa2rXLm.jpg',
     }
 
-    expect(imgurResolveEmbed(value)).toEqual(expected)
+    expect(imgurResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should resolve an album frame', () => {
@@ -231,9 +232,10 @@ describe('imgurResolveEmbed', () => {
       id: 'a/16lVn5E',
       src: 'https://imgur.com/a/16lVn5E/embed',
       url: 'https://imgur.com/a/16lVn5E',
+      height: 500,
     }
 
-    expect(imgurResolveEmbed(value)).toEqual(expected)
+    expect(imgurResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should treat the gallery path as an album', () => {
@@ -243,9 +245,10 @@ describe('imgurResolveEmbed', () => {
       id: 'a/CajzWlF',
       src: 'https://imgur.com/a/CajzWlF/embed',
       url: 'https://imgur.com/a/CajzWlF',
+      height: 500,
     }
 
-    expect(imgurResolveEmbed(value)).toEqual(expected)
+    expect(imgurResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // What the share button writes today. The slug is the post's title and addresses nothing on
@@ -257,9 +260,10 @@ describe('imgurResolveEmbed', () => {
       id: 'a/KVfuRXc',
       src: 'https://imgur.com/a/KVfuRXc/embed',
       url: 'https://imgur.com/a/KVfuRXc',
+      height: 500,
     }
 
-    expect(imgurResolveEmbed(value)).toEqual(expected)
+    expect(imgurResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // A tag is decoration in front of the same post one segment deeper, and the platform serves
@@ -271,9 +275,23 @@ describe('imgurResolveEmbed', () => {
       id: 'a/9xCXfv8',
       src: 'https://imgur.com/a/9xCXfv8/embed',
       url: 'https://imgur.com/a/9xCXfv8',
+      height: 500,
     }
 
-    expect(imgurResolveEmbed(value)).toEqual(expected)
+    expect(imgurResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should read a post the topic alias of the tag route carries', () => {
+    const value = 'http://imgur.com/topic/Funny/N8rOudd'
+    const expected: EmbedResolverResult = {
+      provider: 'imgur',
+      id: 'a/N8rOudd',
+      src: 'https://imgur.com/a/N8rOudd/embed',
+      url: 'https://imgur.com/a/N8rOudd',
+      height: 500,
+    }
+
+    expect(imgurResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // The accepted limit of reading the last word: a slug word can be id-shaped, and this one is
@@ -288,9 +306,38 @@ describe('imgurResolveEmbed', () => {
       id: 'a/flights',
       src: 'https://imgur.com/a/flights/embed',
       url: 'https://imgur.com/a/flights',
+      height: 500,
     }
 
-    expect(imgurResolveEmbed(value)).toEqual(expected)
+    expect(imgurResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  // The hyphen says where the id starts, and nothing tests its length, so a slug with no id
+  // after it is read off its last word.
+  it('should read the last word of a slug with no id after it as the id', () => {
+    const value = 'https://imgur.com/gallery/this-is-why'
+    const expected: EmbedResolverResult = {
+      provider: 'imgur',
+      id: 'a/why',
+      src: 'https://imgur.com/a/why/embed',
+      url: 'https://imgur.com/a/why',
+      height: 500,
+    }
+
+    expect(imgurResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should read a single word longer than an id whole', () => {
+    const value = 'https://imgur.com/gallery/misadventures'
+    const expected: EmbedResolverResult = {
+      provider: 'imgur',
+      id: 'a/misadventures',
+      src: 'https://imgur.com/a/misadventures/embed',
+      url: 'https://imgur.com/a/misadventures',
+      height: 500,
+    }
+
+    expect(imgurResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should resolve an album page url, which the prefix already names as one', () => {
@@ -300,9 +347,10 @@ describe('imgurResolveEmbed', () => {
       id: 'a/16lVn5E',
       src: 'https://imgur.com/a/16lVn5E/embed',
       url: 'https://imgur.com/a/16lVn5E',
+      height: 500,
     }
 
-    expect(imgurResolveEmbed(value)).toEqual(expected)
+    expect(imgurResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // A publisher pastes the post page as often as the frame, and both name the same post.
@@ -316,7 +364,7 @@ describe('imgurResolveEmbed', () => {
       thumbnail: 'https://i.imgur.com/pVa2rXLm.jpg',
     }
 
-    expect(imgurResolveEmbed(value)).toEqual(expected)
+    expect(imgurResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // A word that reads like a site page is not one: `imgur.com/memes` is a post somebody uploaded.
@@ -331,7 +379,7 @@ describe('imgurResolveEmbed', () => {
       thumbnail: 'https://i.imgur.com/memesm.jpg',
     }
 
-    expect(imgurResolveEmbed(value)).toEqual(expected)
+    expect(imgurResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should use a malformed id as written, even if the player answers an error', () => {
@@ -344,18 +392,18 @@ describe('imgurResolveEmbed', () => {
       thumbnail: 'https://i.imgur.com/pVa2_rXLm.jpg',
     }
 
-    expect(imgurResolveEmbed(value)).toEqual(expected)
+    expect(imgurResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should ignore an imgur url that names no post', () => {
     const value = 'https://imgur.com/'
 
-    expect(imgurResolveEmbed(value)).toBeUndefined()
+    expect(imgurResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   describe('shapes that name no post', () => {
     it.each(sitePaths)('should ignore the site path %s', (value) => {
-      expect(imgurResolveEmbed(value)).toBeUndefined()
+      expect(imgurResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     const galleryListingUrls: Array<string> = [
@@ -368,32 +416,15 @@ describe('imgurResolveEmbed', () => {
     it.each(galleryListingUrls)(
       'should ignore %s, a gallery listing sitting where an album id would',
       (value) => {
-        expect(imgurResolveEmbed(value)).toBeUndefined()
+        expect(imgurResolveEmbed(new URL(value))).toBeUndefined()
       },
     )
-
-    // The hyphen is what says where the id starts, so a single word is read whole and a word
-    // longer than an id is not one.
-    const idlessGalleryUrls: Array<string> = [
-      'https://imgur.com/gallery/this-is-why',
-      'https://imgur.com/gallery/misadventures',
-    ]
-
-    it.each(idlessGalleryUrls)('should ignore %s, which ends in no id', (value) => {
-      expect(imgurResolveEmbed(value)).toBeUndefined()
-    })
   })
 
   it('should ignore a slugged gallery id carrying an encoded slash', () => {
     const value = 'https://imgur.com/gallery/cats-pVa2%2FrXL'
 
-    expect(imgurResolveEmbed(value)).toBeUndefined()
-  })
-
-  it('should ignore another host carrying the post path', () => {
-    const value = 'https://imgur.com.evil.test/pVa2rXL/embed'
-
-    expect(imgurResolveEmbed(value)).toBeUndefined()
+    expect(imgurResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   describe('the hosts a post page answers on', () => {
@@ -407,7 +438,7 @@ describe('imgurResolveEmbed', () => {
         thumbnail: 'https://i.imgur.com/pVa2rXLm.jpg',
       }
 
-      expect(imgurResolveEmbed(value)).toEqual(expected)
+      expect(imgurResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the www spelling of the post page', () => {
@@ -420,20 +451,18 @@ describe('imgurResolveEmbed', () => {
         thumbnail: 'https://i.imgur.com/pVa2rXLm.jpg',
       }
 
-      expect(imgurResolveEmbed(value)).toEqual(expected)
+      expect(imgurResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     const fileUrls: Array<string> = [
-      'https://i.imgur.com/pVa2rXL',
       'https://i.imgur.com/pVa2rXL.mp4',
-      'https://s.imgur.com/min/embed.js',
       'https://i.stack.imgur.com/pVa2rXL.png',
       'https://imgur.com/pVa2rXL.jpg',
       'https://imgur.com/pVa2rXL.gifv',
     ]
 
     it.each(fileUrls)('should ignore %s, which names a file rather than a post', (value) => {
-      expect(imgurResolveEmbed(value)).toBeUndefined()
+      expect(imgurResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -467,10 +496,87 @@ describeForEachParser('imgurIframeEmbedResolver', (parseHtml) => {
 
     expect(await extract(value)).toBeUndefined()
   })
+
+  const fileHostUrls: Array<string> = [
+    'https://i.imgur.com/pVa2rXL',
+    'https://s.imgur.com/min/embed.js',
+  ]
+
+  it.each(fileHostUrls)('should ignore %s, on a host that serves files', async (value) => {
+    expect(await extract(`<iframe src="${value}"></iframe>`)).toBeUndefined()
+  })
+
+  it('should ignore another host carrying the post path', async () => {
+    const value = '<iframe src="https://imgur.com.evil.test/pVa2rXL/embed"></iframe>'
+
+    expect(await extract(value)).toBeUndefined()
+  })
 })
 
 // The enclosure probe offers every attachment to every url resolver, so only a pipeline test
 // reaches the path where claiming a media url would cost a reader the file.
+describeForEachParser('imgurGifvEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, imgurGifvEmbedResolver)
+
+  describe('happy paths', () => {
+    it('should rebuild the gifv embed onto the post embed', async () => {
+      const value = html`
+        <iframe
+          class="imgur-embed"
+          width="100%"
+          height="404"
+          frameborder="0"
+          src="http://i.imgur.com/iUq9luK.gifv#embed"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'imgur',
+        id: 'iUq9luK',
+        src: 'https://imgur.com/iUq9luK/embed',
+        url: 'https://imgur.com/iUq9luK',
+        thumbnail: 'https://i.imgur.com/iUq9luKm.jpg',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('sad paths', () => {
+    it('should ignore a foreign host carrying the same path', async () => {
+      const value = html`
+        <iframe
+          class="imgur-embed"
+          src="https://evil.test/iUq9luK.gifv#embed?i.imgur.com/"
+        ></iframe>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a file that is not a gifv', async () => {
+      const value = html`
+        <iframe
+          class="imgur-embed"
+          src="https://i.imgur.com/iUq9luK.mp4"
+        ></iframe>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore the gifv nested under another segment', async () => {
+      const value = html`
+        <iframe
+          class="imgur-embed"
+          src="https://i.imgur.com/x/iUq9luK.gifv#embed"
+        ></iframe>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+  })
+})
+
 describeForEachParser('imgurS9eEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, imgurS9eEmbedResolver)
 
@@ -505,6 +611,7 @@ describeForEachParser('imgurS9eEmbedResolver', (parseHtml) => {
         id: 'a/4dD8XWO',
         src: 'https://imgur.com/a/4dD8XWO/embed',
         url: 'https://imgur.com/a/4dD8XWO',
+        height: 500,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -522,6 +629,7 @@ describeForEachParser('imgurS9eEmbedResolver', (parseHtml) => {
         id: 'a/4dD8XWO',
         src: 'https://imgur.com/a/4dD8XWO/embed',
         url: 'https://imgur.com/a/4dD8XWO',
+        height: 500,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -539,6 +647,7 @@ describeForEachParser('imgurS9eEmbedResolver', (parseHtml) => {
         id: 'a/4dD8XWO',
         src: 'https://imgur.com/a/4dD8XWO/embed',
         url: 'https://imgur.com/a/4dD8XWO',
+        height: 500,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -571,6 +680,7 @@ describeForEachParser('imgurS9eEmbedResolver', (parseHtml) => {
         id: 'a/9L0qCYg',
         src: 'https://imgur.com/a/9L0qCYg/embed',
         url: 'https://imgur.com/a/9L0qCYg',
+        height: 500,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -593,11 +703,11 @@ describeForEachParser('imgur through the pipeline', (parseHtml) => {
     const expected = html`
       <div
         data-enclosure=""
-        data-embed-thumbnail="https://i.imgur.com/pVa2rXLm.jpg"
-        data-embed-url="https://imgur.com/pVa2rXL"
-        data-embed-id="pVa2rXL"
         data-embed-provider="imgur"
+        data-embed-id="pVa2rXL"
         data-embed-src="https://imgur.com/pVa2rXL/embed"
+        data-embed-url="https://imgur.com/pVa2rXL"
+        data-embed-thumbnail="https://i.imgur.com/pVa2rXLm.jpg"
       ></div>
       <p>Body</p>
     `

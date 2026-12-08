@@ -1,15 +1,19 @@
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
+import { isAnyOf } from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { flashVar } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = '360cities'
 
-const threeSixtyCitiesHosts = ['360cities.net']
+const hosts = ['360cities.net']
 
-const framePathRegex = /^\/embed_iframe\/([^/]+)$/
-const flashPlayerPathRegex = /^\/javascripts\/krpano\/krpano\.swf$/
-const flashPanoPathRegex = /^\/krpano\/external_embed\/([^/]+)\.xml$/
+const sizes = {
+  player: { ratio: '425/315' },
+}
+
+const framePathRegex = /^\/embed_iframe\/([^/]+)$/i
+const flashPanoPathRegex = /^\/krpano\/external_embed\/([^/]+)\.xml$/i
 
 const composeEmbed = (slug: string): EmbedResolverResult => {
   return {
@@ -17,23 +21,17 @@ const composeEmbed = (slug: string): EmbedResolverResult => {
     id: slug,
     src: `https://www.360cities.net/embed_iframe/${slug}`,
     url: `https://www.360cities.net/image/${slug}`,
-    ratio: '425/315',
+    ...sizes.player,
   }
 }
 
 // The retired Flash viewer `360cities.net/javascripts/krpano/krpano.swf`, which renders nothing
 // and names the panorama in flashvars as `pano=…/krpano/external_embed/{slug}.xml`, and the
 // frame `360cities.net/embed_iframe/{slug}`.
-export const threeSixtyCitiesResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrlOnHosts(url, threeSixtyCitiesHosts)
-
-  if (!parsed) {
-    return
-  }
-
-  if (flashPlayerPathRegex.test(parsed.pathname)) {
-    const pano = parseUrlOnHosts(flashVar(element, 'pano'), threeSixtyCitiesHosts)
-    const slug = pano?.pathname.match(flashPanoPathRegex)?.[1]
+export const threeSixtyCitiesResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
+  if (isAnyOf(url.pathname, '/javascripts/krpano/krpano.swf')) {
+    const pano = parseUrlOnHosts(matchUrl(flashVar(element, 'pano'), context), hosts)
+    const slug = flashPanoPathRegex.exec(pano?.pathname ?? '')?.[1]
 
     if (!slug) {
       return
@@ -42,7 +40,7 @@ export const threeSixtyCitiesResolveEmbed: ResolveEmbed = (url, element) => {
     return composeEmbed(slug)
   }
 
-  const slug = parsed.pathname.match(framePathRegex)?.[1]
+  const slug = framePathRegex.exec(url.pathname)?.[1]
 
   if (!slug) {
     return
@@ -52,6 +50,6 @@ export const threeSixtyCitiesResolveEmbed: ResolveEmbed = (url, element) => {
 }
 
 export const threeSixtyCitiesEmbedResolver = createUrlEmbedResolver(
-  threeSixtyCitiesHosts,
+  hosts,
   threeSixtyCitiesResolveEmbed,
 )

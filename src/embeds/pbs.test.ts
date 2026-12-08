@@ -22,7 +22,20 @@ describe('pbsResolveEmbed', () => {
         ratioHeightOffset: 40,
       }
 
-      expect(pbsResolveEmbed(value)).toEqual(expected)
+      expect(pbsResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep a route written in capitals as written', () => {
+      const value = 'https://player.pbs.org/ViralPlayer/3005825044/'
+      const expected: EmbedResolverResult = {
+        provider: 'pbs',
+        id: 'viralplayer/3005825044',
+        src: 'https://player.pbs.org/ViralPlayer/3005825044/',
+        ratio: '16/9',
+        ratioHeightOffset: 40,
+      }
+
+      expect(pbsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should give the widget route the same key and keep only its clip bounds', () => {
@@ -35,7 +48,7 @@ describe('pbsResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(pbsResolveEmbed(value)).toEqual(expected)
+      expect(pbsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the base64 slug the partner route takes', () => {
@@ -47,7 +60,7 @@ describe('pbsResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(pbsResolveEmbed(value)).toEqual(expected)
+      expect(pbsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop trackers, the reader settings and the layout from the query', () => {
@@ -61,7 +74,7 @@ describe('pbsResolveEmbed', () => {
         ratioHeightOffset: 40,
       }
 
-      expect(pbsResolveEmbed(value)).toEqual(expected)
+      expect(pbsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // The clip bounds and the chapter, which decide what plays.
@@ -77,7 +90,7 @@ describe('pbsResolveEmbed', () => {
         ratioHeightOffset: 40,
       }
 
-      expect(pbsResolveEmbed(value)).toEqual(expected)
+      expect(pbsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // The layout and the settings the publisher chose for this one embed.
@@ -101,7 +114,7 @@ describe('pbsResolveEmbed', () => {
         ratioHeightOffset: 40,
       }
 
-      expect(pbsResolveEmbed(value)).toEqual(expected)
+      expect(pbsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the https player for an http carrier', () => {
@@ -114,7 +127,7 @@ describe('pbsResolveEmbed', () => {
         ratioHeightOffset: 40,
       }
 
-      expect(pbsResolveEmbed(value)).toEqual(expected)
+      expect(pbsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should move the retired host onto the player host', () => {
@@ -127,39 +140,33 @@ describe('pbsResolveEmbed', () => {
         ratioHeightOffset: 40,
       }
 
-      expect(pbsResolveEmbed(value)).toEqual(expected)
+      expect(pbsResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a host that is not the player', () => {
-      const value = 'https://evil.test/viralplayer/3005825044/'
-
-      expect(pbsResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore a route naming a member of the object prototype', () => {
       const value = 'https://player.pbs.org/toString/3005825044/'
 
-      expect(pbsResolveEmbed(value)).toBeUndefined()
+      expect(pbsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a route that is not a known player', () => {
       const value = 'https://player.pbs.org/bananaplayer/3005825044/'
 
-      expect(pbsResolveEmbed(value)).toBeUndefined()
+      expect(pbsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a player route naming no video', () => {
       const value = 'https://player.pbs.org/viralplayer/'
 
-      expect(pbsResolveEmbed(value)).toBeUndefined()
+      expect(pbsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a deeper path under a player route', () => {
       const value = 'https://player.pbs.org/viralplayer/3005825044/captions/'
 
-      expect(pbsResolveEmbed(value)).toBeUndefined()
+      expect(pbsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed video id as written, even if the player answers an error', () => {
@@ -172,13 +179,13 @@ describe('pbsResolveEmbed', () => {
         ratioHeightOffset: 40,
       }
 
-      expect(pbsResolveEmbed(value)).toEqual(expected)
+      expect(pbsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should ignore a route the retired host did not serve', () => {
       const value = 'http://video.pbs.org/partnerplayer/Nt5uxMIZd-YQIx5g14yatg==/'
 
-      expect(pbsResolveEmbed(value)).toBeUndefined()
+      expect(pbsResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -470,6 +477,25 @@ describeForEachParser('pbsFlashEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should keep a nonzero start and end from the flashvars', async () => {
+      const value = html`
+        <embed
+          src="http://www-tc.pbs.org/video/media/swf/PBSPlayer.swf"
+          flashvars="video=2079469075&player=viral&start=30&end=36"
+          type="application/x-shockwave-flash"
+        >
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'pbs',
+        id: 'viralplayer/2079469075',
+        src: 'https://player.pbs.org/viralplayer/2079469075/?start=30&end=36',
+        ratio: '16/9',
+        ratioHeightOffset: 40,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should repair the Flash player on the s3 path onto the viral player', async () => {
       const value = html`
         <embed
@@ -478,6 +504,24 @@ describeForEachParser('pbsFlashEmbedResolver', (parseHtml) => {
           type="application/x-shockwave-flash"
           width="424"
           height="232"
+        >
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'pbs',
+        id: 'viralplayer/2245886699',
+        src: 'https://player.pbs.org/viralplayer/2245886699/',
+        ratio: '16/9',
+        ratioHeightOffset: 40,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should strip the whitespace around the video id in the flashvars', async () => {
+      const value = html`
+        <embed
+          src="http://www-tc.pbs.org/s3/pbs.videoportal-prod.cdn/media/swf/PBSPlayer.swf"
+          flashvars="video=2245886699 &player=viral"
         >
       `
       const expected: EmbedResolverResult = {
@@ -528,6 +572,26 @@ describeForEachParser('pbsFlashEmbedResolver', (parseHtml) => {
         provider: 'pbs',
         id: 'viralplayer/2296255481',
         src: 'https://player.pbs.org/viralplayer/2296255481/',
+        ratio: '16/9',
+        ratioHeightOffset: 40,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep the start and end on a station portal url', async () => {
+      // Constructed: every real portal carrier writes a zero start and end.
+      const value = html`
+        <embed
+          src="http://dgjigvacl6ipj.cloudfront.net/media/swf/PBSPlayer.swf"
+          flashvars="video=http://video.pbs.org/videoPlayerInfo/2296255481&amp;player=viral&amp;start=30&amp;end=36"
+          type="application/x-shockwave-flash"
+        >
+      `
+      const expected = {
+        provider: 'pbs',
+        id: 'viralplayer/2296255481',
+        src: 'https://player.pbs.org/viralplayer/2296255481/?start=30&end=36',
         ratio: '16/9',
         ratioHeightOffset: 40,
       }
@@ -662,10 +726,10 @@ describeForEachParser('pbs through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="viralplayer/3011411426"
         data-embed-provider="pbs"
+        data-embed-id="viralplayer/3011411426"
         data-embed-src="https://player.pbs.org/widget/partnerplayer/3011411426/"
+        data-embed-ratio="16/9"
       ></div>
     `
 

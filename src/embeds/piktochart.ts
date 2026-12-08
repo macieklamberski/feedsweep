@@ -1,40 +1,39 @@
-import { parseUrl } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { placeholderBaseUrl } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'piktochart'
 
-const piktochartHosts = [
+const hosts = [
   'create.piktochart.com',
   'magic.piktochart.com', // The retired host, which 301s `/embed/{uid}` onto `create.`
 ]
 
 // The uid is `{id}-{slug}`, and both halves select the item: a wrong slug answers 404.
-const embedPathRegex = /^\/embed\/([^/]+)\/?$/
+const embedPathRegex = /^\/embed\/([^/]+)\/?$/i
 
-// An infographic scales to the frame's width, so its height is the item's own length.
-const embedRatio = '1/2'
+const sizes = {
+  // An infographic scales to the frame's width, so its height is the item's own length.
+  player: { ratio: '1/2' },
+}
 
-export const composePiktochartEmbedUrl = (uid: string): string => {
+export const composeEmbedUrl = (uid: string): string => {
   return `https://create.piktochart.com/embed/${uid}`
 }
 
 const composePiktochartEmbed = (uid: string, title: string | undefined): EmbedResolverResult => {
   return {
     provider,
-    // The server folds the uid's case, and its og:url spells it in lowercase.
-    id: uid.toLowerCase(),
-    src: composePiktochartEmbedUrl(uid),
+    id: uid,
+    src: composeEmbedUrl(uid),
     url: `https://create.piktochart.com/output/${uid}`,
-    ratio: embedRatio,
+    ...sizes.player,
     title,
   }
 }
 
-const piktochartResolveEmbed: ResolveEmbed = (url, element) => {
-  const uid = parseUrl(url, placeholderBaseUrl)?.pathname.match(embedPathRegex)?.[1]
+const piktochartResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const uid = embedPathRegex.exec(url.pathname)?.[1]
 
   if (!uid) {
     return
@@ -43,7 +42,5 @@ const piktochartResolveEmbed: ResolveEmbed = (url, element) => {
   return composePiktochartEmbed(uid, attr(element, 'title'))
 }
 
-export const piktochartIframeEmbedResolver = createUrlEmbedResolver(
-  piktochartHosts,
-  piktochartResolveEmbed,
-)
+// Piktochart's infographic iframe, `/embed/{uid}` on the current host or the retired one.
+export const piktochartIframeEmbedResolver = createUrlEmbedResolver(hosts, piktochartResolveEmbed)

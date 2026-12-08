@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import { toMap } from 'trousse'
 import { parseHtml } from '../parsers/linkedom.js'
+import { queryElement } from '../tests.js'
 import {
   type EmojiGlyph,
   type EmojiNameTable,
   glyphFromCodepoints,
   mergeEmojiNames,
+  readEmojiText,
   resolveEmojiImage,
   withEmojiPresentation,
 } from './emojis.js'
@@ -109,7 +111,7 @@ describe('resolveEmojiImage', () => {
   const mixedNames = toMap<EmojiGlyph>({ grin: '😁', mrgreen: false })
 
   const getImage = (tag: string): Element => {
-    return parseHtml(`<p>${tag}</p>`).querySelector('img') as Element
+    return queryElement(parseHtml(`<p>${tag}</p>`), 'img')
   }
 
   it('should keep a universal code alt in a mixed set as a marked picture', () => {
@@ -146,7 +148,11 @@ describe('resolveEmojiImage', () => {
 
   it('should convert a universal code alt when the set is declared not to keep pictures', () => {
     const image = getImage('<img src="https://example.com/smilies/grin.gif" alt=":)">')
-    const match = { isStrong: true, names: mixedNames, keepsPictures: false }
+    const match = {
+      isStrong: true,
+      names: mixedNames,
+      keepsPictures: false,
+    }
 
     expect(resolveEmojiImage(image, match)).toEqual({ glyph: '🙂' })
   })
@@ -155,5 +161,51 @@ describe('resolveEmojiImage', () => {
     const image = getImage('<img src="https://example.com/smilies/banner.gif" alt="">')
 
     expect(resolveEmojiImage(image, { isStrong: false, names: mixedNames })).toBeUndefined()
+  })
+})
+
+describe('readEmojiText', () => {
+  it('should read an emoji image as the glyph its alt names', () => {
+    const value = queryElement(
+      parseHtml('<p>On fire <img src="https://example.com/1f525.png" alt="🔥"></p>'),
+      'p',
+    )
+    const expected = 'On fire 🔥'
+
+    expect(readEmojiText(value)).toBe(expected)
+  })
+
+  it('should add the presentation selector to a glyph that renders as text without it', () => {
+    const value = queryElement(
+      parseHtml('<p>Love <img src="https://example.com/2764.png" alt="❤"></p>'),
+      'p',
+    )
+    const expected = 'Love ❤\ufe0f'
+
+    expect(readEmojiText(value)).toBe(expected)
+  })
+
+  it('should skip an image whose alt is not an emoji', () => {
+    const value = queryElement(
+      parseHtml('<p>Photo <img src="https://example.com/cat.jpg" alt="A cat"></p>'),
+      'p',
+    )
+    const expected = 'Photo'
+
+    expect(readEmojiText(value)).toBe(expected)
+  })
+
+  it('should join the text of several nodes', () => {
+    const paragraph = queryElement(parseHtml('<p>First <b>bold</b> last</p>'), 'p')
+    const value = Array.from(paragraph.childNodes)
+    const expected = 'First bold last'
+
+    expect(readEmojiText(value)).toBe(expected)
+  })
+
+  it('should return undefined for nodes with no text', () => {
+    const value = queryElement(parseHtml('<p> <br> </p>'), 'p')
+
+    expect(readEmojiText(value)).toBeUndefined()
   })
 })

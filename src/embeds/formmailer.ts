@@ -1,44 +1,36 @@
-import { getPathSegments, isPlainObject } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveEmbed } from '../types.js'
+import { encodePathSegment, getPathSegments, isAnyOf, isPlainObject } from 'trousse'
+import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
-import { filterUrlQuery, parseUrlOnHosts } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'formmailer'
 
 // The host is part of the form's address: `pro` serves the paid plan's forms, and a form id
 // answers 404 on the other host.
-const formmailerHosts = ['ssl.form-mailer.jp', 'pro.form-mailer.jp']
+const hosts = ['ssl.form-mailer.jp', 'pro.form-mailer.jp']
 
 // The form reads any field name off its query as a prefill, such as `タイトル[0]`, so the query
-// goes to the frame as the carrier sends it. `errorScroll` is the loader's own display setting.
+// goes to the frame as the carrier sends it.
 const composeEmbed = (form: URL, hash: string): EmbedResolverResult => {
-  const query = filterUrlQuery(form, (name) => name !== 'errorScroll')
-
   return {
     provider,
     id: hash,
-    src: `https://${form.host}/fms/${hash}${query}`,
-    url: `https://${form.host}/fms/${hash}`,
+    src: `https://${form.hostname}/fms/${hash}${form.search}`,
+    url: `https://${form.hostname}/fms/${hash}`,
   }
 }
 
 // The form page, `{ssl|pro}.form-mailer.jp/fms/{hash}`.
-export const formmailerResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, formmailerHosts)
+export const formmailerResolveEmbed: ResolveUrlEmbed = (url) => {
+  const [route, hash, ...rest] = getPathSegments(url)
 
-  if (!parsed) {
+  if (!isAnyOf(route, 'fms') || !hash || rest.length > 0) {
     return
   }
 
-  const [route, hash, ...rest] = getPathSegments(parsed)
-
-  if (route !== 'fms' || !hash || rest.length > 0) {
-    return
-  }
-
-  return composeEmbed(parsed, hash)
+  return composeEmbed(url, hash)
 }
 
 // The inline embed, an empty div that `formfiles/js/embed.js` fills with the form's frame. The
@@ -47,20 +39,25 @@ export const formmailerWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.formmailer-embed[data-form-host][data-form-hash]',
   (element) => {
     const host = attr(element, 'data-form-host')
-    const hash = attr(element, 'data-form-hash')
+    const [hash = '', ...prefill] = attr(element, 'data-form-hash')?.split('?') ?? []
 
     if (!hash) {
       return
     }
 
-    return formmailerResolveEmbed(`https://${host}/fms/${hash}`)
+    const query = prefill.length ? `?${prefill.join('?')}` : ''
+
+    const url = parseUrlOnHosts(`https://${host}/fms/${encodePathSegment(hash)}${query}`, hosts)
+
+    if (!url) {
+      return
+    }
+
+    return formmailerResolveEmbed(url)
   },
 )
 
-export const formmailerIframeEmbedResolver = createUrlEmbedResolver(
-  formmailerHosts,
-  formmailerResolveEmbed,
-)
+export const formmailerIframeEmbedResolver = createUrlEmbedResolver(hosts, formmailerResolveEmbed)
 
 // The form posts its rendered height unasked, as `{ app: 'formmailer', message: 'heightChanged',
 // params: { height } }`, again on each change.

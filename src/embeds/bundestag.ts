@@ -1,10 +1,16 @@
-import { getPathSegments, toMap } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
+import { composeQuery, encodePathSegment, getPathSegments, getQueryParam, toMap } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { composeQuery, parseUrlOnHosts } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
-const bundestagHosts = ['webtv.bundestag.de']
+const provider = 'bundestag'
+
+const sizes = {
+  player: { ratio: '16/9' },
+}
+
+const hosts = ['webtv.bundestag.de']
 
 const idParams = toMap({
   'pservices/player/embed/nokey': 'c',
@@ -14,20 +20,14 @@ const idParams = toMap({
 // The Bundestag media library's player, `webtv.bundestag.de/pservices/player/embed/nokey?c={id}`,
 // and its loader script `player/macros/bttv/hls/player.js?content={id}`, which builds the same
 // player with config `bt-od` and policy `69`, the values every frame writes as `e` and `ep`.
-export const bundestagResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, bundestagHosts)
-
-  if (!parsed) {
-    return
-  }
-
-  const name = idParams.get(getPathSegments(parsed).join('/'))
+export const bundestagResolveEmbed: ResolveUrlEmbed = (url) => {
+  const name = idParams.get(getPathSegments(url).join('/').toLowerCase())
 
   if (!name) {
     return
   }
 
-  const id = parsed.searchParams.get(name)
+  const id = getQueryParam(url.searchParams, name)
 
   if (!id) {
     return
@@ -36,22 +36,26 @@ export const bundestagResolveEmbed: ResolveEmbed = (url) => {
   const query = composeQuery({ e: 'bt-od', ep: '69', a: '144277506', c: id })
 
   return {
-    provider: 'bundestag',
+    provider,
     id,
     src: `https://webtv.bundestag.de/pservices/player/embed/nokey${query}`,
-    url: `https://dbtg.tv/cvid/${id}`,
-    ratio: '16/9',
+    // The query id comes out decoded, and it goes into the page path.
+    url: `https://dbtg.tv/cvid/${encodePathSegment(id)}`,
+    ...sizes.player,
   }
 }
 
-export const bundestagIframeEmbedResolver = createUrlEmbedResolver(
-  bundestagHosts,
-  bundestagResolveEmbed,
-)
+export const bundestagIframeEmbedResolver = createUrlEmbedResolver(hosts, bundestagResolveEmbed)
 
 export const bundestagScriptEmbedResolver = createMarkupEmbedResolver(
-  'script[src*="webtv.bundestag.de/player/"]',
+  hosts.map((host) => `script[src*="${host}/player/" i]`).join(', '),
   (element) => {
-    return bundestagResolveEmbed(attr(element, 'src') ?? '')
+    const url = parseUrlOnHosts(attr(element, 'src'), hosts)
+
+    if (!url) {
+      return
+    }
+
+    return bundestagResolveEmbed(url)
   },
 )

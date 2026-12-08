@@ -154,7 +154,7 @@ describeForEachParser('speakerdeckScriptEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
-    it('should use a malformed deck id as written, even if the player answers an error', async () => {
+    it('should keep a deck id holding slashes inside one path segment', async () => {
       const value = html`
         <script
           class="speakerdeck-embed"
@@ -164,8 +164,8 @@ describeForEachParser('speakerdeckScriptEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'speakerdeck',
-        id: '../decks/evil',
-        src: 'https://speakerdeck.com/player/../decks/evil',
+        id: '..%2Fdecks%2Fevil',
+        src: 'https://speakerdeck.com/player/..%2Fdecks%2Fevil',
         ratio: '16/9',
       }
 
@@ -278,7 +278,7 @@ describe('speakerdeckResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(speakerdeckResolveEmbed(value)).toEqual(expected)
+    expect(speakerdeckResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // Speaker Deck has minted 24 and 32 character ids, and the length is not what names a deck.
@@ -291,7 +291,7 @@ describe('speakerdeckResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(speakerdeckResolveEmbed(value)).toEqual(expected)
+    expect(speakerdeckResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // The script form has always kept the slide, so the same deck at two slides collapsed into
@@ -305,7 +305,7 @@ describe('speakerdeckResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(speakerdeckResolveEmbed(value)).toEqual(expected)
+    expect(speakerdeckResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should use a malformed slide as written, even if the player answers an error', () => {
@@ -317,19 +317,19 @@ describe('speakerdeckResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(speakerdeckResolveEmbed(value)).toEqual(expected)
+    expect(speakerdeckResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should ignore a deck page rather than a player', () => {
     const value = 'https://speakerdeck.com/user/some-deck'
 
-    expect(speakerdeckResolveEmbed(value)).toBeUndefined()
+    expect(speakerdeckResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should ignore an embed route with no deck id', () => {
     const value = 'https://speakerdeck.com/embed/'
 
-    expect(speakerdeckResolveEmbed(value)).toBeUndefined()
+    expect(speakerdeckResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should use a malformed deck id as written, even if the player answers an error', () => {
@@ -341,7 +341,7 @@ describe('speakerdeckResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(speakerdeckResolveEmbed(value)).toEqual(expected)
+    expect(speakerdeckResolveEmbed(new URL(value))).toEqual(expected)
   })
 })
 
@@ -486,19 +486,19 @@ describeForEachParser('speakerdeck through the pipeline', (parseHtml) => {
     const expected = html`
       <p>Slides:</p>
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="4ee19eec04357e0050004017"
         data-embed-provider="speakerdeck"
+        data-embed-id="4ee19eec04357e0050004017"
         data-embed-src="https://speakerdeck.com/player/4ee19eec04357e0050004017"
+        data-embed-ratio="16/9"
       ></div>
     `
 
-    expect(
-      await transformContent(value, {
-        parseHtmlFn: parseHtml,
-        baseUrl: 'https://example.com/post',
-      }),
-    ).toEqualHtml(expected)
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+    })
+
+    expect(result).toEqualHtml(expected)
   })
 
   it('should leave a video enclosure on the speakerdeck host playable', async () => {
@@ -514,12 +514,12 @@ describeForEachParser('speakerdeck through the pipeline', (parseHtml) => {
       <p>Body</p>
     `
 
-    expect(
-      await transformContent('<p>Body</p>', {
-        parseHtmlFn: parseHtml,
-        baseUrl: 'https://example.com/post',
-        enclosures,
-      }),
-    ).toEqualHtml(expected)
+    const result = await transformContent('<p>Body</p>', {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      enclosures,
+    })
+
+    expect(result).toEqualHtml(expected)
   })
 })

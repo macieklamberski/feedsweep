@@ -1,5 +1,5 @@
-import { getPathSegments, isPlainObject } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveEmbed } from '../types.js'
+import { encodePathSegment, getPathSegments, isAnyOf, isPlainObject } from 'trousse'
+import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
 import {
@@ -11,14 +11,16 @@ import {
 
 const provider = 'telegram'
 
-// A channel name and a message id, the pair the widget spells channel/111424. Three characters
-// is the floor: t.me/nft/3 serves a real post (checked 2026-09-07), and every reserved route
-// that takes a numeric second segment is shorter.
-const postRegex = /^([a-zA-Z][a-zA-Z0-9_]{2,})\/(\d+)$/
+// A channel name and a message id, the pair the widget spells channel/111424.
+const postRegex = /^(?<channel>[A-Za-z0-9_]+)\/(?<messageId>\d+)$/
+
+// The t.me routes that take a numeric second segment and name no post: `c/{id}` is a private
+// channel and `s/{channel}` the channel preview.
+const reservedRoutes = ['c', 's']
 
 // The third apex Telegram has always answered on, serving the identical widget: probed live, a
 // real post answers 200 there.
-const telegramHosts = ['t.me', 'telegram.me', 'telegram.dog']
+const hosts = ['t.me', 'telegram.me', 'telegram.dog']
 
 const composePost = (channel: string, messageId: string): EmbedResolverResult => {
   return {
@@ -33,13 +35,13 @@ const composePost = (channel: string, messageId: string): EmbedResolverResult =>
 
 // A forum channel writes a third segment for the topic, and that shape is not read.
 const readPost = (value: string | undefined): EmbedResolverResult | undefined => {
-  const match = postRegex.exec(value ?? '')
+  const post = postRegex.exec(value ?? '')?.groups
 
-  if (!match?.[1] || !match[2]) {
+  if (!post?.channel || !post.messageId || isAnyOf(post.channel, reservedRoutes)) {
     return
   }
 
-  return composePost(match[1], match[2])
+  return composePost(post.channel, post.messageId)
 }
 
 // The attribute holds only the `{channel}/{id}` pair, so no route word can stand in either half.
@@ -50,7 +52,8 @@ const readDeclaredPost = (value: string | undefined): EmbedResolverResult | unde
     return
   }
 
-  return composePost(channel, messageId)
+  // Each half comes out of the attribute decoded, and each goes into a path.
+  return composePost(encodePathSegment(channel), encodePathSegment(messageId))
 }
 
 // Telegram ships a post as a bare <script data-telegram-post> whose widget.js builds the iframe.
@@ -63,27 +66,31 @@ export const telegramScriptEmbedResolver = createMarkupEmbedResolver(
 )
 
 // The post iframe that script builds, saved into the feed by a CMS that ran it first.
-const telegramResolveEmbed: ResolveEmbed = (url) => {
+const telegramResolveEmbed: ResolveUrlEmbed = (url) => {
   return readPost(getPathSegments(url).join('/'))
 }
 
 // The iframe the script above builds at runtime, saved into the feed by a CMS that ran the
 // script first, plus the hand-written form some publishers use instead. `telegram.me` serves the
 // same page as `t.me` and never redirects to it, so both hosts mint the canonical `t.me` url.
-export const telegramIframeEmbedResolver = createUrlEmbedResolver(
-  telegramHosts,
-  telegramResolveEmbed,
-)
+export const telegramIframeEmbedResolver = createUrlEmbedResolver(hosts, telegramResolveEmbed)
 
 // A forum's s9e MediaEmbed helper frame, naming the post as `{channel}/{id}` in its url fragment.
 export const telegramS9eEmbedResolver = createS9eEmbedResolver('telegram', (fragment) => {
-  return telegramResolveEmbed(`https://t.me/${fragment}`)
+  // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
+  const postUrl = new URL(`https://t.me/${fragment}`)
+
+  return telegramResolveEmbed(postUrl)
 })
 
 // The player reports a `resize` event with its height, `null` for a post it could not load,
 // which reads as nothing.
 export const readTelegramHeight = (data: unknown): number | undefined => {
-  return isPlainObject(data) && data.event === 'resize' ? readPixels(data.height) : undefined
+  if (!isPlainObject(data) || data.event !== 'resize') {
+    return
+  }
+
+  return readPixels(data.height)
 }
 
 export const telegramRenderHint: EmbedRenderHint = {

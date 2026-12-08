@@ -1,36 +1,43 @@
 import { stringifySrcset } from 'srcset'
-import type { DomTransform, ResolveUrlFn } from '../../types.js'
+import { isString } from 'trousse'
+import type { DomTransform, TransformContext } from '../../types.js'
 import { svgHrefAttribute } from '../../utils/dom.js'
 import { countSrcsetCandidates, parseSrcset } from '../../utils/images.js'
-import { absoluteUrlRegex, collapseLeadingSlashes, resolveOrKeepUrl } from '../../utils/urls.js'
+import {
+  absoluteUrlRegex,
+  collapseSlashRuns,
+  resolveOrKeepUrl,
+  urlAttributes,
+} from '../../utils/urls.js'
+import { paramObjectSelector } from '../../utils/widgets.js'
 
-const hostPrefixedUrlRegex = /^(https?:)\/\/[^/?#]+\/+(?=\/(?:[a-z0-9-]+\.)+[a-z]{2,}\/)/i
+const hostPrefixedUrlRegex =
+  /^(https?:)\/\/[^/?#]+(?:\/[^/?#]+)*?(?<!:|%3a)\/+(?=\/(?:[a-z0-9-]+\.)+[a-z]{2,}\/)/i
+
 const hostPrefixedSrcTags = ['iframe', 'embed', 'script']
 
-// A protocol-relative src resolved against the page lands behind the site's own host,
-// `{scheme}//{site}//{host}/{path}`, sometimes with a third slash, which the site does not serve.
+// Some sites join their own url onto a protocol-relative src as text, so the feed already holds
+// `{scheme}//{site}//{host}/{path}`, sometimes with a third slash and sometimes behind the site's
+// directory, `{site}/{dir}///{host}`, which the site does not serve. A run after `:` belongs to a
+// url carried in the path, such as a web archive's, so it stays.
 const stripSiteHostPrefix = (url: string): string => {
   return url.replace(hostPrefixedUrlRegex, '$1/')
 }
 
 // An absolute value other than a player or script src is left byte-identical, and a relative one
 // with no `baseUrl` resolves to nothing and stays as written.
-const resolveAttribute = (
-  element: Element,
-  attribute: string,
-  baseUrl: string | undefined,
-  resolveUrlFn: ResolveUrlFn,
-): void => {
+const resolveAttribute = (element: Element, attribute: string, context: TransformContext): void => {
   const value = element.getAttribute(attribute)
 
   if (!value) {
     return
   }
 
-  const resolved = resolveOrKeepUrl(value, { baseUrl, resolveUrlFn })
+  const resolved = resolveOrKeepUrl(value, context)
 
   if (attribute === 'src' && hostPrefixedSrcTags.includes(element.localName)) {
-    element.setAttribute(attribute, collapseLeadingSlashes(stripSiteHostPrefix(resolved)))
+    const unprefixed = stripSiteHostPrefix(resolved)
+    element.setAttribute(attribute, collapseSlashRuns(unprefixed))
 
     return
   }
@@ -38,11 +45,7 @@ const resolveAttribute = (
   element.setAttribute(attribute, resolved)
 }
 
-const resolveSrcset = (
-  element: Element,
-  baseUrl: string | undefined,
-  resolveUrlFn: ResolveUrlFn,
-): void => {
+const resolveSrcset = (element: Element, context: TransformContext): void => {
   const srcset = element.getAttribute('srcset')
 
   if (!srcset) {
@@ -59,13 +62,13 @@ const resolveSrcset = (
 
   const resolved = entries.map((entry) => ({
     ...entry,
-    url: resolveUrlFn(entry.url, baseUrl) ?? entry.url,
+    url: context.resolveUrlFn(entry.url, context.baseUrl) ?? entry.url,
   }))
 
   element.setAttribute('srcset', stringifySrcset(resolved))
 }
 
-type UrlAttribute = {
+type RelativeAttribute = {
   selector: string
   // The name to read, or how to pick it where the element decides.
   attribute: string | ((element: Element) => string)
@@ -73,33 +76,46 @@ type UrlAttribute = {
   srcset?: boolean
 }
 
-// Narrowing [src] to a tag list leaves the script carriers widget resolvers read unresolved.
 // Absolutising a fragment-only href breaks in-article scrolling: a cite names no scroll target.
-const urlAttributes: Array<UrlAttribute> = [
+const hrefTags = ['a', 'area']
+
+// Every attribute the shared table names. A `src` row is read on any element below, and an href
+// keeps its fragment-only exclusion.
+const sharedAttributes: Array<RelativeAttribute> = urlAttributes
+  .filter(({ attribute }) => attribute !== 'src')
+  .map(({ tag, attribute }) => {
+    const exclusion = tag && hrefTags.includes(tag) ? `:not([${attribute}^="#"])` : ''
+
+    return { selector: `${tag ?? ''}[${attribute}]${exclusion}`, attribute }
+  })
+
+// What the shared table has no row for: a script's src read by the widget resolvers, a Flash
+// player url in a param, a quote's source, a srcset list and an SVG link spelled either way.
+const relativeAttributes: Array<RelativeAttribute> = [
   { selector: '[src]', attribute: 'src' },
-  { selector: 'a[href]:not([href^="#"]), area[href]:not([href^="#"])', attribute: 'href' },
-  { selector: 'video[poster]', attribute: 'poster' },
-  { selector: 'object[data]', attribute: 'data' },
+  // The widget resolvers read the player such an object names here.
+  { selector: `${paramObjectSelector} param[name="movie" i]`, attribute: 'value' },
   { selector: 'blockquote[cite], q[cite], ins[cite], del[cite]', attribute: 'cite' },
   { selector: 'image', attribute: svgHrefAttribute },
   { selector: 'img[srcset], source[srcset]', attribute: 'srcset', srcset: true },
+  ...sharedAttributes,
 ]
 
 // A relative or protocol-relative url points nowhere once the content leaves its page.
-export const resolveRelativeUrls: DomTransform = ({ baseUrl, resolveUrlFn }) => {
+export const resolveRelativeUrls: DomTransform = (context) => {
   // Bailing out without a baseUrl leaves protocol-relative urls without a scheme.
   return (document) => {
-    for (const { selector, attribute, srcset } of urlAttributes) {
+    for (const { selector, attribute, srcset } of relativeAttributes) {
       for (const element of document.querySelectorAll(selector)) {
         if (srcset) {
-          resolveSrcset(element, baseUrl, resolveUrlFn)
+          resolveSrcset(element, context)
 
           continue
         }
 
-        const name = typeof attribute === 'string' ? attribute : attribute(element)
+        const name = isString(attribute) ? attribute : attribute(element)
 
-        resolveAttribute(element, name, baseUrl, resolveUrlFn)
+        resolveAttribute(element, name, context)
       }
     }
   }

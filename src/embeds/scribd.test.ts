@@ -6,7 +6,6 @@ import {
   scribdFlashEmbedResolver,
   scribdFlashResolveEmbed,
   scribdIframeEmbedResolver,
-  scribdResolveEmbed,
 } from './scribd.js'
 
 describeForEachParser('scribdIframeEmbedResolver', (parseHtml) => {
@@ -76,13 +75,14 @@ describeForEachParser('scribdIframeEmbedResolver', (parseHtml) => {
   })
 
   describe('a player the publisher configured', () => {
-    it('should keep the access key and start page and drop the view mode and language host', async () => {
+    it('should keep the access key, the start page and the page url and drop the view mode and language host', async () => {
       const value =
         '<iframe src="https://fr.scribd.com/embeds/488306777/content?start_page=1&view_mode=scroll&access_key=key-ZJXG4sWak4icye8tCa8g"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'scribd',
         id: '488306777',
         src: 'https://www.scribd.com/embeds/488306777/content?access_key=key-ZJXG4sWak4icye8tCa8g&start_page=1',
+        url: 'https://www.scribd.com/document/488306777',
         height: 600,
       }
 
@@ -216,7 +216,7 @@ describeForEachParser('scribdFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'scribd',
         id: '108992419',
-        src: 'https://www.scribd.com/embeds/108992419/content',
+        src: 'https://www.scribd.com/embeds/108992419/content?access_key=key-13davbc',
         url: 'https://www.scribd.com/document/108992419',
         height: 600,
       }
@@ -236,8 +236,28 @@ describeForEachParser('scribdFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'scribd',
         id: '55715',
-        src: 'https://www.scribd.com/embeds/55715/content',
+        src: 'https://www.scribd.com/embeds/55715/content?access_key=key-abc',
         url: 'https://www.scribd.com/document/55715',
+        height: 600,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should carry the page the viewer opened on over as the start page', async () => {
+      const value = html`
+        <embed
+          type="application/x-shockwave-flash"
+          src="http://d1.scribdassets.com/ScribdViewer.swf?document_id=12236822&amp;access_key=key-196wuw8zci2vzyzu1ifb&amp;page=1&amp;version=1&amp;viewMode=list"
+          width="100%"
+          height="500"
+        />
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'scribd',
+        id: '12236822',
+        src: 'https://www.scribd.com/embeds/12236822/content?access_key=key-196wuw8zci2vzyzu1ifb&start_page=1',
+        url: 'https://www.scribd.com/document/12236822',
         height: 600,
       }
 
@@ -258,7 +278,7 @@ describeForEachParser('scribdFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'scribd',
         id: '41131710',
-        src: 'https://www.scribd.com/embeds/41131710/content',
+        src: 'https://www.scribd.com/embeds/41131710/content?access_key=key-abc&start_page=1',
         url: 'https://www.scribd.com/document/41131710',
         height: 600,
       }
@@ -279,7 +299,7 @@ describeForEachParser('scribdFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'scribd',
         id: '41131710',
-        src: 'https://www.scribd.com/embeds/41131710/content',
+        src: 'https://www.scribd.com/embeds/41131710/content?access_key=key-abc',
         url: 'https://www.scribd.com/document/41131710',
         height: 600,
       }
@@ -345,37 +365,13 @@ describeForEachParser('scribdFlashEmbedResolver', (parseHtml) => {
   })
 })
 
-describeForEachParser('scribdResolveEmbed', (parseHtml) => {
-  const carrier = (): Element => {
-    return parseHtml('<iframe></iframe>').querySelector('iframe') as Element
-  }
-
-  it('should ignore a url on another host', () => {
-    const value = 'https://evil.test/embeds/526446879/content'
-
-    expect(scribdResolveEmbed(value, carrier())).toBeUndefined()
-  })
-
-  it('should ignore a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(scribdResolveEmbed(value, carrier())).toBeUndefined()
-  })
-})
-
 describe('scribdFlashResolveEmbed', () => {
   // The document id is present so the path is the only thing that can reject this: without it
   // the guard below would never be what returns undefined.
   it('should ignore a scribd url that is not the flash player', () => {
     const value = 'https://www.scribd.com/embeds/526446879/content?document_id=526446879'
 
-    expect(scribdFlashResolveEmbed(value)).toBeUndefined()
-  })
-
-  it('should ignore a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(scribdFlashResolveEmbed(value)).toBeUndefined()
+    expect(scribdFlashResolveEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -412,10 +408,10 @@ describeForEachParser('scribd through the pipeline', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-url="https://www.scribd.com/document/108992419"
-        data-embed-id="108992419"
         data-embed-provider="scribd"
+        data-embed-id="108992419"
         data-embed-src="https://www.scribd.com/embeds/108992419/content"
+        data-embed-url="https://www.scribd.com/document/108992419"
         data-embed-height="600"
       ></div>
     `

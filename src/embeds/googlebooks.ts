@@ -1,6 +1,14 @@
-import { getPathSegments, parseUrl } from 'trousse'
-import { composeQuery, pickQueryParams, placeholderBaseUrl } from '../utils/urls.js'
-import { createMarkupEmbedResolver, readCarrierUrl } from '../utils/widgets.js'
+import {
+  composeQuery,
+  getPathSegments,
+  getQueryParam,
+  getQueryParams,
+  isAnyOf,
+  isHostOf,
+  parseUrl,
+} from 'trousse'
+import { placeholderBaseUrl } from '../utils/urls.js'
+import { createMarkupEmbedResolver, readRepairedCarrierUrl } from '../utils/widgets.js'
 
 const provider = 'googlebooks'
 
@@ -17,30 +25,32 @@ const pageParams = ['pg']
 // The viewer highlights the terms of a search the publisher ran on the page it opens.
 const highlightParams = ['dq', 'q', 'vq']
 
-// The viewer fills whatever box it gets, and Google's embed code writes it at 500 by 500.
-const snippetSize = { width: 500, height: 500 }
+const sizes = {
+  // The viewer fills whatever box it gets, and Google's embed code writes it at 500 by 500.
+  player: { width: 500, height: 500 },
+}
 
 // The viewer frames a volume at `/books?id={id}&output=embed`. The Ngram chart on
 // `/ngrams/interactive_chart` and the store redirect on `/ebooks?id={id}` are separate resources
 // on the same host.
 export const googlebooksEmbedResolver = createMarkupEmbedResolver(
-  'iframe[src*="books.google." i]',
-  (element) => {
-    const parsed = parseUrl(readCarrierUrl(element), placeholderBaseUrl)
+  'iframe[src]',
+  (element, context) => {
+    const parsed = parseUrl(readRepairedCarrierUrl(element, context), placeholderBaseUrl)
 
-    if (!parsed || !viewerHostRegex.test(parsed.hostname)) {
+    if (!parsed || !isHostOf(parsed, viewerHostRegex)) {
       return
     }
 
     const [route, ...rest] = getPathSegments(parsed)
-    const id = parsed.searchParams.get('id')
+    const id = getQueryParam(parsed.searchParams, 'id')
 
-    if (route !== 'books' || rest.length || !id) {
+    if (!isAnyOf(route, 'books') || rest.length || !id) {
       return
     }
 
-    const volume = { id, ...pickQueryParams(parsed.search, pageParams) }
-    const highlights = pickQueryParams(parsed.search, highlightParams)
+    const volume = { id, ...getQueryParams(parsed, pageParams) }
+    const highlights = getQueryParams(parsed, highlightParams)
     const cover = { id, printsec: 'frontcover', img: '1', zoom: '1' }
 
     return {
@@ -49,7 +59,7 @@ export const googlebooksEmbedResolver = createMarkupEmbedResolver(
       src: `${viewerOrigin}/books${composeQuery({ ...volume, ...highlights, output: 'embed' })}`,
       url: `${viewerOrigin}/books${composeQuery(volume)}`,
       thumbnail: `${viewerOrigin}/books/content${composeQuery(cover)}`,
-      ...snippetSize,
+      ...sizes.player,
     }
   },
 )

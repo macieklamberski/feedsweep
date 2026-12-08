@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import { acastEmbedResolver } from '../../embeds/acast.js'
-import { blubrryEmbedResolver } from '../../embeds/blubrry.js'
+import { archiveIframeEmbedResolver } from '../../embeds/archive.js'
+import { blubrryIframeEmbedResolver } from '../../embeds/blubrry.js'
 import { soundcloudEmbedResolver } from '../../embeds/soundcloud.js'
 import { youtubeIframeEmbedResolver } from '../../embeds/youtube.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
-import type { EmbedResolver, Enclosure, TransformContext } from '../../types.js'
+import type { Enclosure, TransformContext, WidgetResolver } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { injectEnclosures } from './injectEnclosures.js'
 import { neutralizeUnsafeUrls } from './neutralizeUnsafeUrls.js'
@@ -54,10 +55,10 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
     const expected = html`
       <div
         data-enclosure=""
-        data-embed-height="166"
-        data-embed-id="tracks/2386923495"
         data-embed-provider="soundcloud"
-        data-embed-src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/2386923495"
+        data-embed-id="tracks/2386923495"
+        data-embed-src="https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/2386923495"
+        data-embed-height="166"
       ></div>
       <p>Episode notes</p>
     `
@@ -154,9 +155,9 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-provider="youtube"
         data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
@@ -166,6 +167,35 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
     `
 
     expect(result).toEqualHtml(expected)
+  })
+
+  // The archive serves every kind of item on one url, so only the feed's type picks the player.
+  it('should hand the enclosure type to the resolver', async () => {
+    const value = '<p>Episode notes</p>'
+    const context: TransformContext = {
+      ...baseContext,
+      widgetResolvers: [archiveIframeEmbedResolver],
+      enclosures: [
+        {
+          url: 'https://archive.org/details/bt2024-06-05.BelmontonBroadway2024SaratogaNY/bt2024-06-05t20.flac',
+          type: 'audio/flac',
+        },
+      ],
+    }
+    const expected = html`
+      <div
+        data-enclosure=""
+        data-embed-provider="archive"
+        data-embed-id="bt2024-06-05.BelmontonBroadway2024SaratogaNY"
+        data-embed-src="https://archive.org/embed/bt2024-06-05.BelmontonBroadway2024SaratogaNY/bt2024-06-05t20.flac"
+        data-embed-url="https://archive.org/details/bt2024-06-05.BelmontonBroadway2024SaratogaNY/bt2024-06-05t20.flac"
+        data-embed-thumbnail="https://archive.org/services/img/bt2024-06-05.BelmontonBroadway2024SaratogaNY"
+        data-embed-height="30"
+      ></div>
+      <p>Episode notes</p>
+    `
+
+    expect(await transform(value, context)).toEqualHtml(expected)
   })
 
   it('should embed a player URL even when no resolver claims it', async () => {
@@ -207,9 +237,9 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-provider="youtube"
         data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
@@ -235,9 +265,9 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-provider="youtube"
         data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://cdn.example.com/feed-thumb.jpg"
         data-embed-ratio="16/9"
@@ -256,9 +286,9 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
     ])
     const expected = html`
       <div
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-provider="youtube"
         data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
@@ -280,9 +310,9 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-provider="youtube"
         data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
@@ -298,7 +328,8 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
   // A placeholder built from an enclosure carries its urls on the same terms as one built from
   // the markup: every url resolved, the canonical one cleaned, and a listed provider's src cleaned.
   describe('placeholder fields', () => {
-    const exampleResolver: EmbedResolver = {
+    const exampleResolver: WidgetResolver = {
+      step: 'block',
       kind: 'embed',
       selector: 'iframe[src*="example.com"]',
       extract: () => ({
@@ -328,8 +359,8 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       ])
       const expected = html`
         <div
-          data-embed-src="https://example.com/e/x"
           data-embed-provider="example"
+          data-embed-src="https://example.com/e/x"
           data-embed-url="https://example.com/watch/x?utm_source=feed"
           data-embed-thumbnail="https://publisher.example/uploads/thumb.jpg"
           data-enclosure=""
@@ -348,8 +379,8 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       }
       const expected = html`
         <div
-          data-embed-src="https://example.com/e/x"
           data-embed-provider="example"
+          data-embed-src="https://example.com/e/x"
           data-embed-url="https://example.com/watch/x"
           data-enclosure=""
         ></div>
@@ -361,7 +392,7 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
 
     it('should clean the src with the provided cleanUrlFn', async () => {
       const value = '<p>Content</p>'
-      const trackedResolver: EmbedResolver = {
+      const trackedResolver: WidgetResolver = {
         ...exampleResolver,
         extract: () => ({ provider: 'example', src: 'https://example.com/e/x?utm_source=feed' }),
       }
@@ -372,8 +403,8 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       }
       const expected = html`
         <div
-          data-embed-src="https://example.com/e/x"
           data-embed-provider="example"
+          data-embed-src="https://example.com/e/x"
           data-enclosure=""
         ></div>
         <p>Content</p>
@@ -434,6 +465,31 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
+    it('should clean a video poster with the provided cleanUrlFn', async () => {
+      const value = '<p>Episode notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/episode.mp4',
+            type: 'video/mp4',
+            thumbnails: [{ url: 'https://example.com/still.jpg?utm_source=feed' }],
+          },
+        ]),
+        cleanUrlFn: (url) => url.split('?')[0] ?? url,
+      }
+      const expected = html`
+        <video
+          src="https://example.com/episode.mp4"
+          controls
+          poster="https://example.com/still.jpg"
+          data-enclosure=""
+        ></video>
+        <p>Episode notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
     it('should keep the src when the cleanUrlFn answers with nothing', async () => {
       const value = '<p>Episode notes</p>'
       const context: TransformContext = {
@@ -462,6 +518,22 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
     it('should inject image enclosure as img element', async () => {
       const value = '<p>Content</p>'
       const context = withEnclosures([{ url: 'https://example.com/photo.jpg', type: 'image/jpeg' }])
+      const expected = html`
+        <img src="https://example.com/photo.jpg" data-enclosure="">
+        <p>Content</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should clean the src with the provided cleanUrlFn', async () => {
+      const value = '<p>Content</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          { url: 'https://example.com/photo.jpg?utm_source=feed', type: 'image/jpeg' },
+        ]),
+        cleanUrlFn: (url) => url.split('?')[0] ?? url,
+      }
       const expected = html`
         <img src="https://example.com/photo.jpg" data-enclosure="">
         <p>Content</p>
@@ -717,8 +789,8 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
     it('should not inject the image enclosure that is the thumbnail of a player', async () => {
       const value = html`
         <div
-          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
           data-embed-id="dQw4w9WgXcQ"
+          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
           data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         ></div>
       `
@@ -732,8 +804,8 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
     it('should inject an image enclosure beside a player whose thumbnail is another picture', async () => {
       const value = html`
         <div
-          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
           data-embed-id="dQw4w9WgXcQ"
+          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
           data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         ></div>
       `
@@ -743,8 +815,8 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       const expected = html`
         <img src="https://example.com/uploads/featured.jpg" data-enclosure="">
         <div
-          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
           data-embed-id="dQw4w9WgXcQ"
+          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
           data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         ></div>
       `
@@ -835,22 +907,27 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(value)
     })
 
-    it('should not inject the feed image served as another rendition', async () => {
+    it('should not inject an image enclosure that matchUrlFn maps to the feed image', async () => {
       const value = '<p>Content</p>'
-      const logo = 'https%3A%2F%2Fmedia.example.com%2Fpublic%2Fimages%2Flogo_1010x1010.png'
+      const matchUrlFn = (url: string) => {
+        return url ===
+          'https://substackcdn.com/image/fetch/w_256/https%3A%2F%2Fexample.com%2Flogo.png'
+          ? 'https://example.com/logo.png'
+          : url
+      }
       const context: TransformContext = {
         ...withEnclosures([
           {
-            url: `https://substackcdn.com/image/fetch/$s_!9H2b!,w_256,c_limit,f_auto/${logo}`,
+            url: 'https://substackcdn.com/image/fetch/w_256/https%3A%2F%2Fexample.com%2Flogo.png',
             type: 'image/jpeg',
           },
         ]),
-        feedImageUrls: [`https://substackcdn.com/image/fetch/w_512,c_limit,f_auto/${logo}`],
+        feedImageUrls: ['https://example.com/logo.png'],
+        matchUrlFn,
       }
 
       expect(await transform(value, context)).toEqualHtml(value)
     })
-
     it('should inject an image enclosure sharing only an extensionless endpoint with the feed image', async () => {
       const value = '<p>Content</p>'
       const context: TransformContext = {
@@ -916,13 +993,13 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
         ...withEnclosures([
           { url: 'https://player.blubrry.com/id/12345678/', type: 'text/html', width: 320 },
         ]),
-        widgetResolvers: [blubrryEmbedResolver],
+        widgetResolvers: [blubrryIframeEmbedResolver],
       }
       const expected = html`
         <div
-          data-embed-src="https://player.blubrry.com/id/12345678/"
           data-embed-provider="blubrry"
           data-embed-id="12345678"
+          data-embed-src="https://player.blubrry.com/id/12345678/"
           data-embed-height="164"
           data-enclosure=""
         ></div>
@@ -945,9 +1022,9 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       }
       const expected = html`
         <div
-          data-embed-src="https://embed.acast.com/myshow/myepisode"
           data-embed-provider="acast"
           data-embed-id="myshow/myepisode"
+          data-embed-src="https://embed.acast.com/myshow/myepisode"
           data-embed-height="190"
           data-enclosure=""
         ></div>
@@ -965,9 +1042,9 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       }
       const expected = html`
         <div
-          data-embed-src="https://embed.acast.com/myshow/myepisode"
           data-embed-provider="acast"
           data-embed-id="myshow/myepisode"
+          data-embed-src="https://embed.acast.com/myshow/myepisode"
           data-embed-height="190"
           data-enclosure=""
         ></div>
@@ -1090,9 +1167,9 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-provider="youtube"
         data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
@@ -1451,6 +1528,63 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
+    it('should inject one element when two enclosures name the same file over http and https', async () => {
+      const value = '<p>Content</p>'
+      const context = withEnclosures([
+        { url: 'http://example.com/episode.mp3', type: 'audio/mpeg' },
+        { url: 'https://example.com/episode.mp3', type: 'audio/mpeg' },
+      ])
+      const expected = html`
+        <audio
+          src="http://example.com/episode.mp3"
+          controls
+          data-enclosure=""
+        ></audio>
+        <p>Content</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject one element when two enclosures differ only by a media fragment', async () => {
+      const value = '<p>Content</p>'
+      const context = withEnclosures([
+        { url: 'https://example.com/episode.mp3', type: 'audio/mpeg' },
+        { url: 'https://example.com/episode.mp3#t=30', type: 'audio/mpeg' },
+      ])
+      const expected = html`
+        <audio
+          src="https://example.com/episode.mp3"
+          controls
+          data-enclosure=""
+        ></audio>
+        <p>Content</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should keep two players that name different documents by their hash', async () => {
+      const value = '<p>Content</p>'
+      const context = withEnclosures([
+        { playerUrl: 'https://e.issuu.com/embed.html#111111/222222' },
+        { playerUrl: 'https://e.issuu.com/embed.html#333333/444444' },
+      ])
+      const expected = html`
+        <div
+          data-embed-src="https://e.issuu.com/embed.html#111111/222222"
+          data-enclosure=""
+        ></div>
+        <div
+          data-embed-src="https://e.issuu.com/embed.html#333333/444444"
+          data-enclosure=""
+        ></div>
+        <p>Content</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
     it('should keep two players that name different files', async () => {
       const value = '<p>Content</p>'
       const context = withEnclosures([
@@ -1476,6 +1610,31 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
   })
 
   describe('file enclosures', () => {
+    it('should clean the url with the provided cleanUrlFn', async () => {
+      const value = '<p>Content</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/files/report.pdf?utm_source=feed',
+            type: 'application/pdf',
+            title: 'Annual report',
+          },
+        ]),
+        cleanUrlFn: (url) => url.split('?')[0] ?? url,
+      }
+      const expected = html`
+        <p>Content</p>
+        <div
+          data-file-url="https://example.com/files/report.pdf"
+          data-file-name="Annual report"
+          data-file-type="application/pdf"
+          data-enclosure=""
+        ></div>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
     it('should inject a document after the content with its name, type and size', async () => {
       const value = '<p>Content</p>'
       const context = withEnclosures([
@@ -1722,9 +1881,9 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       ])
       const expected = html`
         <div
-          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
           data-embed-provider="youtube"
           data-embed-id="dQw4w9WgXcQ"
+          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
           data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
           data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
           data-embed-ratio="16/9"

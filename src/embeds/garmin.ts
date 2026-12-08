@@ -1,21 +1,22 @@
-import { parseUrl } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { placeholderBaseUrl } from '../utils/urls.js'
+import type { ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'garmin'
 
-const garminHosts = ['connect.garmin.com']
+const sizes = {
+  player: { height: 548 },
+}
+
+const hosts = ['connect.garmin.com']
 
 // The spellings publishers pasted. Garmin chains them onto `embed/activity/{id}`, which is what
 // the mint takes, and that route 404s for an activity that does not exist.
 const activityEmbedRegex =
-  /^\/(?:(?:modern|app)\/)?(?:activity\/embed|embed\/activity)\/([^/]+)\/?$/
+  /^\/(?:(?:modern|app)\/)?(?:activity\/embed|embed\/activity)\/([^/]+)\/?$/i
 
 // Garmin Connect's activity embed, an interactive map and stats panel for one recorded activity.
-export const garminResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-  const activityId = parsed?.pathname.match(activityEmbedRegex)?.[1]
+export const garminResolveEmbed: ResolveUrlEmbed = (url) => {
+  const activityId = activityEmbedRegex.exec(url.pathname)?.[1]
 
   if (!activityId) {
     return
@@ -26,8 +27,8 @@ export const garminResolveEmbed: ResolveEmbed = (url) => {
     id: activityId,
     src: `https://connect.garmin.com/embed/activity/${activityId}`,
     url: `https://connect.garmin.com/app/activity/${activityId}`,
-    height: 548,
+    ...sizes.player,
   }
 }
 
-export const garminEmbedResolver = createUrlEmbedResolver(garminHosts, garminResolveEmbed)
+export const garminEmbedResolver = createUrlEmbedResolver(hosts, garminResolveEmbed)

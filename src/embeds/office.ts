@@ -1,19 +1,24 @@
-import { decodeSegment, getPathSegments, parseUrl } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { absoluteUrlRegex, composeQuery, isFileName, placeholderBaseUrl } from '../utils/urls.js'
+import { composeQuery, decodeSegment, getPathSegments, getQueryParam, parseUrl } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
+import { absoluteUrlRegex, isFileName, placeholderBaseUrl } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'office'
 
-const officeHosts = ['view.officeapps.live.com']
+const hosts = ['view.officeapps.live.com']
 
 // The snippet writes `embed.aspx` and the share link `view.aspx`. Both render the same document,
 // and the viewer answers any casing.
 const viewerPathRegex = /^\/op\/(?:embed|view)\.aspx$/i
 
+const sizes = {
+  player: { ratio: '8/5' },
+}
+
 // A download endpoint or a directory ends on a segment that names no file.
 const readFileName = (documentUrl: string): string | undefined => {
-  const segment = getPathSegments(parseUrl(documentUrl, placeholderBaseUrl) ?? '').at(-1)
+  const parsed = parseUrl(documentUrl, placeholderBaseUrl)
+  const segment = getPathSegments(parsed ?? '').at(-1)
 
   if (!segment || !isFileName(segment)) {
     return
@@ -24,11 +29,10 @@ const readFileName = (documentUrl: string): string | undefined => {
 
 // Microsoft's Office viewer, which renders somebody else's document and carries the whole payload
 // as the `src` query parameter.
-export const officeResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-  const documentUrl = parsed?.searchParams.get('src')
+export const officeResolveEmbed: ResolveUrlEmbed = (url) => {
+  const documentUrl = getQueryParam(url.searchParams, 'src')
 
-  if (!parsed || !documentUrl || !viewerPathRegex.test(parsed.pathname)) {
+  if (!documentUrl || !viewerPathRegex.test(url.pathname)) {
     return
   }
 
@@ -42,9 +46,9 @@ export const officeResolveEmbed: ResolveEmbed = (url) => {
     provider,
     src: `https://view.officeapps.live.com/op/embed.aspx${composeQuery({ src: documentUrl })}`,
     url: documentUrl,
-    ratio: '8/5',
+    ...sizes.player,
     title: readFileName(documentUrl),
   }
 }
 
-export const officeEmbedResolver = createUrlEmbedResolver(officeHosts, officeResolveEmbed)
+export const officeEmbedResolver = createUrlEmbedResolver(hosts, officeResolveEmbed)

@@ -16,29 +16,23 @@ describe('buzzsproutResolveEmbed', () => {
       provider: 'buzzsprout',
       id: '1735722/8166676',
       src: 'https://www.buzzsprout.com/1735722/8166676?iframe=true',
-      url: 'https://www.buzzsprout.com/1735722/8166676',
+      url: 'https://www.buzzsprout.com/1735722/episodes/8166676',
       height: 200,
     }
 
-    expect(buzzsproutResolveEmbed(value)).toEqual(expected)
+    expect(buzzsproutResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a show-level url', () => {
     const value = 'https://www.buzzsprout.com/1735722'
 
-    expect(buzzsproutResolveEmbed(value)).toBeUndefined()
-  })
-
-  it('should return undefined for a lookalike host', () => {
-    const value = 'https://buzzsprout.com.evil.test/1735722/8166676'
-
-    expect(buzzsproutResolveEmbed(value)).toBeUndefined()
+    expect(buzzsproutResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for an episode path under another segment', () => {
     const value = 'https://www.buzzsprout.com/x/1735722/8166676'
 
-    expect(buzzsproutResolveEmbed(value)).toBeUndefined()
+    expect(buzzsproutResolveEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -56,7 +50,7 @@ describeForEachParser('buzzsproutScriptEmbedResolver', (parseHtml) => {
         provider: 'buzzsprout',
         id: '231452/19565923',
         src: 'https://www.buzzsprout.com/231452/19565923?iframe=true',
-        url: 'https://www.buzzsprout.com/231452/19565923',
+        url: 'https://www.buzzsprout.com/231452/episodes/19565923',
         height: 200,
       }
 
@@ -74,15 +68,13 @@ describeForEachParser('buzzsproutScriptEmbedResolver', (parseHtml) => {
         provider: 'buzzsprout',
         id: '42610/19141080',
         src: 'https://www.buzzsprout.com/42610/19141080?iframe=true',
-        url: 'https://www.buzzsprout.com/42610/19141080',
+        url: 'https://www.buzzsprout.com/42610/episodes/19141080',
         height: 200,
       }
 
       expect(await extract(value)).toEqual(expected)
     })
-  })
 
-  describe('happy paths, show player', () => {
     // The div this script fills is empty, so refusing it deletes the player outright rather than
     // leaving a generic placeholder the way the url-keyed resolver does.
     it('should build the show placeholder from a script naming the podcast alone', async () => {
@@ -96,6 +88,23 @@ describeForEachParser('buzzsproutScriptEmbedResolver', (parseHtml) => {
         id: '231452',
         src: 'https://www.buzzsprout.com/231452?iframe=true',
         url: 'https://www.buzzsprout.com/231452',
+        height: 375,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep the tag filter on the show player and drop the rest', async () => {
+      const value = html`
+        <script
+          src="https://www.buzzsprout.com/784577.js?artist=&amp;container_id=buzzsprout-large-player-tags-season-10&amp;player=large&amp;tags=season+10"
+        ></script>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'buzzsprout',
+        id: '784577',
+        src: 'https://www.buzzsprout.com/784577?iframe=true&tags=season%2010',
+        url: 'https://www.buzzsprout.com/784577',
         height: 375,
       }
 
@@ -157,7 +166,7 @@ describeForEachParser('buzzsproutIframeEmbedResolver', (parseHtml) => {
       provider: 'buzzsprout',
       id: '1735722/8166676',
       src: 'https://www.buzzsprout.com/1735722/8166676?iframe=true',
-      url: 'https://www.buzzsprout.com/1735722/8166676',
+      url: 'https://www.buzzsprout.com/1735722/episodes/8166676',
       height: 200,
     }
 
@@ -176,7 +185,7 @@ describeForEachParser('buzzsproutIframeEmbedResolver', (parseHtml) => {
       provider: 'buzzsprout',
       id: '1735722/8166676',
       src: 'https://www.buzzsprout.com/1735722/8166676?iframe=true',
-      url: 'https://www.buzzsprout.com/1735722/8166676',
+      url: 'https://www.buzzsprout.com/1735722/episodes/8166676',
       height: 200,
       title: 'How Producers Keep Live Events on Track',
     }

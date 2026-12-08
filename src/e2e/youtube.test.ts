@@ -1,18 +1,20 @@
 import { expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html } from '../tests.js'
+import { createProxyUnwrapFn, describeForEachParser, html } from '../tests.js'
+
+const unwrapDrupalFn = createProxyUnwrapFn('example.com', 'url')
 
 describeForEachParser('YouTube', (parseHtml) => {
   // The widest spread. youtubeIframeEmbedResolver and youtubeAmpEmbedResolver claim the
-  // carriers and amp-youtube elements (youtubeHosts includes youtube.googleapis.com, the
+  // carriers and amp-youtube elements (its hosts include youtube.googleapis.com, the
   // Flash-era host Blogger feeds still ship), and youtubeFc2EmbedResolver claims the FC2 blog
   // player shell. Each plugin facade has its own rebuild:
   // rebuildLazyYtEmbeds, rebuildLyteEmbeds, rebuildRocketYoutubePreviews,
-  // rebuildLiteVideoEmbeds, rebuildEmbedPlusEmbeds, rebuildElementorVideoEmbeds and
-  // rebuildLazyLoadForVideos. surfaceParkedMarkup recovers iframes parked percent-encoded
-  // in data-content, extractVideoId strips the stray bbcode quote Steam news leaks into
-  // embed srcs, and defaultNonContentSelectors drops the Steam poster gif shown before
-  // its script swaps the real iframe in.
+  // rebuildLiteVideoEmbeds, rebuildEmbettyVideoEmbeds, rebuildEmbedPlusEmbeds,
+  // rebuildElementorVideoEmbeds and rebuildLazyLoadForVideos. surfaceParkedMarkup recovers
+  // iframes parked percent-encoded in data-content, extractVideoId strips the stray bbcode
+  // quote Steam news leaks into embed srcs, and defaultNonContentSelectors drops the Steam
+  // poster gif shown before its script swaps the real iframe in.
 
   // The carrier names its host but no scheme, and no baseUrl is stated, so the placeholder
   // depends on the pipeline giving it one before the resolver reads the host.
@@ -25,6 +27,30 @@ describeForEachParser('YouTube', (parseHtml) => {
         data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
+        data-embed-ratio="16/9"
+      ></div>
+    `
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+  })
+
+  it('should rebuild an Invidious share snippet onto the YouTube player', async () => {
+    const value = html`
+      <iframe
+        id="ivplayer"
+        width="640"
+        height="360"
+        src="https://invidious.kavin.rocks/embed/zz5KauCbjPI"
+        style="border:none;"
+      ></iframe>
+    `
+    const expected = html`
+      <div
+        data-embed-provider="youtube"
+        data-embed-id="zz5KauCbjPI"
+        data-embed-src="https://www.youtube.com/embed/zz5KauCbjPI"
+        data-embed-url="https://www.youtube.com/watch?v=zz5KauCbjPI"
+        data-embed-thumbnail="https://i.ytimg.com/vi/zz5KauCbjPI/hqdefault.jpg"
         data-embed-ratio="16/9"
       ></div>
     `
@@ -72,6 +98,31 @@ describeForEachParser('YouTube', (parseHtml) => {
         data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcB"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcB"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcB/hqdefault.jpg"
+        data-embed-ratio="16/9"
+      ></div>
+    `
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+  })
+
+  // A Flash-era carrier from a real feed, with a bare flag glued onto the id with `&`. A change to
+  // the shared glued-query repair that stops reading `&feature` as glue loses this player.
+  it('should claim a Flash player with a flag glued onto the id', async () => {
+    const value = html`
+      <object
+        width="600"
+        height="400"
+        data="http://www.youtube.com/v/39GNVe7zmcA&amp;feature"
+        type="application/x-shockwave-flash"
+      ></object>
+    `
+    const expected = html`
+      <div
+        data-embed-provider="youtube"
+        data-embed-id="39GNVe7zmcA"
+        data-embed-src="https://www.youtube.com/embed/39GNVe7zmcA"
+        data-embed-url="https://www.youtube.com/watch?v=39GNVe7zmcA"
+        data-embed-thumbnail="https://i.ytimg.com/vi/39GNVe7zmcA/hqdefault.jpg"
         data-embed-ratio="16/9"
       ></div>
     `
@@ -167,6 +218,29 @@ describeForEachParser('YouTube', (parseHtml) => {
         data-embed-id="playlist/PLabc123"
         data-embed-src="https://www.youtube.com/embed/videoseries?list=PLabc123"
         data-embed-url="https://www.youtube.com/playlist?list=PLabc123"
+        data-embed-ratio="16/9"
+      ></div>
+    `
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+  })
+
+  it('should rebuild a YouTube playlist route embed onto the videoseries player', async () => {
+    const value = html`
+      <iframe
+        width="560"
+        height="315"
+        src="https://www.youtube.com/embed/playlist?list=PLS6tnpTr39sEdnMYtNP3U3C2AsQZycEyP"
+        frameborder="0"
+        allowfullscreen
+      ></iframe>
+    `
+    const expected = html`
+      <div
+        data-embed-provider="youtube"
+        data-embed-id="playlist/PLS6tnpTr39sEdnMYtNP3U3C2AsQZycEyP"
+        data-embed-src="https://www.youtube.com/embed/videoseries?list=PLS6tnpTr39sEdnMYtNP3U3C2AsQZycEyP"
+        data-embed-url="https://www.youtube.com/playlist?list=PLS6tnpTr39sEdnMYtNP3U3C2AsQZycEyP"
         data-embed-ratio="16/9"
       ></div>
     `
@@ -380,9 +454,9 @@ describeForEachParser('YouTube', (parseHtml) => {
       <p>Body</p>
     `
 
-    expect(
-      await transformContent('<p>Body</p>', { parseHtmlFn: parseHtml, enclosures }),
-    ).toEqualHtml(expected)
+    const result = await transformContent('<p>Body</p>', { parseHtmlFn: parseHtml, enclosures })
+
+    expect(result).toEqualHtml(expected)
   })
   // MetaSlider Pro writes every slide but the first hidden, and its YouTube slide is an empty div
   // its script builds into a player. Without youtubeMetasliderEmbedResolver, stripEmptyTags deletes
@@ -426,6 +500,89 @@ describeForEachParser('YouTube', (parseHtml) => {
 
     expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
+
+  it('should convert the react-lite-youtube-embed facade into the player placeholder', async () => {
+    const value = html`
+      <p>Intro</p>
+      <div class="video-container">
+        <article
+          class="yt-lite"
+          data-title="WebdriverIO Tutorials: Snapshot Testing"
+          style="background-image:url(https://i.ytimg.com/vi/wQRGpWX3fsk/hqdefault.jpg);--aspect-ratio:56.25%"
+        >
+          <button
+            type="button"
+            class="lty-playbtn"
+            aria-label="Watch WebdriverIO Tutorials: Snapshot Testing"
+          ></button>
+        </article>
+      </div>
+    `
+    const expected = html`
+      <p>Intro</p>
+      <div
+        data-embed-provider="youtube"
+        data-embed-id="wQRGpWX3fsk"
+        data-embed-src="https://www.youtube.com/embed/wQRGpWX3fsk"
+        data-embed-url="https://www.youtube.com/watch?v=wQRGpWX3fsk"
+        data-embed-thumbnail="https://i.ytimg.com/vi/wQRGpWX3fsk/hqdefault.jpg"
+        data-embed-ratio="16/9"
+        data-embed-title="WebdriverIO Tutorials: Snapshot Testing"
+      ></div>
+    `
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+  })
+
+  it('should keep the playlist of a Drupal oEmbed frame whose inner url escaped its ampersands', async () => {
+    const value = html`
+      <iframe
+        src="https://example.com/media/oembed?url=https%3A//www.youtube.com/watch%3Fv%3DUi57rCk2DfU%26amp%3Blist%3DPLIil3TfyMHXRz7CSs_lOmJopR5AOsWcNF%26amp%3Bindex%3D2&amp;max_width=0&amp;max_height=0"
+        width="200"
+        height="113"
+        class="media-oembed-content"
+      ></iframe>
+    `
+    const expected = html`
+      <div
+        data-embed-provider="youtube"
+        data-embed-id="Ui57rCk2DfU"
+        data-embed-src="https://www.youtube.com/embed/Ui57rCk2DfU?list=PLIil3TfyMHXRz7CSs_lOmJopR5AOsWcNF&index=2"
+        data-embed-url="https://www.youtube.com/watch?v=Ui57rCk2DfU"
+        data-embed-thumbnail="https://i.ytimg.com/vi/Ui57rCk2DfU/hqdefault.jpg"
+        data-embed-ratio="16/9"
+      ></div>
+    `
+
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      cleanUrlFn: unwrapDrupalFn,
+    })
+
+    expect(result).toEqualHtml(expected)
+  })
+
+  it('should keep the start of a frame whose ampersand the feed escaped many times', async () => {
+    const value = html`
+      <iframe
+        src="https://www.youtube.com/embed/Ps2vLw21-gk?rel=0&amp;amp;amp;amp;start=13103"
+        width="560"
+        height="315"
+      ></iframe>
+    `
+    const expected = html`
+      <div
+        data-embed-provider="youtube"
+        data-embed-id="Ps2vLw21-gk"
+        data-embed-src="https://www.youtube.com/embed/Ps2vLw21-gk?start=13103"
+        data-embed-url="https://www.youtube.com/watch?v=Ps2vLw21-gk"
+        data-embed-thumbnail="https://i.ytimg.com/vi/Ps2vLw21-gk/hqdefault.jpg"
+        data-embed-ratio="16/9"
+      ></div>
+    `
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+  })
 })
 
 // A WordPress video shortcode naming the watch page, which no browser plays.
@@ -443,12 +600,12 @@ describeForEachParser('YouTube pages in a media element', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-thumbnail="https://i.ytimg.com/vi/qa-d1guhpb4/hqdefault.jpg"
-        data-embed-url="https://www.youtube.com/watch?v=qa-d1guhpb4"
-        data-embed-id="qa-d1guhpb4"
         data-embed-provider="youtube"
+        data-embed-id="qa-d1guhpb4"
         data-embed-src="https://www.youtube.com/embed/qa-d1guhpb4"
+        data-embed-url="https://www.youtube.com/watch?v=qa-d1guhpb4"
+        data-embed-thumbnail="https://i.ytimg.com/vi/qa-d1guhpb4/hqdefault.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 

@@ -1,11 +1,14 @@
-import { decodeSegment, getPathSegments, parseUrl, toMap } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
 import {
   composeQuery,
+  decodeSegment,
   encodePathSegment,
-  pickQueryParams,
-  placeholderBaseUrl,
-} from '../utils/urls.js'
+  getPathSegments,
+  getQueryParam,
+  getQueryParams,
+  isAnyOf,
+  toMap,
+} from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 type EmbedShape = {
@@ -16,12 +19,14 @@ type EmbedShape = {
 
 const provider = 'ridewithgps'
 
-const ridewithgpsHosts = ['ridewithgps.com']
+const hosts = ['ridewithgps.com']
 
 const embedParams = ['title', 'privacyCode']
 const privateParams = ['privacyCode']
 
-const mapHeight = 700
+const sizes = {
+  map: { height: 700 },
+}
 
 // An event names its id in `eventId`, and Ride with GPS serves no static render under `/events`.
 const embedKinds = toMap<EmbedShape>({
@@ -58,7 +63,7 @@ const composeEmbed = (
     src,
     url: page,
     ...(shape.hasThumbnail ? { thumbnail: `${page}/thumb.png` } : undefined),
-    height: mapHeight,
+    ...sizes.map,
     title,
   }
 }
@@ -74,28 +79,28 @@ const composePrivateEmbed = (
     provider,
     id: `${kind}/${id}`,
     src,
-    height: mapHeight,
+    ...sizes.map,
     title,
   }
 }
 
 // `ridewithgps.com/embeds?type={route|trip|event}`, the id in the parameter its kind names.
 const readQueryEmbed = (parsed: URL): EmbedResolverResult | undefined => {
-  const kind = parsed.searchParams.get('type') ?? ''
-  const shape = embedKinds.get(kind)
+  const kind = getQueryParam(parsed.searchParams, 'type') ?? ''
+  const shape = embedKinds.get(kind.toLowerCase())
 
-  if (parsed.pathname !== '/embeds' || !shape) {
+  if (!isAnyOf(parsed.pathname, '/embeds') || !shape) {
     return
   }
 
-  const id = parsed.searchParams.get(shape.idParam)
+  const id = getQueryParam(parsed.searchParams, shape.idParam)
 
   if (!id) {
     return
   }
 
   // `title` is the heading the player draws over the map in place of the route's own name.
-  const { title, ...playerParams } = pickQueryParams(parsed.search, embedParams)
+  const { title, ...playerParams } = getQueryParams(parsed, embedParams)
   const src = composeSource(kind, shape, id, playerParams)
 
   if (playerParams.privacyCode) {
@@ -112,18 +117,18 @@ const readPathEmbed = (parsed: URL): EmbedResolverResult | undefined => {
   const segments = getPathSegments(parsed)
   const [path, id, marker] = segments
 
-  if (segments.length !== 3 || marker !== 'embed' || !id) {
+  if (segments.length !== 3 || !isAnyOf(marker, 'embed') || !id) {
     return
   }
 
-  const kind = kindsByPath.get(path ?? '')
+  const kind = kindsByPath.get((path ?? '').toLowerCase())
   const shape = embedKinds.get(kind ?? '')
 
   if (!kind || !shape) {
     return
   }
 
-  const playerParams = pickQueryParams(parsed.search, privateParams)
+  const playerParams = getQueryParams(parsed, privateParams)
   const src = composeSource(kind, shape, decodeSegment(id) ?? id, playerParams)
 
   if (playerParams.privacyCode) {
@@ -133,14 +138,9 @@ const readPathEmbed = (parsed: URL): EmbedResolverResult | undefined => {
   return composeEmbed(kind, shape, id, src)
 }
 
-const ridewithgpsResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-
-  return parsed && (readQueryEmbed(parsed) ?? readPathEmbed(parsed))
+const ridewithgpsResolveEmbed: ResolveUrlEmbed = (url) => {
+  return readQueryEmbed(url) ?? readPathEmbed(url)
 }
 
 // The Ride with GPS route map iframe, in both its query and its path spelling.
-export const ridewithgpsEmbedResolver = createUrlEmbedResolver(
-  ridewithgpsHosts,
-  ridewithgpsResolveEmbed,
-)
+export const ridewithgpsEmbedResolver = createUrlEmbedResolver(hosts, ridewithgpsResolveEmbed)

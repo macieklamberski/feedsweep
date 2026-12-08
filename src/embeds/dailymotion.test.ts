@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { carrierUrl, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
-  dailymotionEmbedResolver,
+  dailymotionIframeEmbedResolver,
   dailymotionRenderHint,
   dailymotionResolveEmbed,
   dailymotionScriptEmbedResolver,
   extractDailymotionId,
+  hosts,
   readDailymotionEmbedSrc,
 } from './dailymotion.js'
 
@@ -16,10 +17,11 @@ import {
 const videoUrls = [
   'https://www.dailymotion.com/video/x7tgad0',
   'https://dai.ly/x7tgad0',
+  // Whitespace around a value is trimmed.
+  'https://www.dailymotion.com/video/x7tgad0%20',
   'https://www.dailymotion.com/embed/video/x7tgad0',
   // A page builder keeps the url inside a JSON payload that no url pass rewrites, so the
   // protocol-relative spelling arrives exactly as the publisher wrote it.
-  '//www.dailymotion.com/video/x7tgad0',
   // Both forms the Flash player shipped.
   'http://www.dailymotion.com/swf/x7tgad0',
   'http://www.dailymotion.com/swf/video/x7tgad0',
@@ -29,8 +31,11 @@ const videoUrls = [
   'https://geo.dailymotion.com/player.html?video=x7tgad0',
   // Share urls append a title slug to the id.
   'https://www.dailymotion.com/video/x7tgad0_some-title',
-  // The locale Dailymotion writes into the path, on the embed route and on the watch page.
+  // The locale Dailymotion writes into the path, on the embed route and on the watch page. It is a
+  // country such as `fr` or a language such as `en` and `he`.
   'https://www.dailymotion.com/embed/fr/video/x7tgad0',
+  'https://www.dailymotion.com/embed/en/video/x7tgad0',
+  'https://www.dailymotion.com/embed/he/video/x7tgad0',
   'https://www.dailymotion.com/es/video/x7tgad0',
 ]
 
@@ -68,11 +73,11 @@ const routeWordUrls = [
 
 describe('extractDailymotionId', () => {
   it.each(videoUrls)('should extract the id from %s', (value) => {
-    expect(extractDailymotionId(value)).toBe('x7tgad0')
+    expect(extractDailymotionId(carrierUrl(value, hosts))).toBe('x7tgad0')
   })
 
   it.each(playlistUrls)('should extract no video id from %s', (value) => {
-    expect(extractDailymotionId(value)).toBeUndefined()
+    expect(extractDailymotionId(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   // The geo player states the video in its query, and a publisher who kept the path prefix
@@ -80,7 +85,7 @@ describe('extractDailymotionId', () => {
   it('should read the query id when the path names no video', () => {
     const value = 'https://www.dailymotion.com/video/?video=x7tgad0'
 
-    expect(extractDailymotionId(value)).toBe('x7tgad0')
+    expect(extractDailymotionId(carrierUrl(value, hosts))).toBe('x7tgad0')
   })
 
   // The oldest videos on the platform carry four characters, so an id test with a length floor
@@ -93,7 +98,7 @@ describe('extractDailymotionId', () => {
   ]
 
   it.each(fourCharacterIdUrls)('should extract a four-character id from %s', (value) => {
-    expect(extractDailymotionId(value)).toBe('x13i')
+    expect(extractDailymotionId(carrierUrl(value, hosts))).toBe('x13i')
   })
 
   // A locale is only stepped over where a route word follows it. Dailymotion's own account
@@ -104,33 +109,28 @@ describe('extractDailymotionId', () => {
   ]
 
   it.each(accountPageUrls)('should extract no id from %s', (value) => {
-    expect(extractDailymotionId(value)).toBeUndefined()
+    expect(extractDailymotionId(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   it('should use a malformed id with an encoded slash after it as written, even if the player answers an error', () => {
     const value = 'https://www.dailymotion.com/video/x7tgad0%2F'
     const expected = 'x7tgad0/'
 
-    expect(extractDailymotionId(value)).toEqual(expected)
+    expect(extractDailymotionId(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should use a malformed id with an encoded slash before it as written, even if the player answers an error', () => {
     const value = 'https://www.dailymotion.com/video/%2Fx7tgad0'
     const expected = '/x7tgad0'
 
-    expect(extractDailymotionId(value)).toEqual(expected)
+    expect(extractDailymotionId(carrierUrl(value, hosts))).toEqual(expected)
   })
 
-  it('should extract no id behind a three-letter segment where the locale sits', () => {
+  it('should step over a three-letter language where the locale sits', () => {
     const value = 'https://www.dailymotion.com/fra/video/x7tgad0'
+    const expected = 'x7tgad0'
 
-    expect(extractDailymotionId(value)).toBeUndefined()
-  })
-
-  it('should return undefined for an invalid url', () => {
-    const value = 'not a url'
-
-    expect(extractDailymotionId(value)).toBeUndefined()
+    expect(extractDailymotionId(carrierUrl(value, hosts))).toBe(expected)
   })
 })
 
@@ -146,7 +146,7 @@ describe('dailymotionResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should encode a path id carrying an encoded slash once', () => {
@@ -154,13 +154,13 @@ describe('dailymotionResolveEmbed', () => {
     const expected: EmbedResolverResult = {
       provider: 'dailymotion',
       id: 'x8abc/def',
-      src: 'https://geo.dailymotion.com/player/xpiw2.html?video=x8abc%2Fdef',
+      src: 'https://geo.dailymotion.com/player/xpiw2.html?video=x8abc/def',
       url: 'https://www.dailymotion.com/video/x8abc%2Fdef',
       thumbnail: 'https://www.dailymotion.com/thumbnail/video/x8abc%2Fdef',
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should encode a playlist path id carrying an encoded slash once', () => {
@@ -168,12 +168,12 @@ describe('dailymotionResolveEmbed', () => {
     const expected: EmbedResolverResult = {
       provider: 'dailymotion',
       id: 'playlist/x6zq/mk',
-      src: 'https://geo.dailymotion.com/player/xpiw2.html?playlist=x6zq%2Fmk',
+      src: 'https://geo.dailymotion.com/player/xpiw2.html?playlist=x6zq/mk',
       url: 'https://www.dailymotion.com/playlist/x6zq%2Fmk',
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should preserve the start offset', () => {
@@ -187,7 +187,7 @@ describe('dailymotionResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should read the start the player id form states', () => {
@@ -201,7 +201,7 @@ describe('dailymotionResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should rebuild a player the publisher created on the player id', () => {
@@ -215,7 +215,7 @@ describe('dailymotionResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should keep the start and playlist of a player the publisher created', () => {
@@ -230,7 +230,7 @@ describe('dailymotionResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should keep the loop of a player the publisher created', () => {
@@ -244,7 +244,7 @@ describe('dailymotionResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should drop the settings of a player the publisher created', () => {
@@ -258,7 +258,7 @@ describe('dailymotionResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should rebuild the generic player on the player id', () => {
@@ -272,7 +272,7 @@ describe('dailymotionResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should rebuild a player path behind another segment', () => {
@@ -286,7 +286,7 @@ describe('dailymotionResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should rebuild a player path with a segment after it', () => {
@@ -300,7 +300,7 @@ describe('dailymotionResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should drop tracking parameters', () => {
@@ -314,21 +314,13 @@ describe('dailymotionResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should return undefined for a dailymotion url naming no video', () => {
     const value = 'https://www.dailymotion.com/about'
 
-    expect(dailymotionResolveEmbed(value)).toBeUndefined()
-  })
-
-  // Reaches the playlist reader's own parse guard: the video readers refuse first, so the
-  // unparseable url arrives at the playlist branch too.
-  it('should return undefined for a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(dailymotionResolveEmbed(value)).toBeUndefined()
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   // The id is qualified because a playlist and a video share one grammar, and enrichment sees
@@ -342,7 +334,7 @@ describe('dailymotionResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   // The word only names a playlist where the route prefix ends. Scanning the whole path for it
@@ -351,14 +343,14 @@ describe('dailymotionResolveEmbed', () => {
   it('should refuse the playlist word sitting deeper in the path', () => {
     const value = 'https://www.dailymotion.com/search/playlist/videos'
 
-    expect(dailymotionResolveEmbed(value)).toBeUndefined()
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   // Reading one of these as an id mints a player for whichever video happens to own the word:
   // `/embed/channel/{id}` yielded `channel` and pointed the placeholder at
   // `dailymotion.com/video/channel`.
   it.each(routeWordUrls)('should refuse the route word in %s', (value) => {
-    expect(dailymotionResolveEmbed(value)).toBeUndefined()
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   // A video playing inside a playlist is still a video, so the playlist branch must not take it.
@@ -373,7 +365,7 @@ describe('dailymotionResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should keep a decoded video id carrying a separator in one path segment', () => {
@@ -381,13 +373,13 @@ describe('dailymotionResolveEmbed', () => {
     const expected: EmbedResolverResult = {
       provider: 'dailymotion',
       id: 'x7tgad0/../x',
-      src: 'https://geo.dailymotion.com/player/xpiw2.html?video=x7tgad0%2F..%2Fx',
+      src: 'https://geo.dailymotion.com/player/xpiw2.html?video=x7tgad0/../x',
       url: 'https://www.dailymotion.com/video/x7tgad0%2F..%2Fx',
       thumbnail: 'https://www.dailymotion.com/thumbnail/video/x7tgad0%2F..%2Fx',
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should keep a decoded playlist id carrying a separator in one path segment', () => {
@@ -395,12 +387,12 @@ describe('dailymotionResolveEmbed', () => {
     const expected: EmbedResolverResult = {
       provider: 'dailymotion',
       id: 'playlist/x6zqmk/../x',
-      src: 'https://geo.dailymotion.com/player/xpiw2.html?playlist=x6zqmk%2F..%2Fx',
+      src: 'https://geo.dailymotion.com/player/xpiw2.html?playlist=x6zqmk/../x',
       url: 'https://www.dailymotion.com/playlist/x6zqmk%2F..%2Fx',
       ratio: '16/9',
     }
 
-    expect(dailymotionResolveEmbed(value)).toEqual(expected)
+    expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   describe('the retired jukebox, video wall and videozap widgets', () => {
@@ -416,7 +408,7 @@ describe('dailymotionResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(dailymotionResolveEmbed(value)).toEqual(expected)
+      expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should rebuild the first video of a jukebox naming several', () => {
@@ -431,7 +423,7 @@ describe('dailymotionResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(dailymotionResolveEmbed(value)).toEqual(expected)
+      expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should rebuild a jukebox naming an encoded playlist with a slug and a page', () => {
@@ -445,7 +437,7 @@ describe('dailymotionResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(dailymotionResolveEmbed(value)).toEqual(expected)
+      expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should rebuild a jukebox whose list key is encoded', () => {
@@ -459,7 +451,7 @@ describe('dailymotionResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(dailymotionResolveEmbed(value)).toEqual(expected)
+      expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should rebuild a video wall naming a playlist, its settings in the path', () => {
@@ -473,7 +465,7 @@ describe('dailymotionResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(dailymotionResolveEmbed(value)).toEqual(expected)
+      expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should rebuild a videozap naming a playlist', () => {
@@ -487,7 +479,7 @@ describe('dailymotionResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(dailymotionResolveEmbed(value)).toEqual(expected)
+      expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     // A group, a user or another listing maps onto no player. These stay as written.
@@ -505,7 +497,7 @@ describe('dailymotionResolveEmbed', () => {
     ]
 
     it.each(listingWidgetUrls)('should leave the listing in %s', (value) => {
-      expect(dailymotionResolveEmbed(value)).toBeUndefined()
+      expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toBeUndefined()
     })
 
     it('should rebuild the first playlist of a jukebox listing a user before it', () => {
@@ -519,14 +511,14 @@ describe('dailymotionResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(dailymotionResolveEmbed(value)).toEqual(expected)
+      expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should leave a jukebox listing only a bookmark list and a user', () => {
       const value =
         'http://www.dailymotion.com/widget/jukebox?list[]=%2Fbookmarks%2Fangelpuente&list%5B%5D=%2Fangelpuente&skin=default'
 
-      expect(dailymotionResolveEmbed(value)).toBeUndefined()
+      expect(dailymotionResolveEmbed(carrierUrl(value, hosts))).toBeUndefined()
     })
   })
 })
@@ -538,10 +530,32 @@ describe('readDailymotionEmbedSrc', () => {
 
     expect(readDailymotionEmbedSrc(value)).toBe(expected)
   })
+
+  // Constructed: the transforms reading urls here get no repair from the resolver factory.
+  it('should drop a slash closing the video parameter', () => {
+    const value = 'https://geo.dailymotion.com/player.html?video=x7tgad0/'
+    const expected = 'https://geo.dailymotion.com/player/xpiw2.html?video=x7tgad0'
+
+    expect(readDailymotionEmbedSrc(value)).toBe(expected)
+  })
+
+  it('should build the playlist player from a playlist page, as the resolver does', () => {
+    const value = 'http://www.dailymotion.com/playlist/x1cubo_jpchevenement_congres-mrc-2010'
+    const expected = 'https://geo.dailymotion.com/player/xpiw2.html?playlist=x1cubo'
+
+    expect(readDailymotionEmbedSrc(value)).toBe(expected)
+  })
+
+  it('should carry the start time of the url into the player, as the resolver does', () => {
+    const value = 'http://www.dailymotion.com/embed/video/x28favj?autoplay=0&start=0'
+    const expected = 'https://geo.dailymotion.com/player/xpiw2.html?video=x28favj&startTime=0'
+
+    expect(readDailymotionEmbedSrc(value)).toBe(expected)
+  })
 })
 
-describeForEachParser('dailymotionEmbedResolver', (parseHtml) => {
-  const extract = resolverExtractor(parseHtml, dailymotionEmbedResolver)
+describeForEachParser('dailymotionIframeEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, dailymotionIframeEmbedResolver)
 
   it('should resolve a dailymotion iframe', async () => {
     const value = '<iframe src="https://www.dailymotion.com/embed/video/x7tgad0"></iframe>'
@@ -995,8 +1009,8 @@ describeForEachParser('dailymotion through the pipeline', (parseHtml) => {
   })
 })
 
-describeForEachParser('dailymotionEmbedResolver carrier title', (parseHtml) => {
-  const extract = resolverExtractor(parseHtml, dailymotionEmbedResolver)
+describeForEachParser('dailymotionIframeEmbedResolver carrier title', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, dailymotionIframeEmbedResolver)
 
   it('should drop the label the snippet writes in place of the name', async () => {
     const value = html`

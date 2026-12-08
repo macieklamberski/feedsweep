@@ -1,19 +1,25 @@
-import { parseUrl } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
+import { encodePathSegment, isAnyOf } from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed, TransformContext } from '../types.js'
 import { attr, flashVar } from '../utils/dom.js'
-import { encodePathSegment, parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
+import {
+  createMarkupEmbedResolver,
+  createUrlEmbedResolver,
+  matchUrl,
+  readCarrierUrl,
+} from '../utils/widgets.js'
 
 const provider = 'crowdsignal'
 
 // `/results` is the poll's own tally page, a different thing from the poll.
-const pollPathRegex = /^\/(\d+)(?:\/embed)?\/?$/
-const loaderPathRegex = /^\/p\/([^/]+)\.js$/
-const retiredPollPathRegex = /^\/poll\/([^/]+)\/?$/
-const flashPlayerPathRegex = /^\/poll\.swf$/
+const pollPathRegex = /^\/(\d+)(?:\/embed)?\/?$/i
+const loaderPathRegex = /^\/p\/([^/]+)\.js$/i
+const retiredPollPathRegex = /^\/poll\/([^/]+)\/?$/i
 
-// A poll's height follows its answer count, and the frame posts none.
-const pollHeight = 533
+const sizes = {
+  // A poll's height follows its answer count, and the frame posts none.
+  player: { height: 533 },
+}
 
 const composeEmbed = (pollId: string): EmbedResolverResult => {
   // The Flash flashvar `p` comes out decoded, and it goes into a path.
@@ -24,19 +30,19 @@ const composeEmbed = (pollId: string): EmbedResolverResult => {
     id: pollId,
     src: `https://poll.fm/${segment}/embed`,
     url: `https://poll.fm/${segment}`,
-    height: pollHeight,
+    ...sizes.player,
   }
 }
 
 // The poll frame, `poll.fm/{id}/embed`, and the poll page, which the snippet's <noscript> names.
-export const crowdsignalResolveEmbed: ResolveEmbed = (url) => {
-  const pollId = parseUrl(url, placeholderBaseUrl)?.pathname.match(pollPathRegex)?.[1]
+export const crowdsignalResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const pollId = pollPathRegex.exec(url.pathname)?.[1]
 
   if (!pollId) {
     return
   }
 
-  return composeEmbed(pollId)
+  return { ...composeEmbed(pollId), title: attr(element, 'title') }
 }
 
 export const crowdsignalIframeEmbedResolver = createUrlEmbedResolver(
@@ -46,26 +52,27 @@ export const crowdsignalIframeEmbedResolver = createUrlEmbedResolver(
 
 // The poll a snippet's <noscript> names in its frame or link, on poll.fm or the retired
 // `polldaddy.com/poll/{id}` page.
-const readFallbackPollId = (fallback: Element): string | undefined => {
+const readFallbackPollId = (fallback: Element, context: TransformContext): string | undefined => {
   const named = fallback.querySelector('a[href], iframe[src]')
-  const url = attr(named, 'href') ?? attr(named, 'src')
+  const url =
+    named?.localName === 'iframe' ? matchUrl(readCarrierUrl(named), context) : attr(named, 'href')
   const frame = parseUrlOnHosts(url, 'poll.fm')
 
   if (frame) {
-    return crowdsignalResolveEmbed(frame.href)?.id
+    return crowdsignalResolveEmbed(frame)?.id
   }
 
-  return parseUrlOnHosts(url, 'polldaddy.com')?.pathname.match(retiredPollPathRegex)?.[1]
+  return retiredPollPathRegex.exec(parseUrlOnHosts(url, 'polldaddy.com')?.pathname ?? '')?.[1]
 }
 
 // Crowdsignal's loader script, `secure.polldaddy.com/p/{id}.js` or the same path on
 // `static.polldaddy.com`, writes the poll into the page client side. A <noscript> right after it
 // naming the same poll as a frame or a link would show the poll a second time.
 export const crowdsignalScriptEmbedResolver = createMarkupEmbedResolver(
-  'script[src*="polldaddy.com/p/"]',
-  (element) => {
+  'script[src*="polldaddy.com/p/" i]',
+  (element, context) => {
     const loader = parseUrlOnHosts(attr(element, 'src'), 'polldaddy.com')
-    const pollId = loader?.pathname.match(loaderPathRegex)?.[1]
+    const pollId = loaderPathRegex.exec(loader?.pathname ?? '')?.[1]
 
     if (!pollId) {
       return
@@ -77,7 +84,7 @@ export const crowdsignalScriptEmbedResolver = createMarkupEmbedResolver(
       `[data-embed-provider="${provider}"]`,
     )
     const hasPlaceholder = [...(placeholders ?? [])].some((placeholder) => {
-      return placeholder.getAttribute('data-embed-id') === pollId
+      return attr(placeholder, 'data-embed-id') === pollId
     })
 
     if (hasPlaceholder) {
@@ -86,7 +93,7 @@ export const crowdsignalScriptEmbedResolver = createMarkupEmbedResolver(
 
     const fallback = element.nextElementSibling
 
-    if (fallback?.localName === 'noscript' && readFallbackPollId(fallback) === pollId) {
+    if (fallback?.localName === 'noscript' && readFallbackPollId(fallback, context) === pollId) {
       fallback.remove()
     }
 
@@ -94,10 +101,8 @@ export const crowdsignalScriptEmbedResolver = createMarkupEmbedResolver(
   },
 )
 
-const crowdsignalFlashResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-
-  if (!parsed || !flashPlayerPathRegex.test(parsed.pathname)) {
+const crowdsignalFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  if (!isAnyOf(url.pathname, '/poll.swf')) {
     return
   }
 

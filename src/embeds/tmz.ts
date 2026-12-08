@@ -1,35 +1,34 @@
-import { getPathSegments } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { parseUrlOnHosts } from '../utils/urls.js'
+import { getPathSegments, isAnyOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
-const tmzHosts = ['share.tmz.com']
+const provider = 'tmz'
+
+const hosts = ['share.tmz.com']
 
 // `/watch/` redirects onto the player route with the same slug.
 const playerRoutes = ['videos', 'watch']
 
+const sizes = {
+  player: { ratio: '16/9' },
+}
+
 // TMZ's syndication player, `share.tmz.com/videos/{slug}/`. The server matches the slug in any
 // case, so the key folds it.
-export const tmzResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, tmzHosts)
+export const tmzResolveEmbed: ResolveUrlEmbed = (url) => {
+  const [route = '', slug, ...rest] = getPathSegments(url)
 
-  if (!parsed) {
-    return
-  }
-
-  const [route = '', slug, ...rest] = getPathSegments(parsed)
-
-  if (!playerRoutes.includes(route) || !slug || rest.length > 0) {
+  if (!isAnyOf(route, playerRoutes) || !slug || rest.length > 0) {
     return
   }
 
   return {
-    provider: 'tmz',
-    id: slug.toLowerCase(),
+    provider,
+    id: slug,
     src: `https://share.tmz.com/videos/${slug}/`,
     url: `https://www.tmz.com/watch/${slug}/`,
-    ratio: '16/9',
+    ...sizes.player,
   }
 }
 
-export const tmzEmbedResolver = createUrlEmbedResolver(tmzHosts, tmzResolveEmbed)
+export const tmzEmbedResolver = createUrlEmbedResolver(hosts, tmzResolveEmbed)

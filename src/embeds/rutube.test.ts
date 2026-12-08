@@ -16,7 +16,7 @@ describe('rutubeResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(rutubeResolveEmbed(value)).toEqual(expected)
+      expect(rutubeResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // The player still plays the numeric ids it minted before the uuid, so they are read like any
@@ -31,21 +31,46 @@ describe('rutubeResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(rutubeResolveEmbed(value)).toEqual(expected)
+      expect(rutubeResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should keep the access key a private video carries', () => {
+    it('should use a hex-letter word in the id slot as written, even if the player answers an error', () => {
+      const value = 'https://rutube.ru/play/embed/added'
+      const expected: EmbedResolverResult = {
+        provider: 'rutube',
+        id: 'added',
+        src: 'https://rutube.ru/play/embed/added',
+        url: 'https://rutube.ru/video/added/',
+        ratio: '16/9',
+      }
+
+      expect(rutubeResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should use an uppercase hex id as written, even if the player answers an error', () => {
+      const value = 'https://rutube.ru/play/embed/C6CC4D620B1D4338901770A44B3E82F4'
+      const expected: EmbedResolverResult = {
+        provider: 'rutube',
+        id: 'C6CC4D620B1D4338901770A44B3E82F4',
+        src: 'https://rutube.ru/play/embed/C6CC4D620B1D4338901770A44B3E82F4',
+        url: 'https://rutube.ru/video/C6CC4D620B1D4338901770A44B3E82F4/',
+        ratio: '16/9',
+      }
+
+      expect(rutubeResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep the access key a private video carries in the player url only', () => {
       const value =
         'https://rutube.ru/play/embed/08fa24c07c55aa24504f0ac93f7c2d01/?p=KKiFZe0ka-lmMTIbZyvWig'
       const expected: EmbedResolverResult = {
         provider: 'rutube',
         id: '08fa24c07c55aa24504f0ac93f7c2d01',
         src: 'https://rutube.ru/play/embed/08fa24c07c55aa24504f0ac93f7c2d01?p=KKiFZe0ka-lmMTIbZyvWig',
-        url: 'https://rutube.ru/video/08fa24c07c55aa24504f0ac93f7c2d01/',
         ratio: '16/9',
       }
 
-      expect(rutubeResolveEmbed(value)).toEqual(expected)
+      expect(rutubeResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the start offset the publisher states', () => {
@@ -58,7 +83,7 @@ describe('rutubeResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(rutubeResolveEmbed(value)).toEqual(expected)
+      expect(rutubeResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the stop offset the publisher states', () => {
@@ -71,7 +96,7 @@ describe('rutubeResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(rutubeResolveEmbed(value)).toEqual(expected)
+      expect(rutubeResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the player skin and the tracking riding with it', () => {
@@ -85,53 +110,57 @@ describe('rutubeResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(rutubeResolveEmbed(value)).toEqual(expected)
+      expect(rutubeResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/play/embed/c91d5d8847c7c5391a090fff38c86f34/'
+    it('should ignore an id behind a letter outside the hex alphabet', () => {
+      const value = 'https://rutube.ru/play/embed/x73502f04b326cc20937a65e122a88cf8'
 
-      expect(rutubeResolveEmbed(value)).toBeUndefined()
+      expect(rutubeResolveEmbed(new URL(value))).toBeUndefined()
     })
 
-    // The id alphabet is hex, so a word spelled in those letters sits in the id position without
-    // naming anything. A real id always carries a digit, which is what tells the two apart.
-    it('should return undefined for a hex-letter word in the id position', () => {
-      const value = 'https://rutube.ru/play/embed/added'
+    it('should ignore an id followed by a letter outside the hex alphabet', () => {
+      const value = 'https://rutube.ru/play/embed/73502f04b326cc20937a65e122a88cf8x'
 
-      expect(rutubeResolveEmbed(value)).toBeUndefined()
+      expect(rutubeResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should ignore an id carrying a percent escape', () => {
+      const value = 'https://rutube.ru/play/embed/73502f04b326cc20937a65e122a88cf8%3f'
+
+      expect(rutubeResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should leave the Flash player alone', () => {
       const value = 'http://video.rutube.ru/2d0970f507fe8ecf63c5e570a2ddc74a'
 
-      expect(rutubeResolveEmbed(value)).toBeUndefined()
+      expect(rutubeResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the watch page, which frames nothing', () => {
       const value = 'https://rutube.ru/video/c91d5d8847c7c5391a090fff38c86f34/'
 
-      expect(rutubeResolveEmbed(value)).toBeUndefined()
+      expect(rutubeResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the player path under another directory', () => {
       const value = 'https://rutube.ru/api/play/embed/c91d5d8847c7c5391a090fff38c86f34/'
 
-      expect(rutubeResolveEmbed(value)).toBeUndefined()
+      expect(rutubeResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a path that runs on past the id', () => {
       const value = 'https://rutube.ru/play/embed/c91d5d8847c7c5391a090fff38c86f34/options/'
 
-      expect(rutubeResolveEmbed(value)).toBeUndefined()
+      expect(rutubeResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the playlist route under another directory', () => {
       const value = 'https://rutube.ru/api/pl/?pl_video=20a54e4a6f61441d808db45f823a7809'
 
-      expect(rutubeResolveEmbed(value)).toBeUndefined()
+      expect(rutubeResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed playlist video id as written, even if the player answers an error', () => {
@@ -144,13 +173,13 @@ describe('rutubeResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(rutubeResolveEmbed(value)).toEqual(expected)
+      expect(rutubeResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should ignore a playlist route that names no video', () => {
       const value = 'https://rutube.ru/pl/?pl_id=1234&pl_type=user'
 
-      expect(rutubeResolveEmbed(value)).toBeUndefined()
+      expect(rutubeResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -165,7 +194,34 @@ describe('rutubeResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(rutubeResolveEmbed(value)).toEqual(expected)
+      expect(rutubeResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should mint the player for the private embed route', () => {
+      const value =
+        'https://rutube.ru/play/embed/private/06292328a74e4db33e2214711f40d5b4?skinColor=00ff7a'
+      const expected: EmbedResolverResult = {
+        provider: 'rutube',
+        id: '06292328a74e4db33e2214711f40d5b4',
+        src: 'https://rutube.ru/play/embed/06292328a74e4db33e2214711f40d5b4',
+        url: 'https://rutube.ru/video/06292328a74e4db33e2214711f40d5b4/',
+        ratio: '16/9',
+      }
+
+      expect(rutubeResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep the access key on the private embed route in the player url only', () => {
+      const value =
+        'https://rutube.ru/play/embed/private/08fa24c07c55aa24504f0ac93f7c2d01/?p=KKiFZe0ka-lmMTIbZyvWig'
+      const expected: EmbedResolverResult = {
+        provider: 'rutube',
+        id: '08fa24c07c55aa24504f0ac93f7c2d01',
+        src: 'https://rutube.ru/play/embed/08fa24c07c55aa24504f0ac93f7c2d01?p=KKiFZe0ka-lmMTIbZyvWig',
+        ratio: '16/9',
+      }
+
+      expect(rutubeResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the player for the short embed route', () => {
@@ -178,7 +234,7 @@ describe('rutubeResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(rutubeResolveEmbed(value)).toEqual(expected)
+      expect(rutubeResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should take the video out of the playlist route and drop its own parameters', () => {
@@ -191,7 +247,7 @@ describe('rutubeResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(rutubeResolveEmbed(value)).toEqual(expected)
+      expect(rutubeResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })

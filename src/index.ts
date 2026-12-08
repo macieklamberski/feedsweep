@@ -21,6 +21,7 @@ export const transformContent = async (
     enclosures: options.enclosures,
     resolveUrlFn: options.resolveUrlFn ?? defaultResolveUrlFn,
     cleanUrlFn: options.cleanUrlFn,
+    matchUrlFn: options.matchUrlFn,
     assetProxyFn: options.assetProxyFn,
     isSafeUrlFn: options.isSafeUrlFn,
     enrichEmbedFn: options.enrichEmbedFn,
@@ -65,6 +66,7 @@ export { canonicalizeAlignment } from './transforms/dom/canonicalizeAlignment.js
 export { cleanAnchorUrls } from './transforms/dom/cleanAnchorUrls.js'
 export { convertAmpNativeElements } from './transforms/dom/convertAmpNativeElements.js'
 export { convertAsciinemaEmbeds } from './transforms/dom/convertAsciinemaEmbeds.js'
+export { convertBloggerCaptionTables } from './transforms/dom/convertBloggerCaptionTables.js'
 export { convertBreaksToParagraphs } from './transforms/dom/convertBreaksToParagraphs.js'
 export { convertCiteCards } from './transforms/dom/convertCiteCards.js'
 export { convertDatawrapperEmbeds } from './transforms/dom/convertDatawrapperEmbeds.js'
@@ -72,6 +74,7 @@ export { convertEmojis } from './transforms/dom/convertEmojis.js'
 export { convertGiphyEmbeds } from './transforms/dom/convertGiphyEmbeds.js'
 export { convertLazyImageContainers } from './transforms/dom/convertLazyImageContainers.js'
 export { convertNoteEmbeds } from './transforms/dom/convertNoteEmbeds.js'
+export { convertParkedMediaContainers } from './transforms/dom/convertParkedMediaContainers.js'
 export { convertSmartframeEmbeds } from './transforms/dom/convertSmartframeEmbeds.js'
 export { convertTradingEconomicsEmbeds } from './transforms/dom/convertTradingEconomicsEmbeds.js'
 export { convertUcozSpoilerButtons } from './transforms/dom/convertUcozSpoilerButtons.js'
@@ -94,6 +97,7 @@ export { hoistFigcaptionFromAnchor } from './transforms/dom/hoistFigcaptionFromA
 export { injectEnclosures } from './transforms/dom/injectEnclosures.js'
 export { linkifyGistEmbeds } from './transforms/dom/linkifyGistEmbeds.js'
 export { linkifyPaypalDonateForms } from './transforms/dom/linkifyPaypalDonateForms.js'
+export { linkifyPodomaticPlaylists } from './transforms/dom/linkifyPodomaticPlaylists.js'
 export { linkifyUrls } from './transforms/dom/linkifyUrls.js'
 export { markTimestamps, parseTimestampSeconds } from './transforms/dom/markTimestamps.js'
 export { mergeConsecutiveOneLinerPres } from './transforms/dom/mergeConsecutiveOneLinerPres.js'
@@ -107,6 +111,8 @@ export { rebuildDocumentcloudEmbeds } from './transforms/dom/rebuildDocumentclou
 export { rebuildElementorVideoEmbeds } from './transforms/dom/rebuildElementorVideoEmbeds.js'
 export { rebuildEmbedlyEmbeds } from './transforms/dom/rebuildEmbedlyEmbeds.js'
 export { rebuildEmbedPlusEmbeds } from './transforms/dom/rebuildEmbedPlusEmbeds.js'
+export { rebuildEmbedPrivacyLinks } from './transforms/dom/rebuildEmbedPrivacyLinks.js'
+export { rebuildEmbettyVideoEmbeds } from './transforms/dom/rebuildEmbettyVideoEmbeds.js'
 export { rebuildExternalVideoEmbeds } from './transforms/dom/rebuildExternalVideoEmbeds.js'
 export { rebuildGettyImagesEmbeds } from './transforms/dom/rebuildGettyImagesEmbeds.js'
 export { rebuildGofundmeEmbeds } from './transforms/dom/rebuildGofundmeEmbeds.js'
@@ -122,6 +128,7 @@ export { rebuildVideoJsEmbeds } from './transforms/dom/rebuildVideoJsEmbeds.js'
 export { rebuildVokiEmbeds } from './transforms/dom/rebuildVokiEmbeds.js'
 export { rebuildWistiaEmbeds } from './transforms/dom/rebuildWistiaEmbeds.js'
 export { rebuildWmakerEmbeds } from './transforms/dom/rebuildWmakerEmbeds.js'
+export { rebuildWordpressEmbeds } from './transforms/dom/rebuildWordpressEmbeds.js'
 export { removeTrackingPixels } from './transforms/dom/removeTrackingPixels.js'
 export { replacePreLineBreaks } from './transforms/dom/replacePreLineBreaks.js'
 export { resolveMediaDimensions } from './transforms/dom/resolveMediaDimensions.js'
@@ -141,14 +148,15 @@ export { stripLeadingIndentation } from './transforms/dom/stripLeadingIndentatio
 export { stripMarkdownEscapeBackslashes } from './transforms/dom/stripMarkdownEscapeBackslashes.js'
 export { stripNonContentElements } from './transforms/dom/stripNonContentElements.js'
 export { stripWordBreaks } from './transforms/dom/stripWordBreaks.js'
+export { stripWordpressEmbedFrames } from './transforms/dom/stripWordpressEmbedFrames.js'
 export { surfaceNoscriptEmbeds } from './transforms/dom/surfaceNoscriptEmbeds.js'
 export { surfaceParkedMarkup } from './transforms/dom/surfaceParkedMarkup.js'
 export { surfaceTemplateEmbeds } from './transforms/dom/surfaceTemplateEmbeds.js'
 export { trimPreWhitespace } from './transforms/dom/trimPreWhitespace.js'
 export { unwrapDoublyNestedLists } from './transforms/dom/unwrapDoublyNestedLists.js'
-export { unwrapDrupalOembedIframes } from './transforms/dom/unwrapDrupalOembedIframes.js'
 export { unwrapHeadingBold } from './transforms/dom/unwrapHeadingBold.js'
 export { unwrapNestedCodeWrappers } from './transforms/dom/unwrapNestedCodeWrappers.js'
+export { unwrapWpcomWidgetFrames } from './transforms/dom/unwrapWpcomWidgetFrames.js'
 export { unwrapWrappers } from './transforms/dom/unwrapWrappers.js'
 export { wrapBareInlineInParagraphs } from './transforms/dom/wrapBareInlineInParagraphs.js'
 export { wrapCargoGalleryImages } from './transforms/dom/wrapCargoGalleryImages.js'
@@ -167,7 +175,6 @@ export type {
   CiteResolver,
   CiteResolverResult,
   CleanUrlFn,
-  DeferredIframeSource,
   DomTransform,
   EmbedRef,
   EmbedRenderHint,
@@ -188,18 +195,17 @@ export type {
   ParseHtmlFn,
   ResolveEmbed,
   ResolveUrlFn,
+  ScopedAttribute,
   StringTransform,
   TransformContentOptions,
   TransformContext,
+  UrlPattern,
   UrlRole,
   WidgetResolver,
   WidgetResolverResult,
 } from './types.js'
-export {
-  type GeneratedWrapperType,
-  generatedWrapperTypes,
-  parsePixelSize,
-} from './utils/dom.js'
+export type { GeneratedWrapperType } from './utils/dom.js'
+export { generatedWrapperTypes, parsePixelSize } from './utils/dom.js'
 export { applyDomTransforms, applyStringTransforms } from './utils/transforms.js'
 export {
   createCitePlaceholder,

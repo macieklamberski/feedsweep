@@ -58,7 +58,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/1597257306',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1597257306',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/1597257306',
         url: 'https://soundcloud.com/anjunadeep/the-anjunadeep-edition-586',
         // The iframe states 300, which is not read.
         height: 166,
@@ -80,13 +80,13 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       `
       const expected = html`
         <div
-          data-embed-src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1"
           data-embed-provider="soundcloud"
           data-embed-id="tracks/1"
+          data-embed-src="https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/1"
           data-embed-url="https://soundcloud.com/artist/track"
+          data-embed-height="166"
           data-embed-title="Track title"
           data-embed-author="Artist"
-          data-embed-height="166"
         ></div>
       `
 
@@ -103,7 +103,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/292279199',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/292279199',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/292279199',
         height: 166,
         title: 'Track by Artist',
       }
@@ -125,7 +125,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/34695066',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/34695066',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/34695066',
         height: 166,
       }
 
@@ -141,11 +141,36 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/34695066',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/34695066',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/34695066',
         height: 166,
       }
 
       expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the Flash snippet sibling, which names the track first', async () => {
+      const value = html`
+        <object
+          width="100%"
+          height="81"
+          data="https://player.soundcloud.com/player.swf?url=http%3A%2F%2Fapi.soundcloud.com%2Ftracks%2F68669052&amp;show_comments=true&amp;auto_play=false&amp;color=ff7700"
+          type="application/x-shockwave-flash"
+        ></object>
+        <span><a href="http://soundcloud.com/rozie-3/13-bks-suicide">13-BKS-Suicide</a> by <a href="http://soundcloud.com/rozie-3">rozie</a></span>
+      `
+      const expected = html`
+        <div
+          data-embed-provider="soundcloud"
+          data-embed-id="tracks/68669052"
+          data-embed-src="https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/68669052"
+          data-embed-url="http://soundcloud.com/rozie-3/13-bks-suicide"
+          data-embed-height="166"
+          data-embed-title="13-BKS-Suicide"
+          data-embed-author="rozie"
+        ></div>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
     })
 
     it('should move a page url the swf names onto the widget and keep the page as the url', async () => {
@@ -156,7 +181,8 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/erwtenpeller/war-of-the-worlds',
+        id: 'erwtenpeller/war-of-the-worlds',
+        src: 'https://w.soundcloud.com/player/?url=https://soundcloud.com/erwtenpeller/war-of-the-worlds',
         url: 'https://soundcloud.com/erwtenpeller/war-of-the-worlds',
         height: 166,
       }
@@ -173,7 +199,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/42888746',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/42888746&secret_token=s-zV49D',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/42888746&secret_token=s-zV49D',
         height: 166,
       }
 
@@ -207,7 +233,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/2262754046',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/2262754046',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/2262754046',
         height: 166,
       }
 
@@ -223,7 +249,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'playlists/1953831',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/playlists/1953831',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/playlists/1953831',
         height: 450,
       }
 
@@ -250,7 +276,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/2088634614',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/2088634614',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/2088634614',
         url: 'https://soundcloud.com/kaliuchis/its-just-us',
         thumbnail: 'https://i1.sndcdn.com/artworks-t500x500.jpg',
         height: 166,
@@ -281,7 +307,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/12345',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/12345',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/12345',
         thumbnail: 'https://i1.sndcdn.com/artworks-Xy2ab-t500x500.jpg',
         height: 166,
         title: 'Real Track Name',
@@ -310,7 +336,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/12345',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/12345',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/12345',
         thumbnail: 'https://i1.sndcdn.com/artworks-Xy2ab-t500x500.jpg',
         height: 166,
         title: 'Real Track Name',
@@ -338,7 +364,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/67890',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/67890',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/67890',
         height: 166,
         title: 'Golden Hour (Extended Mix)',
       }
@@ -364,7 +390,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/948032941',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/948032941',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/948032941',
         thumbnail: 'https://i1.sndcdn.com/artworks-j4ziiQ-t500x500.jpg',
         height: 166,
         title: 'Youth Is A Fugitive',
@@ -388,7 +414,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/2386923495',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/2386923495',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/2386923495',
         height: 166,
       }
 
@@ -469,7 +495,8 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const value = '<iframe src="https://soundcloud.com/anjunadeep/edition-586"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/anjunadeep/edition-586',
+        id: 'anjunadeep/edition-586',
+        src: 'https://w.soundcloud.com/player/?url=https://soundcloud.com/anjunadeep/edition-586',
         url: 'https://soundcloud.com/anjunadeep/edition-586',
         height: 166,
       }
@@ -481,7 +508,8 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const value = '<iframe src="https://soundcloud.com/anjunadeep/sets/edition"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/anjunadeep/sets/edition',
+        id: 'anjunadeep/sets/edition',
+        src: 'https://w.soundcloud.com/player/?url=https://soundcloud.com/anjunadeep/sets/edition',
         url: 'https://soundcloud.com/anjunadeep/sets/edition',
         height: 450,
       }
@@ -494,7 +522,8 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const value = '<iframe src="https://www.soundcloud.com/anjunadeep/edition-586"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/anjunadeep/edition-586',
+        id: 'anjunadeep/edition-586',
+        src: 'https://w.soundcloud.com/player/?url=https://soundcloud.com/anjunadeep/edition-586',
         url: 'https://soundcloud.com/anjunadeep/edition-586',
         height: 166,
       }
@@ -506,7 +535,8 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const value = '<iframe src="https://soundcloud.com/anjunadeep"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/anjunadeep',
+        id: 'anjunadeep',
+        src: 'https://w.soundcloud.com/player/?url=https://soundcloud.com/anjunadeep',
         url: 'https://soundcloud.com/anjunadeep',
         height: 450,
       }
@@ -523,7 +553,8 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/porzadnyagile/063-ocena-stanu-zwinnosci-firmy&secret_token=s-vd94Qjk1b3m',
+        id: 'porzadnyagile/063-ocena-stanu-zwinnosci-firmy',
+        src: 'https://w.soundcloud.com/player/?url=https://soundcloud.com/porzadnyagile/063-ocena-stanu-zwinnosci-firmy&secret_token=s-vd94Qjk1b3m',
         url: 'https://soundcloud.com/porzadnyagile/063-ocena-stanu-zwinnosci-firmy',
         height: 166,
       }
@@ -566,7 +597,8 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const value = '<iframe src="https://soundcloud.com/anjunadeep/glass-house"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/anjunadeep/glass-house',
+        id: 'anjunadeep/glass-house',
+        src: 'https://w.soundcloud.com/player/?url=https://soundcloud.com/anjunadeep/glass-house',
         url: 'https://soundcloud.com/anjunadeep/glass-house',
         height: 166,
       }
@@ -589,7 +621,8 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/anjunadeep/edition-586',
+        id: 'anjunadeep/edition-586',
+        src: 'https://w.soundcloud.com/player/?url=https://soundcloud.com/anjunadeep/edition-586',
         url: 'https://soundcloud.com/anjunadeep/edition-586',
         height: 166,
       }
@@ -616,12 +649,13 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
     it.each(userTabSegments)(
       'should read a user tab as the profile it belongs to (/%s)',
       async (segment) => {
-        const url = `https://soundcloud.com/anjunadeep/${segment}`
-        const value = `<iframe src="${url}"></iframe>`
+        const profileUrl = `https://soundcloud.com/anjunadeep/${segment}`
+        const value = `<iframe src="${profileUrl}"></iframe>`
         const expected: EmbedResolverResult = {
           provider: 'soundcloud',
-          src: `https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/anjunadeep/${segment}`,
-          url,
+          id: `anjunadeep/${segment}`,
+          src: `https://w.soundcloud.com/player/?url=https://soundcloud.com/anjunadeep/${segment}`,
+          url: profileUrl,
           height: 450,
         }
 
@@ -657,13 +691,26 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    // A permalink is letters, digits, underscores and dashes, so a dotted segment names a file
+    // the site serves, whatever its extension.
+    it('should not read a dotted segment as a permalink', async () => {
+      const value = '<iframe src="https://soundcloud.com/robots.txt"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'soundcloud',
+        src: 'https://soundcloud.com/robots.txt',
+        height: 166,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     // The shortener answers a redirect, so the code is not a permalink: reading it as one names
     // `soundcloud.com/{code}`, which does not exist. The widget resolves the short url itself.
     it('should hand a share short link to the widget rather than rebuild it as a page', async () => {
       const value = '<iframe src="https://on.soundcloud.com/AbCdEf"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//on.soundcloud.com/AbCdEf',
+        src: 'https://w.soundcloud.com/player/?url=https://on.soundcloud.com/AbCdEf',
         height: 166,
       }
 
@@ -677,7 +724,42 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/293',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/293',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/293',
+        height: 166,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the id up to its last digit when params are glued onto it', async () => {
+      const value = html`
+        <iframe src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1857599997color=%23ff5500auto_play=false"></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'soundcloud',
+        id: 'tracks/1857599997',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/1857599997',
+        height: 166,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the id from a player whose params are all glued with no separator', async () => {
+      const value = html`
+        <iframe
+          allow="autoplay"
+          frameborder="no"
+          height="300"
+          scrolling="no"
+          src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1857599997color=%23ff5500auto_play=falsehide_related=falseshow_comments=trueshow_user=trueshow_reposts=falseshow_teaser=truevisual=true"
+          width="100%"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'soundcloud',
+        id: 'tracks/1857599997',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/1857599997',
         height: 166,
       }
 
@@ -728,7 +810,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/960916747',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/960916747',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/960916747',
         height: 166,
       }
 
@@ -744,7 +826,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/1973903363',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1973903363&secret_token=s-fBVlZAx2dIY',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/1973903363&secret_token=s-fBVlZAx2dIY',
         height: 166,
       }
 
@@ -760,7 +842,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/2257128254',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/2257128254&start_track=0',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/2257128254&start_track=0',
         height: 166,
       }
 
@@ -775,7 +857,8 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/porzadnyagile/063-ocena-stanu-zwinnosci-firmy&secret_token=s-vd94Qjk1b3m',
+        id: 'porzadnyagile/063-ocena-stanu-zwinnosci-firmy',
+        src: 'https://w.soundcloud.com/player/?url=https://soundcloud.com/porzadnyagile/063-ocena-stanu-zwinnosci-firmy&secret_token=s-vd94Qjk1b3m',
         url: 'https://soundcloud.com/porzadnyagile/063-ocena-stanu-zwinnosci-firmy',
         height: 166,
       }
@@ -791,7 +874,8 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/porzadnyagile/063-ocena-stanu-zwinnosci-firmy&secret_token=s-vd94Qjk1b3m',
+        id: 'porzadnyagile/063-ocena-stanu-zwinnosci-firmy',
+        src: 'https://w.soundcloud.com/player/?url=https://soundcloud.com/porzadnyagile/063-ocena-stanu-zwinnosci-firmy&secret_token=s-vd94Qjk1b3m',
         url: 'https://soundcloud.com/porzadnyagile/063-ocena-stanu-zwinnosci-firmy',
         height: 166,
       }
@@ -807,7 +891,8 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/stingray-edmonton/bill-henderson-chilliwack%23t%3D1%3A30',
+        id: 'stingray-edmonton/bill-henderson-chilliwack',
+        src: 'https://w.soundcloud.com/player/?url=https://soundcloud.com/stingray-edmonton/bill-henderson-chilliwack%23t=1:30',
         url: 'https://soundcloud.com/stingray-edmonton/bill-henderson-chilliwack',
         height: 166,
       }
@@ -823,7 +908,8 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/stingray-edmonton/bill-henderson-chilliwack',
+        id: 'stingray-edmonton/bill-henderson-chilliwack',
+        src: 'https://w.soundcloud.com/player/?url=https://soundcloud.com/stingray-edmonton/bill-henderson-chilliwack',
         url: 'https://soundcloud.com/stingray-edmonton/bill-henderson-chilliwack',
         height: 166,
       }
@@ -833,6 +919,19 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
   })
 
   describe('edge cases', () => {
+    it('should keep a kind written in capitals as written', async () => {
+      const value =
+        '<iframe src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/Playlists/44018"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'soundcloud',
+        id: 'Playlists/44018',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/Playlists/44018',
+        height: 450,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should yield only the src, id and height for a bare iframe', async () => {
       const value = html`
         <iframe
@@ -842,7 +941,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'playlists/44018',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/playlists/44018',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/playlists/44018',
         height: 450,
       }
 
@@ -858,7 +957,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/292279199',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/292279199',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/292279199',
         height: 166,
       }
 
@@ -871,7 +970,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//example.com/x',
+        src: 'https://w.soundcloud.com/player/?url=https://example.com/x',
         height: 166,
       }
 
@@ -892,7 +991,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'soundcloud',
         id: 'tracks/1',
-        src: 'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/1',
         url: 'https://soundcloud.com/artist/track',
         height: 166,
         title: 'Track by Artist',
@@ -909,12 +1008,30 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       `
       const expected = html`
         <div
-          data-embed-src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1"
           data-embed-provider="soundcloud"
           data-embed-id="tracks/1"
+          data-embed-src="https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/1"
           data-embed-height="166"
         ></div>
         <p>A caption the author wrote with one <a href="https://soundcloud.com/artist">link</a>.</p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should leave a sibling whose two links both name the track alone', async () => {
+      const value = html`
+        <iframe src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/41638331"></iframe>
+        <p>Follow Me Hip Hop Instrumental <a href="http://soundcloud.com/305dopebeats/follow-me#">beat making</a> software <a href="http://soundcloud.com/305dopebeats/follow-me">305DopeBeats-Follow Me Hip Hop Instrumental</a></p>
+      `
+      const expected = html`
+        <div
+          data-embed-provider="soundcloud"
+          data-embed-id="tracks/41638331"
+          data-embed-src="https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/41638331"
+          data-embed-height="166"
+        ></div>
+        <p>Follow Me Hip Hop Instrumental <a href="http://soundcloud.com/305dopebeats/follow-me#">beat making</a> software <a href="http://soundcloud.com/305dopebeats/follow-me">305DopeBeats-Follow Me Hip Hop Instrumental</a></p>
       `
 
       expect(await transform(value)).toEqualHtml(expected)
@@ -932,9 +1049,9 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
       `
       const expected = html`
         <div
-          data-embed-src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1"
           data-embed-provider="soundcloud"
           data-embed-id="tracks/1"
+          data-embed-src="https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/1"
           data-embed-height="166"
         ></div>
         <div>
@@ -969,6 +1086,75 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
     const twice = await transform(once)
 
     expect(twice).toEqualHtml(once)
+  })
+
+  describe('the credit line as the feed ships it, before the paragraph passes', () => {
+    it('should read the credit from the loose run of anchors after the frame', async () => {
+      const value = html`
+        <div>
+          <iframe
+            allow="autoplay; encrypted-media"
+            scrolling="no"
+            src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/123456789&amp;color=%23d18962&amp;auto_play=false"
+            width="100%"
+            frameborder="no"
+            height="166"
+          ></iframe
+          ><a
+            href="https://soundcloud.com/exampleartist"
+            title="exampleartist"
+            target="_blank"
+            >exampleartist</a
+          >
+          ·
+          <a
+            href="https://soundcloud.com/exampleartist/example-mix-135"
+            title="Example mix 135"
+            target="_blank"
+            >Example mix 135</a
+          >
+          <p><a href="https://example.com/mixes/example-mix-135.mp3">Download</a></p>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'soundcloud',
+        id: 'tracks/123456789',
+        src: 'https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/123456789',
+        url: 'https://soundcloud.com/exampleartist/example-mix-135',
+        height: 166,
+        title: 'Example mix 135',
+        author: 'exampleartist',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should remove the loose credit run so its links do not render twice', async () => {
+      const value = html`
+        <div>
+          <iframe src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1"></iframe>
+          <a href="https://soundcloud.com/artist">Artist</a> ·
+          <a href="https://soundcloud.com/artist/track">Track title</a>
+          <p>Download</p>
+        </div>
+      `
+      const expected = html`
+        <div>
+          <div
+            data-embed-provider="soundcloud"
+            data-embed-id="tracks/1"
+            data-embed-src="https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/1"
+            data-embed-url="https://soundcloud.com/artist/track"
+            data-embed-height="166"
+            data-embed-title="Track title"
+            data-embed-author="Artist"
+          ></div>
+          <p>Download</p>
+        </div>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
   })
 })
 
@@ -1039,10 +1225,10 @@ describeForEachParser('soundcloud through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="166"
-        data-embed-id="tracks/235469515"
         data-embed-provider="soundcloud"
-        data-embed-src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/235469515"
+        data-embed-id="tracks/235469515"
+        data-embed-src="https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/235469515"
+        data-embed-height="166"
       ></div>
     `
 
@@ -1058,10 +1244,10 @@ describeForEachParser('soundcloud through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="166"
-        data-embed-id="tracks/1039766461"
         data-embed-provider="soundcloud"
-        data-embed-src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1039766461"
+        data-embed-id="tracks/1039766461"
+        data-embed-src="https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/1039766461"
+        data-embed-height="166"
       ></div>
     `
 
@@ -1096,7 +1282,8 @@ describeForEachParser('soundcloudEmbedResolver carrier title', (parseHtml) => {
     `
     const expected: EmbedResolverResult = {
       provider: 'soundcloud',
-      src: 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/anjunadeep/edition-586',
+      id: 'anjunadeep/edition-586',
+      src: 'https://w.soundcloud.com/player/?url=https://soundcloud.com/anjunadeep/edition-586',
       url: 'https://soundcloud.com/anjunadeep/edition-586',
       height: 166,
     }
@@ -1110,7 +1297,8 @@ describeForEachParser('soundcloudEmbedResolver carrier title', (parseHtml) => {
     `
     const expected: EmbedResolverResult = {
       provider: 'soundcloud',
-      src: 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/anjunadeep/edition-586',
+      id: 'anjunadeep/edition-586',
+      src: 'https://w.soundcloud.com/player/?url=https://soundcloud.com/anjunadeep/edition-586',
       url: 'https://soundcloud.com/anjunadeep/edition-586',
       height: 166,
     }
@@ -1124,7 +1312,8 @@ describeForEachParser('soundcloudEmbedResolver carrier title', (parseHtml) => {
     `
     const expected: EmbedResolverResult = {
       provider: 'soundcloud',
-      src: 'https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/anjunadeep/edition-586',
+      id: 'anjunadeep/edition-586',
+      src: 'https://w.soundcloud.com/player/?url=https://soundcloud.com/anjunadeep/edition-586',
       url: 'https://soundcloud.com/anjunadeep/edition-586',
       height: 166,
       title: 'Anjunadeep Edition 586',

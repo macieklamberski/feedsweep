@@ -17,7 +17,7 @@ describe('preziResolveEmbed', () => {
         ratio: '550/400',
       }
 
-      expect(preziResolveEmbed(value)).toEqual(expected)
+      expect(preziResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the current embed route the same way', () => {
@@ -30,7 +30,7 @@ describe('preziResolveEmbed', () => {
         ratio: '550/400',
       }
 
-      expect(preziResolveEmbed(value)).toEqual(expected)
+      expect(preziResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the login-gated embed route onto the current one', () => {
@@ -43,7 +43,7 @@ describe('preziResolveEmbed', () => {
         ratio: '550/400',
       }
 
-      expect(preziResolveEmbed(value)).toEqual(expected)
+      expect(preziResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the landing tracker and keep a classic id carrying an underscore', () => {
@@ -57,7 +57,7 @@ describe('preziResolveEmbed', () => {
         ratio: '550/400',
       }
 
-      expect(preziResolveEmbed(value)).toEqual(expected)
+      expect(preziResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the view route of a share token as written', () => {
@@ -70,27 +70,59 @@ describe('preziResolveEmbed', () => {
         ratio: '550/400',
       }
 
-      expect(preziResolveEmbed(value)).toEqual(expected)
+      expect(preziResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should link a share token on the login-gated embed route to its view page', () => {
+      const value = 'https://prezi.com/p/embed/1V9KGplGyVkwW3H8OaaA/'
+      const expected: EmbedResolverResult = {
+        provider: 'prezi',
+        id: '1V9KGplGyVkwW3H8OaaA',
+        src: 'https://prezi.com/p/1V9KGplGyVkwW3H8OaaA/embed',
+        url: 'https://prezi.com/view/1V9KGplGyVkwW3H8OaaA/',
+        ratio: '550/400',
+      }
+
+      expect(preziResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep the Prezi Video frame and link its view page', () => {
+      const value = 'https://prezi.com/v/embed/q88cqSPKvGcJH9t97Nmm/'
+      const expected: EmbedResolverResult = {
+        provider: 'prezi',
+        id: 'q88cqSPKvGcJH9t97Nmm',
+        src: 'https://prezi.com/v/embed/q88cqSPKvGcJH9t97Nmm/',
+        url: 'https://prezi.com/v/view/q88cqSPKvGcJH9t97Nmm/',
+        ratio: '16/9',
+      }
+
+      expect(preziResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
+    it('should ignore a route word other than embed under the video route', () => {
+      const value = 'https://prezi.com/v/watch/q88cqSPKvGcJH9t97Nmm/'
+
+      expect(preziResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should ignore the video embed route with no id', () => {
+      const value = 'https://prezi.com/v/embed/'
+
+      expect(preziResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
     it('should ignore the view page that is not the embed', () => {
       const value = 'https://prezi.com/view/AmsY8GrnVuyJbYDH8QXI/'
 
-      expect(preziResolveEmbed(value)).toBeUndefined()
+      expect(preziResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore an embed word after a token under a route other than view', () => {
       const value = 'https://prezi.com/x/AmsY8GrnVuyJbYDH8QXI/embed'
 
-      expect(preziResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore a foreign host carrying the embed route', () => {
-      const value = 'https://evil.test/embed/testonly0001/'
-
-      expect(preziResolveEmbed(value)).toBeUndefined()
+      expect(preziResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed presentation id as written, even if the player answers an error', () => {
@@ -103,25 +135,25 @@ describe('preziResolveEmbed', () => {
         ratio: '550/400',
       }
 
-      expect(preziResolveEmbed(value)).toEqual(expected)
+      expect(preziResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should ignore an embed word under a route other than the presentation one', () => {
       const value = 'https://prezi.com/x/embed/07fqanglwhcw/'
 
-      expect(preziResolveEmbed(value)).toBeUndefined()
+      expect(preziResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the presentation page itself', () => {
       const value = 'https://prezi.com/p/testonly0001/'
 
-      expect(preziResolveEmbed(value)).toBeUndefined()
+      expect(preziResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the Flash loader with nothing naming a presentation', () => {
       const value = 'http://prezi.com/bin/preziloader.swf'
 
-      expect(preziResolveEmbed(value)).toBeUndefined()
+      expect(preziResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -166,6 +198,33 @@ describeForEachParser('preziEmbedResolver', (parseHtml) => {
         id: 'wfqsr9xleno5',
         src: 'https://prezi.com/p/wfqsr9xleno5/embed',
         url: 'https://prezi.com/p/wfqsr9xleno5/',
+        ratio: '550/400',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the presentation out of an object naming the loader only in a param', async () => {
+      const value = html`
+        <object
+          id="prezi_wfead3cfqtpa"
+          classid="clsid:D27CDB6E-AE6D-11cf-96B8-444553540000"
+          width="550"
+          height="400"
+          name="prezi_wfead3cfqtpa"
+        >
+          <param name="movie" value="http://prezi.com/bin/preziloader.swf">
+          <param name="allowfullscreen" value="true">
+          <param name="allowscriptaccess" value="always">
+          <param name="bgcolor" value="#ffffff">
+          <param name="flashvars" value="prezi_id=wfead3cfqtpa&amp;lock_to_path=0&amp;color=ffffff&amp;autoplay=no&amp;autohide_ctrls=0">
+        </object>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'prezi',
+        id: 'wfead3cfqtpa',
+        src: 'https://prezi.com/p/wfead3cfqtpa/embed',
+        url: 'https://prezi.com/p/wfead3cfqtpa/',
         ratio: '550/400',
       }
 
@@ -270,9 +329,77 @@ describeForEachParser('preziEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+
+    it('should link the share token of a login-gated embed frame to its view page', async () => {
+      const value = html`
+        <iframe
+          src="https://prezi.com/p/embed/gQWRsBFXYVKqbyi386i4/"
+          id="iframe_container"
+          frameborder="0"
+          webkitallowfullscreen=""
+          mozallowfullscreen=""
+          allowfullscreen=""
+          allow="autoplay; fullscreen"
+          height="450"
+          width="800"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'prezi',
+        id: 'gQWRsBFXYVKqbyi386i4',
+        src: 'https://prezi.com/p/gQWRsBFXYVKqbyi386i4/embed',
+        url: 'https://prezi.com/view/gQWRsBFXYVKqbyi386i4/',
+        ratio: '550/400',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep the Prezi Video frame the embed dialog writes', async () => {
+      const value = html`
+        <iframe
+          allow="autoplay; fullscreen"
+          allowfullscreen=""
+          frameborder="0"
+          height="315"
+          id="iframe_container"
+          mozallowfullscreen=""
+          src="https://prezi.com/v/embed/q88cqSPKvGcJH9t97Nmm/"
+          webkitallowfullscreen=""
+          width="560"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'prezi',
+        id: 'q88cqSPKvGcJH9t97Nmm',
+        src: 'https://prezi.com/v/embed/q88cqSPKvGcJH9t97Nmm/',
+        url: 'https://prezi.com/v/view/q88cqSPKvGcJH9t97Nmm/',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
   })
 
   describe('sad paths', () => {
+    it('should keep an element id holding slashes inside one path segment', async () => {
+      const value = html`
+        <embed
+          id="preziEmbed_../../x"
+          src="http://prezi.com/bin/preziloader.swf"
+        />
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'prezi',
+        id: '..%2F..%2Fx',
+        src: 'https://prezi.com/p/..%2F..%2Fx/embed',
+        url: 'https://prezi.com/p/..%2F..%2Fx/',
+        ratio: '550/400',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should use a malformed presentation id as written, even if the player answers an error', async () => {
       const value = html`
         <embed
@@ -379,9 +506,31 @@ describeForEachParser('the Flash object other Flash readers could claim first', 
       <div
         data-embed-provider="prezi"
         data-embed-id="bsno4idxinyc"
-        data-embed-ratio="550/400"
         data-embed-src="https://prezi.com/p/bsno4idxinyc/embed"
         data-embed-url="https://prezi.com/p/bsno4idxinyc/"
+        data-embed-ratio="550/400"
+      ></div>
+    `
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should turn the object naming the loader only in a param into the same placeholder', async () => {
+    const value = html`
+      <object width="400" height="300" id="prezi_hmql6k-ryv21" name="prezi_hmql6k-ryv21" classid="clsid:D27CDB6E-AE6D-11cf-96B8-444553540000"><p></p>
+      <param name="movie" value="http://prezi.com/bin/preziloader.swf">
+      <param name="allowfullscreen" value="true">
+      <param name="allowscriptaccess" value="always">
+      <param name="bgcolor" value="#ffffff">
+      <param name="flashvars" value="prezi_id=hmql6k-ryv21&amp;lock_to_path=0&amp;color=ffffff&amp;autoplay=no&amp;autohide_ctrls=0"></object>
+    `
+    const expected = html`
+      <div
+        data-embed-provider="prezi"
+        data-embed-id="hmql6k-ryv21"
+        data-embed-src="https://prezi.com/p/hmql6k-ryv21/embed"
+        data-embed-url="https://prezi.com/p/hmql6k-ryv21/"
+        data-embed-ratio="550/400"
       ></div>
     `
 

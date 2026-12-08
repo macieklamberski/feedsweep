@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { carrierUrl, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
   composeEmbedUrl,
   composeThumbnailUrl,
   extractVideoId,
+  hosts,
   isVideoId,
+  readThumbnailVideoId,
   readYoutubeEmbedSrc,
   youtubeAmpEmbedResolver,
   youtubeFc2EmbedResolver,
+  youtubeFrontendEmbedResolver,
   youtubeIframeEmbedResolver,
+  youtubeLiteEmbedResolver,
   youtubeMetasliderEmbedResolver,
   youtubeResolveEmbed,
 } from './youtube.js'
@@ -27,6 +31,8 @@ const watchOffsetCases: Array<[string, string]> = [
 const videoUrls = [
   'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf',
+  // Whitespace around a value is trimmed.
+  'https://www.youtube.com/watch?v=dQw4w9WgXcQ%20',
   // The path spelling of the watch page.
   'https://www.youtube.com/watch/dQw4w9WgXcQ',
   'https://www.youtube.com/watch?vi=dQw4w9WgXcQ',
@@ -64,59 +70,48 @@ const videoUrls = [
   '//www.youtube.com/watch?v=dQw4w9WgXcQ',
   // The stray quote Steam news leaks into embed srcs.
   'https://www.youtube-nocookie.com/embed/"dQw4w9WgXcQ?fs=1&rel=0',
+  // The slash a share link carries before the id, which YouTube collapses.
+  'https://youtube.com/watch?v=/dQw4w9WgXcQ',
+  'https://youtube.com/watch?v=/dQw4w9WgXcQ?feature=share',
 ]
 
 describe('extractVideoId', () => {
   it.each(videoUrls)('should extract the id from %s', (value) => {
-    expect(extractVideoId(value)).toBe('dQw4w9WgXcQ')
+    expect(extractVideoId(carrierUrl(value, hosts))).toBe('dQw4w9WgXcQ')
   })
 
-  it('should return undefined for invalid url', () => {
-    const value = 'not-a-url'
-
-    expect(extractVideoId(value)).toBeUndefined()
-  })
-
-  it('should return undefined for empty string', () => {
-    const value = ''
-
-    expect(extractVideoId(value)).toBeUndefined()
-  })
-
-  it('should return undefined for a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(extractVideoId(value)).toBeUndefined()
+  it('should return undefined with no url', () => {
+    expect(extractVideoId(undefined)).toBeUndefined()
   })
 
   it('should reject video id with unsafe characters', () => {
     const value = 'https://www.youtube.com/watch?v=<script>alert(1)</script>'
 
-    expect(extractVideoId(value)).toBeUndefined()
+    expect(extractVideoId(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   it('should return undefined for shorts url with no id', () => {
     const value = 'https://www.youtube.com/shorts/'
 
-    expect(extractVideoId(value)).toBeUndefined()
+    expect(extractVideoId(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   it('should return undefined for embed url with no id', () => {
     const value = 'https://www.youtube.com/embed/'
 
-    expect(extractVideoId(value)).toBeUndefined()
+    expect(extractVideoId(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   it('should return undefined for playlist url', () => {
     const value = 'https://www.youtube.com/playlist?list=PLrAXtmErZgOe'
 
-    expect(extractVideoId(value)).toBeUndefined()
+    expect(extractVideoId(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   it('should return undefined for channel url', () => {
     const value = 'https://www.youtube.com/@channel'
 
-    expect(extractVideoId(value)).toBeUndefined()
+    expect(extractVideoId(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   // These endpoints name the video in the query. `/watch_popup/{id}` answers 303 to a different
@@ -128,57 +123,57 @@ describe('extractVideoId', () => {
   ]
 
   it.each(pathSpellingUrls)('should return undefined for the path spelling %s', (value) => {
-    expect(extractVideoId(value)).toBeUndefined()
+    expect(extractVideoId(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   // Every 2010 AJAX url puts the video first in the fragment.
   it('should return undefined for a hashbang naming the video after another parameter', () => {
     const value = 'http://www.youtube.com/watch#!feature=related&v=dQw4w9WgXcQ'
 
-    expect(extractVideoId(value)).toBeUndefined()
+    expect(extractVideoId(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   // The 16-char segment is a legacy playlist id, so the grid link names no video.
   it('should return undefined for a profile-grid playlist link with no video id', () => {
     const value = 'http://www.youtube.com/user/SomeUser#p/c/C791A17F9108460C'
 
-    expect(extractVideoId(value)).toBeUndefined()
+    expect(extractVideoId(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   it('should extract a profile-grid video id carrying an underscore', () => {
     const value = 'http://www.youtube.com/user/SomeUser#p/u/1/hT_nvWreIhg'
 
-    expect(extractVideoId(value)).toBe('hT_nvWreIhg')
+    expect(extractVideoId(carrierUrl(value, hosts))).toBe('hT_nvWreIhg')
   })
 
   it('should extract a profile-grid video id carrying a hyphen', () => {
     const value = 'http://www.youtube.com/user/SomeUser#p/u/1/e-ORhEE9VVg'
 
-    expect(extractVideoId(value)).toBe('e-ORhEE9VVg')
+    expect(extractVideoId(carrierUrl(value, hosts))).toBe('e-ORhEE9VVg')
   })
 
   it('should reject id shorter than 11 chars', () => {
     const value = 'https://www.youtube.com/watch?v=abc123'
 
-    expect(extractVideoId(value)).toBeUndefined()
+    expect(extractVideoId(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   it('should reject id longer than 11 chars', () => {
     const value = 'https://www.youtube.com/watch?v=dQw4w9WgXcQextra'
 
-    expect(extractVideoId(value)).toBeUndefined()
+    expect(extractVideoId(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   it('should reject the videoseries playlist path-word', () => {
     const value = 'https://www.youtube.com/embed/videoseries?list=PLabc123'
 
-    expect(extractVideoId(value)).toBeUndefined()
+    expect(extractVideoId(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   it('should reject the live_stream channel path-word', () => {
     const value = 'https://www.youtube.com/embed/live_stream?channel=UCabc123'
 
-    expect(extractVideoId(value)).toBeUndefined()
+    expect(extractVideoId(carrierUrl(value, hosts))).toBeUndefined()
   })
 })
 
@@ -187,6 +182,22 @@ describe('readYoutubeEmbedSrc', () => {
     it('should carry the share link offset into the player url', () => {
       const value = 'https://youtu.be/QeVsMPBbBhY?si=DzWjantVNcWOd7kn&t=260'
       const expected = 'https://www.youtube.com/embed/QeVsMPBbBhY?start=260'
+
+      expect(readYoutubeEmbedSrc(value)).toBe(expected)
+    })
+
+    // Constructed: the transforms reading urls here get no repair from the resolver factory.
+    it('should drop a slash closing a value in a glued Flash query', () => {
+      const value = 'http://www.youtube.com/v/dQw4w9WgXcQ&hl=en_US&start=30/'
+      const expected = 'https://www.youtube.com/embed/dQw4w9WgXcQ?start=30'
+
+      expect(readYoutubeEmbedSrc(value)).toBe(expected)
+    })
+
+    it('should build the playlist player from a playlist page, as the resolver does', () => {
+      const value = 'https://youtube.com/playlist?list=PL2ISb9UZjIYjfWzI7qiacTvVu09-Z0Wxr'
+      const expected =
+        'https://www.youtube.com/embed/videoseries?list=PL2ISb9UZjIYjfWzI7qiacTvVu09-Z0Wxr'
 
       expect(readYoutubeEmbedSrc(value)).toBe(expected)
     })
@@ -219,7 +230,7 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should resolve youtube embed url', () => {
@@ -233,7 +244,7 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should preserve the start offset', () => {
@@ -247,7 +258,7 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should carry a share link offset over as the start', () => {
@@ -261,56 +272,63 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it.each(watchOffsetCases)('should read the offset t=%s as %s seconds', (t, start) => {
     const value = `https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=${t}`
     const expected = `https://www.youtube.com/embed/dQw4w9WgXcQ?start=${start}`
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(value)?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should let a stated start win over the watch link offset', () => {
     const value = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=10&t=42'
     const expected = 'https://www.youtube.com/embed/dQw4w9WgXcQ?start=10'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(value)?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should ignore a watch link offset that is not a duration', () => {
     const value = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=abc'
     const expected = 'https://www.youtube.com/embed/dQw4w9WgXcQ'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(value)?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should ignore a watch link offset with a trailing word', () => {
     const value = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=90x'
     const expected = 'https://www.youtube.com/embed/dQw4w9WgXcQ'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(value)?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should ignore a watch link offset with a leading word', () => {
     const value = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=x90'
     const expected = 'https://www.youtube.com/embed/dQw4w9WgXcQ'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(value)?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should ignore a clock offset with a trailing word', () => {
     const value = 'https://www.youtube.com/embed/vy9FEjsBVvY#t=24:09x'
     const expected = 'https://www.youtube.com/embed/vy9FEjsBVvY'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(value)?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should ignore a clock offset with a leading word', () => {
     const value = 'https://www.youtube.com/embed/vy9FEjsBVvY#t=x24:09'
     const expected = 'https://www.youtube.com/embed/vy9FEjsBVvY'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(value)?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should carry the offset the Flash-era path spelling leaves after the id', () => {
@@ -324,7 +342,15 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
+  })
+
+  it('should read the query after a name the Flash-era path spelling leaves after the id', () => {
+    const value = 'https://www.youtube.com/embed/OgiAa5Xi6ok&t?start=30'
+    const expected = 'https://www.youtube.com/embed/OgiAa5Xi6ok?start=30'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
+
+    expect(src).toBe(expected)
   })
 
   it('should carry a fragment offset over as the start', () => {
@@ -338,7 +364,7 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should read a fragment offset spelled in minutes and seconds', () => {
@@ -352,7 +378,7 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should read a fragment offset spelled as a clock', () => {
@@ -366,7 +392,29 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
+  })
+
+  it('should read a fragment offset with a query glued after it', () => {
+    const value = 'https://www.youtube.com/embed/0813gcZ1Uw8#t=98?wmode=opaque'
+    const expected: EmbedResolverResult = {
+      provider: 'youtube',
+      id: '0813gcZ1Uw8',
+      src: 'https://www.youtube.com/embed/0813gcZ1Uw8?start=98',
+      url: 'https://www.youtube.com/watch?v=0813gcZ1Uw8',
+      thumbnail: 'https://i.ytimg.com/vi/0813gcZ1Uw8/hqdefault.jpg',
+      ratio: '16/9',
+    }
+
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
+  })
+
+  it('should read a fragment offset with a space before the glued query', () => {
+    const value = 'https://www.youtube.com/embed/JOKhbv58_Ss#t=35m58s ?wmode=opaque'
+    const expected = 'https://www.youtube.com/embed/JOKhbv58_Ss?start=2158'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
+
+    expect(src).toBe(expected)
   })
 
   it('should preserve the playlist and its position', () => {
@@ -380,7 +428,7 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should preserve both halves of a clip', () => {
@@ -394,7 +442,7 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should drop player and tracking parameters', () => {
@@ -408,7 +456,7 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should resolve youtu.be short url', () => {
@@ -422,7 +470,7 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should resolve youtube-nocookie embed url', () => {
@@ -436,7 +484,7 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should preserve the self-loop playlist pair', () => {
@@ -450,7 +498,7 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   // Every spelling of a playlist embed: the videoseries path word, the bare embed path some
@@ -473,7 +521,24 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
+  })
+
+  const playlistRouteUrls = [
+    'https://www.youtube.com/embed/playlist?list=PLS6tnpTr39sEdnMYtNP3U3C2AsQZycEyP',
+    'https://www.youtube-nocookie.com/embed/playlist?list=PLS6tnpTr39sEdnMYtNP3U3C2AsQZycEyP',
+  ]
+
+  it.each(playlistRouteUrls)('should rebuild %s onto the videoseries embed', (value) => {
+    const expected: EmbedResolverResult = {
+      provider: 'youtube',
+      id: 'playlist/PLS6tnpTr39sEdnMYtNP3U3C2AsQZycEyP',
+      src: 'https://www.youtube.com/embed/videoseries?list=PLS6tnpTr39sEdnMYtNP3U3C2AsQZycEyP',
+      url: 'https://www.youtube.com/playlist?list=PLS6tnpTr39sEdnMYtNP3U3C2AsQZycEyP',
+      ratio: '16/9',
+    }
+
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should resolve a user_uploads embed to the channel uploads, posterless', () => {
@@ -486,7 +551,7 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should resolve a live_stream channel embed, posterless', () => {
@@ -499,7 +564,7 @@ describe('youtubeResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   // One id is legal in all three collection spaces, and enrichment receives the provider and the
@@ -512,20 +577,21 @@ describe('youtubeResolveEmbed', () => {
       'https://www.youtube.com/embed/live_stream?channel=PBS',
     ]
     const expected = ['playlist/PBS', 'user/PBS', 'channel/PBS']
+    const ids = values.map((value) => youtubeResolveEmbed(carrierUrl(value, hosts))?.id)
 
-    expect(values.map((value) => youtubeResolveEmbed(value)?.id)).toEqual(expected)
+    expect(ids).toEqual(expected)
   })
 
   it('should return undefined for a videoseries embed with no list', () => {
     const value = 'https://www.youtube.com/embed/videoseries'
 
-    expect(youtubeResolveEmbed(value)).toBeUndefined()
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   it('should return undefined for a bare embed url naming no content', () => {
     const value = 'https://www.youtube.com/embed/?wmode=transparent'
 
-    expect(youtubeResolveEmbed(value)).toBeUndefined()
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   // `listType=search` named a query, not an id, and YouTube removed it in 2020: deliberately
@@ -533,7 +599,7 @@ describe('youtubeResolveEmbed', () => {
   it('should not claim a listType=search embed', () => {
     const value = 'https://www.youtube.com/embed?listType=search&list=timelapse'
 
-    expect(youtubeResolveEmbed(value)).toBeUndefined()
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   it('should use a malformed playlist id as written, even if the player answers an error', () => {
@@ -542,12 +608,12 @@ describe('youtubeResolveEmbed', () => {
     const expected: EmbedResolverResult = {
       provider: 'youtube',
       id: 'playlist/PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf&index=2',
-      src: 'https://www.youtube.com/embed/videoseries?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf%26index%3D2',
-      url: 'https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf%26index%3D2',
+      src: 'https://www.youtube.com/embed/videoseries?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf%26index=2',
+      url: 'https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf%26index=2',
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should use a malformed channel id as written, even if the player answers an error', () => {
@@ -556,12 +622,12 @@ describe('youtubeResolveEmbed', () => {
     const expected: EmbedResolverResult = {
       provider: 'youtube',
       id: 'channel/UCuAXFkgsw1L7xaCfnd5JJOw&autoplay=1',
-      src: 'https://www.youtube.com/embed/live_stream?channel=UCuAXFkgsw1L7xaCfnd5JJOw%26autoplay%3D1',
+      src: 'https://www.youtube.com/embed/live_stream?channel=UCuAXFkgsw1L7xaCfnd5JJOw%26autoplay=1',
       url: 'https://www.youtube.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw&autoplay=1',
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should keep a decoded uploads username carrying a separator in one path segment', () => {
@@ -569,30 +635,24 @@ describe('youtubeResolveEmbed', () => {
     const expected: EmbedResolverResult = {
       provider: 'youtube',
       id: 'user/SomeUser/../x',
-      src: 'https://www.youtube.com/embed?listType=user_uploads&list=SomeUser%2F..%2Fx',
+      src: 'https://www.youtube.com/embed?listType=user_uploads&list=SomeUser/../x',
       url: 'https://www.youtube.com/user/SomeUser%2F..%2Fx',
       ratio: '16/9',
     }
 
-    expect(youtubeResolveEmbed(value)).toEqual(expected)
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
   })
 
   it('should return undefined for a user_uploads embed with no list', () => {
     const value = 'https://www.youtube.com/embed?listType=user_uploads'
 
-    expect(youtubeResolveEmbed(value)).toBeUndefined()
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   it('should return undefined for a live_stream embed with no channel', () => {
     const value = 'https://www.youtube.com/embed/live_stream'
 
-    expect(youtubeResolveEmbed(value)).toBeUndefined()
-  })
-
-  it('should return undefined for invalid url', () => {
-    const value = 'not-a-url'
-
-    expect(youtubeResolveEmbed(value)).toBeUndefined()
+    expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   // The Flash player took its playlist on `/p/{id}`, the modern `list=PL{id}` without the prefix.
@@ -608,7 +668,7 @@ describe('youtubeResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(youtubeResolveEmbed(value)).toEqual(expected)
+      expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should decode a /p/ playlist id before it moves into the query', () => {
@@ -616,12 +676,12 @@ describe('youtubeResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'youtube',
         id: 'playlist/PL7BE4DDAC0A0D/3',
-        src: 'https://www.youtube.com/embed/videoseries?list=PL7BE4DDAC0A0D%2F3',
-        url: 'https://www.youtube.com/playlist?list=PL7BE4DDAC0A0D%2F3',
+        src: 'https://www.youtube.com/embed/videoseries?list=PL7BE4DDAC0A0D/3',
+        url: 'https://www.youtube.com/playlist?list=PL7BE4DDAC0A0D/3',
         ratio: '16/9',
       }
 
-      expect(youtubeResolveEmbed(value)).toEqual(expected)
+      expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     // Half the corpus specimens join the player options with `&` instead of `?`, so the id
@@ -636,7 +696,7 @@ describe('youtubeResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(youtubeResolveEmbed(value)).toEqual(expected)
+      expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should use a malformed /p/ id as written, even if the player answers an error', () => {
@@ -649,13 +709,13 @@ describe('youtubeResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(youtubeResolveEmbed(value)).toEqual(expected)
+      expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should refuse a bare /p/ path naming no playlist', () => {
       const value = 'http://www.youtube.com/p/'
 
-      expect(youtubeResolveEmbed(value)).toBeUndefined()
+      expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toBeUndefined()
     })
   })
 
@@ -671,7 +731,7 @@ describe('youtubeResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(youtubeResolveEmbed(value)).toEqual(expected)
+      expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should drop the interface language the playlist page carries', () => {
@@ -684,13 +744,82 @@ describe('youtubeResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(youtubeResolveEmbed(value)).toEqual(expected)
+      expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should refuse a bare playlist page naming no list', () => {
       const value = 'https://www.youtube.com/playlist'
 
-      expect(youtubeResolveEmbed(value)).toBeUndefined()
+      expect(youtubeResolveEmbed(carrierUrl(value, hosts))).toBeUndefined()
+    })
+  })
+})
+
+// The same poster, as YouTube serves it on each image host and route.
+const thumbnailUrls: Array<string> = [
+  'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+  'https://i.ytimg.com/vi_webp/dQw4w9WgXcQ/maxresdefault.webp',
+  'https://i.ytimg.com/an_webp/dQw4w9WgXcQ/mqdefault_6s.webp?du=3000',
+  'https://i1.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+  'https://i4.ytimg.com/vi/dQw4w9WgXcQ/0.jpg',
+  'https://i9.ytimg.com/vi_webp/dQw4w9WgXcQ/mqdefault.webp',
+  'https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+  'https://img.youtube.com/vi_webp/dQw4w9WgXcQ/hqdefault.webp',
+  '//i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+]
+
+describe('readThumbnailVideoId', () => {
+  describe('happy paths', () => {
+    it.each(thumbnailUrls)('should read the video id off %s', (value) => {
+      expect(readThumbnailVideoId(value)).toBe('dQw4w9WgXcQ')
+    })
+
+    it('should read the video id off a parsed url', () => {
+      const value = new URL('https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg')
+
+      expect(readThumbnailVideoId(value)).toBe('dQw4w9WgXcQ')
+    })
+  })
+
+  describe('sad paths', () => {
+    it('should ignore the channel art route', () => {
+      const value = 'https://i.ytimg.com/an/cv7KJIAsiddB2YRegvrF7g/featured_channel.jpg?v=5ad3b468'
+
+      expect(readThumbnailVideoId(value)).toBeUndefined()
+    })
+
+    it("should ignore Blogger's own poster route", () => {
+      const value = 'https://i9.ytimg.com/vi_blogger/Gs4OK9-5zGb0/1.jpg'
+
+      expect(readThumbnailVideoId(value)).toBeUndefined()
+    })
+
+    it('should ignore a static asset', () => {
+      const value = 'https://s.ytimg.com/yt/img/pixel-vfl3z5WfW.gif'
+
+      expect(readThumbnailVideoId(value)).toBeUndefined()
+    })
+
+    it('should ignore a foreign host carrying the same path', () => {
+      const value = 'https://example.com/vi/dQw4w9WgXcQ/hqdefault.jpg'
+
+      expect(readThumbnailVideoId(value)).toBeUndefined()
+    })
+
+    it('should ignore a missing url', () => {
+      expect(readThumbnailVideoId(undefined)).toBeUndefined()
+    })
+  })
+
+  describe('edge cases', () => {
+    it('should read the route in any case', () => {
+      const value = 'https://i.ytimg.com/VI/dQw4w9WgXcQ/hqdefault.jpg'
+
+      expect(readThumbnailVideoId(value)).toBe('dQw4w9WgXcQ')
+    })
+
+    it('should read back the url composeThumbnailUrl writes', () => {
+      expect(readThumbnailVideoId(composeThumbnailUrl('dQw4w9WgXcQ'))).toBe('dQw4w9WgXcQ')
     })
   })
 })
@@ -770,7 +899,7 @@ describe('composeEmbedUrl', () => {
   // keeps it that way, so a feed cannot smuggle `autoplay` in through a list id.
   it('should encode a separator inside a value instead of starting a new param', () => {
     const value = 'videoseries'
-    const expected = 'https://www.youtube.com/embed/videoseries?list=PL1%26autoplay%3D1'
+    const expected = 'https://www.youtube.com/embed/videoseries?list=PL1%26autoplay=1'
 
     expect(composeEmbedUrl(value, { list: 'PL1&autoplay=1' })).toBe(expected)
   })
@@ -980,6 +1109,19 @@ describeForEachParser('youtubeIframeEmbedResolver', (parseHtml) => {
     expect(await extract(value)).toBeUndefined()
   })
 
+  it('should ignore the subscribe button that names its channel by id', async () => {
+    const value =
+      '<iframe src="https://www.youtube.com/subscribe_embed?usegapi=1&channelid=UCDP6UUSHAn--bITwyf6uycQ&layout=full"></iframe>'
+
+    expect(await extract(value)).toBeUndefined()
+  })
+
+  it('should ignore the subscribe button that names its channel by user', async () => {
+    const value = '<iframe src="http://www.youtube.com/subscribe_widget?p=tyndago"></iframe>'
+
+    expect(await extract(value)).toBeUndefined()
+  })
+
   // The Flash playlist arrives on an `<embed>`, never an iframe: the form predates the iframe
   // player, so the carrier is the half of this that has to keep working.
   it('should extract the playlist from a Flash embed carrier', async () => {
@@ -1020,6 +1162,383 @@ describeForEachParser('youtubeIframeEmbedResolver', (parseHtml) => {
     }
 
     expect(await extract(value)).toEqual(expected)
+  })
+})
+
+describeForEachParser('youtubeFrontendEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, youtubeFrontendEmbedResolver)
+
+  describe('happy paths', () => {
+    it('should rebuild an Invidious share snippet onto the YouTube player', async () => {
+      const value = html`
+        <iframe
+          id="ivplayer"
+          width="640"
+          height="360"
+          src="https://invidious.kavin.rocks/embed/zz5KauCbjPI"
+          style="border:none;"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'zz5KauCbjPI',
+        src: 'https://www.youtube.com/embed/zz5KauCbjPI',
+        url: 'https://www.youtube.com/watch?v=zz5KauCbjPI',
+        thumbnail: 'https://i.ytimg.com/vi/zz5KauCbjPI/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should rebuild a Piped frame by its host name alone', async () => {
+      const value = html`
+        <iframe
+          src="https://piped.adminforge.de/embed/-oschd3Jshk"
+          width="686"
+          height="384"
+          allow="autoplay"
+          allowfullscreen=""
+          frameborder="0"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: '-oschd3Jshk',
+        src: 'https://www.youtube.com/embed/-oschd3Jshk',
+        url: 'https://www.youtube.com/watch?v=-oschd3Jshk',
+        thumbnail: 'https://i.ytimg.com/vi/-oschd3Jshk/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should rebuild an Invidious frame by its host name alone', async () => {
+      const value = html`
+        <iframe
+          src="https://invidious.fdn.fr/embed/uC7h7pku900"
+          width="560"
+          height="315"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'uC7h7pku900',
+        src: 'https://www.youtube.com/embed/uC7h7pku900',
+        url: 'https://www.youtube.com/watch?v=uC7h7pku900',
+        thumbnail: 'https://i.ytimg.com/vi/uC7h7pku900/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should rebuild an Invidious share snippet on a host without the name', async () => {
+      const value = html`
+        <iframe
+          id="ivplayer"
+          src="https://www.invidio.us/embed/i1IKnWDecwA"
+          type="text/html"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'i1IKnWDecwA',
+        src: 'https://www.youtube.com/embed/i1IKnWDecwA',
+        url: 'https://www.youtube.com/watch?v=i1IKnWDecwA',
+        thumbnail: 'https://i.ytimg.com/vi/i1IKnWDecwA/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should rebuild a frame on a named Invidious host', async () => {
+      const value = html`
+        <iframe
+          width="560"
+          height="315"
+          src="https://yewtu.be/embed/OINa46HeWg8"
+          frameborder="0"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'OINa46HeWg8',
+        src: 'https://www.youtube.com/embed/OINa46HeWg8',
+        url: 'https://www.youtube.com/watch?v=OINa46HeWg8',
+        thumbnail: 'https://i.ytimg.com/vi/OINa46HeWg8/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should rebuild a frame on a subdomain of a named Invidious host', async () => {
+      const value = html`
+        <iframe
+          src="https://www.yewtu.be/embed/3YzRyjDLov8?autoplay=0&rel=0"
+          style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border:0;"
+          allowfullscreen
+          title="Route 666 by Helltrain"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: '3YzRyjDLov8',
+        src: 'https://www.youtube.com/embed/3YzRyjDLov8',
+        url: 'https://www.youtube.com/watch?v=3YzRyjDLov8',
+        thumbnail: 'https://i.ytimg.com/vi/3YzRyjDLov8/hqdefault.jpg',
+        ratio: '16/9',
+        title: 'Route 666 by Helltrain',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should rebuild a frame on the original Invidious host', async () => {
+      const value = html`
+        <iframe
+          width="560"
+          height="315"
+          src="https://www.invidio.us/embed/rYg40pJDF_A"
+          frameborder="0"
+          allow="encrypted-media;"
+          allowfullscreen
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'rYg40pJDF_A',
+        src: 'https://www.youtube.com/embed/rYg40pJDF_A',
+        url: 'https://www.youtube.com/watch?v=rYg40pJDF_A',
+        thumbnail: 'https://i.ytimg.com/vi/rYg40pJDF_A/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should rebuild a frame on the nadeko Invidious host', async () => {
+      const value = html`
+        <iframe
+          width="640"
+          height="360"
+          src="https://inv.nadeko.net/embed/jTL_7Dhv6ww"
+          frameborder="0"
+          allowfullscreen
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'jTL_7Dhv6ww',
+        src: 'https://www.youtube.com/embed/jTL_7Dhv6ww',
+        url: 'https://www.youtube.com/watch?v=jTL_7Dhv6ww',
+        thumbnail: 'https://i.ytimg.com/vi/jTL_7Dhv6ww/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should rebuild a frame on the riverside Invidious host', async () => {
+      const value = html`
+        <iframe
+          class="responsive-iframe"
+          src="https://inv.riverside.rocks/embed/PwV1-wZzT1Y"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'PwV1-wZzT1Y',
+        src: 'https://www.youtube.com/embed/PwV1-wZzT1Y',
+        url: 'https://www.youtube.com/watch?v=PwV1-wZzT1Y',
+        thumbnail: 'https://i.ytimg.com/vi/PwV1-wZzT1Y/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should rebuild a playlist frame onto the YouTube playlist player', async () => {
+      const value = html`
+        <iframe
+          loading="lazy"
+          width="360"
+          height="180"
+          src="https://inv.nadeko.net/embed/videoseries?list=OLAK5uy_nVrjWQJmbCwPk4l9KSh3t-zh46M7hs9tU"
+          frameborder="0"
+          allowfullscreen=""
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'playlist/OLAK5uy_nVrjWQJmbCwPk4l9KSh3t-zh46M7hs9tU',
+        src: 'https://www.youtube.com/embed/videoseries?list=OLAK5uy_nVrjWQJmbCwPk4l9KSh3t-zh46M7hs9tU',
+        url: 'https://www.youtube.com/playlist?list=OLAK5uy_nVrjWQJmbCwPk4l9KSh3t-zh46M7hs9tU',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep the start an Invidious frame states', async () => {
+      const value = html`
+        <iframe
+          id="ivplayer"
+          class="video"
+          style="border: none;"
+          src="https://invidious.snopyta.org/embed/CjOT3CFy15Y?start=1009"
+          width="640"
+          height="360"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'CjOT3CFy15Y',
+        src: 'https://www.youtube.com/embed/CjOT3CFy15Y?start=1009',
+        url: 'https://www.youtube.com/watch?v=CjOT3CFy15Y',
+        thumbnail: 'https://i.ytimg.com/vi/CjOT3CFy15Y/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should move the share snippet offset over as the start', async () => {
+      const value = html`
+        <iframe
+          id='ivplayer'
+          width='640'
+          height='360'
+          src='https://yewtu.be/embed/4hDbhjgsAHg?t=7'
+          style='border:none;'
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: '4hDbhjgsAHg',
+        src: 'https://www.youtube.com/embed/4hDbhjgsAHg?start=7',
+        url: 'https://www.youtube.com/watch?v=4hDbhjgsAHg',
+        thumbnail: 'https://i.ytimg.com/vi/4hDbhjgsAHg/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should move an Invidious continue offset over as the start', async () => {
+      const value = html`
+        <iframe
+          loading="lazy"
+          id="ivplayer"
+          type="text/html"
+          src="https://invidious.silkky.cloud/embed/hZaQfnW1djo?time_continue=2&hl=en-US&local=true&autoplay=0&subtitles=%2C%2C"
+          width="700"
+          height="390"
+          frameborder="0"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'hZaQfnW1djo',
+        src: 'https://www.youtube.com/embed/hZaQfnW1djo?start=2',
+        url: 'https://www.youtube.com/watch?v=hZaQfnW1djo',
+        thumbnail: 'https://i.ytimg.com/vi/hZaQfnW1djo/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('sad paths', () => {
+    it('should ignore an embed path on a host without the name or the snippet id', async () => {
+      const value = '<iframe src="https://evil.test/embed/zz5KauCbjPI"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore an instance host outside the named ones', async () => {
+      const value = html`
+        <iframe
+          src="https://iv.melmac.space/embed/fHKJ6IXcJ0I"
+          width="686"
+          height="384"
+          allow="autoplay"
+          allowfullscreen=""
+          frameborder="0"
+        ></iframe>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a host whose first label only starts with the name', async () => {
+      const value = '<iframe src="https://pipedrive.example.com/embed/zz5KauCbjPI"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore an instance host whose path opens on another route', async () => {
+      const value = '<iframe src="https://invidious.example.com/videos/embed/zz5KauCbjPI"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a path opening on a backslash and a host', async () => {
+      const value =
+        '<iframe src="https://invidious.example.com/\\example.com/embed/zz5KauCbjPI"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a path opening on a backslash and a malformed host', async () => {
+      const value = '<iframe src="https://invidious.example.com/\\[x/embed/zz5KauCbjPI"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+  })
+
+  describe('edge cases', () => {
+    it('should keep an escaped ampersand inside a kept value', async () => {
+      const value = html`
+        <iframe
+          id="ivplayer"
+          src="https://invidious.example.com/embed/CjOT3CFy15Y?list=PLa%26b"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'CjOT3CFy15Y',
+        src: 'https://www.youtube.com/embed/CjOT3CFy15Y?list=PLa%26b',
+        url: 'https://www.youtube.com/watch?v=CjOT3CFy15Y',
+        thumbnail: 'https://i.ytimg.com/vi/CjOT3CFy15Y/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should take the offset before the start, as the front ends read them', async () => {
+      const value = html`
+        <iframe
+          id="ivplayer"
+          src="https://invidious.example.com/embed/CjOT3CFy15Y?t=1m30s&start=1009"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'CjOT3CFy15Y',
+        src: 'https://www.youtube.com/embed/CjOT3CFy15Y?start=90',
+        url: 'https://www.youtube.com/watch?v=CjOT3CFy15Y',
+        thumbnail: 'https://i.ytimg.com/vi/CjOT3CFy15Y/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
   })
 })
 
@@ -1139,27 +1658,27 @@ describeForEachParser('youtubeAmpEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should use a malformed videoid as written, even if the player answers an error', async () => {
+    it('should keep a videoid holding slashes inside one path segment', async () => {
       const value = '<amp-youtube data-videoid="../../evil"></amp-youtube>'
       const expected: EmbedResolverResult = {
         provider: 'youtube',
         id: '../../evil',
-        src: 'https://www.youtube.com/embed/../../evil',
-        url: 'https://www.youtube.com/watch?v=..%2F..%2Fevil',
-        thumbnail: 'https://i.ytimg.com/vi/../../evil/hqdefault.jpg',
+        src: 'https://www.youtube.com/embed/..%2F..%2Fevil',
+        url: 'https://www.youtube.com/watch?v=../../evil',
+        thumbnail: 'https://i.ytimg.com/vi/..%2F..%2Fevil/hqdefault.jpg',
         ratio: '16/9',
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should use a malformed live channel id as written, even if the player answers an error', async () => {
+    it('should keep a live channel id holding slashes inside one path segment', async () => {
       const value = '<amp-youtube data-live-channelid="../../evil"></amp-youtube>'
       const expected: EmbedResolverResult = {
         provider: 'youtube',
         id: 'channel/../../evil',
-        src: 'https://www.youtube.com/embed/live_stream?channel=..%2F..%2Fevil',
-        url: 'https://www.youtube.com/channel/../../evil',
+        src: 'https://www.youtube.com/embed/live_stream?channel=../../evil',
+        url: 'https://www.youtube.com/channel/..%2F..%2Fevil',
         ratio: '16/9',
       }
 
@@ -1497,6 +2016,294 @@ describeForEachParser('youtubeMetasliderEmbedResolver', (parseHtml) => {
         src: 'https://www.youtube.com/embed/i1kWnkHjDMI',
         url: 'https://www.youtube.com/watch?v=i1kWnkHjDMI',
         thumbnail: 'https://i.ytimg.com/vi/i1kWnkHjDMI/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+})
+
+describeForEachParser('youtubeLiteEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, youtubeLiteEmbedResolver)
+
+  describe('happy paths', () => {
+    it('should read the id off the poster of the react-lite-youtube-embed facade', async () => {
+      const value = html`
+        <article
+          class="yt-lite"
+          data-title="What Independence Day Means for Israel"
+          style="background-image:url(https://i.ytimg.com/vi/RrCe5eQOtdc/hqdefault.jpg);--aspect-ratio:56.25%"
+        >
+          <button
+            type="button"
+            class="lty-playbtn"
+            aria-label="Watch What Independence Day Means for Israel"
+          ></button>
+        </article>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'RrCe5eQOtdc',
+        src: 'https://www.youtube.com/embed/RrCe5eQOtdc',
+        url: 'https://www.youtube.com/watch?v=RrCe5eQOtdc',
+        thumbnail: 'https://i.ytimg.com/vi/RrCe5eQOtdc/hqdefault.jpg',
+        ratio: '16/9',
+        title: 'What Independence Day Means for Israel',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the id off a poster on img.youtube.com', async () => {
+      const value = html`
+        <article
+          class="yt-lite"
+          data-title="WebdriverIO Tutorials: Snapshot Testing"
+          style="background-image:url(https://img.youtube.com/vi/wQRGpWX3fsk/hqdefault.jpg);--aspect-ratio:56.25%"
+        >
+          <button
+            type="button"
+            class="lty-playbtn"
+          ></button>
+        </article>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'wQRGpWX3fsk',
+        src: 'https://www.youtube.com/embed/wQRGpWX3fsk',
+        url: 'https://www.youtube.com/watch?v=wQRGpWX3fsk',
+        thumbnail: 'https://i.ytimg.com/vi/wQRGpWX3fsk/hqdefault.jpg',
+        ratio: '16/9',
+        title: 'WebdriverIO Tutorials: Snapshot Testing',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the id off the WebP poster of an untitled facade', async () => {
+      const value = html`
+        <article
+          class="yt-lite"
+          style="background-image:url(https://i.ytimg.com/vi_webp/auUwAuJ8P-I/maxresdefault.webp);--aspect-ratio:56.25%"
+        >
+          <button
+            type="button"
+            class="lty-playbtn"
+            aria-label="Watch undefined"
+          ></button>
+        </article>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'auUwAuJ8P-I',
+        src: 'https://www.youtube.com/embed/auUwAuJ8P-I',
+        url: 'https://www.youtube.com/watch?v=auUwAuJ8P-I',
+        thumbnail: 'https://i.ytimg.com/vi/auUwAuJ8P-I/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the id a publisher copy of the facade names in data-video-id', async () => {
+      const value = html`
+        <div
+          class="yt-lite"
+          data-video-id="j8foCnJQ_xI"
+        >
+          <button
+            class="yt-lite__button"
+            aria-label="Play video"
+          >
+            <img
+              class="yt-lite__poster"
+              src="https://example.org/blogs.insead.edu/dist/3/152/files/2026/02/limitless2026-thumbnail.jpg"
+              alt="Watch the video"
+            >
+          </button>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'j8foCnJQ_xI',
+        src: 'https://www.youtube.com/embed/j8foCnJQ_xI',
+        url: 'https://www.youtube.com/watch?v=j8foCnJQ_xI',
+        thumbnail:
+          'https://example.org/blogs.insead.edu/dist/3/152/files/2026/02/limitless2026-thumbnail.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the id a publisher copy of the facade names in data-id', async () => {
+      const value = html`
+        <div
+          class="yt-lite"
+          data-id="v9LpTxMYaFI"
+          style="position: relative; padding-bottom: 56.25%; height: 0;"
+        >
+          <img
+            src="https://example.com/s/files/1/0810/2261/5854/files/EK5A2268.jpg?v=1777145029"
+            alt="Play video"
+          >
+          <button aria-label="Play"></button>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'v9LpTxMYaFI',
+        src: 'https://www.youtube.com/embed/v9LpTxMYaFI',
+        url: 'https://www.youtube.com/watch?v=v9LpTxMYaFI',
+        thumbnail: 'https://example.com/s/files/1/0810/2261/5854/files/EK5A2268.jpg?v=1777145029',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('sad paths', () => {
+    it('should ignore a poster on a foreign host carrying the same path', async () => {
+      const value = html`
+        <article
+          class="yt-lite"
+          style="background-image:url(https://evil.test/vi/RrCe5eQOtdc/hqdefault.jpg)"
+        ></article>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a poster whose path opens with another route', async () => {
+      const value = html`
+        <article
+          class="yt-lite"
+          style="background-image:url(https://i.ytimg.com/cache/vi/RrCe5eQOtdc/hqdefault.jpg)"
+        ></article>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a playlist facade, whose poster names only its cover video', async () => {
+      const value = html`
+        <article
+          class="yt-lite"
+          data-title="A playlist"
+          style="background-image:url(https://i.ytimg.com/vi/RrCe5eQOtdc/hqdefault.jpg)"
+        >
+          <div
+            class="lty-playlist-icon"
+            aria-hidden="true"
+          ></div>
+          <button
+            type="button"
+            class="lty-playbtn"
+          ></button>
+        </article>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should leave a facade that already holds its player to the iframe', async () => {
+      const value = html`
+        <article
+          class="yt-lite lyt-activated"
+          style="background-image:url(https://i.ytimg.com/vi/RrCe5eQOtdc/hqdefault.jpg)"
+        >
+          <iframe src="https://www.youtube-nocookie.com/embed/RrCe5eQOtdc?autoplay=1&start=30"></iframe>
+        </article>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+  })
+
+  describe('edge cases', () => {
+    it('should prefer the id a data attribute names over the poster', async () => {
+      const value = html`
+        <div
+          class="yt-lite"
+          data-id="v9LpTxMYaFI"
+          style="background-image:url(https://i.ytimg.com/vi/RrCe5eQOtdc/hqdefault.jpg)"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'v9LpTxMYaFI',
+        src: 'https://www.youtube.com/embed/v9LpTxMYaFI',
+        url: 'https://www.youtube.com/watch?v=v9LpTxMYaFI',
+        thumbnail: 'https://i.ytimg.com/vi/v9LpTxMYaFI/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should prefer data-video-id over data-id', async () => {
+      const value = html`
+        <div
+          class="yt-lite"
+          data-video-id="j8foCnJQ_xI"
+          data-id="v9LpTxMYaFI"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'j8foCnJQ_xI',
+        src: 'https://www.youtube.com/embed/j8foCnJQ_xI',
+        url: 'https://www.youtube.com/watch?v=j8foCnJQ_xI',
+        thumbnail: 'https://i.ytimg.com/vi/j8foCnJQ_xI/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it("should fall back to the YouTube poster when the facade's img has no src", async () => {
+      const value = html`
+        <div
+          class="yt-lite"
+          data-id="5fZCwhrJhCc"
+        >
+          <img
+            loading="lazy"
+            alt="Video thumbnail"
+          >
+          <button
+            type="button"
+            aria-label="Play video"
+          ></button>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: '5fZCwhrJhCc',
+        src: 'https://www.youtube.com/embed/5fZCwhrJhCc',
+        url: 'https://www.youtube.com/watch?v=5fZCwhrJhCc',
+        thumbnail: 'https://i.ytimg.com/vi/5fZCwhrJhCc/hqdefault.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should pass an id of unusual length as written', async () => {
+      const value = html`
+        <article
+          class="yt-lite"
+          style="background-image:url(https://i.ytimg.com/vi/RrCe5eQ/hqdefault.jpg)"
+        ></article>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'youtube',
+        id: 'RrCe5eQ',
+        src: 'https://www.youtube.com/embed/RrCe5eQ',
+        url: 'https://www.youtube.com/watch?v=RrCe5eQ',
+        thumbnail: 'https://i.ytimg.com/vi/RrCe5eQ/hqdefault.jpg',
         ratio: '16/9',
       }
 

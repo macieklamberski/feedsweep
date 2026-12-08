@@ -1,52 +1,54 @@
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
+import { composeQuery, getQueryParam, isAnyOf, trimObject } from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
-const podetizeHosts = ['player.podetize.com']
+const provider = 'podetize'
 
-// Fluid in width and fixed in height: every iframe the corpus carries states 200, which is
-// what Podetize's own snippet writes. The player card itself measured 218 tall at 520 wide in
-// Chrome (2026-09-06), so the snippet clips it slightly and is kept all the same.
-const playerHeight = 200
+const hosts = ['player.podetize.com']
+
+const sizes = {
+  // Fluid in width and fixed in height: every iframe the corpus carries states 200, which is
+  // what Podetize's own snippet writes. The player card itself measured 218 tall at 520 wide in
+  // Chrome (2026-09-06), so the snippet clips it slightly and is kept all the same.
+  player: { height: 200 },
+}
 
 // The player answers 200 for any id and asks `feeds.podetize.com/ep/{id}/playerparams` for the
 // episode, which is where the id space shows: a real episode returns its params and an invented
 // or deleted one an empty body or a 404 (2026-09-06).
 const composeEmbed = (id: string, isEpisodeMode: boolean): EmbedResolverResult => {
-  const query = new URLSearchParams({ id })
-
-  if (isEpisodeMode) {
-    query.set('epmode', 'true')
-  }
+  const query = composeQuery(trimObject({ id, epmode: isEpisodeMode ? 'true' : undefined }))
 
   return {
-    provider: 'podetize',
+    provider,
     id,
-    src: `https://player.podetize.com/?${query}`,
-    height: playerHeight,
+    src: `https://player.podetize.com/${query}`,
+    ...sizes.player,
   }
 }
 
-export const podetizeResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, podetizeHosts)
-  const id = parsed?.searchParams.get('id')
+export const podetizeResolveEmbed: ResolveUrlEmbed = (url) => {
+  const id = getQueryParam(url.searchParams, 'id')
 
-  if (parsed?.pathname !== '/' || !id) {
+  if (url.pathname !== '/' || !id) {
     return
   }
 
-  return composeEmbed(id, parsed.searchParams.get('epmode') === 'true')
+  const isEpisodeMode = isAnyOf(getQueryParam(url.searchParams, 'epmode'), 'true')
+
+  return composeEmbed(id, isEpisodeMode)
 }
 
 // Podetize's ShowCastR loader script mounts the player where it stands, and a reader strips it.
 export const podetizeScriptEmbedResolver = createMarkupEmbedResolver(
-  'script[src*="player.podetize.com/loadShowcasePlayer.js"][data]',
+  hosts.map((host) => `script[src*="${host}/loadShowcasePlayer.js" i][data]`).join(', '),
   (element) => {
     const id = attr(element, 'data')
 
     // The selector matches a substring any host can carry, so the host is checked here.
-    if (!parseUrlOnHosts(attr(element, 'src'), podetizeHosts) || !id) {
+    if (!parseUrlOnHosts(attr(element, 'src'), hosts) || !id) {
       return
     }
 
@@ -55,7 +57,4 @@ export const podetizeScriptEmbedResolver = createMarkupEmbedResolver(
 )
 
 // The player.podetize.com iframe, carrying the episode id and mode as query parameters.
-export const podetizeIframeEmbedResolver = createUrlEmbedResolver(
-  podetizeHosts,
-  podetizeResolveEmbed,
-)
+export const podetizeIframeEmbedResolver = createUrlEmbedResolver(hosts, podetizeResolveEmbed)

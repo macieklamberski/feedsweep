@@ -10,52 +10,52 @@ describe('namashaResolveEmbed', () => {
       const value = 'https://www.namasha.com/embed/TR5Otj9Q'
       const expected: EmbedResolverResult = {
         provider: 'namasha',
-        id: 'tr5otj9q',
+        id: 'TR5Otj9Q',
         src: 'https://www.namasha.com/embed/TR5Otj9Q',
         url: 'https://www.namasha.com/v/TR5Otj9Q',
         ratio: '16/9',
       }
 
-      expect(namashaResolveEmbed(value)).toEqual(expected)
+      expect(namashaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the www host for the apex', () => {
       const value = 'https://namasha.com/embed/eP9x4n68'
       const expected: EmbedResolverResult = {
         provider: 'namasha',
-        id: 'ep9x4n68',
+        id: 'eP9x4n68',
         src: 'https://www.namasha.com/embed/eP9x4n68',
         url: 'https://www.namasha.com/v/eP9x4n68',
         ratio: '16/9',
       }
 
-      expect(namashaResolveEmbed(value)).toEqual(expected)
+      expect(namashaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the route word in any case and keep the id as written', () => {
       const value = 'https://www.namasha.com/EMBED/TR5Otj9Q/'
       const expected: EmbedResolverResult = {
         provider: 'namasha',
-        id: 'tr5otj9q',
+        id: 'TR5Otj9Q',
         src: 'https://www.namasha.com/embed/TR5Otj9Q',
         url: 'https://www.namasha.com/v/TR5Otj9Q',
         ratio: '16/9',
       }
 
-      expect(namashaResolveEmbed(value)).toEqual(expected)
+      expect(namashaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the start position and drop the autoplay and a tracker', () => {
       const value = 'https://www.namasha.com/embed/TR5Otj9Q?t=30&autoplay=true&utm_source=feed'
       const expected: EmbedResolverResult = {
         provider: 'namasha',
-        id: 'tr5otj9q',
+        id: 'TR5Otj9Q',
         src: 'https://www.namasha.com/embed/TR5Otj9Q?t=30',
         url: 'https://www.namasha.com/v/TR5Otj9Q',
         ratio: '16/9',
       }
 
-      expect(namashaResolveEmbed(value)).toEqual(expected)
+      expect(namashaResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -63,25 +63,25 @@ describe('namashaResolveEmbed', () => {
     it('should ignore the watch page', () => {
       const value = 'https://www.namasha.com/v/TR5Otj9Q'
 
-      expect(namashaResolveEmbed(value)).toBeUndefined()
+      expect(namashaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a path with a leading segment', () => {
       const value = 'https://www.namasha.com/x/embed/TR5Otj9Q'
 
-      expect(namashaResolveEmbed(value)).toBeUndefined()
+      expect(namashaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a path with a trailing segment', () => {
       const value = 'https://www.namasha.com/embed/TR5Otj9Q/extra'
 
-      expect(namashaResolveEmbed(value)).toBeUndefined()
+      expect(namashaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a video file', () => {
       const value = 'https://s15.namasha.com/videos/7246593438.mp4'
 
-      expect(namashaResolveEmbed(value)).toBeUndefined()
+      expect(namashaResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -102,7 +102,7 @@ describeForEachParser('namashaEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'namasha',
-        id: 'tr5otj9q',
+        id: 'TR5Otj9Q',
         src: 'https://www.namasha.com/embed/TR5Otj9Q',
         url: 'https://www.namasha.com/v/TR5Otj9Q',
         ratio: '16/9',
@@ -124,7 +124,7 @@ describeForEachParser('namashaEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'namasha',
-        id: 'ep9x4n68',
+        id: 'eP9x4n68',
         src: 'https://www.namasha.com/embed/eP9x4n68',
         url: 'https://www.namasha.com/v/eP9x4n68',
         ratio: '16/9',

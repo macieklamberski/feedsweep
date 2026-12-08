@@ -22,7 +22,7 @@ describe('podcloudResolveEmbed', () => {
         url: 'https://podcloud.fr/podcast/danslajungledunumerique/episode/plaider-pour-un-numerique-plus-responsable-dans-les-organisations-publiques-ou-privees',
       }
 
-      expect(podcloudResolveEmbed(value)).toEqual(expected)
+      expect(podcloudResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the show player and page', () => {
@@ -34,7 +34,7 @@ describe('podcloudResolveEmbed', () => {
         url: 'https://podcloud.fr/podcast/oxymut',
       }
 
-      expect(podcloudResolveEmbed(value)).toEqual(expected)
+      expect(podcloudResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should pass an encoded slug through as written', () => {
@@ -46,45 +46,39 @@ describe('podcloudResolveEmbed', () => {
         url: 'https://podcloud.fr/podcast/oxymut/episode/caf%C3%A9-du-matin',
       }
 
-      expect(podcloudResolveEmbed(value)).toEqual(expected)
+      expect(podcloudResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/podcast/oxymut/player'
-
-      expect(podcloudResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore a show subdomain, which answers 404 to the player path', () => {
       const value = 'https://oec.podcloud.fr/podcast/oxymut/player'
 
-      expect(podcloudResolveEmbed(value)).toBeUndefined()
+      expect(podcloudResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a route other than podcast', () => {
       const value = 'https://podcloud.fr/zzzword/oxymut/player'
 
-      expect(podcloudResolveEmbed(value)).toBeUndefined()
+      expect(podcloudResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the show page', () => {
       const value = 'https://podcloud.fr/podcast/oxymut'
 
-      expect(podcloudResolveEmbed(value)).toBeUndefined()
+      expect(podcloudResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the episode page', () => {
       const value = 'https://podcloud.fr/podcast/oxymut/episode/oxymut-appel-au-casting'
 
-      expect(podcloudResolveEmbed(value)).toBeUndefined()
+      expect(podcloudResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a player under a segment other than episode', () => {
       const value = 'https://podcloud.fr/podcast/oxymut/zzzword/oxymut-appel-au-casting/player'
 
-      expect(podcloudResolveEmbed(value)).toBeUndefined()
+      expect(podcloudResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -99,7 +93,7 @@ describe('podcloudResolveEmbed', () => {
         url: 'https://podcloud.fr/podcast/danslajungledunumerique/episode/plaider-pour-un-numerique-plus-responsable-dans-les-organisations-publiques-ou-privees',
       }
 
-      expect(podcloudResolveEmbed(value)).toEqual(expected)
+      expect(podcloudResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should fold the opened list option onto the show player', () => {
@@ -111,7 +105,7 @@ describe('podcloudResolveEmbed', () => {
         url: 'https://podcloud.fr/podcast/backseat',
       }
 
-      expect(podcloudResolveEmbed(value)).toEqual(expected)
+      expect(podcloudResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop a tracker in the query', () => {
@@ -123,7 +117,7 @@ describe('podcloudResolveEmbed', () => {
         url: 'https://podcloud.fr/podcast/oxymut',
       }
 
-      expect(podcloudResolveEmbed(value)).toEqual(expected)
+      expect(podcloudResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -137,7 +131,7 @@ describe('podcloudResolveEmbed', () => {
         src: 'https://podcloud.fr/podcast/danslajungledunumerique/episode/plaider-pour-un-numerique-plus-responsable-dans-les-organisations-publiques-ou-privees/player/guid:61ebca9c439904127e67a5d1',
       }
 
-      expect(podcloudResolveEmbed(value)).toEqual(expected)
+      expect(podcloudResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep a guid on the show player', () => {
@@ -148,9 +142,11 @@ describe('podcloudResolveEmbed', () => {
         src: 'https://podcloud.fr/podcast/oxymut/player/guid:6404f24035f425550919c39b',
       }
 
-      expect(podcloudResolveEmbed(value)).toEqual(expected)
+      expect(podcloudResolveEmbed(new URL(value))).toEqual(expected)
     })
 
+    // The playlist id in this case and the next is constructed. No lab feed carries one, and the
+    // player redirects a made-up playlist id the same as any other, so a probe cannot confirm one.
     it('should keep a playlist and key on it', () => {
       const value =
         'https://podcloud.fr/podcast/oxymut/player/playlist:5e1f0c2a8b3d4e0011223344-5e1f0c2a8b3d4e0055667788'
@@ -160,7 +156,7 @@ describe('podcloudResolveEmbed', () => {
         src: 'https://podcloud.fr/podcast/oxymut/player/playlist:5e1f0c2a8b3d4e0011223344-5e1f0c2a8b3d4e0055667788',
       }
 
-      expect(podcloudResolveEmbed(value)).toEqual(expected)
+      expect(podcloudResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should key on the playlist when a guid is named beside it', () => {
@@ -172,7 +168,7 @@ describe('podcloudResolveEmbed', () => {
         src: 'https://podcloud.fr/podcast/oxymut/player/guid:6404f24035f425550919c39b/playlist:5e1f0c2a8b3d4e0011223344-5e1f0c2a8b3d4e0055667788',
       }
 
-      expect(podcloudResolveEmbed(value)).toEqual(expected)
+      expect(podcloudResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the display option and keep the guid joined to it by a semicolon', () => {
@@ -184,7 +180,7 @@ describe('podcloudResolveEmbed', () => {
         src: 'https://podcloud.fr/podcast/oxymut/player/guid:6404f24035f425550919c39b',
       }
 
-      expect(podcloudResolveEmbed(value)).toEqual(expected)
+      expect(podcloudResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
@@ -297,6 +293,42 @@ describeForEachParser('podcloudWidgetEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+
+    it('should keep a data-feed holding a slash inside one path segment', async () => {
+      const value = html`
+        <div
+          data-podcloud="player"
+          data-feed="xv-bras/xv-jambes"
+          data-item="episode-23"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'podcloud',
+        id: 'xv-bras%2Fxv-jambes/episode-23',
+        src: 'https://podcloud.fr/podcast/xv-bras%2Fxv-jambes/episode/episode-23/player',
+        url: 'https://podcloud.fr/podcast/xv-bras%2Fxv-jambes/episode/episode-23',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a data-item holding a slash inside one path segment', async () => {
+      const value = html`
+        <div
+          data-podcloud="player"
+          data-feed="xv-bras-xv-jambes"
+          data-item="episode/23"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'podcloud',
+        id: 'xv-bras-xv-jambes/episode%2F23',
+        src: 'https://podcloud.fr/podcast/xv-bras-xv-jambes/episode/episode%2F23/player',
+        url: 'https://podcloud.fr/podcast/xv-bras-xv-jambes/episode/episode%2F23',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
   })
 
   describe('sad paths', () => {
@@ -378,10 +410,10 @@ describeForEachParser('podcloud through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-url="https://podcloud.fr/podcast/les-nuits-de-france-culture/episode/francois-chatelet-une-histoire-de-la-raison-13-slash-20-francois-chatelet-une-histoire-de-la-raison-13-slash-20-kant-et-la-raison-pure-1ere-diffusion-19-slash-08-slash-1992"
-        data-embed-id="les-nuits-de-france-culture/francois-chatelet-une-histoire-de-la-raison-13-slash-20-francois-chatelet-une-histoire-de-la-raison-13-slash-20-kant-et-la-raison-pure-1ere-diffusion-19-slash-08-slash-1992"
         data-embed-provider="podcloud"
+        data-embed-id="les-nuits-de-france-culture/francois-chatelet-une-histoire-de-la-raison-13-slash-20-francois-chatelet-une-histoire-de-la-raison-13-slash-20-kant-et-la-raison-pure-1ere-diffusion-19-slash-08-slash-1992"
         data-embed-src="https://podcloud.fr/podcast/les-nuits-de-france-culture/episode/francois-chatelet-une-histoire-de-la-raison-13-slash-20-francois-chatelet-une-histoire-de-la-raison-13-slash-20-kant-et-la-raison-pure-1ere-diffusion-19-slash-08-slash-1992/player"
+        data-embed-url="https://podcloud.fr/podcast/les-nuits-de-france-culture/episode/francois-chatelet-une-histoire-de-la-raison-13-slash-20-francois-chatelet-une-histoire-de-la-raison-13-slash-20-kant-et-la-raison-pure-1ere-diffusion-19-slash-08-slash-1992"
       ></div>
     `
 
@@ -401,10 +433,10 @@ describeForEachParser('podcloud through the pipeline', (parseHtml) => {
     const expected = html`
       <p>Avant</p>
       <div
-        data-embed-url="https://podcloud.fr/podcast/xv-bras-xv-jambes/episode/festival-rugbimages-colloque-la-melee-au-coeur-du-jeu-et-des-debats"
-        data-embed-id="xv-bras-xv-jambes/festival-rugbimages-colloque-la-melee-au-coeur-du-jeu-et-des-debats"
         data-embed-provider="podcloud"
+        data-embed-id="xv-bras-xv-jambes/festival-rugbimages-colloque-la-melee-au-coeur-du-jeu-et-des-debats"
         data-embed-src="https://podcloud.fr/podcast/xv-bras-xv-jambes/episode/festival-rugbimages-colloque-la-melee-au-coeur-du-jeu-et-des-debats/player"
+        data-embed-url="https://podcloud.fr/podcast/xv-bras-xv-jambes/episode/festival-rugbimages-colloque-la-melee-au-coeur-du-jeu-et-des-debats"
       ></div>
     `
 

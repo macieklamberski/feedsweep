@@ -1,12 +1,18 @@
-import { getPathSegments, toMap } from 'trousse'
-import type { EmbedRenderHint, FieldCleaner, ResolveEmbed } from '../types.js'
+import {
+  encodePathSegment,
+  getPathSegments,
+  getQueryParam,
+  isAnyOf,
+  isLocaleOrRegion,
+  toMap,
+} from 'trousse'
+import type { EmbedRenderHint, FieldCleaner, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { encodePathSegment, parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'deezer'
 
-const deezerHosts = ['deezer.com']
+const hosts = ['deezer.com']
 
 // No artist: the widget answers 200 for one and renders nothing.
 // The widget fills the box it is given at every width, so these are the heights publishers write.
@@ -32,31 +38,31 @@ const pluginTypes = toMap({
   tracks: 'track',
 })
 
-// A locale in front of the route is the site's own prefix, not part of the route.
-const localeRegex = /^[a-z]{2}$/
-
 // The Flash players, all three of which name a track through `idSong`, and the fourth which
 // names a playlist through `path`. Same id spaces as today's: `idSong=293366` is still a track
 // and `path=11969917` still a playlist.
-const trackSwfRegex = /^(?:small-widget(?:-v2)?|singlePlayer)\.swf$/
+const trackSwfRegex = /^(?:small-widget(?:-v2)?|singlePlayer)\.swf$/i
 
 type Resource = { type: string; id: string }
 
 const readResource = (url: URL): Resource | undefined => {
   const segments = getPathSegments(url)
-  const route = localeRegex.test(segments[0] ?? '') ? segments.slice(1) : segments
+  const [locale = ''] = segments
+  // A locale in front of the route is the site's own prefix, not part of the route. Deezer takes a
+  // language such as `en` or a country such as `us` there, which tells it from a route word.
+  const route = isLocaleOrRegion(locale) ? segments.slice(1) : segments
   // A query value comes out decoded, and the id goes into a path beside the raw path spellings.
-  const query = (name: string) => encodePathSegment(url.searchParams.get(name) ?? '')
+  const query = (name: string) => encodePathSegment(getQueryParam(url.searchParams, name) ?? '')
 
   // The current widget, `widget.deezer.com/widget/{theme}/{type}/{id}`.
-  if (route[0] === 'widget') {
+  if (isAnyOf(route[0], 'widget')) {
     return { type: route[2] ?? '', id: route[3] ?? '' }
   }
 
   // The classic plugin player, `deezer.com/plugins/player?type={type}&id={id}`. It redirects to
   // the current widget, which is minted here directly.
-  if (route[0] === 'plugins' && route[1] === 'player') {
-    return { type: pluginTypes.get(query('type')) ?? '', id: query('id') }
+  if (isAnyOf(route[0], 'plugins') && isAnyOf(route[1], 'player')) {
+    return { type: pluginTypes.get(query('type').toLowerCase()) ?? '', id: query('id') }
   }
 
   // `deezer.com/embedded/{player}.swf?idSong={id}` and its `swf/singlePlayer.swf` twin.
@@ -66,16 +72,18 @@ const readResource = (url: URL): Resource | undefined => {
 
   // `deezer.com/embedded/widget.swf?path={id}` and `deezer.com/embed/player?pid={id}`, the two
   // spellings of the Flash-era playlist player.
-  if (route[1] === 'widget.swf' || (route[0] === 'embed' && route[1] === 'player')) {
+  if (
+    isAnyOf(route[1], 'widget.swf') ||
+    (isAnyOf(route[0], 'embed') && isAnyOf(route[1], 'player'))
+  ) {
     return { type: 'playlist', id: query('path') || query('pid') }
   }
 }
 
-export const deezerResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrlOnHosts(url, deezerHosts)
-  const resource = parsed && readResource(parsed)
+export const deezerResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const resource = readResource(url)
 
-  if (!resource || !deezerHeights.has(resource.type) || !resource.id) {
+  if (!resource || !deezerHeights.has(resource.type.toLowerCase()) || !resource.id) {
     return
   }
 
@@ -89,14 +97,14 @@ export const deezerResolveEmbed: ResolveEmbed = (url, element) => {
     // The theme is the one Deezer's share dialog writes, whatever the carrier chose.
     src: `https://widget.deezer.com/widget/dark/${type}/${id}`,
     url: `https://www.deezer.com/${type}/${id}`,
-    height: deezerHeights.get(type),
+    height: deezerHeights.get(type.toLowerCase()),
     title: attr(element, 'title'),
   }
 }
 
 // Deezer's widget iframe, the plugin player that redirects to it, and the Flash swfs, which
 // play nothing today.
-export const deezerEmbedResolver = createUrlEmbedResolver(deezerHosts, deezerResolveEmbed)
+export const deezerEmbedResolver = createUrlEmbedResolver(hosts, deezerResolveEmbed)
 
 export const deezerFieldCleaners: Array<FieldCleaner> = [
   { provider, field: 'title', drop: 'deezer-widget' },

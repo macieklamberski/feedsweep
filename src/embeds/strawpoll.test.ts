@@ -21,7 +21,7 @@ describe('strawpollResolveEmbed', () => {
         thumbnail: 'https://cdn.strawpoll.com/images/polls/previews/e7ZJaM1BPg3-c.png',
       }
 
-      expect(strawpollResolveEmbed(value)).toEqual(expected)
+      expect(strawpollResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the current frame from the older polls route', () => {
@@ -34,7 +34,7 @@ describe('strawpollResolveEmbed', () => {
         thumbnail: 'https://cdn.strawpoll.com/images/polls/previews/XOgONJpzrn3-c.png',
       }
 
-      expect(strawpollResolveEmbed(value)).toEqual(expected)
+      expect(strawpollResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the poll frame written with a trailing slash', () => {
@@ -47,7 +47,20 @@ describe('strawpollResolveEmbed', () => {
         thumbnail: 'https://cdn.strawpoll.com/images/polls/previews/e7ZJaM1BPg3-c.png',
       }
 
-      expect(strawpollResolveEmbed(value)).toEqual(expected)
+      expect(strawpollResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read the embed route in uppercase and mint it in lowercase', () => {
+      const value = 'https://strawpoll.com/EMBED/e7ZJaM1BPg3'
+      const expected: EmbedResolverResult = {
+        provider: 'strawpoll',
+        id: 'e7ZJaM1BPg3',
+        src: 'https://strawpoll.com/embed/e7ZJaM1BPg3',
+        url: 'https://strawpoll.com/e7ZJaM1BPg3',
+        thumbnail: 'https://cdn.strawpoll.com/images/polls/previews/e7ZJaM1BPg3-c.png',
+      }
+
+      expect(strawpollResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -55,43 +68,25 @@ describe('strawpollResolveEmbed', () => {
     it('should ignore the embed route with no poll', () => {
       const value = 'https://strawpoll.com/embed'
 
-      expect(strawpollResolveEmbed(value)).toBeUndefined()
+      expect(strawpollResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the embed route under a leading segment', () => {
       const value = 'https://strawpoll.com/x/embed/e7ZJaM1BPg3'
 
-      expect(strawpollResolveEmbed(value)).toBeUndefined()
+      expect(strawpollResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a trailing segment after the poll', () => {
       const value = 'https://strawpoll.com/embed/e7ZJaM1BPg3/results'
 
-      expect(strawpollResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore the embed route in uppercase', () => {
-      const value = 'https://strawpoll.com/EMBED/e7ZJaM1BPg3'
-
-      expect(strawpollResolveEmbed(value)).toBeUndefined()
+      expect(strawpollResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the poll page, which refuses framing', () => {
       const value = 'https://strawpoll.com/e7ZJaM1BPg3'
 
-      expect(strawpollResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore the embed route on the file subdomain', () => {
-      const value = 'https://cdn.strawpoll.com/embed/e7ZJaM1BPg3'
-
-      expect(strawpollResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/embed/e7ZJaM1BPg3'
-
-      expect(strawpollResolveEmbed(value)).toBeUndefined()
+      expect(strawpollResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -106,7 +101,7 @@ describe('strawpollResolveEmbed', () => {
         thumbnail: 'https://cdn.strawpoll.com/images/polls/previews/zzzzzzzzzzz-c.png',
       }
 
-      expect(strawpollResolveEmbed(value)).toEqual(expected)
+      expect(strawpollResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop a query the frame does not need', () => {
@@ -119,7 +114,7 @@ describe('strawpollResolveEmbed', () => {
         thumbnail: 'https://cdn.strawpoll.com/images/polls/previews/e7ZJaM1BPg3-c.png',
       }
 
-      expect(strawpollResolveEmbed(value)).toEqual(expected)
+      expect(strawpollResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
@@ -159,6 +154,18 @@ describeForEachParser('strawpollIframeEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toBeUndefined()
     })
+
+    it('should ignore the embed route on the file subdomain', async () => {
+      const value = '<iframe src="https://cdn.strawpoll.com/embed/e7ZJaM1BPg3"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a foreign host carrying the same path', async () => {
+      const value = '<iframe src="https://evil.test/embed/e7ZJaM1BPg3"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
   })
 })
 
@@ -179,6 +186,24 @@ describeForEachParser('strawpollMountEmbedResolver', (parseHtml) => {
         src: 'https://strawpoll.com/embed/kjn1DJlNxyQ',
         url: 'https://strawpoll.com/kjn1DJlNxyQ',
         thumbnail: 'https://cdn.strawpoll.com/images/polls/previews/kjn1DJlNxyQ-c.png',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a wrapper poll id holding a slash inside one path segment', async () => {
+      const value = html`
+        <div
+          id="strawpoll_kjn1/DJlNxyQ"
+          class="strawpoll-embed"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'strawpoll',
+        id: 'kjn1%2FDJlNxyQ',
+        src: 'https://strawpoll.com/embed/kjn1%2FDJlNxyQ',
+        url: 'https://strawpoll.com/kjn1%2FDJlNxyQ',
+        thumbnail: 'https://cdn.strawpoll.com/images/polls/previews/kjn1%2FDJlNxyQ-c.png',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -306,13 +331,21 @@ describeForEachParser('strawpollMountEmbedResolver', (parseHtml) => {
 describe('readStrawpollHeight', () => {
   // What the poll posts on its own after rendering, at 640 wide.
   it('should read the height out of a resize message', () => {
-    const value = { type: 'strawpoll_resize', id: 'e7ZJaM1BPg3', value: 690 }
+    const value = {
+      type: 'strawpoll_resize',
+      id: 'e7ZJaM1BPg3',
+      value: 690,
+    }
 
     expect(readStrawpollHeight(value)).toBe(690)
   })
 
   it('should read nothing from the session token request', () => {
-    const value = { type: 'strawpoll_request_session_token', id: 'e7ZJaM1BPg3', value: 690 }
+    const value = {
+      type: 'strawpoll_request_session_token',
+      id: 'e7ZJaM1BPg3',
+      value: 690,
+    }
 
     expect(readStrawpollHeight(value)).toBeUndefined()
   })
@@ -343,11 +376,11 @@ describeForEachParser('strawpoll snippets through the pipeline', (parseHtml) => 
     `
     const expected = html`
       <div
-        data-embed-thumbnail="https://cdn.strawpoll.com/images/polls/previews/ajnE1v35xnW-c.png"
-        data-embed-url="https://strawpoll.com/ajnE1v35xnW"
-        data-embed-id="ajnE1v35xnW"
         data-embed-provider="strawpoll"
+        data-embed-id="ajnE1v35xnW"
         data-embed-src="https://strawpoll.com/embed/ajnE1v35xnW"
+        data-embed-url="https://strawpoll.com/ajnE1v35xnW"
+        data-embed-thumbnail="https://cdn.strawpoll.com/images/polls/previews/ajnE1v35xnW-c.png"
       ></div>
     `
 
@@ -365,11 +398,11 @@ describeForEachParser('strawpoll snippets through the pipeline', (parseHtml) => 
     const expected = html`
       <p>Votez</p>
       <div
-        data-embed-thumbnail="https://cdn.strawpoll.com/images/polls/previews/kjn1DJlNxyQ-c.png"
-        data-embed-url="https://strawpoll.com/kjn1DJlNxyQ"
-        data-embed-id="kjn1DJlNxyQ"
         data-embed-provider="strawpoll"
+        data-embed-id="kjn1DJlNxyQ"
         data-embed-src="https://strawpoll.com/embed/kjn1DJlNxyQ"
+        data-embed-url="https://strawpoll.com/kjn1DJlNxyQ"
+        data-embed-thumbnail="https://cdn.strawpoll.com/images/polls/previews/kjn1DJlNxyQ-c.png"
       ></div>
     `
 
@@ -402,11 +435,11 @@ describeForEachParser('strawpoll snippets through the pipeline', (parseHtml) => 
     `
     const expected = html`
       <div
-        data-embed-thumbnail="https://cdn.strawpoll.com/images/polls/previews/e7ZJajkxMg3-c.png"
-        data-embed-url="https://strawpoll.com/e7ZJajkxMg3"
-        data-embed-id="e7ZJajkxMg3"
         data-embed-provider="strawpoll"
+        data-embed-id="e7ZJajkxMg3"
         data-embed-src="https://strawpoll.com/embed/e7ZJajkxMg3"
+        data-embed-url="https://strawpoll.com/e7ZJajkxMg3"
+        data-embed-thumbnail="https://cdn.strawpoll.com/images/polls/previews/e7ZJajkxMg3-c.png"
       ></div>
     `
 
@@ -482,11 +515,11 @@ describeForEachParser('strawpoll snippets through the pipeline', (parseHtml) => 
         />
       </a>
       <div
-        data-embed-thumbnail="https://cdn.strawpoll.com/images/polls/previews/1Mnwv2Kwjy7-c.png"
-        data-embed-url="https://strawpoll.com/1Mnwv2Kwjy7"
-        data-embed-id="1Mnwv2Kwjy7"
         data-embed-provider="strawpoll"
+        data-embed-id="1Mnwv2Kwjy7"
         data-embed-src="https://strawpoll.com/embed/1Mnwv2Kwjy7"
+        data-embed-url="https://strawpoll.com/1Mnwv2Kwjy7"
+        data-embed-thumbnail="https://cdn.strawpoll.com/images/polls/previews/1Mnwv2Kwjy7-c.png"
       ></div>
     `
 
@@ -512,18 +545,18 @@ describeForEachParser('strawpoll snippets through the pipeline', (parseHtml) => 
     `
     const expected = html`
       <div
-        data-embed-thumbnail="https://cdn.strawpoll.com/images/polls/previews/e7ZJajkxMg3-c.png"
-        data-embed-url="https://strawpoll.com/e7ZJajkxMg3"
-        data-embed-id="e7ZJajkxMg3"
         data-embed-provider="strawpoll"
+        data-embed-id="e7ZJajkxMg3"
         data-embed-src="https://strawpoll.com/embed/e7ZJajkxMg3"
+        data-embed-url="https://strawpoll.com/e7ZJajkxMg3"
+        data-embed-thumbnail="https://cdn.strawpoll.com/images/polls/previews/e7ZJajkxMg3-c.png"
       ></div>
       <div
-        data-embed-thumbnail="https://cdn.strawpoll.com/images/polls/previews/kjn1DJlNxyQ-c.png"
-        data-embed-url="https://strawpoll.com/kjn1DJlNxyQ"
-        data-embed-id="kjn1DJlNxyQ"
         data-embed-provider="strawpoll"
+        data-embed-id="kjn1DJlNxyQ"
         data-embed-src="https://strawpoll.com/embed/kjn1DJlNxyQ"
+        data-embed-url="https://strawpoll.com/kjn1DJlNxyQ"
+        data-embed-thumbnail="https://cdn.strawpoll.com/images/polls/previews/kjn1DJlNxyQ-c.png"
       ></div>
     `
 

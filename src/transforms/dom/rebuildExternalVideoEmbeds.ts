@@ -1,5 +1,5 @@
-import { isString } from 'trousse'
-import { nicovideoResolveEmbed } from '../../embeds/nicovideo.js'
+import { isString, parseJson } from 'trousse'
+import { readNicovideoEmbedSrc } from '../../embeds/nicovideo.js'
 import { readYoutubeEmbedSrc } from '../../embeds/youtube.js'
 import type { DomTransform } from '../../types.js'
 import { createIframe } from '../../utils/widgets.js'
@@ -8,21 +8,15 @@ type ExternalVideoConfig = {
   url?: unknown
 }
 
-const loaderSelector = 'script[src*="/contents/js/external_video.js"]'
+const loaderSelector = 'script[src*="/contents/js/external_video.js" i]'
 
 // The inline script assigns one global: extVideoConfig = {"width":"480","height":"320","url":"…"};
 const configRegex = /extVideoConfig\s*=\s*(\{[^}]*\})/
 
 const readConfig = (script: Element): ExternalVideoConfig | undefined => {
-  const json = script.textContent?.match(configRegex)?.[1]
+  const json = configRegex.exec(script.textContent ?? '')?.[1]
 
-  if (!json) {
-    return
-  }
-
-  try {
-    return JSON.parse(json)
-  } catch {}
+  return parseJson<ExternalVideoConfig>(json)
 }
 
 // Each loader follows its own config, so the nearest inline script before it is the one that
@@ -53,7 +47,7 @@ export const rebuildExternalVideoEmbeds: DomTransform = () => {
         continue
       }
 
-      const src = readYoutubeEmbedSrc(config.url) ?? nicovideoResolveEmbed(config.url)?.src
+      const src = readYoutubeEmbedSrc(config.url) ?? readNicovideoEmbedSrc(config.url)
 
       if (!src) {
         continue

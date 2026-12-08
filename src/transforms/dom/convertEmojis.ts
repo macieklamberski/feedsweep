@@ -5,6 +5,7 @@ import {
   unwrapProxiedEmoji,
   withEmojiPresentation,
 } from '../../utils/emojis.js'
+import { createImage } from '../../utils/widgets.js'
 
 const wrapFallbackText = (document: Document, text: string): Element => {
   const span = document.createElement('span')
@@ -16,13 +17,7 @@ const wrapFallbackText = (document: Document, text: string): Element => {
 }
 
 const createEmojiImage = (document: Document, src: string, alt: string | undefined): Element => {
-  const image = document.createElement('img')
-
-  image.setAttribute('src', src)
-
-  if (alt) {
-    image.setAttribute('alt', alt)
-  }
+  const image = createImage(document, { src, alt })
 
   image.setAttribute(emojiImageAttribute, '')
 
@@ -41,7 +36,7 @@ export const convertEmojis: DomTransform = (context) => {
 
     // A proxied image matches no selector as written, so the query cannot find it.
     for (const image of document.querySelectorAll('img[src]')) {
-      if (unwrapProxiedEmoji(image) !== image) {
+      if (unwrapProxiedEmoji(image, context) !== image) {
         candidates.add(image)
       }
     }
@@ -63,7 +58,7 @@ export const convertEmojis: DomTransform = (context) => {
 
       // A copy carrying the url behind an image proxy, matched only when the image itself is not,
       // since the copy has no ancestors for a selector to read.
-      const target = unwrapProxiedEmoji(element)
+      const target = unwrapProxiedEmoji(element, context)
       const matches = (selector: string): Element | undefined => {
         if (element.matches(selector)) {
           return element

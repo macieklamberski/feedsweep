@@ -1,9 +1,14 @@
-import { getPathSegments, toMap } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { parseUrlOnHosts, pickUrlParams } from '../utils/urls.js'
+import { composeQuery, getPathSegments, getQueryParams, isAnyOf, toMap } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
-const channelOneHosts = ['1tv.ru']
+const provider = '1tv'
+
+const sizes = {
+  player: { ratio: '16/9' },
+}
+
+const hosts = ['1tv.ru']
 
 // The legacy routes the server redirects to the player, each against the type it names.
 const legacyRouteTypes = toMap({
@@ -18,17 +23,11 @@ const legacyRouteTypes = toMap({
 // legacy news id, `15` as a legacy video, `11` as a news item and `12` as a video, and the same
 // number names a different item in each, so the key keeps both halves. The player reads `t` as
 // the start position.
-export const channelOneResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, channelOneHosts)
+export const channelOneResolveEmbed: ResolveUrlEmbed = (url) => {
+  const [route, id, ...rest] = getPathSegments(url)
+  const legacyType = legacyRouteTypes.get(route?.toLowerCase())
 
-  if (!parsed) {
-    return
-  }
-
-  const [route, id, ...rest] = getPathSegments(parsed)
-  const legacyType = legacyRouteTypes.get(route)
-
-  if ((route !== 'embed' && !legacyType) || !id || rest.length > 0) {
+  if ((!isAnyOf(route, 'embed') && !legacyType) || !id || rest.length > 0) {
     return
   }
 
@@ -39,17 +38,14 @@ export const channelOneResolveEmbed: ResolveEmbed = (url) => {
     return
   }
 
-  const query = pickUrlParams(parsed.href, ['t'])
+  const query = composeQuery(getQueryParams(url, ['t']))
 
   return {
-    provider: '1tv',
+    provider,
     id: key,
     src: `https://www.1tv.ru/embed/${key}${query}`,
-    ratio: '16/9',
+    ...sizes.player,
   }
 }
 
-export const channelOneEmbedResolver = createUrlEmbedResolver(
-  channelOneHosts,
-  channelOneResolveEmbed,
-)
+export const channelOneEmbedResolver = createUrlEmbedResolver(hosts, channelOneResolveEmbed)

@@ -94,12 +94,6 @@ describeForEachParser('slideserveEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
-    it('should ignore the embed route in uppercase', async () => {
-      const value = '<iframe src="https://www.slideserve.com/EMBED/11734358"></iframe>'
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
     it('should ignore the embed route under a leading segment', async () => {
       const value = '<iframe src="https://www.slideserve.com/x/embed/11734358"></iframe>'
 
@@ -160,6 +154,18 @@ describeForEachParser('slideserveEmbedResolver', (parseHtml) => {
   })
 
   describe('edge cases', () => {
+    it('should read the embed route in uppercase and mint it in lowercase', async () => {
+      const value = '<iframe src="https://www.slideserve.com/EMBED/11734358"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'slideserve',
+        id: '11734358',
+        src: 'https://www.slideserve.com/embed/11734358',
+        ratio: '300/271',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should leave the title out of a viewkey with no title', async () => {
       const value = html`
         <embed
@@ -236,10 +242,10 @@ describeForEachParser('slideserve through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="300/271"
-        data-embed-id="12675"
         data-embed-provider="slideserve"
+        data-embed-id="12675"
         data-embed-src="https://www.slideserve.com/embed/12675"
+        data-embed-ratio="300/271"
         data-embed-title="GRADUACIO"
       ></div>
     `

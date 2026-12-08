@@ -21,7 +21,7 @@ describe('bundestagResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(bundestagResolveEmbed(value)).toEqual(expected)
+      expect(bundestagResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the player from the loader script', () => {
@@ -35,7 +35,7 @@ describe('bundestagResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(bundestagResolveEmbed(value)).toEqual(expected)
+      expect(bundestagResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should pass the id through as written', () => {
@@ -48,51 +48,58 @@ describe('bundestagResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(bundestagResolveEmbed(value)).toEqual(expected)
+      expect(bundestagResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep an id holding a slash inside one page path segment', () => {
+      const value = 'https://webtv.bundestag.de/pservices/player/embed/nokey?c=7657%2F467'
+      const expected: EmbedResolverResult = {
+        provider: 'bundestag',
+        id: '7657/467',
+        src: 'https://webtv.bundestag.de/pservices/player/embed/nokey?e=bt-od&ep=69&a=144277506&c=7657/467',
+        url: 'https://dbtg.tv/cvid/7657%2F467',
+        ratio: '16/9',
+      }
+
+      expect(bundestagResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/pservices/player/embed/nokey?e=bt-od&ep=69&c=7657467'
-
-      expect(bundestagResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore a path with a leading segment', () => {
       const value = 'https://webtv.bundestag.de/x/pservices/player/embed/nokey?c=7657467'
 
-      expect(bundestagResolveEmbed(value)).toBeUndefined()
+      expect(bundestagResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a path with a trailing segment', () => {
       const value = 'https://webtv.bundestag.de/pservices/player/embed/nokey/extra?c=7657467'
 
-      expect(bundestagResolveEmbed(value)).toBeUndefined()
+      expect(bundestagResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the player with no video', () => {
       const value = 'https://webtv.bundestag.de/pservices/player/embed/nokey?e=bt-od&ep=69'
 
-      expect(bundestagResolveEmbed(value)).toBeUndefined()
+      expect(bundestagResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the loader with no video', () => {
       const value = 'https://webtv.bundestag.de/player/macros/bttv/hls/player.js?phi=default'
 
-      expect(bundestagResolveEmbed(value)).toBeUndefined()
+      expect(bundestagResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should read the loader video from its own parameter only', () => {
       const value = 'https://webtv.bundestag.de/player/macros/bttv/hls/player.js?c=7197510'
 
-      expect(bundestagResolveEmbed(value)).toBeUndefined()
+      expect(bundestagResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should leave the Flash player alone', () => {
       const value = 'https://webtv.bundestag.de/iptv/swf/xflv/showIt3.swf'
 
-      expect(bundestagResolveEmbed(value)).toBeUndefined()
+      expect(bundestagResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -179,11 +186,11 @@ describeForEachParser('bundestag players through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://dbtg.tv/cvid/7657467"
-        data-embed-id="7657467"
         data-embed-provider="bundestag"
+        data-embed-id="7657467"
         data-embed-src="https://webtv.bundestag.de/pservices/player/embed/nokey?e=bt-od&amp;ep=69&amp;a=144277506&amp;c=7657467"
+        data-embed-url="https://dbtg.tv/cvid/7657467"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -199,11 +206,11 @@ describeForEachParser('bundestag players through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://dbtg.tv/cvid/7466652"
-        data-embed-id="7466652"
         data-embed-provider="bundestag"
+        data-embed-id="7466652"
         data-embed-src="https://webtv.bundestag.de/pservices/player/embed/nokey?e=bt-od&amp;ep=69&amp;a=144277506&amp;c=7466652"
+        data-embed-url="https://dbtg.tv/cvid/7466652"
+        data-embed-ratio="16/9"
       ></div>
     `
 

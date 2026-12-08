@@ -13,7 +13,7 @@ describe('extractLibsynEmbed', () => {
       id: '5508311',
     }
 
-    expect(extractLibsynEmbed(value)).toEqual(expected)
+    expect(extractLibsynEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read the modern player host', () => {
@@ -24,7 +24,7 @@ describe('extractLibsynEmbed', () => {
       id: '41612765',
     }
 
-    expect(extractLibsynEmbed(value)).toEqual(expected)
+    expect(extractLibsynEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read a destination player', () => {
@@ -34,7 +34,7 @@ describe('extractLibsynEmbed', () => {
       id: '12345',
     }
 
-    expect(extractLibsynEmbed(value)).toEqual(expected)
+    expect(extractLibsynEmbed(new URL(value))).toEqual(expected)
   })
 
   // `show` reads like a kind and is not one. Given a real show id the player renders the same
@@ -43,7 +43,7 @@ describe('extractLibsynEmbed', () => {
   it('should not read a show player, which does not exist', () => {
     const value = 'https://play.libsyn.com/embed/show/id/12345/height/200/'
 
-    expect(extractLibsynEmbed(value)).toBeUndefined()
+    expect(extractLibsynEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should read an embed that states no height', () => {
@@ -51,34 +51,37 @@ describe('extractLibsynEmbed', () => {
     const expected = {
       kind: 'episode',
       id: '5508311',
-      height: undefined,
     }
 
-    expect(extractLibsynEmbed(value)).toEqual(expected)
+    expect(extractLibsynEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a libsyn url that is not a player', () => {
     const value = 'https://traffic.libsyn.com/show/episode.mp3'
 
-    expect(extractLibsynEmbed(value)).toBeUndefined()
+    expect(extractLibsynEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a player path under another first segment', () => {
     const value = 'https://play.libsyn.com/player/episode/id/5508311/'
 
-    expect(extractLibsynEmbed(value)).toBeUndefined()
+    expect(extractLibsynEmbed(new URL(value))).toBeUndefined()
+  })
+
+  it('should read an id of unusual length as written', () => {
+    const value = 'https://play.libsyn.com/embed/episode/id/123/'
+    const expected = {
+      kind: 'episode',
+      id: '123',
+    }
+
+    expect(extractLibsynEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a non-numeric id', () => {
     const value = 'https://play.libsyn.com/embed/episode/id/abc/'
 
-    expect(extractLibsynEmbed(value)).toBeUndefined()
-  })
-
-  it('should return undefined for a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(extractLibsynEmbed(value)).toBeUndefined()
+    expect(extractLibsynEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -96,7 +99,7 @@ describe('libsynResolveEmbed', () => {
       height: 128,
     }
 
-    expect(libsynResolveEmbed(value)).toEqual(expected)
+    expect(libsynResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should state the player height when the path names none', () => {
@@ -108,13 +111,26 @@ describe('libsynResolveEmbed', () => {
       height: 128,
     }
 
-    expect(libsynResolveEmbed(value)).toEqual(expected)
+    expect(libsynResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should keep the start position the path names as written', () => {
+    const value =
+      'https://play.libsyn.com/embed/episode/id/41557470/theme/modern/time-start/00:12:30/'
+    const expected: EmbedResolverResult = {
+      provider: 'libsyn',
+      id: 'episode/41557470',
+      src: 'https://play.libsyn.com/embed/episode/id/41557470/time-start/00:12:30/',
+      height: 128,
+    }
+
+    expect(libsynResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a libsyn url naming no episode', () => {
     const value = 'https://play.libsyn.com/about'
 
-    expect(libsynResolveEmbed(value)).toBeUndefined()
+    expect(libsynResolveEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -229,7 +245,7 @@ describeForEachParser('libsynEmbedResolver carrier title', (parseHtml) => {
     const expected: EmbedResolverResult = {
       provider: 'libsyn',
       id: 'episode/41557470',
-      src: 'https://play.libsyn.com/embed/episode/id/41557470/',
+      src: 'https://play.libsyn.com/embed/episode/id/41557470/time-start/00:00:00/',
       height: 128,
     }
 

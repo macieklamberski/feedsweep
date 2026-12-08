@@ -1,9 +1,22 @@
-import { getPathSegments, toMap } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
-import { composeQuery, encodePathSegment, parseUrlOnHosts } from '../utils/urls.js'
+import {
+  composeQuery,
+  encodePathSegment,
+  getPathSegments,
+  getQueryParam,
+  isAnyOf,
+  toMap,
+} from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
-const nprHosts = ['www.npr.org']
+const provider = 'npr'
+
+const hosts = ['www.npr.org']
+
+const sizes = {
+  story: { height: 290 },
+  video: { ratio: '16/9' },
+}
 
 const composeEmbed = (storyId: string, mediaId: string): EmbedResolverResult | undefined => {
   if (!storyId || !mediaId) {
@@ -11,10 +24,10 @@ const composeEmbed = (storyId: string, mediaId: string): EmbedResolverResult | u
   }
 
   return {
-    provider: 'npr',
+    provider,
     id: `${storyId}/${mediaId}`,
     src: `https://www.npr.org/player/embed/${storyId}/${mediaId}`,
-    height: 290,
+    ...sizes.story,
   }
 }
 
@@ -25,10 +38,10 @@ const composeVideoEmbed = (storyId: string, mediaId: string): EmbedResolverResul
   }
 
   return {
-    provider: 'npr',
+    provider,
     id: `video/${storyId}/${mediaId}`,
     src: `https://www.npr.org/embedded-video${composeQuery({ storyId, mediaId })}`,
-    ratio: '16/9',
+    ...sizes.video,
   }
 }
 
@@ -36,33 +49,27 @@ const composeVideoEmbed = (storyId: string, mediaId: string): EmbedResolverResul
 const videoRoutes = toMap({
   'embedded-video': ['storyId', 'mediaId'],
   'player/embeddable/video/player.html': ['i', 'm'],
-  'templates/event/embeddedVideo.php': ['storyId', 'mediaId'],
+  'templates/event/embeddedvideo.php': ['storyId', 'mediaId'],
 })
 
 // NPR's story player, `npr.org/player/embed/{storyId}/{mediaId}`, and its video player,
 // `npr.org/embedded-video?storyId={storyId}&mediaId={mediaId}`.
-export const nprResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, nprHosts)
-
-  if (!parsed) {
-    return
-  }
-
-  const segments = getPathSegments(parsed)
-  const videoRoute = videoRoutes.get(segments.join('/'))
+export const nprResolveEmbed: ResolveUrlEmbed = (url) => {
+  const segments = getPathSegments(url)
+  const videoRoute = videoRoutes.get(segments.join('/').toLowerCase())
 
   if (videoRoute) {
     const [storyName, mediaName] = videoRoute
 
     return composeVideoEmbed(
-      parsed.searchParams.get(storyName) ?? '',
-      parsed.searchParams.get(mediaName) ?? '',
+      getQueryParam(url.searchParams, storyName) ?? '',
+      getQueryParam(url.searchParams, mediaName) ?? '',
     )
   }
 
   const [player, embed, storyId, mediaId, ...rest] = segments
 
-  if (player !== 'player' || embed !== 'embed' || rest.length) {
+  if (!isAnyOf(player, 'player') || !isAnyOf(embed, 'embed') || rest.length) {
     return
   }
 
@@ -70,27 +77,22 @@ export const nprResolveEmbed: ResolveEmbed = (url) => {
 }
 
 // The retired Flash player, `npr.org/v2/?i={storyId}&m={mediaId}&t={kind}`.
-export const nprFlashResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, nprHosts)
+export const nprFlashResolveEmbed: ResolveUrlEmbed = (url) => {
+  const segments = getPathSegments(url)
+  const [route] = segments
 
-  if (!parsed) {
-    return
-  }
-
-  const segments = getPathSegments(parsed)
-
-  if (segments.length !== 1 || segments[0] !== 'v2') {
+  if (segments.length !== 1 || !isAnyOf(route, 'v2')) {
     return
   }
 
   // Some carriers join the query with `;`, so `m` would read `365995120;t=audio`.
-  const params = new URLSearchParams(parsed.search.replaceAll(';', '&'))
+  const params = new URLSearchParams(url.search.replaceAll(';', '&'))
 
-  const storyId = params.get('i') ?? ''
-  const mediaId = params.get('m') ?? ''
+  const storyId = getQueryParam(params, 'i') ?? ''
+  const mediaId = getQueryParam(params, 'm') ?? ''
 
   // A video pair plays on the video player only.
-  if (params.get('t') === 'video') {
+  if (isAnyOf(getQueryParam(params, 't'), 'video')) {
     return composeVideoEmbed(storyId, mediaId)
   }
 
@@ -98,6 +100,6 @@ export const nprFlashResolveEmbed: ResolveEmbed = (url) => {
   return composeEmbed(encodePathSegment(storyId), encodePathSegment(mediaId))
 }
 
-export const nprFlashEmbedResolver = createUrlEmbedResolver(nprHosts, nprFlashResolveEmbed)
+export const nprFlashEmbedResolver = createUrlEmbedResolver(hosts, nprFlashResolveEmbed)
 
-export const nprIframeEmbedResolver = createUrlEmbedResolver(nprHosts, nprResolveEmbed)
+export const nprIframeEmbedResolver = createUrlEmbedResolver(hosts, nprResolveEmbed)

@@ -1,8 +1,12 @@
-import { getPathSegments } from 'trousse'
-import type { EmbedRenderHint, ResolveEmbed } from '../types.js'
+import { getPathSegments, isAnyOf } from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'tunein'
+
+const sizes = {
+  player: { height: 100 },
+}
 
 // A guide id opens with its kind letter: `s` for a station, `p` for a program, `t` for a topic.
 const guideIdRegex = /^([a-z])/
@@ -14,11 +18,11 @@ const pageKinds = ['s', 'p']
 // TuneIn's player, `tunein.com/embed/player/{guideId}/`. The player page answers a real and a
 // fabricated id alike. A station or program page on `tunein.com/radio/{guideId}/` redirects for a
 // real id and 404s a fabricated one, and its logo sits on the cdn under the guide id.
-export const tuneinResolveEmbed: ResolveEmbed = (url) => {
+export const tuneinResolveEmbed: ResolveUrlEmbed = (url) => {
   const [embed, player, guideId, ...rest] = getPathSegments(url)
-  const kind = guideId?.match(guideIdRegex)?.[1]
+  const kind = guideIdRegex.exec(guideId ?? '')?.[1]
 
-  if (embed !== 'embed' || player !== 'player' || !guideId || !kind || rest.length) {
+  if (!isAnyOf(embed, 'embed') || !isAnyOf(player, 'player') || !guideId || !kind || rest.length) {
     return
   }
 
@@ -30,7 +34,7 @@ export const tuneinResolveEmbed: ResolveEmbed = (url) => {
     src: `https://tunein.com/embed/player/${guideId}/`,
     url: hasPage ? `https://tunein.com/radio/${guideId}/` : undefined,
     thumbnail: hasPage ? `https://cdn-radiotime-logos.tunein.com/${guideId}d.png` : undefined,
-    height: 100,
+    ...sizes.player,
   }
 }
 

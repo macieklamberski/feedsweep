@@ -16,7 +16,7 @@ describe('tmzResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(tmzResolveEmbed(value)).toEqual(expected)
+      expect(tmzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the player of an older slug', () => {
@@ -29,7 +29,7 @@ describe('tmzResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(tmzResolveEmbed(value)).toEqual(expected)
+      expect(tmzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should fold the watch route onto the player', () => {
@@ -42,7 +42,7 @@ describe('tmzResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(tmzResolveEmbed(value)).toEqual(expected)
+      expect(tmzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the query', () => {
@@ -55,52 +55,46 @@ describe('tmzResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(tmzResolveEmbed(value)).toEqual(expected)
+      expect(tmzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should fold the case of the slug in the key only', () => {
+    it('should keep the case of the slug in the key', () => {
       const value = 'https://share.tmz.com/videos/0-AW46WCAJ/'
       const expected: EmbedResolverResult = {
         provider: 'tmz',
-        id: '0-aw46wcaj',
+        id: '0-AW46WCAJ',
         src: 'https://share.tmz.com/videos/0-AW46WCAJ/',
         url: 'https://www.tmz.com/watch/0-AW46WCAJ/',
         ratio: '16/9',
       }
 
-      expect(tmzResolveEmbed(value)).toEqual(expected)
+      expect(tmzResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/videos/0-aw46wcaj/'
-
-      expect(tmzResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore a path with a leading segment', () => {
       const value = 'https://share.tmz.com/x/videos/0-aw46wcaj/'
 
-      expect(tmzResolveEmbed(value)).toBeUndefined()
+      expect(tmzResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a path with a trailing segment', () => {
       const value = 'https://share.tmz.com/videos/0-aw46wcaj/extra/'
 
-      expect(tmzResolveEmbed(value)).toBeUndefined()
+      expect(tmzResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore another route word', () => {
       const value = 'https://share.tmz.com/clips/0-aw46wcaj/'
 
-      expect(tmzResolveEmbed(value)).toBeUndefined()
+      expect(tmzResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the player route with no slug', () => {
       const value = 'https://share.tmz.com/videos/'
 
-      expect(tmzResolveEmbed(value)).toBeUndefined()
+      expect(tmzResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -160,11 +154,11 @@ describeForEachParser('tmz player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="2021-12-13-121321-danny-carey-1322198"
         data-embed-provider="tmz"
+        data-embed-id="2021-12-13-121321-danny-carey-1322198"
         data-embed-src="https://share.tmz.com/videos/2021-12-13-121321-danny-carey-1322198/"
         data-embed-url="https://www.tmz.com/watch/2021-12-13-121321-danny-carey-1322198/"
+        data-embed-ratio="16/9"
       ></div>
     `
 

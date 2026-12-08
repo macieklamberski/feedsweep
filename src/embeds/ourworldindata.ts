@@ -1,54 +1,28 @@
-import { parseUrl } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { filterUrlQuery, isFileName } from '../utils/urls.js'
+import { isAnyOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
+import { isFileName } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'ourworldindata'
 
-const ourworldindataHosts = ['ourworldindata.org']
+const hosts = ['ourworldindata.org']
 
 // The site serves the route words in lowercase only, and answers 404 to `/GRAPHER/{slug}`.
-const chartPathRegex = /^\/(grapher|explorers)\/([^/]+)$/
-
-// See: https://github.com/owid/owid-grapher/blob/master/packages/@ourworldindata/explorer/src/ExplorerConstants.ts.
-// An explorer and a multi-dimensional chart pick their view with params of their own, so only the
-// standard display params go.
-const displayParams = [
-  'endpointsOnly',
-  'facet',
-  'focus',
-  'globe',
-  'globeRotation',
-  'globeZoom',
-  'hideControls',
-  'mapSelect',
-  'overlay',
-  'peerCountries',
-  'pickerMetric',
-  'pickerSort',
-  'region',
-  'showNoDataArea',
-  'showSelectionOnlyInTable',
-  'stackMode',
-  'tableFilter',
-  'tableSearch',
-  'uniformYAxis',
-  'xScale',
-  'yScale',
-  'zoomToSelection',
-]
-const trackingParamRegex = /^(?:utm_|fbclid$)/
+const chartPathRegex = /^\/(grapher|explorers)\/([^/]+)$/i
 
 // The embed dialog's snippet frames the page 600 pixels tall, and 696 for an explorer, whose
 // controls take the extra height. The chart fills whatever box it gets.
-const chartHeight = 600
-const explorerHeight = 696
+const sizes = {
+  chart: { height: 600 },
+  explorer: { height: 696 },
+}
 
-const ourworldindataResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url)
-  const match = parsed?.pathname.match(chartPathRegex)
+// Our World in Data's chart and explorer iframes, `/grapher/{slug}` and `/explorers/{slug}`, the
+// site's own page framed with its display query.
+const ourworldindataResolveEmbed: ResolveUrlEmbed = (url) => {
+  const match = chartPathRegex.exec(url.pathname)
 
-  if (!parsed || !match) {
+  if (!match) {
     return
   }
 
@@ -59,25 +33,21 @@ const ourworldindataResolveEmbed: ResolveEmbed = (url) => {
     return
   }
 
-  const isChart = kind === 'grapher'
-  const query = filterUrlQuery(parsed, (name) => {
-    return !displayParams.includes(name) && !trackingParamRegex.test(name)
-  })
+  const isChart = isAnyOf(kind, 'grapher')
+  // An explorer and a multi-dimensional chart pick their view with params of their own, so the
+  // query goes to the frame as the carrier sends it.
+  const query = url.search
   const src = `https://ourworldindata.org/${kind}/${slug}${query}`
 
   return {
     provider,
-    // The site redirects any other case of a slug to its lowercase spelling.
-    id: `${kind}/${slug.toLowerCase()}`,
+    id: `${kind}/${slug}`,
     src,
     url: src,
     // An explorer's image shows its default view whatever the query names.
     thumbnail: isChart ? `https://ourworldindata.org/grapher/${slug}.png${query}` : undefined,
-    height: isChart ? chartHeight : explorerHeight,
+    ...(isChart ? sizes.chart : sizes.explorer),
   }
 }
 
-export const ourworldindataEmbedResolver = createUrlEmbedResolver(
-  ourworldindataHosts,
-  ourworldindataResolveEmbed,
-)
+export const ourworldindataEmbedResolver = createUrlEmbedResolver(hosts, ourworldindataResolveEmbed)

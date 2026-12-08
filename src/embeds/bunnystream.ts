@@ -1,32 +1,35 @@
-import { parseUrl } from 'trousse'
-import type { EmbedRenderHint, ResolveEmbed } from '../types.js'
+import { composeQuery, getQueryParams } from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { composeQuery, pickQueryParams, placeholderBaseUrl } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'bunnystream'
 
-const bunnystreamHosts = [
+const hosts = [
   'iframe.mediadelivery.net', // The older player, still served
   'player.mediadelivery.net',
 ]
 
 // `/play` is the full-window page around the same player, addressed by the same pair.
-const playerPathRegex = /^\/(?:embed|play)\/([^/]+)\/([^/]+)$/
+const playerPathRegex = /^\/(?:embed|play)\/([^/]+)\/([^/]+)$/i
 
-// The start position, and the token pair a library with embed authentication needs.
-const playbackParams = ['t', 'token', 'expires']
+// The start position, whether the video replays when it ends, and the token pair a library with
+// embed authentication needs.
+const playbackParams = ['t', 'loop', 'token', 'expires']
 
-export const bunnystreamResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-  const match = parsed?.pathname.match(playerPathRegex)
+const sizes = {
+  player: { ratio: '16/9' },
+}
 
-  if (!parsed || !match) {
+export const bunnystreamResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const match = playerPathRegex.exec(url.pathname)
+
+  if (!match) {
     return
   }
 
   const [, libraryId, videoId] = match
-  const picked = pickQueryParams(parsed.search, playbackParams)
+  const picked = getQueryParams(url, playbackParams)
   // The player autoplays unless the library turns it off, so a frame loaded without a click
   // would play unasked.
   const query = composeQuery({ autoplay: 'false', ...picked })
@@ -36,15 +39,14 @@ export const bunnystreamResolveEmbed: ResolveEmbed = (url, element) => {
     id: `${libraryId}/${videoId}`,
     src: `https://player.mediadelivery.net/embed/${libraryId}/${videoId}${query}`,
     url: picked.token ? undefined : `https://player.mediadelivery.net/play/${libraryId}/${videoId}`,
-    ratio: '16/9',
+    ...sizes.player,
     title: attr(element, 'title'),
   }
 }
 
-export const bunnystreamEmbedResolver = createUrlEmbedResolver(
-  bunnystreamHosts,
-  bunnystreamResolveEmbed,
-)
+// Bunny Stream's player iframe or its full-window `/play` page, which renders on its own but
+// autoplays unless the library turns it off.
+export const bunnystreamEmbedResolver = createUrlEmbedResolver(hosts, bunnystreamResolveEmbed)
 
 export const bunnystreamRenderHint: EmbedRenderHint = {
   provider,

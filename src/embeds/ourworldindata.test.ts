@@ -71,7 +71,7 @@ describeForEachParser('ourworldindataEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should drop the stack mode and fold the slug case in the key only', async () => {
+    it('should keep the stack mode and the slug case', async () => {
       const value = html`
         <iframe
           src="https://ourworldindata.org/grapher/CO2-by-source?stackMode=absolute&amp;time=1900..2017"
@@ -80,25 +80,27 @@ describeForEachParser('ourworldindataEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'ourworldindata',
-        id: 'grapher/co2-by-source',
-        src: 'https://ourworldindata.org/grapher/CO2-by-source?time=1900..2017',
-        url: 'https://ourworldindata.org/grapher/CO2-by-source?time=1900..2017',
-        thumbnail: 'https://ourworldindata.org/grapher/CO2-by-source.png?time=1900..2017',
+        id: 'grapher/CO2-by-source',
+        src: 'https://ourworldindata.org/grapher/CO2-by-source?stackMode=absolute&time=1900..2017',
+        url: 'https://ourworldindata.org/grapher/CO2-by-source?stackMode=absolute&time=1900..2017',
+        thumbnail:
+          'https://ourworldindata.org/grapher/CO2-by-source.png?stackMode=absolute&time=1900..2017',
         height: 600,
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should drop the trackers from a chart and keep the rest of the query', async () => {
+    it('should leave the trackers in a chart query to the cleanUrlFn', async () => {
       const value =
         '<iframe src="https://ourworldindata.org/grapher/co2-by-source?utm_source=newsletter&amp;time=1900..2017&amp;fbclid=IwAR0abc"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'ourworldindata',
         id: 'grapher/co2-by-source',
-        src: 'https://ourworldindata.org/grapher/co2-by-source?time=1900..2017',
-        url: 'https://ourworldindata.org/grapher/co2-by-source?time=1900..2017',
-        thumbnail: 'https://ourworldindata.org/grapher/co2-by-source.png?time=1900..2017',
+        src: 'https://ourworldindata.org/grapher/co2-by-source?utm_source=newsletter&time=1900..2017&fbclid=IwAR0abc',
+        url: 'https://ourworldindata.org/grapher/co2-by-source?utm_source=newsletter&time=1900..2017&fbclid=IwAR0abc',
+        thumbnail:
+          'https://ourworldindata.org/grapher/co2-by-source.png?utm_source=newsletter&time=1900..2017&fbclid=IwAR0abc',
         height: 600,
       }
 
@@ -121,7 +123,7 @@ describeForEachParser('ourworldindataEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should keep the view of an explorer, drop its display settings and state its height', async () => {
+    it('should keep the view and display settings of an explorer and state its height', async () => {
       const value = html`
         <iframe
           loading="lazy"
@@ -132,8 +134,8 @@ describeForEachParser('ourworldindataEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'ourworldindata',
         id: 'explorers/coronavirus-data-explorer',
-        src: 'https://ourworldindata.org/explorers/coronavirus-data-explorer?time=346..latest&Metric=Vaccinations&Interval=Cumulative&Relative+to+Population=true&Align+outbreaks=false&country=USA~ISR~GBR~ARE~OWID_WRL~EuropeanUnion~CHL~CHE',
-        url: 'https://ourworldindata.org/explorers/coronavirus-data-explorer?time=346..latest&Metric=Vaccinations&Interval=Cumulative&Relative+to+Population=true&Align+outbreaks=false&country=USA~ISR~GBR~ARE~OWID_WRL~EuropeanUnion~CHL~CHE',
+        src: 'https://ourworldindata.org/explorers/coronavirus-data-explorer?zoomToSelection=true&time=346..latest&pickerSort=desc&pickerMetric=population&Metric=Vaccinations&Interval=Cumulative&Relative+to+Population=true&Align+outbreaks=false&country=USA~ISR~GBR~ARE~OWID_WRL~EuropeanUnion~CHL~CHE&hideControls=true',
+        url: 'https://ourworldindata.org/explorers/coronavirus-data-explorer?zoomToSelection=true&time=346..latest&pickerSort=desc&pickerMetric=population&Metric=Vaccinations&Interval=Cumulative&Relative+to+Population=true&Align+outbreaks=false&country=USA~ISR~GBR~ARE~OWID_WRL~EuropeanUnion~CHL~CHE&hideControls=true',
         thumbnail: undefined,
         height: 696,
       }
@@ -185,23 +187,6 @@ describeForEachParser('ourworldindataEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
   })
-
-  describe('edge cases', () => {
-    it('should keep a view param whose name only contains a tracker prefix', async () => {
-      const value =
-        '<iframe src="https://ourworldindata.org/grapher/religious-composition?share_utm_rank=1"></iframe>'
-      const expected: EmbedResolverResult = {
-        provider: 'ourworldindata',
-        id: 'grapher/religious-composition',
-        src: 'https://ourworldindata.org/grapher/religious-composition?share_utm_rank=1',
-        url: 'https://ourworldindata.org/grapher/religious-composition?share_utm_rank=1',
-        thumbnail: 'https://ourworldindata.org/grapher/religious-composition.png?share_utm_rank=1',
-        height: 600,
-      }
-
-      expect(await extract(value)).toEqual(expected)
-    })
-  })
 })
 
 describeForEachParser('ourworldindata through the pipeline', (parseHtml) => {
@@ -224,8 +209,8 @@ describeForEachParser('ourworldindata through the pipeline', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-id="grapher/fertilizer-use-per-hectare-of-cropland"
         data-embed-provider="ourworldindata"
+        data-embed-id="grapher/fertilizer-use-per-hectare-of-cropland"
         data-embed-src="https://ourworldindata.org/grapher/fertilizer-use-per-hectare-of-cropland?tab=map"
         data-embed-url="https://ourworldindata.org/grapher/fertilizer-use-per-hectare-of-cropland?tab=map"
         data-embed-thumbnail="https://ourworldindata.org/grapher/fertilizer-use-per-hectare-of-cropland.png?tab=map"
@@ -234,6 +219,28 @@ describeForEachParser('ourworldindata through the pipeline', (parseHtml) => {
     `
 
     expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should drop the trackers from every url with the cleanUrlFn', async () => {
+    const value =
+      '<iframe src="https://ourworldindata.org/grapher/co2-by-source?utm_source=newsletter&amp;time=1900..2017"></iframe>'
+    const expected = html`
+      <div
+        data-embed-provider="ourworldindata"
+        data-embed-id="grapher/co2-by-source"
+        data-embed-src="https://ourworldindata.org/grapher/co2-by-source?time=1900..2017"
+        data-embed-url="https://ourworldindata.org/grapher/co2-by-source?time=1900..2017"
+        data-embed-thumbnail="https://ourworldindata.org/grapher/co2-by-source.png?time=1900..2017"
+        data-embed-height="600"
+      ></div>
+    `
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      cleanUrlFn: (url) => url.replace('utm_source=newsletter&', ''),
+    })
+
+    expect(result).toEqualHtml(expected)
   })
 
   it('should leave a chart image enclosure an image', async () => {

@@ -33,7 +33,7 @@ describeForEachParser('Facebook', (parseHtml) => {
         <div class="fb-xfbml-parse-ignore">
           <blockquote cite="https://www.facebook.com/PageName/posts/123">
             <p>Caption text about the thing.</p>
-            Posted by <a href="https://www.facebook.com/PageName/">PageName</a> on
+            Posted by <a href="https://www.facebook.com/PageName/">Page Name</a> on
             <a href="https://www.facebook.com/PageName/posts/123">Tuesday, 3 June 2026</a>
           </blockquote>
         </div>
@@ -43,11 +43,10 @@ describeForEachParser('Facebook', (parseHtml) => {
       <div
         data-embed-provider="facebook"
         data-embed-id="https://www.facebook.com/PageName/posts/123"
-        data-embed-src="https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123"
+        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123"
         data-embed-url="https://www.facebook.com/PageName/posts/123"
         data-embed-description="Caption text about the thing."
         data-embed-author="PageName"
-        data-embed-date="Tuesday, 3 June 2026"
       ></div>
     `
 
@@ -69,8 +68,8 @@ describeForEachParser('Facebook', (parseHtml) => {
     const expected = html`
       <div
         data-embed-provider="facebook"
-        data-embed-id="https://www.facebook.com/PageName/videos/123/"
-        data-embed-src="https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fvideos%2F123%2F"
+        data-embed-id="https://www.facebook.com/video.php?v=123"
+        data-embed-src="https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/PageName/videos/123/"
         data-embed-url="https://www.facebook.com/PageName/videos/123/"
         data-embed-ratio="16/9"
       ></div>
@@ -90,7 +89,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       <div
         data-embed-provider="facebook"
         data-embed-id="https://www.facebook.com/PageName/posts/123"
-        data-embed-src="https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123"
+        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123"
         data-embed-url="https://www.facebook.com/PageName/posts/123"
       ></div>
       <p>Closing line.</p>
@@ -114,7 +113,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       <div
         data-embed-provider="facebook"
         data-embed-id="https://www.facebook.com/PageName/posts/123"
-        data-embed-src="https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123"
+        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123"
         data-embed-url="https://www.facebook.com/PageName/posts/123"
       ></div>
     `
@@ -122,8 +121,8 @@ describeForEachParser('Facebook', (parseHtml) => {
     expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
-  // A comment thread is not the article's content, so the resolver refuses it. Nothing else
-  // claims the element either, so it reaches the output as the custom element it arrived as.
+  // Facebook no longer serves a comment embed, so the resolver refuses it. Nothing else claims
+  // the element either, so it reaches the output as the custom element it arrived as.
   it('should leave an amp-facebook comment embed as markup', async () => {
     const value = html`
       <amp-facebook
@@ -152,10 +151,10 @@ describeForEachParser('Facebook', (parseHtml) => {
     const expected = html`
       <div
         data-embed-provider="facebook"
-        data-embed-id="https://www.facebook.com/reel/123/"
-        data-embed-ratio="16/9"
-        data-embed-src="https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Freel%2F123%2F"
+        data-embed-id="https://www.facebook.com/video.php?v=123"
+        data-embed-src="https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/reel/123/"
         data-embed-url="https://www.facebook.com/reel/123/"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -181,13 +180,13 @@ describeForEachParser('Facebook', (parseHtml) => {
       <div
         data-embed-provider="facebook"
         data-embed-id="https://www.facebook.com/PageName/posts/123"
-        data-embed-src="https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123"
+        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123"
         data-embed-url="https://www.facebook.com/PageName/posts/123"
       ></div>
       <div
         data-embed-provider="facebook"
         data-embed-id="https://www.facebook.com/PageName/posts/123"
-        data-embed-src="https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123"
+        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123"
         data-embed-url="https://www.facebook.com/PageName/posts/123"
       ></div>
     `
@@ -205,20 +204,19 @@ describeForEachParser('Facebook', (parseHtml) => {
         cite="https://www.facebook.com/PageName/videos/123/"
       >
         <p>A video caption.</p>
-        Posted by <a href="https://www.facebook.com/PageName/">PageName</a> on
+        Posted by <a href="https://www.facebook.com/PageName/">Page Name</a> on
         <a href="https://www.facebook.com/PageName/videos/123/">Wednesday, 4 June 2026</a>
       </blockquote>
     `
     const expected = html`
       <div
         data-embed-provider="facebook"
-        data-embed-id="https://www.facebook.com/PageName/videos/123/"
-        data-embed-src="https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fvideos%2F123%2F"
+        data-embed-id="https://www.facebook.com/video.php?v=123"
+        data-embed-src="https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/PageName/videos/123/"
         data-embed-url="https://www.facebook.com/PageName/videos/123/"
         data-embed-ratio="16/9"
         data-embed-description="A video caption."
         data-embed-author="PageName"
-        data-embed-date="Wednesday, 4 June 2026"
       ></div>
     `
 
@@ -325,9 +323,9 @@ describeForEachParser('Facebook', (parseHtml) => {
     expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
-  // A newsletter archived from Yahoo Mail keeps the webmail's proxied src, the CDN url encoded
-  // in `url`.
-  it('should replace a Facebook emoji image behind the Yahoo Mail proxy', async () => {
+  // A newsletter archived from Yahoo Mail keeps the webmail's proxied src, which a caller's
+  // matchUrlFn maps to the CDN url.
+  it('should replace a Facebook emoji image whose src matchUrlFn maps to the CDN url', async () => {
     const value = html`
       <p>feel the mood
         <span class="yiv0680057325_47e3 yiv0680057325_5mfr" title="heart emoticon"><img
@@ -341,8 +339,18 @@ describeForEachParser('Facebook', (parseHtml) => {
     `
     const expected =
       '<p>feel the mood <span class="yiv0680057325_47e3 yiv0680057325_5mfr" title="heart emoticon">❤️</span></p>'
+    const matchUrlFn = (url: string) => {
+      return url ===
+        'https://ecp.yusercontent.com/mail?url=https%3A%2F%2Fstatic.xx.fbcdn.net%2Fimages%2Femoji.php%2Fv9%2Ft6c%2F1%2F16%2F2764.png&t=1554239749&ymreqid=93d88e61-0da6-7d52-01ca-ef0e19010000&sig=DzxCZnIn6aGz57UknE9zMw--~C'
+        ? 'https://static.xx.fbcdn.net/images/emoji.php/v9/t6c/1/16/2764.png'
+        : url
+    }
+    const options = {
+      parseHtmlFn: parseHtml,
+      matchUrlFn,
+    }
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await transformContent(value, options)).toEqualHtml(expected)
   })
 
   // A post pasted from the classic site paints its emoticons from a sprite sheet the feed does
@@ -422,10 +430,10 @@ describeForEachParser('Facebook', (parseHtml) => {
     const value = '<iframe src="https://www.facebook.com/watch/?v=1010445561578533"></iframe>'
     const expected = html`
       <div
-        data-embed-url="https://www.facebook.com/watch/?v=1010445561578533"
-        data-embed-id="https://www.facebook.com/watch/?v=1010445561578533"
         data-embed-provider="facebook"
-        data-embed-src="https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D1010445561578533"
+        data-embed-id="https://www.facebook.com/video.php?v=1010445561578533"
+        data-embed-src="https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=1010445561578533"
+        data-embed-url="https://www.facebook.com/watch/?v=1010445561578533"
         data-embed-ratio="16/9"
       ></div>
     `
@@ -460,8 +468,8 @@ describeForEachParser('Facebook', (parseHtml) => {
     const expected = html`
       <div
         data-embed-provider="facebook"
-        data-embed-id="377994148950512"
-        data-embed-src="https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D377994148950512"
+        data-embed-id="https://www.facebook.com/video.php?v=377994148950512"
+        data-embed-src="https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=377994148950512"
         data-embed-url="https://www.facebook.com/watch/?v=377994148950512"
         data-embed-ratio="16/9"
       ></div>
@@ -493,8 +501,8 @@ describeForEachParser('Facebook', (parseHtml) => {
     const expected = html`
       <div
         data-embed-provider="facebook"
-        data-embed-id="17731186132"
-        data-embed-src="https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D17731186132"
+        data-embed-id="https://www.facebook.com/video.php?v=17731186132"
+        data-embed-src="https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=17731186132"
         data-embed-url="https://www.facebook.com/watch/?v=17731186132"
         data-embed-ratio="16/9"
         data-embed-title="BADHDHALVUMUM VEJJE DHEEVAANA"
@@ -519,7 +527,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       <div
         data-embed-provider="facebook"
         data-embed-id="https://www.facebook.com/example/posts/10150000000000001"
-        data-embed-src="https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2Fexample%2Fposts%2F10150000000000001"
+        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/example/posts/10150000000000001"
         data-embed-url="https://www.facebook.com/example/posts/10150000000000001"
       ></div>
     `

@@ -50,47 +50,6 @@ describeForEachParser('observableEmbedResolver', (parseHtml) => {
     })
   })
 
-  describe('edge cases', () => {
-    it('should read a handle the feed percent-encoded', async () => {
-      const value =
-        '<iframe src="https://observablehq.com/embed/%40neocartocnrs/borders?cells=map"></iframe>'
-      const expected: EmbedResolverResult = {
-        provider: 'observable',
-        id: '@neocartocnrs/borders',
-        src: 'https://observablehq.com/embed/%40neocartocnrs/borders?cells=map',
-        url: 'https://observablehq.com/%40neocartocnrs/borders',
-      }
-
-      expect(await extract(value)).toEqual(expected)
-    })
-
-    it('should use a notebook segment that decodes to a second path as written', async () => {
-      const value =
-        '<iframe src="https://observablehq.com/embed/@neocartocnrs/borders%2Fmap?cells=map"></iframe>'
-      const expected: EmbedResolverResult = {
-        provider: 'observable',
-        id: '@neocartocnrs/borders/map',
-        src: 'https://observablehq.com/embed/@neocartocnrs/borders%2Fmap?cells=map',
-        url: 'https://observablehq.com/@neocartocnrs/borders%2Fmap',
-      }
-
-      expect(await extract(value)).toEqual(expected)
-    })
-
-    it('should keep a notebook segment carrying a malformed escape as written', async () => {
-      const value =
-        '<iframe src="https://observablehq.com/embed/@neocartocnrs/borders%E0%A4%A?cells=map"></iframe>'
-      const expected: EmbedResolverResult = {
-        provider: 'observable',
-        id: '@neocartocnrs/borders%E0%A4%A',
-        src: 'https://observablehq.com/embed/@neocartocnrs/borders%E0%A4%A?cells=map',
-        url: 'https://observablehq.com/@neocartocnrs/borders%E0%A4%A',
-      }
-
-      expect(await extract(value)).toEqual(expected)
-    })
-  })
-
   describe('routes without a handle', () => {
     // Observable answers `embed/d/{id}` with a 404 for a real id.
     it('should leave the unlisted route to the generic placeholder', async () => {
@@ -122,6 +81,7 @@ describeForEachParser('observableEmbedResolver', (parseHtml) => {
         id: '9ef3034e9ee8b8c1',
         src: 'https://observablehq.com/embed/9ef3034e9ee8b8c1?cells=chart',
         url: 'https://observablehq.com/d/9ef3034e9ee8b8c1',
+        title: 'Percentage of female execs',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -142,6 +102,7 @@ describeForEachParser('observableEmbedResolver', (parseHtml) => {
         id: '3ac7dfcbdcb1dd2a',
         src: 'https://observablehq.com/embed/3ac7dfcbdcb1dd2a@248?cells=map,css',
         url: 'https://observablehq.com/d/3ac7dfcbdcb1dd2a',
+        title: "RuPaul's Drag Queens",
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -166,10 +127,22 @@ describeForEachParser('observableEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    // Observable answers 404 to each of these spellings of a real id.
-    it('should refuse an uppercase hex id', async () => {
+    it('should use an uppercase hex id as written, even if the player answers an error', async () => {
       const value =
         '<iframe src="https://observablehq.com/embed/3AC7DFCBDCB1DD2A@248?cells=map,css"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'observable',
+        id: '3AC7DFCBDCB1DD2A',
+        src: 'https://observablehq.com/embed/3AC7DFCBDCB1DD2A@248?cells=map,css',
+        url: 'https://observablehq.com/d/3AC7DFCBDCB1DD2A',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    // Observable answers 404 to each of these spellings of a real id.
+    it('should refuse a hex id carrying a percent escape', async () => {
+      const value = '<iframe src="https://observablehq.com/embed/3ac7%3fdcbdcb1dd2a"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -181,11 +154,17 @@ describeForEachParser('observableEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should refuse a hex id with a character after it', async () => {
+    it('should use a hex id of another length as written, even if the frame answers an error', async () => {
       const value =
         '<iframe src="https://observablehq.com/embed/3ac7dfcbdcb1dd2a0@248?cells=map,css"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'observable',
+        id: '3ac7dfcbdcb1dd2a0',
+        src: 'https://observablehq.com/embed/3ac7dfcbdcb1dd2a0@248?cells=map,css',
+        url: 'https://observablehq.com/d/3ac7dfcbdcb1dd2a0',
+      }
 
-      expect(await extract(value)).toBeUndefined()
+      expect(await extract(value)).toEqual(expected)
     })
   })
 
@@ -209,7 +188,7 @@ describeForEachParser('observableEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should keep the query in the src as published, trackers included', async () => {
+    it('should drop a tracker from the query and keep the cells as written', async () => {
       const value = html`
         <iframe
           width="75%"
@@ -221,7 +200,7 @@ describeForEachParser('observableEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'observable',
         id: '@d3/sortable-bar-chart',
-        src: 'https://observablehq.com/embed/@d3/sortable-bar-chart?cell=viewof+order&utm_source=feed&cell=chart&fbclid=IwAR0abc',
+        src: 'https://observablehq.com/embed/@d3/sortable-bar-chart?cell=viewof+order&cell=chart',
         url: 'https://observablehq.com/@d3/sortable-bar-chart',
       }
 

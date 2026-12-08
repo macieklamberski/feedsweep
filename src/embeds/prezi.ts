@@ -1,57 +1,76 @@
-import { getPathSegments } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
+import { encodePathSegment, endsWithAnyOf, getPathSegments, isAnyOf } from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, flashVar } from '../utils/dom.js'
-import { encodePathSegment, parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
-const preziHosts = ['prezi.com']
+const provider = 'prezi'
 
-// The Flash snippet's one loader, with the presentation named in flashvars and repeated in the
-// element ids as `prezi_{id}` and `preziEmbed_{id}`.
-const loaderPathRegex = /\/bin\/preziloader\.swf$/
-const elementIdRegex = /^prezi(?:Embed)?_(.+)/
+const hosts = ['prezi.com']
 
-// A `/view/{id}` share token answers on `/p/{id}/embed` too, but its page lives on `/view/{id}/`.
+const sizes = {
+  presentation: { ratio: '550/400' },
+  video: { ratio: '16/9' },
+}
+
+const elementIdRegex = /^prezi(?:Embed)?_(.+)/i
+
+// Classic ids are 12 characters and share tokens 20. A share token's page lives on `/view/{id}/`,
+// and `/p/{id}/` answers 404 for it, while a classic id's page answers only on `/p/{id}/`.
+const shareTokenLength = 20
+
+const composePageUrl = (id: string): string => {
+  if (id.length === shareTokenLength) {
+    return `https://prezi.com/view/${id}/`
+  }
+
+  return `https://prezi.com/p/${id}/`
+}
+
 const composeEmbed = (id: string, route = 'p'): EmbedResolverResult => {
   return {
-    provider: 'prezi',
+    provider,
     id,
     src: `https://prezi.com/${route}/${id}/embed`,
-    url: `https://prezi.com/${route}/${id}/`,
-    ratio: '550/400',
+    url: composePageUrl(id),
+    ...sizes.presentation,
   }
 }
 
-const readFrameId = ([route, second, third]: Array<string>): string | undefined => {
-  if (route === 'embed') {
-    return second
+const composeVideoEmbed = (id: string): EmbedResolverResult => {
+  return {
+    provider,
+    id,
+    src: `https://prezi.com/v/embed/${id}/`,
+    url: `https://prezi.com/v/view/${id}/`,
+    ...sizes.video,
+  }
+}
+
+const readFrameId = ([route, idOrEmbed, embedOrId]: Array<string>): string | undefined => {
+  if (isAnyOf(route, 'embed')) {
+    return idOrEmbed
   }
 
-  if (route === 'p' && second === 'embed') {
-    return third
+  if (isAnyOf(route, 'p') && isAnyOf(idOrEmbed, 'embed')) {
+    return embedOrId
   }
 
-  if (route === 'p' && third === 'embed') {
-    return second
+  if (isAnyOf(route, 'p') && isAnyOf(embedOrId, 'embed')) {
+    return idOrEmbed
   }
 }
 
 // The Flash loader `prezi.com/bin/preziloader.swf`, which renders nothing, the frames
-// `prezi.com/embed/{id}/`, `prezi.com/p/{id}/embed` and `prezi.com/view/{id}/embed`, and
-// `prezi.com/p/embed/{id}/`, which asks for a login.
-export const preziResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrlOnHosts(url, preziHosts)
-
-  if (!parsed) {
-    return
-  }
-
-  if (loaderPathRegex.test(parsed.pathname)) {
+// `prezi.com/embed/{id}/`, `prezi.com/p/{id}/embed`, `prezi.com/view/{id}/embed` and Prezi Video's
+// `prezi.com/v/embed/{id}/`, and `prezi.com/p/embed/{id}/`, which asks for a login.
+export const preziResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  // The Flash snippet's one loader, with the presentation named in flashvars and repeated in the
+  // element ids as `prezi_{id}` and `preziEmbed_{id}`.
+  if (endsWithAnyOf(url.pathname, '/bin/preziloader.swf')) {
     const flashId = flashVar(element, 'prezi_id')
-    // The flashvar comes out decoded, and it goes into a path beside the raw path spelling.
-    const id = flashId
-      ? encodePathSegment(flashId)
-      : attr(element, 'id')?.match(elementIdRegex)?.[1]
+    const declaredId = flashId ? flashId : elementIdRegex.exec(attr(element, 'id') ?? '')?.[1]
+    // The flashvar and the element id come out decoded, and the id goes into a path.
+    const id = encodePathSegment(declaredId ?? '')
 
     if (!id) {
       return
@@ -60,11 +79,15 @@ export const preziResolveEmbed: ResolveEmbed = (url, element) => {
     return composeEmbed(id)
   }
 
-  const segments = getPathSegments(parsed)
-  const [route, viewId, viewWord] = segments
+  const segments = getPathSegments(url)
+  const [route, idOrEmbed, embedOrId] = segments
 
-  if (route === 'view' && viewWord === 'embed') {
-    return composeEmbed(viewId, 'view')
+  if (isAnyOf(route, 'view') && isAnyOf(embedOrId, 'embed')) {
+    return composeEmbed(idOrEmbed, 'view')
+  }
+
+  if (isAnyOf(route, 'v') && isAnyOf(idOrEmbed, 'embed') && embedOrId) {
+    return composeVideoEmbed(embedOrId)
   }
 
   const id = readFrameId(segments)
@@ -76,4 +99,4 @@ export const preziResolveEmbed: ResolveEmbed = (url, element) => {
   return composeEmbed(id)
 }
 
-export const preziEmbedResolver = createUrlEmbedResolver(preziHosts, preziResolveEmbed)
+export const preziEmbedResolver = createUrlEmbedResolver(hosts, preziResolveEmbed)

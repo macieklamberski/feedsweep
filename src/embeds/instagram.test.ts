@@ -216,6 +216,31 @@ describeForEachParser('instagramBlockquoteEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+
+    it('should read a byline handle past thirty characters', async () => {
+      const value = html`
+        <blockquote
+          class="instagram-media"
+          data-instgrm-permalink="https://www.instagram.com/reel/DMMWPU6PCU8/"
+          data-instgrm-version="14"
+        >
+          <p>
+            <a href="https://www.instagram.com/reel/DMMWPU6PCU8/" target="_blank">
+              A post shared by Busana (@busana.smk3kudus_official_archive)
+            </a>
+          </p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'instagram',
+        id: 'reel/DMMWPU6PCU8',
+        src: 'https://www.instagram.com/reel/DMMWPU6PCU8/embed/',
+        url: 'https://www.instagram.com/reel/DMMWPU6PCU8/',
+        author: '@busana.smk3kudus_official_archive',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
   })
 
   describe('the reel permalink', () => {
@@ -242,6 +267,23 @@ describeForEachParser('instagramBlockquoteEmbedResolver', (parseHtml) => {
         <blockquote
           class="instagram-media"
           data-instgrm-permalink="https://www.instagram.com/reels/DGPdABWz84n/"
+        ></blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'instagram',
+        id: 'reel/DGPdABWz84n',
+        src: 'https://www.instagram.com/reel/DGPdABWz84n/embed/',
+        url: 'https://www.instagram.com/reel/DGPdABWz84n/',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the plural reels spelling in capitals as the same path', async () => {
+      const value = html`
+        <blockquote
+          class="instagram-media"
+          data-instgrm-permalink="https://www.instagram.com/REELS/DGPdABWz84n/"
         ></blockquote>
       `
       const expected: EmbedResolverResult = {
@@ -352,7 +394,7 @@ describeForEachParser('instagramBlockquoteEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should fall back to the displayed date when the time states none', async () => {
+    it('should leave the date unset when the time states none', async () => {
       const value = html`
         <blockquote
           class="instagram-media"
@@ -370,7 +412,6 @@ describeForEachParser('instagramBlockquoteEmbedResolver', (parseHtml) => {
         src: 'https://www.instagram.com/p/BgPrjlfHcoB/embed/',
         url: 'https://www.instagram.com/p/BgPrjlfHcoB/',
         author: '@jervoisakl',
-        date: 'Mar 21, 2018',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -436,6 +477,31 @@ describeForEachParser('instagramBlockquoteEmbedResolver', (parseHtml) => {
         description:
           '?Alatw combo Latw? #iamafreestyler @iamafreestyler #ballerzdistrict @ballersdistrict #fsrepostfr #freestylefootball #fslife',
         author: '@lucie.__fs',
+        date: '2018-03-13T19:56:44+00:00',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read a byline link handle past thirty characters', async () => {
+      const value = html`
+        <blockquote
+          class="instagram-media"
+          data-instgrm-permalink="https://www.instagram.com/p/BgRph3VDrW0/"
+          data-instgrm-version="8"
+        >
+          <p>
+            A post shared by @<a href="https://www.instagram.com/lucie.__fs_freestyle_archive_2018/" target="_blank"> lucie.__fs_freestyle_archive_2018</a>
+            on <time datetime="2018-03-13T19:56:44+00:00">Mar 13, 2018 at 12:56pm PDT</time>
+          </p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'instagram',
+        id: 'p/BgRph3VDrW0',
+        src: 'https://www.instagram.com/p/BgRph3VDrW0/embed/',
+        url: 'https://www.instagram.com/p/BgRph3VDrW0/',
+        author: '@lucie.__fs_freestyle_archive_2018',
         date: '2018-03-13T19:56:44+00:00',
       }
 
@@ -925,6 +991,83 @@ describeForEachParser('instagramBlockquoteEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
   })
+
+  describe('the caption as the feed ships it, before the paragraph and emoji passes', () => {
+    it('should read the caption and the byline from the divs the version 6 dialog writes', async () => {
+      const value = html`
+        <blockquote
+          class="instagram-media"
+          data-instgrm-captioned=""
+          data-instgrm-version="6"
+        >
+          <div style="padding: 8px;">
+            <div style="margin: 8px 0 0 0; padding: 0 4px;">
+              <a
+                href="https://www.instagram.com/p/AbCdEfGhIjK/"
+                target="_blank"
+                >A sunny day in the old town. 💙 #travel</a
+              >
+            </div>
+            <div style="color: #c9c8cd; text-align: center;">
+              Een foto die is geplaatst door Example Traveller (@exampletraveller) op
+              <time datetime="2016-02-05T15:44:35+00:00">5 Feb 2016 om 7:44 PST</time>
+            </div>
+          </div>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'instagram',
+        id: 'p/AbCdEfGhIjK',
+        src: 'https://www.instagram.com/p/AbCdEfGhIjK/embed/captioned/',
+        url: 'https://www.instagram.com/p/AbCdEfGhIjK/',
+        description: 'A sunny day in the old town. 💙 #travel',
+        author: '@exampletraveller',
+        date: '2016-02-05T15:44:35+00:00',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read an emoji image in the caption by its alt', async () => {
+      const value = html`
+        <blockquote
+          class="instagram-media"
+          data-instgrm-captioned=""
+          data-instgrm-version="7"
+        >
+          <div style="padding: 8px;">
+            <p style="margin: 8px 0 0 0; padding: 0 4px;">
+              <a
+                href="https://www.instagram.com/p/AbCdEfGhIjK/"
+                target="_blank"
+                >Check out my stories
+                <img
+                  src="https://example.com/emoji/72x72/2764.png"
+                  alt="❤"
+                  class="wp-smiley"
+                  style="height: 1em; max-height: 1em;"
+              /></a>
+            </p>
+            <p style="color: #c9c8cd; text-align: center;">
+              Una publicación compartida de Example Player (@exampleplayer) el
+              <time datetime="2017-09-13T13:39:15+00:00">13 de Sep de 2017 a la(s) 6:39 PDT</time>
+            </p>
+          </div>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'instagram',
+        id: 'p/AbCdEfGhIjK',
+        src: 'https://www.instagram.com/p/AbCdEfGhIjK/embed/captioned/',
+        url: 'https://www.instagram.com/p/AbCdEfGhIjK/',
+        description: 'Check out my stories ❤\ufe0f',
+        author: '@exampleplayer',
+        date: '2017-09-13T13:39:15+00:00',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
 })
 
 describeForEachParser('instagramIframeEmbedResolver', (parseHtml) => {
@@ -1025,7 +1168,19 @@ describe('instagramResolveEmbed', () => {
       url: 'https://www.instagram.com/p/CaUsPbUquKV/',
     }
 
-    expect(instagramResolveEmbed(value)).toEqual(expected)
+    expect(instagramResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should keep a kind written in capitals as written', () => {
+    const value = 'https://www.instagram.com/Reel/CdWN1jeOWr0/embed/'
+    const expected: EmbedResolverResult = {
+      provider: 'instagram',
+      id: 'Reel/CdWN1jeOWr0',
+      src: 'https://www.instagram.com/Reel/CdWN1jeOWr0/embed/',
+      url: 'https://www.instagram.com/Reel/CdWN1jeOWr0/',
+    }
+
+    expect(instagramResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should keep the captioned form of the frame', () => {
@@ -1037,7 +1192,7 @@ describe('instagramResolveEmbed', () => {
       url: 'https://www.instagram.com/reel/DGPdABWz84n/',
     }
 
-    expect(instagramResolveEmbed(value)).toEqual(expected)
+    expect(instagramResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should use a malformed shortcode as written, even if the player answers an error', () => {
@@ -1049,7 +1204,7 @@ describe('instagramResolveEmbed', () => {
       url: 'https://www.instagram.com/p/abc.def/',
     }
 
-    expect(instagramResolveEmbed(value)).toEqual(expected)
+    expect(instagramResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read the legacy short host', () => {
@@ -1061,7 +1216,7 @@ describe('instagramResolveEmbed', () => {
       url: 'https://www.instagram.com/p/CaUsPbUquKV/',
     }
 
-    expect(instagramResolveEmbed(value)).toEqual(expected)
+    expect(instagramResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // The app's share sheet writes the account in front of the post today. It names the poster
@@ -1075,7 +1230,7 @@ describe('instagramResolveEmbed', () => {
       url: 'https://www.instagram.com/p/CaUsPbUquKV/',
     }
 
-    expect(instagramResolveEmbed(value)).toEqual(expected)
+    expect(instagramResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read a post whose account runs past thirty characters', () => {
@@ -1087,7 +1242,7 @@ describe('instagramResolveEmbed', () => {
       url: 'https://www.instagram.com/p/CaUsPbUquKV/',
     }
 
-    expect(instagramResolveEmbed(value)).toEqual(expected)
+    expect(instagramResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read a reel addressed through its account', () => {
@@ -1099,7 +1254,7 @@ describe('instagramResolveEmbed', () => {
       url: 'https://www.instagram.com/reel/CaUsPbUquKV/',
     }
 
-    expect(instagramResolveEmbed(value)).toEqual(expected)
+    expect(instagramResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read a post addressed through an account carrying a dot', () => {
@@ -1111,7 +1266,7 @@ describe('instagramResolveEmbed', () => {
       url: 'https://www.instagram.com/p/DFnlw8jsKPG/',
     }
 
-    expect(instagramResolveEmbed(value)).toEqual(expected)
+    expect(instagramResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read a post addressed through an account carrying a digit', () => {
@@ -1123,7 +1278,7 @@ describe('instagramResolveEmbed', () => {
       url: 'https://www.instagram.com/p/CaUsPbUquKV/',
     }
 
-    expect(instagramResolveEmbed(value)).toEqual(expected)
+    expect(instagramResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // Instagram redirects an account spelled with capitals to its lowercase path.
@@ -1136,7 +1291,7 @@ describe('instagramResolveEmbed', () => {
       url: 'https://www.instagram.com/p/BXKQsxVgaJq/',
     }
 
-    expect(instagramResolveEmbed(value)).toEqual(expected)
+    expect(instagramResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read a shortcode carrying an underscore', () => {
@@ -1148,19 +1303,19 @@ describe('instagramResolveEmbed', () => {
       url: 'https://www.instagram.com/p/C_YIsLIOOro/',
     }
 
-    expect(instagramResolveEmbed(value)).toEqual(expected)
+    expect(instagramResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a post path nested two segments deep', () => {
     const value = 'https://www.instagram.com/x/y/p/CaUsPbUquKV/'
 
-    expect(instagramResolveEmbed(value)).toBeUndefined()
+    expect(instagramResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for an account page naming no post', () => {
     const value = 'https://www.instagram.com/makoto57gpr?igsh=MWVhNHdjZXZvbDByZA=='
 
-    expect(instagramResolveEmbed(value)).toBeUndefined()
+    expect(instagramResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   // `audio` sits where a shortcode does but names the sound a reel used, not a post. Instagram
@@ -1173,7 +1328,7 @@ describe('instagramResolveEmbed', () => {
   ]
 
   it.each(soundPageUrls)('should return undefined for the sound page %s', (value) => {
-    expect(instagramResolveEmbed(value)).toBeUndefined()
+    expect(instagramResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   // The exclusion is a whole segment, so a real shortcode merely beginning with those five
@@ -1187,7 +1342,7 @@ describe('instagramResolveEmbed', () => {
       url: 'https://www.instagram.com/reel/audioXYZ123/',
     }
 
-    expect(instagramResolveEmbed(value)).toEqual(expected)
+    expect(instagramResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // Instagram's own routes take the same shape as a handle, and the share route names a
@@ -1201,7 +1356,7 @@ describe('instagramResolveEmbed', () => {
   ]
 
   it.each(reservedRouteUrls)('should return undefined for %s', (value) => {
-    expect(instagramResolveEmbed(value)).toBeUndefined()
+    expect(instagramResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   // Instagram redirects each of these to the post's own page, the same as an account prefix.
@@ -1223,19 +1378,13 @@ describe('instagramResolveEmbed', () => {
       url: 'https://www.instagram.com/p/BXKQsxVgaJq/',
     }
 
-    expect(instagramResolveEmbed(value)).toEqual(expected)
+    expect(instagramResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a profile frame', () => {
     const value = 'https://www.instagram.com/someuser/embed/'
 
-    expect(instagramResolveEmbed(value)).toBeUndefined()
-  })
-
-  it('should return undefined for a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(instagramResolveEmbed(value)).toBeUndefined()
+    expect(instagramResolveEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -1280,13 +1429,13 @@ describeForEachParser('instagramAmpEmbedResolver', (parseHtml) => {
     expect(await extract(value)).toEqual(expected)
   })
 
-  it('should use a malformed shortcode as written, even if the player answers an error', async () => {
+  it('should keep a shortcode holding a slash inside one path segment', async () => {
     const value = '<amp-instagram data-shortcode="../evil"></amp-instagram>'
     const expected: EmbedResolverResult = {
       provider: 'instagram',
-      id: 'p/../evil',
-      src: 'https://www.instagram.com/p/../evil/embed/',
-      url: 'https://www.instagram.com/p/../evil/',
+      id: 'p/..%2Fevil',
+      src: 'https://www.instagram.com/p/..%2Fevil/embed/',
+      url: 'https://www.instagram.com/p/..%2Fevil/',
     }
 
     expect(await extract(value)).toEqual(expected)
@@ -1581,13 +1730,13 @@ describeForEachParser('instagramSubstackEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should use a malformed shortcode as written, even if the player answers an error', async () => {
+    it('should keep a shortcode holding a slash inside one path segment', async () => {
       const value = makeContainer({ instagram_id: '../evil' })
       const expected: EmbedResolverResult = {
         provider: 'instagram',
-        id: 'p/../evil',
-        src: 'https://www.instagram.com/p/../evil/embed/',
-        url: 'https://www.instagram.com/p/../evil/',
+        id: 'p/..%2Fevil',
+        src: 'https://www.instagram.com/p/..%2Fevil/embed/',
+        url: 'https://www.instagram.com/p/..%2Fevil/',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -1597,7 +1746,10 @@ describeForEachParser('instagramSubstackEmbedResolver', (parseHtml) => {
 
 describe('readInstagramHeight', () => {
   it('should read the height out of a measurement', () => {
-    const value = { details: { height: 1003 }, type: 'MEASURE' }
+    const value = {
+      details: { height: 1003 },
+      type: 'MEASURE',
+    }
 
     expect(readInstagramHeight(value)).toBe(1003)
   })

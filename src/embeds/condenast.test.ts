@@ -30,7 +30,7 @@ describe('condenastResolveEmbed', () => {
   describe('happy paths', () => {
     it('should mint the frame from the script embed the share dialog writes', () => {
       const value =
-        '//player-backend.cnevids.com/script/video/5be1fd3d8c1abc6e6400000f.js?iu=/3379/newyorker.dart/share'
+        'https://player-backend.cnevids.com/script/video/5be1fd3d8c1abc6e6400000f.js?iu=/3379/newyorker.dart/share'
       const expected: EmbedResolverResult = {
         provider: 'condenast',
         id: '5be1fd3d8c1abc6e6400000f',
@@ -38,12 +38,12 @@ describe('condenastResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(condenastResolveEmbed(value)).toEqual(expected)
+      expect(condenastResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the video after the player in the older script embed', () => {
       const value =
-        '//player.cnevids.com/embedjs/5345874069702d66a4000000/video/55cb6a6c61646d6a30000011.js'
+        'https://player.cnevids.com/embedjs/5345874069702d66a4000000/video/55cb6a6c61646d6a30000011.js'
       const expected: EmbedResolverResult = {
         provider: 'condenast',
         id: '55cb6a6c61646d6a30000011',
@@ -51,7 +51,7 @@ describe('condenastResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(condenastResolveEmbed(value)).toEqual(expected)
+      expect(condenastResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the video before the player in the oldest frame', () => {
@@ -64,7 +64,7 @@ describe('condenastResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(condenastResolveEmbed(value)).toEqual(expected)
+      expect(condenastResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the minted frame back to the same video', () => {
@@ -76,7 +76,7 @@ describe('condenastResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(condenastResolveEmbed(value)).toEqual(expected)
+      expect(condenastResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should pass an id through as written', () => {
@@ -88,7 +88,7 @@ describe('condenastResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(condenastResolveEmbed(value)).toEqual(expected)
+      expect(condenastResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop a tracker from the query', () => {
@@ -101,59 +101,59 @@ describe('condenastResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(condenastResolveEmbed(value)).toEqual(expected)
+      expect(condenastResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read the route in capitals and mint it in lowercase', () => {
+      const value = 'https://player.cnevids.com/IFRAME/VIDEO/5ce439aa34e7941264b4701c'
+      const expected: EmbedResolverResult = {
+        provider: 'condenast',
+        id: '5ce439aa34e7941264b4701c',
+        src: 'https://player.cnevids.com/iframe/video/5ce439aa34e7941264b4701c',
+        ratio: '16/9',
+      }
+
+      expect(condenastResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should return undefined for a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/script/video/5be1fd3d8c1abc6e6400000f.js'
-
-      expect(condenastResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should return undefined for the player route below another segment', () => {
       const value = 'https://player.cnevids.com/x/iframe/video/5ce439aa34e7941264b4701c'
 
-      expect(condenastResolveEmbed(value)).toBeUndefined()
+      expect(condenastResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a segment after the video', () => {
       const value = 'https://player.cnevids.com/iframe/video/5ce439aa34e7941264b4701c/extra'
 
-      expect(condenastResolveEmbed(value)).toBeUndefined()
+      expect(condenastResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the oldest frame below another segment', () => {
       const value =
         'https://player.cnevids.com/x/embed/54627cfc61646d2fc1030000/52f2ad0169702d21a5080000'
 
-      expect(condenastResolveEmbed(value)).toBeUndefined()
+      expect(condenastResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a segment after the oldest frame', () => {
       const value =
         'https://player.cnevids.com/embed/54627cfc61646d2fc1030000/52f2ad0169702d21a5080000/extra'
 
-      expect(condenastResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for the route in capitals, which the server answers 404', () => {
-      const value = 'https://player.cnevids.com/IFRAME/VIDEO/5ce439aa34e7941264b4701c'
-
-      expect(condenastResolveEmbed(value)).toBeUndefined()
+      expect(condenastResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a playlist', () => {
       const value = 'https://player.cnevids.com/iframe/playlist/5ce439aa34e7941264b4701c'
 
-      expect(condenastResolveEmbed(value)).toBeUndefined()
+      expect(condenastResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a player bundle on the frontend host', () => {
       const value = 'https://player-frontend.cnevids.com/player/main-b8528c70fedb0a451c7d.js'
 
-      expect(condenastResolveEmbed(value)).toBeUndefined()
+      expect(condenastResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -213,6 +213,19 @@ describeForEachParser('condenastScriptEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+
+    it('should claim the script embed with its host in capitals', async () => {
+      const value =
+        '<script src="//PLAYER-BACKEND.CNEVIDS.COM/script/video/5ce439aa34e7941264b4701c.js"></script>'
+      const expected: EmbedResolverResult = {
+        provider: 'condenast',
+        id: '5ce439aa34e7941264b4701c',
+        src: 'https://player.cnevids.com/iframe/video/5ce439aa34e7941264b4701c',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
   })
 
   describe('sad paths', () => {
@@ -262,10 +275,10 @@ describeForEachParser('condenast through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="5ce439aa34e7941264b4701c"
         data-embed-provider="condenast"
+        data-embed-id="5ce439aa34e7941264b4701c"
         data-embed-src="https://player.cnevids.com/iframe/video/5ce439aa34e7941264b4701c"
+        data-embed-ratio="16/9"
       ></div>
     `
 

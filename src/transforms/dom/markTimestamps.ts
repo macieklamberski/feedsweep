@@ -1,7 +1,15 @@
 import type { DomTransform } from '../../types.js'
-import { collectTextNodes, isBlockElement, isBr, isElement, isText } from '../../utils/dom.js'
+import {
+  collectTextNodes,
+  isBlockElement,
+  isBr,
+  isElement,
+  isText,
+  rawTextElements,
+} from '../../utils/dom.js'
+import { digitsRegex } from '../../utils/urls.js'
 
-const timestampIgnoreTags = new Set(['a', 'pre', 'code', 'kbd', 'samp', 'var', 'script', 'style'])
+const timestampIgnoreTags = ['a', 'pre', 'code', 'kbd', 'samp', 'var', 'noscript']
 const tableCellTags = ['td', 'th']
 
 // MM:SS or HH:MM:SS, with the seconds always two digits.
@@ -14,7 +22,6 @@ const lineBoundaryTimestampRegex = new RegExp(
   'g',
 )
 
-const numericPartRegex = /^\d+$/
 const leadingSpacesRegex = /^[ \t]+/
 const trailingSpacesRegex = /[ \t]+$/
 
@@ -23,7 +30,7 @@ const trailingSpacesRegex = /[ \t]+$/
 export const parseTimestampSeconds = (timestamp: string): number | undefined => {
   const parts = timestamp.split(':')
 
-  if (!parts.every((part) => numericPartRegex.test(part))) {
+  if (!parts.every((part) => digitsRegex.test(part))) {
     return
   }
 
@@ -49,8 +56,12 @@ export const parseTimestampSeconds = (timestamp: string): number | undefined => 
 }
 
 const shouldSkipElement = (element: Element): boolean => {
+  const tag = element.tagName.toLowerCase()
+
   return (
-    timestampIgnoreTags.has(element.tagName.toLowerCase()) || element.hasAttribute('data-timestamp')
+    timestampIgnoreTags.includes(tag) ||
+    rawTextElements.includes(tag) ||
+    element.hasAttribute('data-timestamp')
   )
 }
 
@@ -154,7 +165,8 @@ export const markTimestamps: DomTransform = () => {
         const tokenStart = (match.index ?? 0) + match[0].length - token.length - head.length
 
         if (tokenStart > lastIndex) {
-          parts.push(document.createTextNode(text.slice(lastIndex, tokenStart)))
+          const before = text.slice(lastIndex, tokenStart)
+          parts.push(document.createTextNode(before))
         }
 
         const span = document.createElement('span')
@@ -169,7 +181,8 @@ export const markTimestamps: DomTransform = () => {
       }
 
       if (lastIndex < text.length) {
-        parts.push(document.createTextNode(text.slice(lastIndex)))
+        const after = text.slice(lastIndex)
+        parts.push(document.createTextNode(after))
       }
 
       node.replaceWith(...parts)

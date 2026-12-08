@@ -15,7 +15,7 @@ describe('canaluResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(canaluResolveEmbed(value)).toEqual(expected)
+      expect(canaluResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the start position and drop a tracker', () => {
@@ -27,7 +27,7 @@ describe('canaluResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(canaluResolveEmbed(value)).toEqual(expected)
+      expect(canaluResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep a start position the publisher wrote with the size glued on', () => {
@@ -36,11 +36,11 @@ describe('canaluResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'canalu',
         id: '177362',
-        src: 'https://www.canal-u.tv/chaines/ut2j/embed/177362?t=0width%3D100%25',
+        src: 'https://www.canal-u.tv/chaines/ut2j/embed/177362?t=0width=100%25',
         ratio: '16/9',
       }
 
-      expect(canaluResolveEmbed(value)).toEqual(expected)
+      expect(canaluResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint no query when the carrier has none', () => {
@@ -52,7 +52,7 @@ describe('canaluResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(canaluResolveEmbed(value)).toEqual(expected)
+      expect(canaluResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the route words in any case and keep the channel as written', () => {
@@ -64,7 +64,7 @@ describe('canaluResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(canaluResolveEmbed(value)).toEqual(expected)
+      expect(canaluResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the route with no channel and key it by the same id', () => {
@@ -76,57 +76,45 @@ describe('canaluResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(canaluResolveEmbed(value)).toEqual(expected)
+      expect(canaluResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/chaines/ut2j/embed/170208?t=0'
-
-      expect(canaluResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore the video host', () => {
-      const value = 'https://vod.canal-u.tv/chaines/ut2j/embed/170208'
-
-      expect(canaluResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore a path with a leading segment', () => {
       const value = 'https://www.canal-u.tv/x/chaines/ut2j/embed/170208'
 
-      expect(canaluResolveEmbed(value)).toBeUndefined()
+      expect(canaluResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a path with a trailing segment', () => {
       const value = 'https://www.canal-u.tv/chaines/ut2j/embed/170208/extra'
 
-      expect(canaluResolveEmbed(value)).toBeUndefined()
+      expect(canaluResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore an embed path under another first route word', () => {
       const value = 'https://www.canal-u.tv/x/ut2j/embed/170208'
 
-      expect(canaluResolveEmbed(value)).toBeUndefined()
+      expect(canaluResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a channel path that is not an embed', () => {
       const value = 'https://www.canal-u.tv/chaines/ut2j/x/170208'
 
-      expect(canaluResolveEmbed(value)).toBeUndefined()
+      expect(canaluResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a short path under another route word', () => {
       const value = 'https://www.canal-u.tv/x/117403'
 
-      expect(canaluResolveEmbed(value)).toBeUndefined()
+      expect(canaluResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a short path with a trailing segment', () => {
       const value = 'https://www.canal-u.tv/embed/117403/extra'
 
-      expect(canaluResolveEmbed(value)).toBeUndefined()
+      expect(canaluResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -135,20 +123,20 @@ describe('canaluResolveEmbed', () => {
       const value =
         'https://www.canal-u.tv/chaines/univ-bordeaux/externalisation-de-l-activite-dans-l-agriculture-de-l-opportunite-migratoire'
 
-      expect(canaluResolveEmbed(value)).toBeUndefined()
+      expect(canaluResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the legacy player, whose id is not the node id', () => {
       const value =
         'https://www.canal-u.tv/video/eduscol/embed.1/ouverture_du_pnf_numerique_14_15_octobre_2015.19758?width=100%&height=100%'
 
-      expect(canaluResolveEmbed(value)).toBeUndefined()
+      expect(canaluResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the audio file of a video', () => {
       const value = 'https://www.canal-u.tv/media/95844/ressource/podcast'
 
-      expect(canaluResolveEmbed(value)).toBeUndefined()
+      expect(canaluResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -204,6 +192,12 @@ describeForEachParser('canaluEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toBeUndefined()
     })
+
+    it('should ignore the video host', async () => {
+      const value = '<iframe src="https://vod.canal-u.tv/chaines/ut2j/embed/170208"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
   })
 })
 
@@ -231,10 +225,10 @@ describeForEachParser('canalu player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="177362"
         data-embed-provider="canalu"
-        data-embed-src="https://www.canal-u.tv/chaines/ut2j/embed/177362?t=0width%3D100%25"
+        data-embed-id="177362"
+        data-embed-src="https://www.canal-u.tv/chaines/ut2j/embed/177362?t=0width=100%25"
+        data-embed-ratio="16/9"
       ></div>
     `
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { EmbedResolverResult } from '../types.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import type { CleanUrlFn, EmbedResolverResult } from '../types.js'
 import { bbcIframeEmbedResolver, bbcResolveEmbed } from './bbc.js'
 
 describe('bbcResolveEmbed', () => {
@@ -15,7 +15,7 @@ describe('bbcResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(bbcResolveEmbed(value)).toEqual(expected)
+      expect(bbcResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should take the news player on the uk host', () => {
@@ -27,7 +27,7 @@ describe('bbcResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(bbcResolveEmbed(value)).toEqual(expected)
+      expect(bbcResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should pass the World Service player through', () => {
@@ -39,7 +39,7 @@ describe('bbcResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(bbcResolveEmbed(value)).toEqual(expected)
+      expect(bbcResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should take the programmes player with no size', () => {
@@ -51,7 +51,7 @@ describe('bbcResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(bbcResolveEmbed(value)).toEqual(expected)
+      expect(bbcResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // The article numbers in the corpus are eight digits and BBC keeps adding them.
@@ -64,7 +64,43 @@ describe('bbcResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(bbcResolveEmbed(value)).toEqual(expected)
+      expect(bbcResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should pass a word in the pid slot of the news player as written', () => {
+      const value = 'https://www.bbc.com/news/av-embeds/46292361/vpid/latest'
+      const expected: EmbedResolverResult = {
+        provider: 'bbc',
+        id: 'latest',
+        src: 'https://www.bbc.com/news/av-embeds/46292361/vpid/latest',
+        ratio: '16/9',
+      }
+
+      expect(bbcResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should pass a nine-character pid on the pasted news player as written', () => {
+      const value = 'https://www.bbc.com/news/av/embed/xp06sf6tr/46292361'
+      const expected: EmbedResolverResult = {
+        provider: 'bbc',
+        id: 'xp06sf6tr',
+        src: 'https://www.bbc.com/news/av-embeds/46292361/vpid/xp06sf6tr',
+        ratio: '16/9',
+      }
+
+      expect(bbcResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should pass a nine-character pid on the programmes player as written', () => {
+      const value = 'https://www.bbc.co.uk/programmes/xp01tclqw/player'
+      const expected: EmbedResolverResult = {
+        provider: 'bbc',
+        id: 'xp01tclqw',
+        src: 'https://www.bbc.co.uk/programmes/xp01tclqw/player',
+        ratio: '16/9',
+      }
+
+      expect(bbcResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -73,67 +109,55 @@ describe('bbcResolveEmbed', () => {
     it('should return undefined for a lettered article id on the news player', () => {
       const value = 'https://www.bbc.com/news/av-embeds/cx2g0z9q7lno/vpid/p06sf6tr'
 
-      expect(bbcResolveEmbed(value)).toBeUndefined()
+      expect(bbcResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a route word standing where the article number goes', () => {
       const value = 'https://www.bbc.com/news/av/embed/p06sf6tr/av-embeds'
 
-      expect(bbcResolveEmbed(value)).toBeUndefined()
+      expect(bbcResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the news page itself', () => {
       const value = 'https://www.bbc.com/news/av/science-environment-47799042'
 
-      expect(bbcResolveEmbed(value)).toBeUndefined()
+      expect(bbcResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a news player naming no article', () => {
       const value = 'https://www.bbc.com/news/av/embed/p06sf6tr'
 
-      expect(bbcResolveEmbed(value)).toBeUndefined()
+      expect(bbcResolveEmbed(new URL(value))).toBeUndefined()
     })
 
-    it('should return undefined for a news player whose pid is not one', () => {
-      const value = 'https://www.bbc.com/news/av-embeds/46292361/vpid/latest'
+    it('should return undefined for a redirected news player naming no pid', () => {
+      const value = 'https://www.bbc.com/news/av-embeds/46292361/vpid/'
 
-      expect(bbcResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for a pid behind a prefix', () => {
-      const value = 'https://www.bbc.com/news/av/embed/xp06sf6tr/46292361'
-
-      expect(bbcResolveEmbed(value)).toBeUndefined()
+      expect(bbcResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a pid opening on a percent sign', () => {
       const value = 'https://www.bbc.com/news/av/embed/%06sf6tr/46292361'
 
-      expect(bbcResolveEmbed(value)).toBeUndefined()
+      expect(bbcResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a pid carrying an encoded slash', () => {
       const value = 'https://www.bbc.com/news/av/embed/p06s%2fr/46292361'
 
-      expect(bbcResolveEmbed(value)).toBeUndefined()
+      expect(bbcResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a World Service player naming no pid', () => {
       const value = 'https://www.bbc.com/ws/av-embeds/articles/cy8k2nd7e9no/en-GB/'
 
-      expect(bbcResolveEmbed(value)).toBeUndefined()
+      expect(bbcResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the programme page itself', () => {
       const value = 'https://www.bbc.co.uk/programmes/p01tclqw'
 
-      expect(bbcResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for a lookalike host', () => {
-      const value = 'https://www.bbc.com.evil.test/news/av/embed/p06sf6tr/46292361'
-
-      expect(bbcResolveEmbed(value)).toBeUndefined()
+      expect(bbcResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -141,7 +165,61 @@ describe('bbcResolveEmbed', () => {
 describeForEachParser('bbcIframeEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, bbcIframeEmbedResolver)
 
+  describe('a poster behind an image proxy matchUrlFn unwraps', () => {
+    // An image proxy, `proxy.example.com/{host}/{path}`, the caller's matchUrlFn unwraps.
+    const unwrapImageProxyFn: CleanUrlFn = (url) => {
+      return url.replace('https://proxy.example.com/', 'http://')
+    }
+    const extractMatched = resolverExtractor(parseHtml, bbcIframeEmbedResolver, {
+      ...baseContext,
+      matchUrlFn: unwrapImageProxyFn,
+    })
+
+    it('should keep the poster as written, not the url matchUrlFn unwraps', async () => {
+      const value = html`
+        <embed
+          src="http://news.bbc.co.uk/player/emp/external/player.swf"
+          flashvars="externalIdentifier=p00h8wqt&embedPageUrl=http://www.bbc.co.uk/news/technology-13614478&holdingImage=https://proxy.example.com/news.bbcimg.co.uk/media/images/53087000/jpg/_53087856_jex_1062219_de27-1.jpg"
+        ></embed>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'bbc',
+        id: 'p00h8wqt',
+        src: 'https://www.bbc.com/news/av-embeds/13614478/vpid/p00h8wqt',
+        thumbnail:
+          'https://proxy.example.com/news.bbcimg.co.uk/media/images/53087000/jpg/_53087856_jex_1062219_de27-1.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extractMatched(value)).toEqual(expected)
+    })
+  })
+
   describe('happy paths', () => {
+    it('should read the clip and article the retired news player names', async () => {
+      const value = html`
+        <embed
+          src="http://news.bbc.co.uk/player/emp/external/player.swf"
+          type="application/x-shockwave-flash"
+          allowfullscreen="true"
+          allowscriptaccess="always"
+          width="400"
+          height="320"
+          flashvars="&config_settings_autoPlay=true&widgetRevision=323797&config=http://news.bbc.co.uk/player/emp/1_1_3_0_0_440234_441894_1/config/default.xml&externalIdentifier=p00h8wqt&embedPageUrl=http://www.bbc.co.uk/news/technology-13614478&config_settings_showShareButton=true&embedReferer=&holdingImage=http://news.bbcimg.co.uk/media/images/53087000/jpg/_53087856_jex_1062219_de27-1.jpg&size=Large&playlist=http://playlists.bbc.co.uk/news/technology-13607303A/playlist.sxml"
+        ></embed>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'bbc',
+        id: 'p00h8wqt',
+        src: 'https://www.bbc.com/news/av-embeds/13614478/vpid/p00h8wqt',
+        thumbnail:
+          'http://news.bbcimg.co.uk/media/images/53087000/jpg/_53087856_jex_1062219_de27-1.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     // The snippet states 400 by 500 for a 16:9 player, and the measured ratio is preferred.
     it('should resolve the pasted news player iframe', async () => {
       const value = html`
@@ -313,6 +391,63 @@ describeForEachParser('bbcIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
+    it('should ignore a news player naming its clip in a page off the news section', async () => {
+      const value = html`
+        <embed
+          src="http://news.bbc.co.uk/player/emp/external/player.swf"
+          flashvars="externalIdentifier=p00h8wqt&embedPageUrl=http://www.bbc.co.uk/sport/technology-13614478"
+        ></embed>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    // Constructed: the lab's news players name their article at the root of the news section.
+    it('should ignore a news player naming an article page under another segment', async () => {
+      const value = html`
+        <embed
+          src="http://news.bbc.co.uk/player/emp/external/player.swf"
+          flashvars="externalIdentifier=p00h8wqt&embedPageUrl=http://www.bbc.co.uk/x/news/technology-13614478"
+        ></embed>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    // Constructed: the lab's news players name their article page with nothing after it.
+    it('should ignore a news player naming a path below an article page', async () => {
+      const value = html`
+        <embed
+          src="http://news.bbc.co.uk/player/emp/external/player.swf"
+          flashvars="externalIdentifier=p00h8wqt&embedPageUrl=http://www.bbc.co.uk/news/technology-13614478/extra"
+        ></embed>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a news player naming its clip with no article page', async () => {
+      const value = html`
+        <embed
+          src="http://news.bbc.co.uk/player/emp/external/player.swf"
+          flashvars="externalIdentifier=p00h8wqt"
+        ></embed>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a news player whose clip holds a path separator', async () => {
+      const value = html`
+        <embed
+          src="http://news.bbc.co.uk/player/emp/external/player.swf"
+          flashvars="externalIdentifier=p00h8wqt%2F..&embedPageUrl=http://www.bbc.co.uk/news/technology-13614478"
+        ></embed>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
     it('should ignore a syndication playlist, whose segment after the route word is no pid', async () => {
       const value = html`
         <embed
@@ -375,7 +510,13 @@ describeForEachParser('bbc through the pipeline', (parseHtml) => {
       </object>
     `
     const expected = html`
-      <div data-embed-ratio="16/9" data-embed-url="https://www.bbc.co.uk/programmes/p017rsj2" data-embed-id="p017rsj2" data-embed-provider="bbc" data-embed-src="https://www.bbc.co.uk/programmes/p017rsj2/player"></div>
+      <div
+        data-embed-provider="bbc"
+        data-embed-id="p017rsj2"
+        data-embed-src="https://www.bbc.co.uk/programmes/p017rsj2/player"
+        data-embed-url="https://www.bbc.co.uk/programmes/p017rsj2"
+        data-embed-ratio="16/9"
+      ></div>
     `
 
     expect(await convert(value)).toEqualHtml(expected)

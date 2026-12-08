@@ -1,4 +1,5 @@
-import type { MediaResolver } from '../types.js'
+import { encodePathSegment } from 'trousse'
+import type { WidgetResolver } from '../types.js'
 import { jsonAttr } from '../utils/dom.js'
 
 // Following the redirect stores a signed url that expires.
@@ -13,12 +14,14 @@ type MediaAttrs = {
 }
 
 // Substack uploads reach a feed as an empty div naming the file by a UUID, with no url anywhere.
-export const substackMediaResolver: MediaResolver = {
+export const substackMediaResolver: WidgetResolver = {
+  step: 'block',
   kind: 'media',
   selector: '.native-video-embed, .native-audio-embed',
   extract: (element) => {
     const attrs = jsonAttr<MediaAttrs>(element, 'data-attrs')
-    const mediaUploadId = attrs?.mediaUploadId
+    // The payload's id comes out decoded, and it goes into a path.
+    const mediaUploadId = encodePathSegment(attrs?.mediaUploadId ?? '')
 
     if (!mediaUploadId) {
       return

@@ -2,7 +2,11 @@ import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
-import { mailruEmbedResolver, mailruResolveEmbed, mailruWidgetEmbedResolver } from './mailru.js'
+import {
+  mailruIframeEmbedResolver,
+  mailruResolveEmbed,
+  mailruWidgetEmbedResolver,
+} from './mailru.js'
 
 describe('mailruResolveEmbed', () => {
   describe('happy paths', () => {
@@ -15,7 +19,7 @@ describe('mailruResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the sign of a negative id', () => {
@@ -27,7 +31,7 @@ describe('mailruResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should move the dead api host onto the player that serves the same path', () => {
@@ -41,7 +45,7 @@ describe('mailruResolveEmbed', () => {
         author: 'lady',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the end of the redirect the videoapi host sends', () => {
@@ -55,7 +59,7 @@ describe('mailruResolveEmbed', () => {
         author: 'eduspb.com',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the path form the player already serves', () => {
@@ -69,7 +73,7 @@ describe('mailruResolveEmbed', () => {
         author: 'shels_1991',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the path form whose user carries a dot', () => {
@@ -83,7 +87,7 @@ describe('mailruResolveEmbed', () => {
         author: 'eduspb.com',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the path form whose user carries a hyphen', () => {
@@ -97,7 +101,7 @@ describe('mailruResolveEmbed', () => {
         author: 'art-ifact',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should move the dead api host onto the player for an album carrying a hyphen', () => {
@@ -112,7 +116,7 @@ describe('mailruResolveEmbed', () => {
         author: 'hitech',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // The player finds the video by its counter and serves it under any album spelling.
@@ -128,7 +132,7 @@ describe('mailruResolveEmbed', () => {
         author: 'hitech',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the path form whose album carries a hyphen', () => {
@@ -142,7 +146,7 @@ describe('mailruResolveEmbed', () => {
         author: 'hitech',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the path form whose album carries a dot', () => {
@@ -156,7 +160,7 @@ describe('mailruResolveEmbed', () => {
         author: 'hitech',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the video the Flash player names on its query', () => {
@@ -171,7 +175,7 @@ describe('mailruResolveEmbed', () => {
         author: 'anizm.com',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the video the older Flash player names in its par path', () => {
@@ -186,7 +190,7 @@ describe('mailruResolveEmbed', () => {
         author: 'gsavinich',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the par path of the full size Flash player', () => {
@@ -201,7 +205,7 @@ describe('mailruResolveEmbed', () => {
         author: 'vi-talik',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read a par path whose dollar signs are percent-encoded', () => {
@@ -216,7 +220,7 @@ describe('mailruResolveEmbed', () => {
         author: 'pavelbazhenov',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -224,13 +228,13 @@ describe('mailruResolveEmbed', () => {
     it('should ignore a foreign host carrying the same path', () => {
       const value = 'https://evil.test/video/embed/253943806846567285'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the watch page, which frames nothing', () => {
       const value = 'https://my.mail.ru/mail/shels_1991/video/20/885.html'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed numeric id as written, even if the player answers an error', () => {
@@ -242,75 +246,75 @@ describe('mailruResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should ignore the numeric route behind another segment', () => {
       const value = 'https://my.mail.ru/x/video/embed/253943806846567285'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the numeric route followed by another segment', () => {
       const value = 'https://my.mail.ru/video/embed/253943806846567285/extra'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the legacy route behind another segment', () => {
       const value = 'https://videoapi.my.mail.ru/x/videos/embed/mail/eduspb.com/_myvideo/248.html'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the legacy route followed by another segment', () => {
       const value =
         'https://videoapi.my.mail.ru/videos/embed/mail/eduspb.com/_myvideo/248.html/extra'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the path form behind another segment', () => {
       const value = 'https://my.mail.ru/x/mail/shels_1991/video/embed/20/885'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the path form followed by another segment', () => {
       const value = 'https://my.mail.ru/mail/shels_1991/video/embed/20/885/extra'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a legacy path that does not name a video', () => {
       const value = 'https://videoapi.my.mail.ru/videos/embed/mail/eduspb.com/list.html'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a swf on the image host that is not the player', () => {
       const value = 'http://img.mail.ru/r/banners/promo.swf?movieSrc=mail/anizm.com/4418/4427'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the Flash player path behind another segment', () => {
       const value = 'http://img.mail.ru/x/r/video2/uvpv3.swf?2&movieSrc=mail/anizm.com/4418/4427'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the Flash player path followed by another segment', () => {
       const value =
         'http://img.mail.ru/r/video2/uvpv3.swf/extra?2&movieSrc=mail/anizm.com/4418/4427'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the Flash player when nothing names a video', () => {
       const value = 'http://img.mail.ru/r/video2/uvpv3.swf?3'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed movieSrc as written, even if the player answers an error', () => {
@@ -324,64 +328,78 @@ describe('mailruResolveEmbed', () => {
         author: '..',
       }
 
-      expect(mailruResolveEmbed(value)).toEqual(expected)
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep a movieSrc counter holding a query separator inside its path segment', () => {
+      const value = 'http://img.mail.ru/r/video2/uvpv3.swf?2&movieSrc=mail/anizm.com/4418/4427%3Fx'
+      const expected: EmbedResolverResult = {
+        provider: 'mailru',
+        id: 'mail/anizm.com/4418/4427?x',
+        src: 'https://my.mail.ru/mail/anizm.com/video/embed/4418/4427%3Fx',
+        url: 'https://my.mail.ru/mail/anizm.com/video/4418/4427%3Fx.html',
+        ratio: '16/9',
+        author: 'anizm.com',
+      }
+
+      expect(mailruResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should refuse a movieSrc behind a dot segment', () => {
       const value = 'http://img.mail.ru/r/video2/uvpv3.swf?2&movieSrc=../mail/anizm.com/4418/4427'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should refuse a movieSrc followed by a dot segment', () => {
       const value = 'http://img.mail.ru/r/video2/uvpv3.swf?2&movieSrc=mail/anizm.com/4418/4427/..'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should refuse a movieSrc carrying an extra segment after the type', () => {
       const value = 'http://img.mail.ru/r/video2/uvpv3.swf?2&movieSrc=mail/x/anizm.com/4418/4427'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should refuse a movieSrc carrying an extra segment in the album', () => {
       const value = 'http://img.mail.ru/r/video2/uvpv3.swf?2&movieSrc=mail/anizm.com/44/18/4427'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore an asset host path outside the Flash route', () => {
       const value = 'https://my2.imgsmail.ru/mail/gsavinich/video/embed/10/44'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a par path that names no counter', () => {
       const value =
         'http://img.mail.ru/r/video2/player_v2.swf?par=http://content.video.mail.ru/mail/gsavinich/10/44'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a par path behind another segment', () => {
       const value =
         'http://img.mail.ru/r/video2/player_v2.swf?par=http://content.video.mail.ru/x/mail/gsavinich/10/$44$0$143'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a par path followed by another segment', () => {
       const value =
         'http://img.mail.ru/r/video2/player_v2.swf?par=http://content.video.mail.ru/mail/gsavinich/10/$44$0$143/extra'
 
-      expect(mailruResolveEmbed(value)).toBeUndefined()
+      expect(mailruResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
 
-describeForEachParser('mailruEmbedResolver', (parseHtml) => {
-  const extract = resolverExtractor(parseHtml, mailruEmbedResolver)
+describeForEachParser('mailruIframeEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, mailruIframeEmbedResolver)
 
   describe('happy paths', () => {
     it('should state the video ratio over the box the share dialog states', async () => {
@@ -551,8 +569,8 @@ describeForEachParser('mailruEmbedResolver', (parseHtml) => {
   })
 })
 
-describeForEachParser('mailruEmbedResolver on the asset host', (parseHtml) => {
-  const extract = resolverExtractor(parseHtml, mailruEmbedResolver)
+describeForEachParser('mailruIframeEmbedResolver on the asset host', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, mailruIframeEmbedResolver)
 
   it('should repair the inner object whose own flashvars name the video', async () => {
     const value = html`
@@ -656,9 +674,18 @@ describeForEachParser('mailruWidgetEmbedResolver', (parseHtml) => {
         <iframe src="https://my.mail.ru/video/embed/-16643191545523102"></iframe>
       `
 
-      expect(await extract(value)).toMatchObject({
+      const expected: EmbedResolverResult = {
+        provider: 'mailru',
         id: 'community/sergeyrus/_groupvideo/5218',
-      })
+        src: 'https://my.mail.ru/community/sergeyrus/video/embed/_groupvideo/5218',
+        url: 'https://my.mail.ru/community/sergeyrus/video/_groupvideo/5218.html',
+        ratio: '16/9',
+        author: 'sergeyrus',
+        thumbnail:
+          'https://filed4-21.my.mail.ru/pic?url=http%3A%2F%2Fmy.mail.ru%2Fx%2F%2B%2Fvideo%2Furl%2Fsc03%2F-16643191545523102&mw=480&mh=330&sig=f5d969f78779100fec7222c93b385787&croped=1',
+      }
+
+      expect(await extract(value)).toEqual(expected)
     })
 
     it('should not read the preview id followed by another segment', async () => {
@@ -671,9 +698,18 @@ describeForEachParser('mailruWidgetEmbedResolver', (parseHtml) => {
         <iframe src="https://my.mail.ru/video/embed/-16643191545523102"></iframe>
       `
 
-      expect(await extract(value)).toMatchObject({
+      const expected: EmbedResolverResult = {
+        provider: 'mailru',
         id: 'community/sergeyrus/_groupvideo/5218',
-      })
+        src: 'https://my.mail.ru/community/sergeyrus/video/embed/_groupvideo/5218',
+        url: 'https://my.mail.ru/community/sergeyrus/video/_groupvideo/5218.html',
+        ratio: '16/9',
+        author: 'sergeyrus',
+        thumbnail:
+          'https://filed4-21.my.mail.ru/pic?url=http%3A%2F%2Fmy.mail.ru%2F%2B%2Fvideo%2Furl%2Fsc03%2F-16643191545523102%2Fextra&mw=480&mh=330&sig=f5d969f78779100fec7222c93b385787&croped=1',
+      }
+
+      expect(await extract(value)).toEqual(expected)
     })
   })
 
@@ -741,7 +777,7 @@ describeForEachParser('mailruWidgetEmbedResolver', (parseHtml) => {
   })
 })
 
-describeForEachParser('mailruEmbedResolver through the pipeline', (parseHtml) => {
+describeForEachParser('mailruIframeEmbedResolver through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
     return transformContent(value, {
       parseHtmlFn: parseHtml,
@@ -761,12 +797,12 @@ describeForEachParser('mailruEmbedResolver through the pipeline', (parseHtml) =>
     `
     const expected = html`
       <div
-        data-embed-author="vi-talik"
-        data-embed-ratio="16/9"
-        data-embed-url="https://my.mail.ru/mail/vi-talik/video/kazantip-2006/262.html"
-        data-embed-id="mail/vi-talik/kazantip-2006/262"
         data-embed-provider="mailru"
+        data-embed-id="mail/vi-talik/kazantip-2006/262"
         data-embed-src="https://my.mail.ru/mail/vi-talik/video/embed/kazantip-2006/262"
+        data-embed-url="https://my.mail.ru/mail/vi-talik/video/kazantip-2006/262.html"
+        data-embed-ratio="16/9"
+        data-embed-author="vi-talik"
       ></div>
     `
 
@@ -797,11 +833,11 @@ describeForEachParser('mailruEmbedResolver through the pipeline', (parseHtml) =>
     `
     const expected = html`
       <div
-        data-embed-url="https://my.mail.ru/mail/elenaolyga/video/822/1828.html"
-        data-embed-src="https://my.mail.ru/mail/elenaolyga/video/embed/822/1828"
-        data-embed-ratio="16/9"
         data-embed-provider="mailru"
         data-embed-id="mail/elenaolyga/822/1828"
+        data-embed-src="https://my.mail.ru/mail/elenaolyga/video/embed/822/1828"
+        data-embed-url="https://my.mail.ru/mail/elenaolyga/video/822/1828.html"
+        data-embed-ratio="16/9"
         data-embed-author="elenaolyga"
       ></div>
     `
@@ -826,15 +862,17 @@ describeForEachParser('mailruEmbedResolver through the pipeline', (parseHtml) =>
       </span>
     `
     const expected = html`
-      <div
-        data-embed-url="https://my.mail.ru/mail/beeline_russia/video/_vblogs/2.html"
-        data-embed-thumbnail="https://filed15-30.my.mail.ru/pic?url=https%3A%2F%2Fmy.mail.ru%2F%2B%2Fvideo%2Furl%2Fi%2F1752755258481704962&amp;mw=660&amp;mh=370&amp;sig=0f19984c08ef1f187b969126ca25a034&amp;croped=1"
-        data-embed-src="https://my.mail.ru/mail/beeline_russia/video/embed/_vblogs/2"
-        data-embed-ratio="16/9"
-        data-embed-provider="mailru"
-        data-embed-id="mail/beeline_russia/_vblogs/2"
-        data-embed-author="beeline_russia"
-      ></div>
+      <span class="b-history-event__videoevent-item">
+        <div
+          data-embed-provider="mailru"
+          data-embed-id="mail/beeline_russia/_vblogs/2"
+          data-embed-src="https://my.mail.ru/mail/beeline_russia/video/embed/_vblogs/2"
+          data-embed-url="https://my.mail.ru/mail/beeline_russia/video/_vblogs/2.html"
+          data-embed-thumbnail="https://filed15-30.my.mail.ru/pic?url=https%3A%2F%2Fmy.mail.ru%2F%2B%2Fvideo%2Furl%2Fi%2F1752755258481704962&amp;mw=660&amp;mh=370&amp;sig=0f19984c08ef1f187b969126ca25a034&amp;croped=1"
+          data-embed-ratio="16/9"
+          data-embed-author="beeline_russia"
+        ></div>
+      </span>
     `
 
     expect(await convert(value)).toEqualHtml(expected)
@@ -862,10 +900,10 @@ describeForEachParser('mailruEmbedResolver through the pipeline', (parseHtml) =>
     `
     const expected = html`
       <div
-        data-embed-src="https://my.mail.ru/video/embed/-16643191545523102"
-        data-embed-ratio="16/9"
         data-embed-provider="mailru"
         data-embed-id="-16643191545523102"
+        data-embed-src="https://my.mail.ru/video/embed/-16643191545523102"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -894,19 +932,19 @@ describeForEachParser('mailruEmbedResolver through the pipeline', (parseHtml) =>
     `
     const expected = html`
       <div
-        data-embed-url="https://my.mail.ru/community/russkij.medved/video/_groupvideo/8250.html"
-        data-embed-thumbnail="https://filed4-25.my.mail.ru/pic?url=http%3A%2F%2Fmy.mail.ru%2F%2B%2Fvideo%2Furl%2Fsc21%2F-16255308754051014&amp;mw=480&amp;mh=330&amp;sig=a04af2742e1d910065ba4728916f16f2&amp;croped=1"
-        data-embed-src="https://my.mail.ru/community/russkij.medved/video/embed/_groupvideo/8250"
-        data-embed-ratio="16/9"
         data-embed-provider="mailru"
         data-embed-id="community/russkij.medved/_groupvideo/8250"
+        data-embed-src="https://my.mail.ru/community/russkij.medved/video/embed/_groupvideo/8250"
+        data-embed-url="https://my.mail.ru/community/russkij.medved/video/_groupvideo/8250.html"
+        data-embed-thumbnail="https://filed4-25.my.mail.ru/pic?url=http%3A%2F%2Fmy.mail.ru%2F%2B%2Fvideo%2Furl%2Fsc21%2F-16255308754051014&amp;mw=480&amp;mh=330&amp;sig=a04af2742e1d910065ba4728916f16f2&amp;croped=1"
+        data-embed-ratio="16/9"
         data-embed-author="russkij.medved"
       ></div>
       <div
-        data-embed-src="https://my.mail.ru/video/embed/5031011642700202411"
-        data-embed-ratio="16/9"
         data-embed-provider="mailru"
         data-embed-id="5031011642700202411"
+        data-embed-src="https://my.mail.ru/video/embed/5031011642700202411"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -914,8 +952,8 @@ describeForEachParser('mailruEmbedResolver through the pipeline', (parseHtml) =>
   })
 })
 
-describeForEachParser('mailruEmbedResolver carrier title', (parseHtml) => {
-  const extract = resolverExtractor(parseHtml, mailruEmbedResolver)
+describeForEachParser('mailruIframeEmbedResolver carrier title', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, mailruIframeEmbedResolver)
 
   it('should read the name the carrier states', async () => {
     const value = html`

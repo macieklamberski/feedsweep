@@ -15,8 +15,8 @@ describeForEachParser('stravaPlaceholderEmbedResolver', (parseHtml) => {
       const value = html`
         <div
           class="strava-embed-placeholder"
-          data-embed-type="activity"
           data-embed-id="17975533403"
+          data-embed-type="activity"
           data-style="standard"
           data-from-embed="false"
         ></div>
@@ -36,8 +36,8 @@ describeForEachParser('stravaPlaceholderEmbedResolver', (parseHtml) => {
       const value = html`
         <div
           class="strava-embed-placeholder"
-          data-embed-type="route"
           data-embed-id="3498503191028593260"
+          data-embed-type="route"
         ></div>
       `
       const expected: EmbedResolverResult = {
@@ -57,8 +57,8 @@ describeForEachParser('stravaPlaceholderEmbedResolver', (parseHtml) => {
       const value = html`
         <div
           class="strava-embed-placeholder"
-          data-embed-type="segment"
           data-embed-id="229781"
+          data-embed-type="segment"
         ></div>
       `
 
@@ -69,27 +69,27 @@ describeForEachParser('stravaPlaceholderEmbedResolver', (parseHtml) => {
       const value = html`
         <div
           class="strava-embed-placeholder"
-          data-embed-type="constructor"
           data-embed-id="1"
+          data-embed-type="constructor"
         ></div>
       `
 
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should use a malformed id as written, even if the player answers an error', async () => {
+    it('should keep an id holding slashes inside one path segment', async () => {
       const value = html`
         <div
           class="strava-embed-placeholder"
-          data-embed-type="activity"
           data-embed-id="../../route/1"
+          data-embed-type="activity"
         ></div>
       `
       const expected: EmbedResolverResult = {
         provider: 'strava',
-        id: 'activity/../../route/1',
-        src: 'https://strava-embeds.com/activity/../../route/1',
-        url: 'https://www.strava.com/activities/../../route/1',
+        id: 'activity/..%2F..%2Froute%2F1',
+        src: 'https://strava-embeds.com/activity/..%2F..%2Froute%2F1',
+        url: 'https://www.strava.com/activities/..%2F..%2Froute%2F1',
         ratio: '300/472',
       }
 
@@ -100,8 +100,8 @@ describeForEachParser('stravaPlaceholderEmbedResolver', (parseHtml) => {
     it('should ignore a div without the Strava class', async () => {
       const value = html`
         <div
-          data-embed-type="activity"
           data-embed-id="17975533403"
+          data-embed-type="activity"
         ></div>
       `
 
@@ -117,19 +117,19 @@ describe('stravaResolveEmbed', () => {
     it('should ignore the athlete latest-rides widget', () => {
       const value = 'https://www.strava.com/athletes/6960345/latest-rides/100b02c4aa5c99ec4b7a1d1'
 
-      expect(stravaResolveEmbed(value)).toBeUndefined()
+      expect(stravaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the club latest-rides widget', () => {
       const value = 'https://www.strava.com/clubs/33153/latest-rides/05a215fe38ff1185efd6519fe41'
 
-      expect(stravaResolveEmbed(value)).toBeUndefined()
+      expect(stravaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore an activity page that is not the embed route', () => {
       const value = 'https://www.strava.com/activities/2243948928'
 
-      expect(stravaResolveEmbed(value)).toBeUndefined()
+      expect(stravaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed activity id as written, even if the player answers an error', () => {
@@ -142,16 +142,29 @@ describe('stravaResolveEmbed', () => {
         ratio: '300/472',
       }
 
-      expect(stravaResolveEmbed(value)).toEqual(expected)
+      expect(stravaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should ignore the site root', () => {
       const value = 'https://www.strava.com/'
 
-      expect(stravaResolveEmbed(value)).toBeUndefined()
+      expect(stravaResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
   describe('edge cases', () => {
+    it('should keep a kind written in capitals as written', () => {
+      const value = 'https://strava-embeds.com/Activity/2243948928'
+      const expected: EmbedResolverResult = {
+        provider: 'strava',
+        id: 'Activity/2243948928',
+        src: 'https://strava-embeds.com/Activity/2243948928',
+        url: 'https://www.strava.com/activities/2243948928',
+        ratio: '300/472',
+      }
+
+      expect(stravaResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
     // A player route word on the wrong host or with a trailing segment still names a live
     // player's id, so it is repaired rather than refused.
     it('should repair a player route on the apex host with a trailing segment', () => {
@@ -164,7 +177,7 @@ describe('stravaResolveEmbed', () => {
         ratio: '300/472',
       }
 
-      expect(stravaResolveEmbed(value)).toEqual(expected)
+      expect(stravaResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })

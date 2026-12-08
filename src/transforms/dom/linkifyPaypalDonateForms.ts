@@ -1,24 +1,28 @@
-import { getPathSegments, isHostOf, parseUrl } from 'trousse'
+import {
+  composeQuery,
+  getPathSegments,
+  includesAnyOf,
+  isHostOf,
+  parseUrl,
+  startsWithAnyOf,
+} from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { attr } from '../../utils/dom.js'
-import { placeholderBaseUrl } from '../../utils/urls.js'
+import { parseUrlOnHosts, placeholderBaseUrl } from '../../utils/urls.js'
+import { createLinkedImage } from '../../utils/widgets.js'
 
 // Listed exactly: a www.sandbox.paypal.com form is a test button that takes no real payment.
 const paypalHosts = ['paypal.com', 'www.paypal.com']
 
-// PayPal names its donate button image files `btn_donate…`, and a publisher's own upload says
-// donate in its file name. A host or folder saying donate names the site, not the button.
-const donateImageRegex = /donat/i
-
 const donateFormSelector = [
-  'form[action*="paypal.com/cgi-bin/webscr"]',
-  'form[action*="paypal.com/donate"]',
+  'form[action*="paypal.com/cgi-bin/webscr" i]',
+  'form[action*="paypal.com/donate" i]',
 ].join(', ')
 
 const readDonateButtonId = (form: Element, imageSrc: string): string | undefined => {
-  const action = parseUrl(attr(form, 'action') ?? '', placeholderBaseUrl)
+  const action = parseUrlOnHosts(attr(form, 'action'), paypalHosts, isHostOf)
 
-  if (!action || !isHostOf(action, paypalHosts)) {
+  if (!action) {
     return
   }
 
@@ -28,7 +32,9 @@ const readDonateButtonId = (form: Element, imageSrc: string): string | undefined
   // On `/cgi-bin/webscr` a hosted button is a donation, a sale, a cart or a subscription alike,
   // and the donate page renders "This organization's page is broken" for any but a donation.
 
-  if (!action.pathname.startsWith('/donate') && !donateImageRegex.test(imageFileName)) {
+  // PayPal names its donate button image files `btn_donate…`, and a publisher's own upload says
+  // donate in its file name. A host or folder saying donate names the site, not the button.
+  if (!startsWithAnyOf(action.pathname, '/donate') && !includesAnyOf(imageFileName, 'donat')) {
     return
   }
 
@@ -52,21 +58,9 @@ export const linkifyPaypalDonateForms: DomTransform = () => (document) => {
       continue
     }
 
-    const url = new URL('https://www.paypal.com/donate/')
-    url.searchParams.set('hosted_button_id', buttonId)
+    const url = `https://www.paypal.com/donate/${composeQuery({ hosted_button_id: buttonId })}`
+    const link = createLinkedImage(document, { href: url, src: imageSrc, alt: attr(image, 'alt') })
 
-    const button = document.createElement('img')
-    button.setAttribute('src', imageSrc)
-
-    const alt = attr(image, 'alt')
-
-    if (alt) {
-      button.setAttribute('alt', alt)
-    }
-
-    const link = document.createElement('a')
-    link.setAttribute('href', url.toString())
-    link.append(button)
     image?.replaceWith(link)
 
     for (const input of form.querySelectorAll('input')) {

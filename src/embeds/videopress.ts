@@ -1,20 +1,32 @@
-import { getPathSegments, parseUrl } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, FieldCleaner, ResolveEmbed } from '../types.js'
+import {
+  composeQuery,
+  encodePathSegment,
+  getPathSegments,
+  getQueryParam,
+  getQueryParams,
+  isAnyOf,
+  isHostOf,
+} from 'trousse'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  FieldCleaner,
+  ResolveUrlEmbed,
+} from '../types.js'
 import { attr, flashVar } from '../utils/dom.js'
-import { parseUrlOnHosts, pickUrlParams, placeholderBaseUrl } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'videopress'
 
+const sizes = {
+  player: { ratio: '16/9' },
+}
+
 // Not wordpress.com itself: every blog frames its posts on that domain, and those are cards.
 // `video.wordpress.com` is the documented player host, the one its oEmbed writes, and the Flash
 // player lived on `s0.videopress.com`, `v0.wordpress.com` and `v.wordpress.com`.
-const videopressHosts = [
-  'videopress.com',
-  'video.wordpress.com',
-  'v0.wordpress.com',
-  'v.wordpress.com',
-]
+const hosts = ['videopress.com', 'video.wordpress.com', 'v0.wordpress.com', 'v.wordpress.com']
 
 // Where playback starts and whether it loops. The rest of the query the block editor writes goes
 // with the rebuilt src: `hd` picks the rendition, `cover` and `useAverageColor` style the player.
@@ -26,16 +38,16 @@ const composeEmbed = (guid: string, query = ''): EmbedResolverResult => {
     id: guid,
     src: `https://video.wordpress.com/embed/${guid}${query}`,
     url: `https://videopress.com/v/${guid}`,
-    ratio: '16/9',
+    ...sizes.player,
   }
 }
 
-// The poster, and the title where the carrier states none, live behind
-// `public-api.wordpress.com/rest/v1.1/videos/{guid}`, which answers with no key.
-const videopressResolveEmbed: ResolveEmbed = (url, element) => {
+// The poster where the player url names none, and the title where the carrier states none, live
+// behind `public-api.wordpress.com/rest/v1.1/videos/{guid}`, which answers with no key.
+const videopressResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const [route, guid] = getPathSegments(url)
 
-  if (route !== 'embed' && route !== 'v') {
+  if (!isAnyOf(route, ['embed', 'v'])) {
     return
   }
 
@@ -44,40 +56,40 @@ const videopressResolveEmbed: ResolveEmbed = (url, element) => {
   }
 
   return {
-    ...composeEmbed(guid, pickUrlParams(url, videopressEmbedParams)),
+    ...composeEmbed(guid, composeQuery(getQueryParams(url, videopressEmbedParams))),
+    // The block editor writes the poster the publisher chose into the player url.
+    thumbnail: getQueryParam(url.searchParams, 'posterUrl'),
     title: attr(element, 'title'),
   }
 }
 
 // A VideoPress player iframe, or a frame of its /v/ page, which serves the same player.
-export const videopressIframeEmbedResolver = createUrlEmbedResolver(
-  videopressHosts,
-  videopressResolveEmbed,
-)
+export const videopressIframeEmbedResolver = createUrlEmbedResolver(hosts, videopressResolveEmbed)
 
 // The player url for a caller holding a url nothing has checked: a page builder stores whatever
 // the publisher pasted, so the host is checked here the way the factory checks it for a carrier.
 export const readVideopressEmbedSrc = (link: string): string | undefined => {
-  const url = parseUrlOnHosts(link, videopressHosts)
+  const url = parseUrlOnHosts(link, hosts)
 
-  return url ? videopressResolveEmbed(url.href)?.src : undefined
+  if (!url) {
+    return
+  }
+
+  return videopressResolveEmbed(url)?.src
 }
 
 // `player.swf`, and `flvplayer.swf` under the video plugin path of the first WordPress.com snippet.
 const flashPlayerPathRegex = /\/(?:flv)?player\.swf$/i
 
 // The host that served the swf at a bare `/{guid}` path, the snippet's other spelling.
-const guidPathHost = 'v.wordpress.com'
+const guidPathHosts = ['v.wordpress.com']
 
-const videopressFlashResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-
-  if (!parsed) {
-    return
-  }
-
-  if (flashPlayerPathRegex.test(parsed.pathname)) {
-    const guid = flashVar(element, 'guid') ?? parsed.searchParams.get('guid')
+const videopressFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  if (flashPlayerPathRegex.test(url.pathname)) {
+    // The guid comes out of its flashvar or query decoded, and it goes into a path.
+    const guid = encodePathSegment(
+      flashVar(element, 'guid') ?? getQueryParam(url.searchParams, 'guid') ?? '',
+    )
 
     if (!guid) {
       return
@@ -86,10 +98,10 @@ const videopressFlashResolveEmbed: ResolveEmbed = (url, element) => {
     return composeEmbed(guid)
   }
 
-  const [guid, extra] = getPathSegments(parsed.href)
+  const [guid, extra] = getPathSegments(url)
 
   // A guid never holds a dot, so a segment with one is a file at the root, such as a swf.
-  if (parsed.hostname !== guidPathHost || !guid || extra || guid.includes('.')) {
+  if (!isHostOf(url, guidPathHosts) || !guid || extra || guid.includes('.')) {
     return
   }
 
@@ -100,7 +112,7 @@ const videopressFlashResolveEmbed: ResolveEmbed = (url, element) => {
 // `<embed>`, on the player's own query where the snippet inlined it, or as the whole path of
 // `v.wordpress.com`. A swf src otherwise carries only the player version.
 export const videopressFlashEmbedResolver = createUrlEmbedResolver(
-  videopressHosts,
+  hosts,
   videopressFlashResolveEmbed,
 )
 
@@ -112,6 +124,8 @@ export const videopressFieldCleaners: Array<FieldCleaner> = [
   { provider, field: 'title', drop: 'Lettore video VideoPress' },
   { provider, field: 'title', drop: 'VideoPress videospeler' },
   { provider, field: 'title', drop: 'VideoPress-videospelare' },
+  { provider, field: 'title', drop: 'VideoPress videospiller' },
+  { provider, field: 'title', drop: 'Trình phát video VideoPress' },
 ]
 
 // Starts playback on the click that loads the player. The player's routes read the boolean

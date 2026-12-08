@@ -1,8 +1,18 @@
-import { getPathSegments, parseUrl } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveEmbed } from '../types.js'
+import {
+  composeQuery,
+  encodePathSegment,
+  getPathSegments,
+  getQueryParam,
+  isAnyOf,
+  isHostOf,
+} from 'trousse'
+import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { composeQuery, encodePathSegment, placeholderBaseUrl } from '../utils/urls.js'
+import { digitsRegex, parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+
+const foxnewsProvider = 'foxnews'
+const foxbusinessProvider = 'foxbusiness'
 
 type FoxBrand = {
   provider: string
@@ -11,13 +21,13 @@ type FoxBrand = {
 }
 
 const foxnewsBrand: FoxBrand = {
-  provider: 'foxnews',
+  provider: foxnewsProvider,
   playerHost: 'video.foxnews.com',
   pageHost: 'www.foxnews.com',
 }
 
 const foxbusinessBrand: FoxBrand = {
-  provider: 'foxbusiness',
+  provider: foxbusinessProvider,
   playerHost: 'video.foxbusiness.com',
   pageHost: 'www.foxbusiness.com',
 }
@@ -28,14 +38,15 @@ const foxBrands = [foxnewsBrand, foxbusinessBrand]
 
 const playerHosts = foxBrands.map((brand) => brand.playerHost)
 
-// The player fills whatever frames it (`html, body { width: 100%; height: 100% }` on the embed
-// page), and Fox's own numbers for it are 16:9 throughout: 640 by 360 in the page's `og:video`
-// and in the iframe publishers paste, 466 by 263 in the script snippet.
-const playerRatio = '16/9'
+const sizes = {
+  // The player fills whatever frames it (`html, body { width: 100%; height: 100% }` on the embed
+  // page), and Fox's own numbers for it are 16:9 throughout: 640 by 360 in the page's `og:video`
+  // and in the iframe publishers paste, 466 by 263 in the script snippet.
+  player: { ratio: '16/9' },
+}
 
 // `video-embed.html` is what Fox names as the player in the video page's `twitter:player` and
-// `embedUrl`. The Fox News player answers 404 for an unknown id, while the Fox Business player
-// answers 200 with an empty shell and its page url redirects to the `/video` index.
+// `embedUrl`. Both players answer 404 for an unknown id.
 const composeEmbed = (brand: FoxBrand, id: string): EmbedResolverResult => {
   return {
     provider: brand.provider,
@@ -43,25 +54,29 @@ const composeEmbed = (brand: FoxBrand, id: string): EmbedResolverResult => {
     src: `https://${brand.playerHost}/v/video-embed.html${composeQuery({ video_id: id })}`,
     // The id comes out of the query decoded, and it goes into a path.
     url: `https://${brand.pageHost}/video/${encodePathSegment(id)}`,
-    ratio: playerRatio,
+    ...sizes.player,
   }
 }
 
-// Both carriers name the video in a query parameter: `id` on the script, `video_id` on the
-// iframe, and the rest of the query is the snippet's size or the embedding page's referrer. The
-// ids of the retired root `embed.js` route are gone from both the player and the page.
-export const foxnewsResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
+// Both carriers name the video in a query parameter, `id` on the script, `video_id` on the
+// iframe, or the legacy video page in its path, and the rest of the query is the snippet's size
+// or the embedding page's referrer. The ids of the retired root `embed.js` route are gone from
+// both the player and the page.
+export const foxnewsResolveEmbed: ResolveUrlEmbed = (url) => {
+  const brand = foxBrands.find((brand) => isHostOf(url, brand.playerHost))
+  const id = getQueryParam(url.searchParams, 'video_id') ?? getQueryParam(url.searchParams, 'id')
+  const [route, page] = getPathSegments(url)
 
-  if (!parsed) {
+  if (!brand || !isAnyOf(route, 'v')) {
     return
   }
 
-  const brand = foxBrands.find((brand) => brand.playerHost === parsed.hostname)
-  const id = parsed.searchParams.get('video_id') ?? parsed.searchParams.get('id')
-  const [route, page] = getPathSegments(parsed)
+  // The legacy video page, `/v/{id}/{slug}/`, redirects to a page that refuses framing.
+  if (page && digitsRegex.test(page)) {
+    return composeEmbed(brand, page)
+  }
 
-  if (!brand || route !== 'v' || (page !== 'embed.js' && page !== 'video-embed.html')) {
+  if (!isAnyOf(page, ['embed.js', 'video-embed.html'])) {
     return
   }
 
@@ -72,11 +87,18 @@ export const foxnewsResolveEmbed: ResolveEmbed = (url) => {
   return composeEmbed(brand, id)
 }
 
-// Fox's old share snippet is an `embed.js` script tag whose loader is gone, so nothing plays.
+// Fox's old share snippet is an `embed.js` script tag. The Fox News loader answers 404, and the
+// Fox Business one still writes the `video-embed.html` iframe.
 export const foxnewsScriptEmbedResolver = createMarkupEmbedResolver(
-  playerHosts.map((host) => `script[src*="${host}/v/embed.js"]`).join(', '),
+  playerHosts.map((host) => `script[src*="${host}/v/embed.js" i]`).join(', '),
   (element) => {
-    return foxnewsResolveEmbed(attr(element, 'src') ?? '')
+    const url = parseUrlOnHosts(attr(element, 'src'), playerHosts)
+
+    if (!url) {
+      return
+    }
+
+    return foxnewsResolveEmbed(url)
   },
 )
 

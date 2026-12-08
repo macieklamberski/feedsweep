@@ -29,6 +29,21 @@ describeForEachParser('tencentEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should read the current player on its host written with a trailing dot', async () => {
+      const value =
+        '<iframe src="https://v.qq.com./txp/iframe/player.html?vid=v03604lrvan"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'tencent',
+        id: 'v03604lrvan',
+        src: 'https://v.qq.com/txp/iframe/player.html?vid=v03604lrvan',
+        url: 'https://v.qq.com/x/page/v03604lrvan.html',
+        thumbnail: 'https://puui.qpic.cn/qqvideo_ori/0/v03604lrvan_496_280/0',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should keep the ratio over the box the old player snippet declared', async () => {
       const value = html`
         <iframe
@@ -129,15 +144,30 @@ describeForEachParser('tencentEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should use a malformed id as written, even if the player answers an error', async () => {
+    it('should keep an id holding a slash inside one page and poster path segment', async () => {
       const value =
         '<iframe src="https://v.qq.com/txp/iframe/player.html?vid=v03604lrvan%2Fx"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'tencent',
         id: 'v03604lrvan/x',
         src: 'https://v.qq.com/txp/iframe/player.html?vid=v03604lrvan/x',
-        url: 'https://v.qq.com/x/page/v03604lrvan/x.html',
-        thumbnail: 'https://puui.qpic.cn/qqvideo_ori/0/v03604lrvan/x_496_280/0',
+        url: 'https://v.qq.com/x/page/v03604lrvan%2Fx.html',
+        thumbnail: 'https://puui.qpic.cn/qqvideo_ori/0/v03604lrvan%2Fx_496_280/0',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep an ampersand in the id inside the vid parameter', async () => {
+      const value =
+        '<iframe src="https://v.qq.com/txp/iframe/player.html?vid=v03604lrvan%26autoplay%3D1"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'tencent',
+        id: 'v03604lrvan&autoplay=1',
+        src: 'https://v.qq.com/txp/iframe/player.html?vid=v03604lrvan%26autoplay=1',
+        url: 'https://v.qq.com/x/page/v03604lrvan&autoplay=1.html',
+        thumbnail: 'https://puui.qpic.cn/qqvideo_ori/0/v03604lrvan&autoplay=1_496_280/0',
         ratio: '16/9',
       }
 
@@ -225,12 +255,12 @@ describeForEachParser('tencent through the pipeline', (parseHtml) => {
       <p>Body</p>
     `
 
-    expect(
-      await transformContent('<p>Body</p>', {
-        parseHtmlFn: parseHtml,
-        baseUrl: 'https://example.com/post',
-        enclosures,
-      }),
-    ).toEqualHtml(expected)
+    const result = await transformContent('<p>Body</p>', {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      enclosures,
+    })
+
+    expect(result).toEqualHtml(expected)
   })
 })

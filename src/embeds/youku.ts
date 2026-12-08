@@ -1,41 +1,38 @@
-import type { EmbedRenderHint, ResolveEmbed } from '../types.js'
-import { keepIfMatches } from '../utils/dom.js'
-import { encodePathSegment, isFileName, parseUrlOnHosts } from '../utils/urls.js'
+import { encodePathSegment, getQueryParam, isHostOf } from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
+import { isFileName } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'youku'
 
-// Every Youku video id opens with a literal X, and without it a route word in the id position,
-// embed/about, reads as a video.
-const videoIdRegex = /^X[^/]+$/
-
-const youkuHosts = ['player.youku.com', 'static.youku.com']
+const hosts = ['player.youku.com', 'static.youku.com']
 
 // The modern player, `/embed/{vid}`, and the two Flash forms that carried the same id:
 // `/player.php/sid/{vid}/v.swf` on the player host and `/v{version}/v/swf/{q}player.swf` on the
 // static host with the id in a `VideoIDS` query.
-const embedPathRegex = /^\/embed\/([^/]+)\/?$/
-const flashPathRegex = /^\/player\.php\/sid\/([^/]+)\/v\.swf$/
-const staticFlashPathRegex = /^\/v[\d.]+\/v\/swf\/\w*player\.swf$/
+const embedPathRegex = /^\/embed\/([^/]+)\/?$/i
+const flashPathRegex = /^\/player\.php\/sid\/([^/]+)\/v\.swf$/i
+const staticFlashPathRegex = /^\/v[\d.]+\/v\/swf\/\w*player\.swf$/i
 
-// The 510x498 and 480x400 boxes the carriers state held the retired player's chrome.
-// The modern player is chromeless and fills its box, and Youku's own watch page sizes it 16:9.
-const playerRatio = '16/9'
+const sizes = {
+  // The 510x498 and 480x400 boxes the carriers state held the retired player's chrome.
+  // The modern player is chromeless and fills its box, and Youku's own watch page sizes it 16:9.
+  player: { ratio: '16/9' },
+}
 
-const readVideoId = (url: string): string | undefined => {
-  const parsed = parseUrlOnHosts(url, youkuHosts)
-
-  if (parsed?.hostname === 'static.youku.com') {
-    const videoIds = parsed.searchParams.get('VideoIDS')
+const readVideoId = (url: URL): string | undefined => {
+  if (isHostOf(url, 'static.youku.com')) {
+    const videoIds = getQueryParam(url.searchParams, 'VideoIDS')
 
     // The query value comes out decoded, and it goes into the player path.
-    return staticFlashPathRegex.test(parsed.pathname) && videoIds
-      ? encodePathSegment(videoIds)
-      : undefined
+    if (!staticFlashPathRegex.test(url.pathname) || !videoIds) {
+      return
+    }
+
+    return encodePathSegment(videoIds)
   }
 
-  const videoId =
-    parsed?.pathname.match(embedPathRegex)?.[1] ?? parsed?.pathname.match(flashPathRegex)?.[1]
+  const videoId = embedPathRegex.exec(url.pathname)?.[1] ?? flashPathRegex.exec(url.pathname)?.[1]
 
   // The enclosure probe offers a file on the player host, such as `/embed/{id}.mp4`, to this
   // resolver, and the file has to stay playable.
@@ -43,10 +40,10 @@ const readVideoId = (url: string): string | undefined => {
     return
   }
 
-  return keepIfMatches(videoId, videoIdRegex)
+  return videoId
 }
 
-const youkuResolveEmbed: ResolveEmbed = (url) => {
+const youkuResolveEmbed: ResolveUrlEmbed = (url) => {
   const videoId = readVideoId(url)
 
   if (!videoId) {
@@ -60,12 +57,12 @@ const youkuResolveEmbed: ResolveEmbed = (url) => {
     id: videoId,
     src: `https://player.youku.com/embed/${videoId}`,
     url: `https://v.youku.com/v_show/id_${videoId}.html`,
-    ratio: playerRatio,
+    ...sizes.player,
   }
 }
 
 // A Youku player iframe, or a Flash player embed whose swf now redirects to the homepage.
-export const youkuEmbedResolver = createUrlEmbedResolver(youkuHosts, youkuResolveEmbed)
+export const youkuEmbedResolver = createUrlEmbedResolver(hosts, youkuResolveEmbed)
 
 export const youkuRenderHint: EmbedRenderHint = {
   provider,

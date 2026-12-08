@@ -1,5 +1,19 @@
-import { getPathSegments, isPlainObject, toMap } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, FieldCleaner, ResolveEmbed } from '../types.js'
+import {
+  composeQuery,
+  getPathSegments,
+  getQueryParam,
+  getQueryParams,
+  isAnyOf,
+  isPlainObject,
+  toMap,
+  trimString,
+} from 'trousse'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  FieldCleaner,
+  ResolveUrlEmbed,
+} from '../types.js'
 import { attr, jsonAttr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
@@ -18,11 +32,11 @@ const spotifyHeights = toMap({
 
 // `embed` opens a player path, `embed-podcast` its older podcast-only twin, `intl-{lang}` a
 // localized page path. Whatever follows the id (`/video` on a video podcast) is decorative.
-const pathPrefixRegex = /^(?:embed|embed-podcast|intl-[a-z]{2})$/
+const pathPrefixRegex = /^(?:embed|embed-podcast|intl-[a-z]{2})$/i
 // spotify:{type}:{id}, or the owned playlist form spotify:user:{handle}:playlist:{id}.
 // The pre-2017 snippet framed `embed.spotify.com/?uri=spotify:{type}:{id}`, and that host still
 // serves a player.
-const legacyUriRegex = /^spotify:(?:.*:)?([a-z]+):([a-zA-Z0-9]+)$/
+const legacyUriRegex = /^spotify:(?:.*:)?([a-z]+):([a-zA-Z0-9]+)$/i
 // Substack writes `By {owner}` where a playlist card's act goes, and Spotify names that same
 // account bare on its own player.
 const ownerPrefixRegex = /^By /
@@ -35,12 +49,12 @@ type SubstackItemAttributes = {
 }
 
 const provider = 'spotify'
-const spotifyHosts = ['spotify.com']
-const spotifyImageHosts = ['scdn.co']
+const hosts = ['spotify.com']
+const imageHosts = ['scdn.co']
 
 // The act under the title is the publisher Spotify's own show page prints: the show's own, and
 // for an episode the publisher of the show it ran in.
-const publisherTypes = new Set(['show', 'episode'])
+const publisherTypes = ['show', 'episode']
 
 // Substack renders the player inside its own iframe and hangs the item's card on the same
 // element as JSON.
@@ -51,19 +65,23 @@ const readSubstackItem = (element: Element, type: string): Partial<EmbedResolver
     return {}
   }
 
-  const isPublisherType = publisherTypes.has(type)
-  const act =
-    type === 'playlist' ? attributes.subtitle?.replace(ownerPrefixRegex, '') : attributes.subtitle
+  const isPublisherType = isAnyOf(type, publisherTypes)
+  const act = isAnyOf(type, 'playlist')
+    ? attributes.subtitle?.replace(ownerPrefixRegex, '')
+    : attributes.subtitle
 
   return {
     title: attributes.title,
     author: isPublisherType ? undefined : act,
     publisher: isPublisherType ? attributes.subtitle : undefined,
     // Some payloads carry an empty description string.
-    description: attributes.description?.trim() || undefined,
-    thumbnail: parseUrlOnHosts(attributes.image, spotifyImageHosts) ? attributes.image : undefined,
+    description: trimString(attributes.description),
+    thumbnail: parseUrlOnHosts(attributes.image, imageHosts) ? attributes.image : undefined,
   }
 }
+
+// The start position Spotify's embed generator writes for an episode, in seconds.
+const spotifyEmbedParams = ['t']
 
 // The path both the carrier and the `uri` parameter spell the same way: an optional route prefix,
 // then the ownership form, then the type and id.
@@ -73,35 +91,36 @@ const readPathPair = (url: URL | undefined): [string, string] | undefined => {
   }
 
   const segments = getPathSegments(url)
-  const named = pathPrefixRegex.test(segments[0] ?? '') ? segments.slice(1) : segments
+  const [prefixOrType] = segments
+  const named = pathPrefixRegex.test(prefixOrType ?? '') ? segments.slice(1) : segments
+  const [userOrType] = named
   // The same ownership spelled as a path, `/embed/user/{handle}/playlist/{id}`.
-  const owned = named[0] === 'user' ? named.slice(2) : named
+  const owned = isAnyOf(userOrType, 'user') ? named.slice(2) : named
+  const [type, id] = owned
 
-  return owned[0] && owned[1] ? [owned[0], owned[1]] : undefined
-}
-
-// Spotify's player iframe, in the modern path form and the pre-2017 embed.spotify.com/?uri= form.
-export const spotifyResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrlOnHosts(url, spotifyHosts)
-
-  if (!parsed) {
+  if (!type || !id) {
     return
   }
 
+  return [type, id]
+}
+
+// Spotify's player iframe, in the modern path form and the pre-2017 embed.spotify.com/?uri= form.
+export const spotifyResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // The `uri` parameter also carries an open.spotify.com url, in every spelling the carrier's own
   // path has: the `intl-{lang}` prefix, an `/embed/` prefix and the `user/{handle}/playlist/{id}`
   // ownership form.
-  const uri = parsed.searchParams.get('uri') ?? undefined
-  const legacy = uri?.match(legacyUriRegex)
+  const uri = getQueryParam(url.searchParams, 'uri')
+  const legacy = legacyUriRegex.exec(uri ?? '')
   // The type and id are taken as a pair from whichever source names both, never one from each:
   // a path stating a type and no id would otherwise take its id from the parameter and mint one
   // resource's id under another's type.
   const pair =
-    readPathPair(parsed) ??
-    (legacy ? [legacy[1], legacy[2]] : readPathPair(parseUrlOnHosts(uri, spotifyHosts)))
+    readPathPair(url) ??
+    (legacy ? [legacy[1], legacy[2]] : readPathPair(parseUrlOnHosts(uri, hosts)))
   const [type, id] = pair ?? []
 
-  if (!type || !id || !spotifyHeights.has(type)) {
+  if (!type || !id || !spotifyHeights.has(type.toLowerCase())) {
     return
   }
 
@@ -110,10 +129,10 @@ export const spotifyResolveEmbed: ResolveEmbed = (url, element) => {
   return {
     provider,
     id: `${type}/${id}`,
-    src: `https://open.spotify.com/embed/${type}/${id}`,
+    src: `https://open.spotify.com/embed/${type}/${id}${composeQuery(getQueryParams(url, spotifyEmbedParams))}`,
     url: `https://open.spotify.com/${type}/${id}`,
     thumbnail: card.thumbnail,
-    height: spotifyHeights.get(type),
+    height: spotifyHeights.get(type.toLowerCase()),
     // Some payloads carry an empty title string, and ?? would let it shadow the stated one.
     title: card.title?.trim() || attr(element, 'title'),
     description: card.description,
@@ -122,7 +141,7 @@ export const spotifyResolveEmbed: ResolveEmbed = (url, element) => {
   }
 }
 
-export const spotifyEmbedResolver = createUrlEmbedResolver(spotifyHosts, spotifyResolveEmbed)
+export const spotifyEmbedResolver = createUrlEmbedResolver(hosts, spotifyResolveEmbed)
 
 export const spotifyFieldCleaners: Array<FieldCleaner> = [
   { provider, field: 'title', strip: 'Spotify Embed:' },

@@ -20,8 +20,8 @@ describeForEachParser('channel9EmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'channel9',
-        id: 'azure-friday/introducing-azure-analysis-services',
-        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=azure-friday&ep=introducing-azure-analysis-services',
+        id: 'Azure-Friday/Introducing-Azure-Analysis-Services',
+        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=Azure-Friday&ep=Introducing-Azure-Analysis-Services',
         ratio: '16/9',
       }
 
@@ -29,7 +29,8 @@ describeForEachParser('channel9EmbedResolver', (parseHtml) => {
     })
 
     it('should mint a blog episode onto the same show query', async () => {
-      const value = html`<iframe src="https://channel9.msdn.com/Blogs/one-dev-minute/what-is-mlops--one-dev-question/player"></iframe>`
+      const value =
+        '<iframe src="https://channel9.msdn.com/Blogs/one-dev-minute/what-is-mlops--one-dev-question/player"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'channel9',
         id: 'one-dev-minute/what-is-mlops--one-dev-question',
@@ -52,8 +53,8 @@ describeForEachParser('channel9EmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'channel9',
-        id: 'aspnetmonsters/aspnet-monsters-78-azure-functions-with-chris-anderson',
-        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=aspnetmonsters&ep=aspnet-monsters-78-azure-functions-with-chris-anderson',
+        id: 'aspnetmonsters/ASPNET-Monsters-78-Azure-Functions-with-Chris-Anderson',
+        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=aspnetmonsters&ep=ASPNET-Monsters-78-Azure-Functions-with-Chris-Anderson',
         ratio: '16/9',
       }
 
@@ -61,11 +62,12 @@ describeForEachParser('channel9EmbedResolver', (parseHtml) => {
     })
 
     it('should mint an event session onto the event query', async () => {
-      const value = html`<iframe src="https://channel9.msdn.com/Events/Build/2017/T6064/player"></iframe>`
+      const value =
+        '<iframe src="https://channel9.msdn.com/Events/Build/2017/T6064/player"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'channel9',
-        id: 'events/build-2017/t6064',
-        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?ev=build-2017&session=t6064',
+        id: 'events/Build-2017/T6064',
+        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?ev=Build-2017&session=T6064',
         ratio: '16/9',
       }
 
@@ -75,25 +77,28 @@ describeForEachParser('channel9EmbedResolver', (parseHtml) => {
 
   describe('sad paths', () => {
     it('should ignore a foreign host carrying the player path', async () => {
-      const value = html`<iframe src="https://evil.test/Shows/Azure-Friday/An-Episode/player"></iframe>`
+      const value = '<iframe src="https://evil.test/Shows/Azure-Friday/An-Episode/player"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
 
     it('should ignore a lookalike host', async () => {
-      const value = html`<iframe src="https://channel9.msdn.com.evil.test/Shows/Azure-Friday/An-Episode/player"></iframe>`
+      const value =
+        '<iframe src="https://channel9.msdn.com.evil.test/Shows/Azure-Friday/An-Episode/player"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
 
     it('should ignore a section outside the retired route words', async () => {
-      const value = html`<iframe src="https://channel9.msdn.com/Feeds/Azure-Friday/An-Episode/player"></iframe>`
+      const value =
+        '<iframe src="https://channel9.msdn.com/Feeds/Azure-Friday/An-Episode/player"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
 
     it('should leave a posts episode unresolved', async () => {
-      const value = html`<iframe src="https://channel9.msdn.com/posts/Erik-Meijer/Going-Deep-with-Erik/player"></iframe>`
+      const value =
+        '<iframe src="https://channel9.msdn.com/posts/Erik-Meijer/Going-Deep-with-Erik/player"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -105,25 +110,28 @@ describeForEachParser('channel9EmbedResolver', (parseHtml) => {
     })
 
     it('should ignore a show episode with a segment before the player route', async () => {
-      const value = html`<iframe src="https://channel9.msdn.com/Shows/Azure-Friday/An-Episode/extra/player"></iframe>`
+      const value =
+        '<iframe src="https://channel9.msdn.com/Shows/Azure-Friday/An-Episode/extra/player"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
 
     it('should ignore an episode page that is not the player route', async () => {
-      const value = html`<iframe src="https://channel9.msdn.com/Shows/Azure-Friday/An-Episode/discussion"></iframe>`
+      const value =
+        '<iframe src="https://channel9.msdn.com/Shows/Azure-Friday/An-Episode/discussion"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
   })
 
   describe('edge cases', () => {
-    it('should lowercase the two names and compose each as one parameter', async () => {
-      const value = html`<iframe src="https://channel9.msdn.com/Shows/Going+Deep/Inside-Windows-8/player"></iframe>`
+    it('should keep the two names as written and compose each as one parameter', async () => {
+      const value =
+        '<iframe src="https://channel9.msdn.com/Shows/Going+Deep/Inside-Windows-8/player"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'channel9',
-        id: 'going+deep/inside-windows-8',
-        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=going%2Bdeep&ep=inside-windows-8',
+        id: 'Going+Deep/Inside-Windows-8',
+        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=Going%2BDeep&ep=Inside-Windows-8',
         ratio: '16/9',
       }
 
@@ -131,11 +139,12 @@ describeForEachParser('channel9EmbedResolver', (parseHtml) => {
     })
 
     it('should read the section whatever case the publisher wrote it in', async () => {
-      const value = html`<iframe src="https://channel9.msdn.com/SHOWS/Azure-Friday/An-Episode/PLAYER"></iframe>`
+      const value =
+        '<iframe src="https://channel9.msdn.com/SHOWS/Azure-Friday/An-Episode/PLAYER"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'channel9',
-        id: 'azure-friday/an-episode',
-        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=azure-friday&ep=an-episode',
+        id: 'Azure-Friday/An-Episode',
+        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=Azure-Friday&ep=An-Episode',
         ratio: '16/9',
       }
 
@@ -143,11 +152,12 @@ describeForEachParser('channel9EmbedResolver', (parseHtml) => {
     })
 
     it('should read a player route with a trailing slash', async () => {
-      const value = html`<iframe src="https://channel9.msdn.com/Shows/Azure-Friday/An-Episode/player/"></iframe>`
+      const value =
+        '<iframe src="https://channel9.msdn.com/Shows/Azure-Friday/An-Episode/player/"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'channel9',
-        id: 'azure-friday/an-episode',
-        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=azure-friday&ep=an-episode',
+        id: 'Azure-Friday/An-Episode',
+        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=Azure-Friday&ep=An-Episode',
         ratio: '16/9',
       }
 
@@ -155,11 +165,12 @@ describeForEachParser('channel9EmbedResolver', (parseHtml) => {
     })
 
     it('should read a player route with a format query', async () => {
-      const value = html`<iframe src="https://channel9.msdn.com/Shows/Azure-Friday/An-Episode/player?format=html5"></iframe>`
+      const value =
+        '<iframe src="https://channel9.msdn.com/Shows/Azure-Friday/An-Episode/player?format=html5"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'channel9',
-        id: 'azure-friday/an-episode',
-        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=azure-friday&ep=an-episode',
+        id: 'Azure-Friday/An-Episode',
+        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=Azure-Friday&ep=An-Episode',
         ratio: '16/9',
       }
 
@@ -167,11 +178,12 @@ describeForEachParser('channel9EmbedResolver', (parseHtml) => {
     })
 
     it('should keep a show name carrying an ampersand as one parameter', async () => {
-      const value = html`<iframe src="https://channel9.msdn.com/Shows/Azure&Friends/An-Episode/player"></iframe>`
+      const value =
+        '<iframe src="https://channel9.msdn.com/Shows/Azure%26Friends/An-Episode/player"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'channel9',
-        id: 'azure&friends/an-episode',
-        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=azure%26friends&ep=an-episode',
+        id: 'Azure&Friends/An-Episode',
+        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=Azure%26Friends&ep=An-Episode',
         ratio: '16/9',
       }
 
@@ -179,11 +191,12 @@ describeForEachParser('channel9EmbedResolver', (parseHtml) => {
     })
 
     it('should keep an event session carrying a separator as one parameter', async () => {
-      const value = html`<iframe src="https://channel9.msdn.com/Events/Build/2017/T6064&ev=stolen/player"></iframe>`
+      const value =
+        '<iframe src="https://channel9.msdn.com/Events/Build/2017/T6064%26ev%3Dstolen/player"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'channel9',
-        id: 'events/build-2017/t6064&ev=stolen',
-        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?ev=build-2017&session=t6064%26ev%3Dstolen',
+        id: 'events/Build-2017/T6064&ev=stolen',
+        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?ev=Build-2017&session=T6064%26ev=stolen',
         ratio: '16/9',
       }
 
@@ -193,7 +206,8 @@ describeForEachParser('channel9EmbedResolver', (parseHtml) => {
 
   describe('the Events route', () => {
     it('should leave the event shape unresolved under another section', async () => {
-      const value = html`<iframe src="https://channel9.msdn.com/Shows/Build/2017/T6064/player"></iframe>`
+      const value =
+        '<iframe src="https://channel9.msdn.com/Shows/Build/2017/T6064/player"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -216,8 +230,8 @@ describeForEachParser('channel9EmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'channel9',
-        id: 'events/net-fringe-net-fringe-2016/net-fringe-2016',
-        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?ev=net-fringe-net-fringe-2016&session=net-fringe-2016',
+        id: 'events/NET-Fringe-NET-Fringe-2016/NET-Fringe-2016',
+        src: 'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?ev=NET-Fringe-NET-Fringe-2016&session=NET-Fringe-2016',
         ratio: '16/9',
       }
 
@@ -225,7 +239,8 @@ describeForEachParser('channel9EmbedResolver', (parseHtml) => {
     })
 
     it('should leave an event with a segment before the player route unresolved', async () => {
-      const value = html`<iframe src="https://channel9.msdn.com/Events/Build/2017/T6064/extra/player"></iframe>`
+      const value =
+        '<iframe src="https://channel9.msdn.com/Events/Build/2017/T6064/extra/player"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -238,12 +253,12 @@ describeForEachParser('channel9 shapes the pipeline resolves first', (parseHtml)
   }
 
   it('should resolve a protocol-relative player url', async () => {
-    const value = html`<iframe src="//channel9.msdn.com/Shows/Azure-Friday/An-Episode/player"></iframe>`
+    const value = '<iframe src="//channel9.msdn.com/Shows/Azure-Friday/An-Episode/player"></iframe>'
     const expected = html`
       <div
-        data-embed-src="https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=azure-friday&ep=an-episode"
         data-embed-provider="channel9"
-        data-embed-id="azure-friday/an-episode"
+        data-embed-id="Azure-Friday/An-Episode"
+        data-embed-src="https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html?show=Azure-Friday&ep=An-Episode"
         data-embed-ratio="16/9"
       ></div>
     `

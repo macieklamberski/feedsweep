@@ -100,12 +100,12 @@ describeForEachParser('rebuildLazyYtEmbeds', (parseHtml) => {
     `
     const expected = html`
       <div
+        data-embed-provider="youtube"
+        data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+        data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
-        data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-        data-embed-id="dQw4w9WgXcQ"
-        data-embed-provider="youtube"
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
       >
       </div>
     `
@@ -197,12 +197,12 @@ describeForEachParser('rebuildLazyYtEmbeds', (parseHtml) => {
     const expected = html`
       <p>Before</p>
       <div
+        data-embed-provider="youtube"
+        data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+        data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
-        data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-        data-embed-id="dQw4w9WgXcQ"
-        data-embed-provider="youtube"
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
       >
       </div>
       <p>After</p>
@@ -224,14 +224,14 @@ describeForEachParser('rebuildLazyYtEmbeds', (parseHtml) => {
   })
 
   // The id goes straight into a url, so what counts as one stays embeds/youtube.ts's answer.
-  it('should use a malformed video id as written, even if the player answers an error', async () => {
+  it('should keep a video id holding slashes inside one path segment', async () => {
     const value = html`
       <div
         class="youtube-embed"
         data-video_id="../../etc"
       ></div>
     `
-    const expected = '<iframe src="https://www.youtube.com/embed/../../etc"></iframe>'
+    const expected = '<iframe src="https://www.youtube.com/embed/..%2F..%2Fetc"></iframe>'
 
     expect(await transform(value)).toEqualHtml(expected)
   })

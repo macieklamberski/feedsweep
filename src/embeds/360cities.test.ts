@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { EmbedResolverResult } from '../types.js'
+import {
+  baseContext,
+  createProxyUnwrapFn,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../tests.js'
+import type { EmbedResolverResult, TransformContext } from '../types.js'
 import { threeSixtyCitiesEmbedResolver, threeSixtyCitiesResolveEmbed } from './360cities.js'
 
 describe('threeSixtyCitiesResolveEmbed', () => {
@@ -16,7 +22,7 @@ describe('threeSixtyCitiesResolveEmbed', () => {
         ratio: '425/315',
       }
 
-      expect(threeSixtyCitiesResolveEmbed(value)).toEqual(expected)
+      expect(threeSixtyCitiesResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should pass the slug through as written', () => {
@@ -29,33 +35,27 @@ describe('threeSixtyCitiesResolveEmbed', () => {
         ratio: '425/315',
       }
 
-      expect(threeSixtyCitiesResolveEmbed(value)).toEqual(expected)
+      expect(threeSixtyCitiesResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the frame path', () => {
-      const value = 'https://evil.test/embed_iframe/peterstrasse-hamburg'
-
-      expect(threeSixtyCitiesResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore the frame path under another route', () => {
       const value = 'https://www.360cities.net/x/embed_iframe/peterstrasse-hamburg'
 
-      expect(threeSixtyCitiesResolveEmbed(value)).toBeUndefined()
+      expect(threeSixtyCitiesResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the frame path with a trailing segment', () => {
       const value = 'https://www.360cities.net/embed_iframe/peterstrasse-hamburg/extra'
 
-      expect(threeSixtyCitiesResolveEmbed(value)).toBeUndefined()
+      expect(threeSixtyCitiesResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should leave the PRO frame alone', () => {
       const value = 'http://www.360cities.net/pro_embed_iframe/af17c22e64/hotel-colon'
 
-      expect(threeSixtyCitiesResolveEmbed(value)).toBeUndefined()
+      expect(threeSixtyCitiesResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -150,6 +150,29 @@ describeForEachParser('threeSixtyCitiesEmbedResolver', (parseHtml) => {
       }
 
       expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the panorama a redirect the caller unwraps names', async () => {
+      const context: TransformContext = {
+        ...baseContext,
+        cleanUrlFn: createProxyUnwrapFn('redirect.example.com', 'url'),
+      }
+      const extractCleaned = resolverExtractor(parseHtml, threeSixtyCitiesEmbedResolver, context)
+      const value = html`
+        <embed
+          src="http://www.360cities.net/javascripts/krpano/krpano.swf"
+          flashvars="pano=https://redirect.example.com/?url=http%253A%252F%252Fwww.360cities.net%252Fkrpano%252Fexternal_embed%252Flittle-hagia-sophia-istanbul.xml"
+        />
+      `
+      const expected: EmbedResolverResult = {
+        provider: '360cities',
+        id: 'little-hagia-sophia-istanbul',
+        src: 'https://www.360cities.net/embed_iframe/little-hagia-sophia-istanbul',
+        url: 'https://www.360cities.net/image/little-hagia-sophia-istanbul',
+        ratio: '425/315',
+      }
+
+      expect(await extractCleaned(value)).toEqual(expected)
     })
 
     it('should read the panorama out of a bare embed on https', async () => {
@@ -274,9 +297,9 @@ describeForEachParser('the Flash object the pipeline leaves as markup', (parseHt
       <div
         data-embed-provider="360cities"
         data-embed-id="baroque-abbey-church-altar-hungary"
-        data-embed-ratio="425/315"
         data-embed-src="https://www.360cities.net/embed_iframe/baroque-abbey-church-altar-hungary"
         data-embed-url="https://www.360cities.net/image/baroque-abbey-church-altar-hungary"
+        data-embed-ratio="425/315"
       ></div>
     `
 

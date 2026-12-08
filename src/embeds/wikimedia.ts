@@ -1,5 +1,5 @@
-import { decodeSegment, parseUrl } from 'trousse'
-import type { EmbedResolver, EmbedResolverResult } from '../types.js'
+import { composeQuery, decodeSegment, getOrigin, parseUrl } from 'trousse'
+import type { EmbedResolverResult, WidgetResolver } from '../types.js'
 import { attr } from '../utils/dom.js'
 import {
   isMediaWikiFilePage,
@@ -7,7 +7,13 @@ import {
   placeholderBaseUrl,
   videoFileRegex,
 } from '../utils/urls.js'
-import { createMarkupEmbedResolver, readCarrierUrl } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, readRepairedCarrierUrl } from '../utils/widgets.js'
+
+const provider = 'wikimedia'
+
+const sizes = {
+  video: { ratio: '16/9' },
+}
 
 const extensionRegex = /\.[^.]+$/
 const underscoreRegex = /_/g
@@ -25,48 +31,67 @@ export const composeFileTitle = (fileName: string): string | undefined => {
 
 // `Special:FilePath/{name}` redirects to the file itself, keyed on the name alone, with no
 // signature and no expiry. The wiki that framed the file serves it whether or not the upload
-// lives on Commons, so the origin comes from the carrier rather than from a fixed host.
+// lives on Commons, so the host comes from the carrier rather than from a fixed host.
 export const composeFilePathUrl = (
   url: string,
   fileName: string,
   width?: number,
 ): string | undefined => {
-  const origin = parseUrl(url, placeholderBaseUrl)?.origin
-  const query = width ? `?width=${width}` : ''
+  const parsed = parseUrl(url, placeholderBaseUrl)
 
-  return origin && `${origin}/wiki/Special:FilePath/${fileName}${query}`
+  if (!parsed || !getOrigin(parsed)) {
+    return
+  }
+
+  const query = composeQuery(width ? { width } : {})
+
+  return `https://${parsed.hostname}/wiki/Special:FilePath/${fileName}${query}`
+}
+
+// The file's description page on the wiki that framed it. `File:` is the namespace name every
+// wiki answers to.
+const composeFilePageUrl = (url: string, fileName: string): string | undefined => {
+  const parsed = parseUrl(url, placeholderBaseUrl)
+
+  if (!parsed || !getOrigin(parsed)) {
+    return
+  }
+
+  return `https://${parsed.hostname}/wiki/File:${fileName}`
 }
 
 // The url Commons' "Embed this file" dialog writes. Without `embedplayer` the same address answers
-// with the file's description page. `File:` is the namespace name every wiki answers to.
-const composePlayerUrl = (url: string, fileName: string): string => {
-  const host = parseUrl(url, placeholderBaseUrl)?.host ?? ''
+// with the file's description page.
+const composePlayerUrl = (url: string, fileName: string): string | undefined => {
+  const page = composeFilePageUrl(url, fileName)
 
-  return `https://${host}/wiki/File:${fileName}?embedplayer=yes`
+  return page && `${page}?embedplayer=yes`
 }
 
 // MediaWiki's TimedMediaHandler frames its own player for a freely licensed file, and that player
 // carries the subtitles and the attribution the raw file does not.
-export const wikimediaEmbedResolver: EmbedResolver = createMarkupEmbedResolver(
+export const wikimediaEmbedResolver: WidgetResolver = createMarkupEmbedResolver(
   'iframe',
-  (element): EmbedResolverResult | undefined => {
-    const source = readCarrierUrl(element)
+  (element, context): EmbedResolverResult | undefined => {
+    const source = readRepairedCarrierUrl(element, context)
 
     if (!source || !isMediaWikiFilePage(source) || !videoFileRegex.test(source)) {
       return
     }
 
     const fileName = parseMediaWikiFileName(source)
+    const src = fileName && composePlayerUrl(source, fileName)
 
-    if (!fileName) {
+    if (!fileName || !src) {
       return
     }
 
     const result: EmbedResolverResult = {
-      provider: 'wikimedia',
+      provider,
       id: fileName,
-      src: composePlayerUrl(source, fileName),
-      ratio: '16/9',
+      src,
+      url: composeFilePageUrl(source, fileName),
+      ...sizes.video,
     }
 
     const thumbnail = composeFilePathUrl(source, fileName, posterWidth)

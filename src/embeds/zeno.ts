@@ -1,25 +1,22 @@
-import { getPathSegments } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
+import { getPathSegments, isAnyOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'zeno'
 
-const zenoHosts = ['zeno.fm']
+const sizes = {
+  player: { height: 250 },
+}
+
+const hosts = ['zeno.fm']
 
 // Zeno.FM's station widget, `zeno.fm/player/{slug}`. The widget reads the slug from the second
 // path segment and loads the station by it, case included, so a later segment changes nothing.
-export const zenoResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrlOnHosts(url, zenoHosts)
+export const zenoResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const [route, slug] = getPathSegments(url)
 
-  if (!parsed) {
-    return
-  }
-
-  const [route, slug] = getPathSegments(parsed)
-
-  if (route !== 'player' || !slug) {
+  if (!isAnyOf(route, 'player') || !slug) {
     return
   }
 
@@ -28,9 +25,9 @@ export const zenoResolveEmbed: ResolveEmbed = (url, element) => {
     id: slug,
     src: `https://zeno.fm/player/${slug}`,
     url: `https://zeno.fm/radio/${slug}/`,
-    height: 250,
+    ...sizes.player,
     title: attr(element, 'title'),
   }
 }
 
-export const zenoEmbedResolver = createUrlEmbedResolver(zenoHosts, zenoResolveEmbed)
+export const zenoEmbedResolver = createUrlEmbedResolver(hosts, zenoResolveEmbed)

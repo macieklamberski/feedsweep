@@ -15,7 +15,7 @@ describe('aushaResolveEmbed', () => {
         height: 220,
       }
 
-      expect(aushaResolveEmbed(value)).toEqual(expected)
+      expect(aushaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the bare root for the player spelled as index.html', () => {
@@ -27,39 +27,27 @@ describe('aushaResolveEmbed', () => {
         height: 220,
       }
 
-      expect(aushaResolveEmbed(value)).toEqual(expected)
+      expect(aushaResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/?podcastId=BGKwJUJG8D9m'
-
-      expect(aushaResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore an ausha host that is not a player', () => {
       const value = 'https://podcast.ausha.co/comicsdiscovery?podcastId=BGKwJUJG8D9m'
 
-      expect(aushaResolveEmbed(value)).toBeUndefined()
+      expect(aushaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore an ausha host that is not a player at the root', () => {
       const value = 'https://www.ausha.co/?podcastId=BGKwJUJG8D9m'
 
-      expect(aushaResolveEmbed(value)).toBeUndefined()
+      expect(aushaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a player url naming nothing', () => {
       const value = 'https://player.ausha.co/?color=%23001B2D&v=3'
 
-      expect(aushaResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore a url that cannot be parsed', () => {
-      const value = 'https://['
-
-      expect(aushaResolveEmbed(value)).toBeUndefined()
+      expect(aushaResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -69,11 +57,11 @@ describe('aushaResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'ausha',
         id: 'podcast/podcast/BGKwJUJG8D9m',
-        src: 'https://player.ausha.co/?podcastId=podcast%2FBGKwJUJG8D9m&v=3',
+        src: 'https://player.ausha.co/?podcastId=podcast/BGKwJUJG8D9m&v=3',
         height: 220,
       }
 
-      expect(aushaResolveEmbed(value)).toEqual(expected)
+      expect(aushaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read an id longer than the twelve characters minted today', () => {
@@ -85,13 +73,25 @@ describe('aushaResolveEmbed', () => {
         height: 220,
       }
 
-      expect(aushaResolveEmbed(value)).toEqual(expected)
+      expect(aushaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should refuse a path on the player host that is not the player', () => {
       const value = 'https://player.ausha.co/ausha-player.js?podcastId=BGKwJUJG8D9m'
 
-      expect(aushaResolveEmbed(value)).toBeUndefined()
+      expect(aushaResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should read a player host written with a trailing dot', () => {
+      const value = 'https://player.ausha.co./?podcastId=BGKwJUJG8D9m&v=3'
+      const expected: EmbedResolverResult = {
+        provider: 'ausha',
+        id: 'podcast/BGKwJUJG8D9m',
+        src: 'https://player.ausha.co/?podcastId=BGKwJUJG8D9m&v=3',
+        height: 220,
+      }
+
+      expect(aushaResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -106,7 +106,7 @@ describe('aushaResolveEmbed', () => {
         height: 220,
       }
 
-      expect(aushaResolveEmbed(value)).toEqual(expected)
+      expect(aushaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should fall back to the show where no episode is named', () => {
@@ -118,7 +118,7 @@ describe('aushaResolveEmbed', () => {
         height: 220,
       }
 
-      expect(aushaResolveEmbed(value)).toEqual(expected)
+      expect(aushaResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -135,7 +135,7 @@ describe('aushaResolveEmbed', () => {
         height: 220,
       }
 
-      expect(aushaResolveEmbed(value)).toEqual(expected)
+      expect(aushaResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -150,7 +150,7 @@ describe('aushaResolveEmbed', () => {
         height: 220,
       }
 
-      expect(aushaResolveEmbed(value)).toEqual(expected)
+      expect(aushaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the v3 player for a widget naming only its show', () => {
@@ -163,7 +163,7 @@ describe('aushaResolveEmbed', () => {
         height: 220,
       }
 
-      expect(aushaResolveEmbed(value)).toEqual(expected)
+      expect(aushaResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
@@ -282,8 +282,8 @@ describeForEachParser('ausha through the pipeline', (parseHtml) => {
     const value = '<iframe src="https://player.ausha.co/?podcastId=BGKwJUJG8D9m&amp;v=3"></iframe>'
     const expected = html`
       <div
-        data-embed-id="podcast/BGKwJUJG8D9m"
         data-embed-provider="ausha"
+        data-embed-id="podcast/BGKwJUJG8D9m"
         data-embed-src="https://player.ausha.co/?podcastId=BGKwJUJG8D9m&amp;v=3"
         data-embed-height="220"
       ></div>

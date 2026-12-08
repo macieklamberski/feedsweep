@@ -1,16 +1,20 @@
-import { getPathSegments, isPlainObject } from 'trousse'
-import type { EmbedRenderHint, ResolveEmbed } from '../types.js'
+import { composeQuery, getPathSegments, getQueryParams, isAnyOf, isPlainObject } from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'nicovideo'
 
+const sizes = {
+  player: { ratio: '16/9' },
+}
+
 // lv names a live broadcast, which the video player answers 500 for and the live host serves as a
 // programme card even after the broadcast ends.
 const liveIdRegex = /^lv\d+$/
 
-const nicovideoHosts = ['nicovideo.jp']
+export const hosts = ['nicovideo.jp']
 
 // Seiga and manga write ext.{site}.nicovideo.jp/thumb/{kind}{digits}, and news writes
 // news.nicovideo.jp/watch/nw{digits}.
@@ -18,10 +22,13 @@ const nonVideoHosts = ['seiga.nicovideo.jp', 'manga.nicovideo.jp', 'news.nicovid
 
 const videoIdMarkers = ['thumb_watch', 'thumb', 'watch', 'embed']
 
-export const extractNicovideoId = (link: string): string | undefined => {
+// The video player starts at `from`, in seconds.
+const nicovideoEmbedParams = ['from']
+
+export const extractNicovideoId = (link: URL): string | undefined => {
   // The script selector matches on a substring, so any host can spell `nicovideo.jp/thumb_watch`
   // inside its own path and reach this. The path shape alone must not mint a nicovideo url.
-  const parsed = parseUrlOnHosts(link, nicovideoHosts)
+  const parsed = parseUrlOnHosts(link, hosts)
 
   // Seiga, manga and news ids pass the video grammar, and the video player answers 500 for them.
   if (!parsed || parseUrlOnHosts(link, nonVideoHosts)) {
@@ -31,14 +38,14 @@ export const extractNicovideoId = (link: string): string | undefined => {
   // Every player and card route opens the path, and a marker deeper in it is another page's.
   const [marker, videoId] = getPathSegments(parsed)
 
-  if (!marker || !videoIdMarkers.includes(marker)) {
+  if (!marker || !isAnyOf(marker, videoIdMarkers)) {
     return
   }
 
   return videoId
 }
 
-export const nicovideoResolveEmbed: ResolveEmbed = (url) => {
+export const nicovideoResolveEmbed: ResolveUrlEmbed = (url) => {
   const videoId = extractNicovideoId(url)
 
   if (!videoId) {
@@ -53,7 +60,7 @@ export const nicovideoResolveEmbed: ResolveEmbed = (url) => {
       id: videoId,
       src: `https://live.nicovideo.jp/embed/${videoId}`,
       url: `https://live.nicovideo.jp/watch/${videoId}`,
-      ratio: '16/9',
+      ...sizes.player,
     }
   }
 
@@ -61,24 +68,42 @@ export const nicovideoResolveEmbed: ResolveEmbed = (url) => {
   return {
     provider,
     id: videoId,
-    src: `https://embed.nicovideo.jp/watch/${videoId}`,
+    src: `https://embed.nicovideo.jp/watch/${videoId}${composeQuery(getQueryParams(url, nicovideoEmbedParams))}`,
     url: `https://www.nicovideo.jp/watch/${videoId}`,
-    ratio: '16/9',
+    ...sizes.player,
   }
 }
 
-// The legacy ext.nicovideo.jp/thumb/{id} iframe card, which now answers 403 to every user agent.
-export const nicovideoIframeEmbedResolver = createUrlEmbedResolver(
-  nicovideoHosts,
-  nicovideoResolveEmbed,
-)
+// The player url for a caller holding a url nothing has checked, such as a page builder's config.
+export const readNicovideoEmbedSrc = (link: string): string | undefined => {
+  const url = parseUrlOnHosts(link, hosts)
+
+  if (!url) {
+    return
+  }
+
+  return nicovideoResolveEmbed(url)?.src
+}
+
+// The legacy ext.nicovideo.jp/thumb/{id} iframe card, an info card rather than a player, which
+// serves only readers in Japan.
+export const nicovideoIframeEmbedResolver = createUrlEmbedResolver(hosts, nicovideoResolveEmbed)
 
 // Nicovideo's thumb_watch script writes the player where it stands, and a reader never runs it.
 // Nicovideo answers it with a 302 to embed.nicovideo.jp/watch/{id}/script.
 export const nicovideoScriptEmbedResolver = createMarkupEmbedResolver(
-  'script[src*="nicovideo.jp/thumb_watch"], script[src*="embed.nicovideo.jp/watch"]',
+  [
+    ...hosts.map((host) => `script[src*="${host}/thumb_watch" i]`),
+    'script[src*="embed.nicovideo.jp/watch" i]',
+  ].join(', '),
   (element) => {
-    return nicovideoResolveEmbed(attr(element, 'src') ?? '')
+    const url = parseUrlOnHosts(attr(element, 'src'), hosts)
+
+    if (!url) {
+      return
+    }
+
+    return nicovideoResolveEmbed(url)
   },
 )
 

@@ -1,8 +1,10 @@
 import { expect, it } from 'bun:test'
 import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { baseContext, createProxyUnwrapFn, describeForEachParser, html } from '../../tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { surfaceNoscriptEmbeds } from './surfaceNoscriptEmbeds.js'
+
+const unwrapDrupalFn = createProxyUnwrapFn('example.com', 'url')
 
 describeForEachParser('surfaceNoscriptEmbeds', (parseHtml) => {
   const transform = (value: string) => {
@@ -70,9 +72,9 @@ describeForEachParser('surfaceNoscriptEmbeds', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-provider="youtube"
         data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
@@ -86,7 +88,7 @@ describeForEachParser('surfaceNoscriptEmbeds', (parseHtml) => {
     expect(result).toEqualHtml(expected)
   })
 
-  it('should produce a youtube placeholder from a Drupal oEmbed route end to end', async () => {
+  it('should produce a youtube placeholder from a Drupal oEmbed route the cleaner unwraps', async () => {
     const value = html`
       <noscript>
         <iframe src="/media/oembed?url=https%3A//www.youtube.com/watch%3Fv%3DdQw4w9WgXcQ&amp;hash=abc"></iframe>
@@ -94,9 +96,9 @@ describeForEachParser('surfaceNoscriptEmbeds', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-provider="youtube"
         data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
@@ -105,6 +107,7 @@ describeForEachParser('surfaceNoscriptEmbeds', (parseHtml) => {
     const result = await transformContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
+      cleanUrlFn: unwrapDrupalFn,
     })
 
     expect(result).toEqualHtml(expected)

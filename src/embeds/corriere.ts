@@ -1,36 +1,42 @@
-import { getPathSegments } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
+import { getPathSegments, getQueryParam, isAnyOf } from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { flashVar } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
+
+const provider = 'corriere'
+
+const sizes = {
+  player: { ratio: '16/9' },
+}
 
 // The regional `video.corrieredelmezzogiorno.corriere.it` keeps its own videos, which
 // `video.corriere.it` answers with a 404, so the frame host is not widened to `corriere.it`.
-const corriereFrameHosts = ['video.corriere.it']
-const corriereFlashHosts = ['corriereobjects.it']
+const hosts = ['video.corriere.it']
+const flashHosts = ['corriereobjects.it']
 
-const rssFileRegex = /^video_(.+)\.rss$/
+const rssFileRegex = /^video_(.+)\.rss$/i
 
 const composeEmbed = (id: string): EmbedResolverResult => {
   return {
-    provider: 'corriere',
+    provider,
     id,
     src: `https://video.corriere.it/video-embed/${id}`,
     url: `https://video.corriere.it/x/${id}`,
-    ratio: '16/9',
+    ...sizes.player,
   }
 }
 
 // The retired players named the video by its feed, `…/widget/content/video/rss/video_{id}.rss`,
 // and the id is the one the current player takes.
 const readFeedVideo = (value: string | undefined): EmbedResolverResult | undefined => {
-  const feed = parseUrlOnHosts(value, corriereFlashHosts)
+  const feed = parseUrlOnHosts(value, flashHosts)
 
   if (!feed) {
     return
   }
 
-  const id = getPathSegments(feed).at(-1)?.match(rssFileRegex)?.[1]
+  const id = rssFileRegex.exec(getPathSegments(feed).at(-1) ?? '')?.[1]
 
   if (!id) {
     return
@@ -42,41 +48,35 @@ const readFeedVideo = (value: string | undefined): EmbedResolverResult | undefin
 // Corriere della Sera's player, `video.corriere.it/video-embed/{id}`, and two retired players
 // that render nothing: the Flash widget `static2.video.corriereobjects.it/widget/swf/`, with the
 // feed in the `videoUrl` flashvar, and `video.corriere.it/widget/players/`, in the `videoId` query.
-export const corriereResolveEmbed: ResolveEmbed = (url, element) => {
-  const flash = parseUrlOnHosts(url, corriereFlashHosts)
+export const corriereResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
+  const flash = parseUrlOnHosts(url, flashHosts)
 
   if (flash) {
     const [widget, swf, , ...rest] = getPathSegments(flash)
 
-    if (widget !== 'widget' || swf !== 'swf' || rest.length > 0) {
+    if (!isAnyOf(widget, 'widget') || !isAnyOf(swf, 'swf') || rest.length > 0) {
       return
     }
 
-    return readFeedVideo(flashVar(element, 'videoUrl'))
+    return readFeedVideo(matchUrl(flashVar(element, 'videoUrl'), context))
   }
 
-  const parsed = parseUrlOnHosts(url, corriereFrameHosts)
-
-  if (!parsed) {
-    return
-  }
-
-  const segments = getPathSegments(parsed)
+  const segments = getPathSegments(url)
 
   if (segments.length === 3) {
     const [widget, players] = segments
 
-    if (widget !== 'widget' || players !== 'players') {
+    if (!isAnyOf(widget, 'widget') || !isAnyOf(players, 'players')) {
       return
     }
 
-    return readFeedVideo(parsed.searchParams.get('videoId') ?? undefined)
+    return readFeedVideo(getQueryParam(url.searchParams, 'videoId'))
   }
 
   if (segments.length === 2) {
     const [videoEmbed, id] = segments
 
-    if (videoEmbed !== 'video-embed') {
+    if (!isAnyOf(videoEmbed, 'video-embed')) {
       return
     }
 
@@ -85,6 +85,6 @@ export const corriereResolveEmbed: ResolveEmbed = (url, element) => {
 }
 
 export const corriereEmbedResolver = createUrlEmbedResolver(
-  [...corriereFrameHosts, ...corriereFlashHosts],
+  [...hosts, ...flashHosts],
   corriereResolveEmbed,
 )

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { carrierUrl, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
   extractNicovideoId,
+  hosts,
   isNicovideoReady,
   nicovideoIframeEmbedResolver,
   nicovideoResolveEmbed,
@@ -35,12 +36,15 @@ describe('extractNicovideoId', () => {
     const value = 'https://ext.nicovideo.jp/thumb_watch/sm9?w=490&h=307'
     const expected = 'sm9'
 
-    expect(extractNicovideoId(value)).toBe(expected)
+    expect(extractNicovideoId(carrierUrl(value, hosts))).toBe(expected)
   })
 
   it('should read the other id prefixes', () => {
-    expect(extractNicovideoId('https://ext.nicovideo.jp/thumb_watch/nm12345')).toBe('nm12345')
-    expect(extractNicovideoId('https://ext.nicovideo.jp/thumb_watch/so67890')).toBe('so67890')
+    const nmUrl = 'https://ext.nicovideo.jp/thumb_watch/nm12345'
+    const soUrl = 'https://ext.nicovideo.jp/thumb_watch/so67890'
+
+    expect(extractNicovideoId(carrierUrl(nmUrl, hosts))).toBe('nm12345')
+    expect(extractNicovideoId(carrierUrl(soUrl, hosts))).toBe('so67890')
   })
 
   // A channel upload is addressed by a bare thread number, with no kind in front of it.
@@ -48,25 +52,19 @@ describe('extractNicovideoId', () => {
     const value = 'https://embed.nicovideo.jp/watch/1576909203/script?w=640&h=360'
     const expected = '1576909203'
 
-    expect(extractNicovideoId(value)).toBe(expected)
-  })
-
-  it('should return undefined for a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(extractNicovideoId(value)).toBeUndefined()
+    expect(extractNicovideoId(carrierUrl(value, hosts))).toBe(expected)
   })
 
   it('should return undefined for a nicovideo url naming no video', () => {
     const value = 'https://ext.nicovideo.jp/thumb_watch/'
 
-    expect(extractNicovideoId(value)).toBeUndefined()
+    expect(extractNicovideoId(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   it('should return undefined for a marker deeper in the path', () => {
     const value = 'https://www.nicovideo.jp/api/watch/v3_guest/sm9'
 
-    expect(extractNicovideoId(value)).toBeUndefined()
+    expect(extractNicovideoId(carrierUrl(value, hosts))).toBeUndefined()
   })
 
   // Every spelling a broadcast arrives in, including the live host's own embed route.
@@ -77,7 +75,7 @@ describe('extractNicovideoId', () => {
   ]
 
   it.each(broadcastUrls)('should read the broadcast id from %s', (value) => {
-    expect(extractNicovideoId(value)).toBe('lv346883570')
+    expect(extractNicovideoId(carrierUrl(value, hosts))).toBe('lv346883570')
   })
 
   // The illustration, manga and news sites sit on the same domain and write the same route words
@@ -95,7 +93,7 @@ describe('extractNicovideoId', () => {
   it.each(nonVideoCardUrls)(
     'should refuse the illustration, manga and news card at %s',
     (value) => {
-      expect(extractNicovideoId(value)).toBeUndefined()
+      expect(extractNicovideoId(carrierUrl(value, hosts))).toBeUndefined()
     },
   )
 })
@@ -126,7 +124,7 @@ describeForEachParser('nicovideoIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should drop the query the player iframe carries', async () => {
+    it('should keep the start position and drop the rest of the query', async () => {
       const value = html`
         <iframe
           width="640"
@@ -141,7 +139,7 @@ describeForEachParser('nicovideoIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'nicovideo',
         id: 'sm28553330',
-        src: 'https://embed.nicovideo.jp/watch/sm28553330',
+        src: 'https://embed.nicovideo.jp/watch/sm28553330?from=0',
         url: 'https://www.nicovideo.jp/watch/sm28553330',
         ratio: '16/9',
       }
@@ -244,7 +242,20 @@ describe('nicovideoResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(nicovideoResolveEmbed(value)).toEqual(expected)
+    expect(nicovideoResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should keep the start position the player url names', () => {
+    const value = 'https://embed.nicovideo.jp/watch/sm9?from=30&oldScript=1'
+    const expected: EmbedResolverResult = {
+      provider: 'nicovideo',
+      id: 'sm9',
+      src: 'https://embed.nicovideo.jp/watch/sm9?from=30',
+      url: 'https://www.nicovideo.jp/watch/sm9',
+      ratio: '16/9',
+    }
+
+    expect(nicovideoResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should leave a modern player url as it stands', () => {
@@ -257,7 +268,7 @@ describe('nicovideoResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(nicovideoResolveEmbed(value)).toEqual(expected)
+    expect(nicovideoResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should mint the player for a numeric channel upload id', () => {
@@ -270,7 +281,7 @@ describe('nicovideoResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(nicovideoResolveEmbed(value)).toEqual(expected)
+    expect(nicovideoResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should use a malformed video id as written, even if the player answers an error', () => {
@@ -283,13 +294,13 @@ describe('nicovideoResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(nicovideoResolveEmbed(value)).toEqual(expected)
+    expect(nicovideoResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a nicovideo url naming no video', () => {
     const value = 'https://www.nicovideo.jp/ranking'
 
-    expect(nicovideoResolveEmbed(value)).toBeUndefined()
+    expect(nicovideoResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   // The video player answers 500 for a broadcast, so the two kinds cannot share a player url.
@@ -303,7 +314,7 @@ describe('nicovideoResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(nicovideoResolveEmbed(value)).toEqual(expected)
+    expect(nicovideoResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // A broadcast written under the video host still names a broadcast.
@@ -317,7 +328,7 @@ describe('nicovideoResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(nicovideoResolveEmbed(value)).toEqual(expected)
+    expect(nicovideoResolveEmbed(new URL(value))).toEqual(expected)
   })
 })
 

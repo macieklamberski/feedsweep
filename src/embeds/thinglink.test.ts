@@ -32,12 +32,12 @@ describe('thinglinkResolveEmbed', () => {
         provider: 'thinglink',
         id: '853609259307368449',
         src: 'https://www.thinglink.com/card/853609259307368449',
-        url: 'https://www.thinglink.com/card/853609259307368449',
+        url: 'https://www.thinglink.com/scene/853609259307368449',
         thumbnail: 'https://cdn.thinglink.me/api/image/853609259307368449/1024/10/scaletowidth',
         ratio: '3/2',
       }
 
-      expect(thinglinkResolveEmbed(value)).toEqual(expected)
+      expect(thinglinkResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the card viewer for a scene framed on the view route', () => {
@@ -46,37 +46,19 @@ describe('thinglinkResolveEmbed', () => {
         provider: 'thinglink',
         id: '1681632338456346625',
         src: 'https://www.thinglink.com/card/1681632338456346625',
-        url: 'https://www.thinglink.com/card/1681632338456346625',
+        url: 'https://www.thinglink.com/scene/1681632338456346625',
         ratio: '3/2',
       }
 
-      expect(thinglinkResolveEmbed(value)).toEqual(expected)
+      expect(thinglinkResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the card route', () => {
-      const value = 'https://evil.test/card/853609259307368449'
-
-      expect(thinglinkResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore a lookalike host', () => {
-      const value = 'https://thinglink.com.evil.test/card/853609259307368449'
-
-      expect(thinglinkResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore a thinglink url naming no viewer', () => {
       const value = 'https://www.thinglink.com/pricing'
 
-      expect(thinglinkResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore a url that cannot be parsed', () => {
-      const value = 'https://['
-
-      expect(thinglinkResolveEmbed(value)).toBeUndefined()
+      expect(thinglinkResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -84,7 +66,7 @@ describe('thinglinkResolveEmbed', () => {
     it('should refuse a card route with no id after it', () => {
       const value = 'https://www.thinglink.com/card'
 
-      expect(thinglinkResolveEmbed(value)).toBeUndefined()
+      expect(thinglinkResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed scene id as written, even if the player answers an error', () => {
@@ -93,23 +75,23 @@ describe('thinglinkResolveEmbed', () => {
         provider: 'thinglink',
         id: '8536092593073684%2Fother',
         src: 'https://www.thinglink.com/card/8536092593073684%2Fother',
-        url: 'https://www.thinglink.com/card/8536092593073684%2Fother',
+        url: 'https://www.thinglink.com/scene/8536092593073684%2Fother',
         ratio: '3/2',
       }
 
-      expect(thinglinkResolveEmbed(value)).toEqual(expected)
+      expect(thinglinkResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should refuse a route that is not a viewer', () => {
       const value = 'https://www.thinglink.com/scene/853609259307368449'
 
-      expect(thinglinkResolveEmbed(value)).toBeUndefined()
+      expect(thinglinkResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should refuse the view route without the scene word', () => {
       const value = 'https://www.thinglink.com/view/other/853609259307368449'
 
-      expect(thinglinkResolveEmbed(value)).toBeUndefined()
+      expect(thinglinkResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -120,12 +102,12 @@ describe('thinglinkResolveEmbed', () => {
         provider: 'thinglink',
         id: '794327401873014786',
         src: 'https://www.thinglink.com/card/794327401873014786',
-        url: 'https://www.thinglink.com/card/794327401873014786',
+        url: 'https://www.thinglink.com/scene/794327401873014786',
         thumbnail: 'https://cdn.thinglink.me/api/image/794327401873014786/1024/10/scaletowidth',
         ratio: '3/2',
       }
 
-      expect(thinglinkResolveEmbed(value)).toEqual(expected)
+      expect(thinglinkResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the card viewer for a videocard', () => {
@@ -134,11 +116,11 @@ describe('thinglinkResolveEmbed', () => {
         provider: 'thinglink',
         id: '1349876451188408322',
         src: 'https://www.thinglink.com/card/1349876451188408322',
-        url: 'https://www.thinglink.com/card/1349876451188408322',
+        url: 'https://www.thinglink.com/scene/1349876451188408322',
         ratio: '3/2',
       }
 
-      expect(thinglinkResolveEmbed(value)).toEqual(expected)
+      expect(thinglinkResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -149,12 +131,12 @@ describe('thinglinkResolveEmbed', () => {
         provider: 'thinglink',
         id: '794327401873014786',
         src: 'https://www.thinglink.com/card/794327401873014786',
-        url: 'https://www.thinglink.com/card/794327401873014786',
+        url: 'https://www.thinglink.com/scene/794327401873014786',
         thumbnail: 'https://cdn.thinglink.me/api/image/794327401873014786/1024/10/scaletowidth',
         ratio: '3/2',
       }
 
-      expect(thinglinkResolveEmbed(value)).toEqual(expected)
+      expect(thinglinkResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the secret fragment the WordPress embed appends', () => {
@@ -163,12 +145,12 @@ describe('thinglinkResolveEmbed', () => {
         provider: 'thinglink',
         id: '853609259307368449',
         src: 'https://www.thinglink.com/card/853609259307368449',
-        url: 'https://www.thinglink.com/card/853609259307368449',
+        url: 'https://www.thinglink.com/scene/853609259307368449',
         thumbnail: 'https://cdn.thinglink.me/api/image/853609259307368449/1024/10/scaletowidth',
         ratio: '3/2',
       }
 
-      expect(thinglinkResolveEmbed(value)).toEqual(expected)
+      expect(thinglinkResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the card viewer for the accessibility viewer', () => {
@@ -177,11 +159,11 @@ describe('thinglinkResolveEmbed', () => {
         provider: 'thinglink',
         id: '1681632338456346625',
         src: 'https://www.thinglink.com/card/1681632338456346625',
-        url: 'https://www.thinglink.com/card/1681632338456346625',
+        url: 'https://www.thinglink.com/scene/1681632338456346625',
         ratio: '3/2',
       }
 
-      expect(thinglinkResolveEmbed(value)).toEqual(expected)
+      expect(thinglinkResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -192,12 +174,12 @@ describe('thinglinkResolveEmbed', () => {
         provider: 'thinglink',
         id: '496982514175311874',
         src: 'https://www.thinglink.com/card/496982514175311874',
-        url: 'https://www.thinglink.com/card/496982514175311874',
+        url: 'https://www.thinglink.com/scene/496982514175311874',
         thumbnail: 'https://cdn.thinglink.me/api/image/496982514175311874/1024/10/scaletowidth',
         ratio: '3/2',
       }
 
-      expect(thinglinkResolveEmbed(value)).toEqual(expected)
+      expect(thinglinkResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the poster for the highest scene below the ceiling', () => {
@@ -206,12 +188,12 @@ describe('thinglinkResolveEmbed', () => {
         provider: 'thinglink',
         id: '1199999999999999999',
         src: 'https://www.thinglink.com/card/1199999999999999999',
-        url: 'https://www.thinglink.com/card/1199999999999999999',
+        url: 'https://www.thinglink.com/scene/1199999999999999999',
         thumbnail: 'https://cdn.thinglink.me/api/image/1199999999999999999/1024/10/scaletowidth',
         ratio: '3/2',
       }
 
-      expect(thinglinkResolveEmbed(value)).toEqual(expected)
+      expect(thinglinkResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should state no thumbnail for a scene at the ceiling', () => {
@@ -220,11 +202,11 @@ describe('thinglinkResolveEmbed', () => {
         provider: 'thinglink',
         id: '1200000000000000000',
         src: 'https://www.thinglink.com/card/1200000000000000000',
-        url: 'https://www.thinglink.com/card/1200000000000000000',
+        url: 'https://www.thinglink.com/scene/1200000000000000000',
         ratio: '3/2',
       }
 
-      expect(thinglinkResolveEmbed(value)).toEqual(expected)
+      expect(thinglinkResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should state no thumbnail for a scene above the ceiling', () => {
@@ -233,11 +215,11 @@ describe('thinglinkResolveEmbed', () => {
         provider: 'thinglink',
         id: '1681632338456346625',
         src: 'https://www.thinglink.com/card/1681632338456346625',
-        url: 'https://www.thinglink.com/card/1681632338456346625',
+        url: 'https://www.thinglink.com/scene/1681632338456346625',
         ratio: '3/2',
       }
 
-      expect(thinglinkResolveEmbed(value)).toEqual(expected)
+      expect(thinglinkResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
@@ -261,7 +243,7 @@ describeForEachParser('thinglinkEmbedResolver', (parseHtml) => {
         provider: 'thinglink',
         id: '853609259307368449',
         src: 'https://www.thinglink.com/card/853609259307368449',
-        url: 'https://www.thinglink.com/card/853609259307368449',
+        url: 'https://www.thinglink.com/scene/853609259307368449',
         thumbnail: 'https://cdn.thinglink.me/api/image/853609259307368449/1024/10/scaletowidth',
         ratio: '3/2',
       }
@@ -286,7 +268,7 @@ describeForEachParser('thinglinkEmbedResolver', (parseHtml) => {
         provider: 'thinglink',
         id: '1681632338456346625',
         src: 'https://www.thinglink.com/card/1681632338456346625',
-        url: 'https://www.thinglink.com/card/1681632338456346625',
+        url: 'https://www.thinglink.com/scene/1681632338456346625',
         ratio: '3/2',
       }
 
@@ -301,7 +283,7 @@ describeForEachParser('thinglinkEmbedResolver', (parseHtml) => {
         provider: 'thinglink',
         id: '1318748169202302978',
         src: 'https://www.thinglink.com/card/1318748169202302978',
-        url: 'https://www.thinglink.com/card/1318748169202302978',
+        url: 'https://www.thinglink.com/scene/1318748169202302978',
         ratio: '3/2',
       }
 
@@ -344,7 +326,7 @@ describeForEachParser('thinglink shapes the pipeline repairs first', (parseHtml)
       provider: 'thinglink',
       id: '853609259307368449',
       src: 'https://www.thinglink.com/card/853609259307368449',
-      url: 'https://www.thinglink.com/card/853609259307368449',
+      url: 'https://www.thinglink.com/scene/853609259307368449',
       thumbnail: 'https://cdn.thinglink.me/api/image/853609259307368449/1024/10/scaletowidth',
       ratio: '3/2',
     }

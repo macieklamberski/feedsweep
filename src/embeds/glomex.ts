@@ -1,26 +1,29 @@
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
+import { composeQuery, getQueryParam, trimObject } from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
-const glomexHosts = ['player.glomex.com']
-const playerPathRegex = /^\/integration\/[^/]+\/(?:integration|iframe-player)\.html$/
+const provider = 'glomex'
+
+const sizes = {
+  // The player fills whatever box it is given, and the integration config defaults to 16:9.
+  player: { ratio: '16/9' },
+}
+
+const hosts = ['player.glomex.com']
+
+const playerPathRegex = /^\/integration\/[^/]+\/(?:integration|iframe-player)\.html$/i
 
 // The url glomex's own loader builds from a `<glomex-player>` element. The host answers the same
 // shell for any id, so no id can be checked by fetching it.
 const composeEmbed = (integrationId: string, playlistId?: string): EmbedResolverResult => {
-  const query = new URLSearchParams({ integrationId })
-
-  if (playlistId) {
-    query.set('playlistId', playlistId)
-  }
+  const query = composeQuery(trimObject({ integrationId, playlistId }))
 
   return {
-    provider: 'glomex',
+    provider,
     id: playlistId ? `${integrationId}/${playlistId}` : integrationId,
-    src: `https://player.glomex.com/integration/1/integration.html?${query}`,
-    // The player fills whatever box it is given, and the integration config defaults to 16:9.
-    ratio: '16/9',
+    src: `https://player.glomex.com/integration/1/integration.html${query}`,
+    ...sizes.player,
   }
 }
 
@@ -35,20 +38,18 @@ const readEmbed = (
   return composeEmbed(integrationId, playlistId)
 }
 
-const glomexResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, glomexHosts)
-
-  if (!parsed || !playerPathRegex.test(parsed.pathname)) {
+const glomexResolveEmbed: ResolveUrlEmbed = (url) => {
+  if (!playerPathRegex.test(url.pathname)) {
     return
   }
 
-  const integrationId = parsed.searchParams.get('integrationId') ?? undefined
-  const playlistId = parsed.searchParams.get('playlistId') ?? undefined
+  const integrationId = getQueryParam(url.searchParams, 'integrationId')
+  const playlistId = getQueryParam(url.searchParams, 'playlistId')
 
   return readEmbed(integrationId, playlistId)
 }
 
-export const glomexIframeEmbedResolver = createUrlEmbedResolver(glomexHosts, glomexResolveEmbed)
+export const glomexIframeEmbedResolver = createUrlEmbedResolver(hosts, glomexResolveEmbed)
 
 // The `<glomex-player>` custom element, which only glomex's loader script turns into a player.
 export const glomexElementEmbedResolver = createMarkupEmbedResolver(

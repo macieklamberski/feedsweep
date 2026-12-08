@@ -1,39 +1,48 @@
-import { getPathSegments, parseUrl } from 'trousse'
-import type { EmbedRenderHint, FieldCleaner, ResolveEmbed } from '../types.js'
+import { getPathSegments, isAnyOf } from 'trousse'
+import type { EmbedRenderHint, FieldCleaner, ResolveUrlEmbed } from '../types.js'
 import { attr, keepIfMatches } from '../utils/dom.js'
-import { placeholderBaseUrl } from '../utils/urls.js'
+import { alphanumericRegex } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'sketchfab'
 
-// A model uid is 32 hex characters, and it also ends the slugged page url
-// (`/3d-models/{slug}-{uid}`), which is how a pasted page link is read.
-const safeUidRegex = /^[0-9a-f]{32}$/i
-const sluggedUidRegex = /([0-9a-f]{32})$/i
+const sizes = {
+  model: { ratio: '4/3' },
+}
 
-const sketchfabHosts = ['sketchfab.com']
+// A model uid is 32 hex characters, or 26 letters and digits of both cases on older models. The
+// shape tells a uid from the listing words that share the bare page route, such as
+// `/models/popular`, and from the slug words before it on the page url `/3d-models/{slug}-{uid}`.
+const uidPattern = '[0-9a-f]{32}|[0-9a-z]{26}'
+
+const uidRegex = new RegExp(`^(?:${uidPattern})$`, 'i')
+const sluggedUidRegex = new RegExp(`(?<uid>${uidPattern})$`, 'i')
+
+const hosts = ['sketchfab.com']
 
 const readModelUid = (parsed: URL): string | undefined => {
-  const [route, second, third] = getPathSegments(parsed)
+  const [route, modelId, view] = getPathSegments(parsed)
 
-  const isModelRoute = route === 'models' && (third === undefined || third === 'embed')
+  if (isAnyOf(route, 'models') && view === undefined) {
+    return keepIfMatches(modelId, uidRegex)
+  }
 
   // The viewer is `/models/{uid}/embed`, which the retired `/embed/{uid}` and `/show/{uid}`
   // redirect to.
-  if (isModelRoute || route === 'embed' || route === 'show') {
-    return keepIfMatches(second, safeUidRegex)
+  if ((isAnyOf(route, 'models') && isAnyOf(view, 'embed')) || isAnyOf(route, ['embed', 'show'])) {
+    // Older models carry a 26-character uid in letters of both cases, which the viewer still plays.
+    return keepIfMatches(modelId, alphanumericRegex)
   }
 
-  if (route === '3d-models') {
-    return second?.match(sluggedUidRegex)?.[1]
+  if (isAnyOf(route, '3d-models')) {
+    return sluggedUidRegex.exec(modelId ?? '')?.groups?.uid
   }
 }
 
 // The thumbnail sits under a per-model hash that the uid does not yield, and
 // `sketchfab.com/oembed?url=…` answers with it and the title, with no key.
-const sketchfabResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-  const uid = parsed ? readModelUid(parsed) : undefined
+const sketchfabResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const uid = readModelUid(url)
 
   if (!uid) {
     return
@@ -46,13 +55,13 @@ const sketchfabResolveEmbed: ResolveEmbed = (url, element) => {
     // The slug is not derivable from the uid, and the site redirects the unslugged `/models/{uid}`
     // to the `/3d-models/{slug}-{uid}` page.
     url: `https://sketchfab.com/models/${uid}`,
-    ratio: '4/3',
+    ...sizes.model,
     title: attr(element, 'title'),
   }
 }
 
 // Sketchfab's viewer iframe, /models/{uid}/embed, its retired spellings and a pasted page link.
-export const sketchfabEmbedResolver = createUrlEmbedResolver(sketchfabHosts, sketchfabResolveEmbed)
+export const sketchfabEmbedResolver = createUrlEmbedResolver(hosts, sketchfabResolveEmbed)
 
 export const sketchfabFieldCleaners: Array<FieldCleaner> = [
   { provider, field: 'title', drop: 'A 3D model' },

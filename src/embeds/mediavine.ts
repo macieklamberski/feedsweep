@@ -1,9 +1,13 @@
-import { decodeSegment } from 'trousse'
+import { decodeSegment, encodePathSegment } from 'trousse'
 import { attr } from '../utils/dom.js'
-import { encodePathSegment, parseUrlOnHosts } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver } from '../utils/widgets.js'
 
-const playerRatio = '16/9'
+const provider = 'mediavine'
+
+const sizes = {
+  player: { ratio: '16/9' },
+}
 
 // Without /iframe the route answers 200 but is served x-frame-options: SAMEORIGIN.
 // A fabricated id answers 404 on the /iframe route.
@@ -23,40 +27,40 @@ export const mediavineWidgetEmbedResolver = createMarkupEmbedResolver(
 
     // Mediavine has no public watch page.
     return {
-      provider: 'mediavine',
+      provider,
       id: videoId,
       src: composeEmbedUrl(videoId),
-      ratio: playerRatio,
+      ...sizes.player,
       title: attr(element, 'title'),
     }
   },
 )
 
-const scriptIdRegex = /^\/videos\/([^/]+)\.js$/
+const scriptIdRegex = /^\/videos\/([^/]+)\.js$/i
 
 // The selector matches on a substring, so any host can spell `video.mediavine.com/videos` inside
 // its own path and reach this. The path shape alone must not mint a Mediavine url.
-const mediavineHosts = ['mediavine.com']
+const hosts = ['mediavine.com']
 
 // Mediavine's older snippet: a loader script naming the video beside a div holding only its id.
 // Neither renders: a reader strips the script, then the empty div.
 export const mediavineScriptEmbedResolver = createMarkupEmbedResolver(
-  'script[src*="video.mediavine.com/videos/"]',
+  'script[src*="video.mediavine.com/videos/" i]',
   (element) => {
     // The selector matches a substring any host can carry, so the host is checked here.
-    const parsed = parseUrlOnHosts(attr(element, 'src'), mediavineHosts)
-    const videoId = parsed?.pathname.match(scriptIdRegex)?.[1]
+    const parsed = parseUrlOnHosts(attr(element, 'src'), hosts)
+    const videoId = scriptIdRegex.exec(parsed?.pathname ?? '')?.[1]
 
     if (!videoId) {
       return
     }
 
     return {
-      provider: 'mediavine',
+      provider,
       id: videoId,
       // The script path id is decoded, like the div's attribute, so the player url encodes it once.
       src: composeEmbedUrl(decodeSegment(videoId) ?? videoId),
-      ratio: playerRatio,
+      ...sizes.player,
     }
   },
 )

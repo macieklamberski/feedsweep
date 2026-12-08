@@ -1,51 +1,48 @@
-import { parseUrl } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
-import { composeQuery, placeholderBaseUrl } from '../utils/urls.js'
+import { composeQuery, getQueryParam, isAnyOf } from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'voki'
 
 const flashHosts = ['vhss-a.oddcast.com', 'vhss-d.oddcast.com']
-const pickupHost = 'www.voki.com'
+const hosts = ['www.voki.com']
 
-const flashPlayerPathRegex = /^\/vhss_editors\/voki_player\.swf$/
 const pickupPathRegex = /^\/site\/pickup\/?$/i
 
 // The pickup page sizes the player to its window less 280 pixels of site chrome, so this frame
 // gives the scene the 267-pixel height of Voki's own default embed at any width.
-const pickupHeight = 547
+const sizes = {
+  player: { height: 547 },
+}
 
 // Voki's share page, the one frameable player, which builds the HTML5 player for the scene.
-export const composePlayerUrl = (sc: string, chsm: string): string => {
+export const composeEmbedUrl = (sc: string, chsm: string): string => {
   return `https://www.voki.com/site/pickup${composeQuery({ scid: sc, chsm })}`
 }
 
 const composeEmbed = (sc: string, chsm: string): EmbedResolverResult => {
-  const src = composePlayerUrl(sc, chsm)
+  const src = composeEmbedUrl(sc, chsm)
 
   return {
     provider,
     id: `${sc}/${chsm}`,
     src,
     url: src,
-    height: pickupHeight,
+    ...sizes.player,
   }
 }
 
-const vokiFlashResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-
-  if (!parsed || !flashPlayerPathRegex.test(parsed.pathname)) {
+const vokiFlashResolveEmbed: ResolveUrlEmbed = (url) => {
+  if (!isAnyOf(url.pathname, '/vhss_editors/voki_player.swf')) {
     return
   }
 
   // The scene url ends in `getvoki/chsm={chsm}&sc={sc}`, its `&` kept as `%26` inside `doc`.
-  const [route, scene] = parsed.searchParams.get('doc')?.split('/').slice(-2) ?? []
-  const params = new URLSearchParams(scene)
-  const sc = params.get('sc')
-  const chsm = params.get('chsm')
+  const [route, scene] = getQueryParam(url.searchParams, 'doc')?.split('/').slice(-2) ?? []
+  const sc = getQueryParam(scene, 'sc')
+  const chsm = getQueryParam(scene, 'chsm')
 
-  if (route !== 'getvoki' || !sc || !chsm) {
+  if (!isAnyOf(route, 'getvoki') || !sc || !chsm) {
     return
   }
 
@@ -57,15 +54,13 @@ const vokiFlashResolveEmbed: ResolveEmbed = (url) => {
 // the scene in its `doc` url.
 export const vokiFlashEmbedResolver = createUrlEmbedResolver(flashHosts, vokiFlashResolveEmbed)
 
-const vokiResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-
-  if (!parsed || !pickupPathRegex.test(parsed.pathname)) {
+const vokiResolveEmbed: ResolveUrlEmbed = (url) => {
+  if (!pickupPathRegex.test(url.pathname)) {
     return
   }
 
-  const sc = parsed.searchParams.get('scid')
-  const chsm = parsed.searchParams.get('chsm')
+  const sc = getQueryParam(url.searchParams, 'scid')
+  const chsm = getQueryParam(url.searchParams, 'chsm')
 
   if (!sc || !chsm) {
     return
@@ -76,4 +71,4 @@ const vokiResolveEmbed: ResolveEmbed = (url) => {
 
 // The share page `www.voki.com/site/pickup?scid={sc}&chsm={chsm}` in a frame, which
 // `rebuildVokiEmbeds` writes for the script embed.
-export const vokiIframeEmbedResolver = createUrlEmbedResolver([pickupHost], vokiResolveEmbed)
+export const vokiIframeEmbedResolver = createUrlEmbedResolver(hosts, vokiResolveEmbed)

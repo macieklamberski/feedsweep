@@ -4,7 +4,6 @@ import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
   flourishIframeEmbedResolver,
-  flourishResolveEmbed,
   flourishWidgetEmbedResolver,
   readFlourishHeight,
 } from './flourish.js'
@@ -145,6 +144,23 @@ describeForEachParser('flourishWidgetEmbedResolver', (parseHtml) => {
         id: 'visualisation/evil',
         src: 'https://flo.uri.sh/visualisation/evil/embed',
         url: 'https://public.flourish.studio/visualisation/evil/',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a widget kind and id holding a fragment sign inside one path segment each', async () => {
+      const value = html`
+        <div
+          class="flourish-embed"
+          data-src="visualisation#k/1234#x"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'flourish',
+        id: 'visualisation%23k/1234%23x',
+        src: 'https://flo.uri.sh/visualisation%23k/1234%23x/embed',
+        url: 'https://public.flourish.studio/visualisation%23k/1234%23x/',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -345,6 +361,12 @@ describeForEachParser('flourishIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
+    it('should return undefined for a template player, which embeds nothing', async () => {
+      const value = '<iframe src="https://flo.uri.sh/template/29132382/embed"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
     it('should return undefined for a foreign host carrying the path', async () => {
       const value = '<iframe src="https://evil.test/visualisation/29132382/embed"></iframe>'
 
@@ -399,24 +421,17 @@ describeForEachParser('flourishIframeEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+
+    it('should ignore a foreign host carrying the path', async () => {
+      const value = '<iframe src="https://evil.test/visualisation/29132382/embed"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
   })
 })
 
 // The resolver suite covers everything the carrier reaches. What is left here is the pair of
 // guards the factory's own host check gets to first, so only a direct call runs them.
-describe('flourishResolveEmbed', () => {
-  it('should ignore a foreign host carrying the path', () => {
-    const value = 'https://evil.test/visualisation/29132382/embed'
-
-    expect(flourishResolveEmbed(value)).toBeUndefined()
-  })
-
-  it('should ignore a string that is not a url', () => {
-    const value = 'visualisation/29132382/embed'
-
-    expect(flourishResolveEmbed(value)).toBeUndefined()
-  })
-})
 
 describe('readFlourishHeight', () => {
   // What a chart posts as it settles, once `auto=1` has switched the reporting on.

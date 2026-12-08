@@ -16,7 +16,7 @@ describe('calameoResolveEmbed', () => {
         ratio: '300/194',
       }
 
-      expect(calameoResolveEmbed(value)).toEqual(expected)
+      expect(calameoResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should lift the code off the retired Flash viewer', () => {
@@ -29,7 +29,7 @@ describe('calameoResolveEmbed', () => {
         ratio: '300/194',
       }
 
-      expect(calameoResolveEmbed(value)).toEqual(expected)
+      expect(calameoResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the access token of a private publication in the viewer url only', () => {
@@ -41,7 +41,7 @@ describe('calameoResolveEmbed', () => {
         ratio: '300/194',
       }
 
-      expect(calameoResolveEmbed(value)).toEqual(expected)
+      expect(calameoResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the access token in any case', () => {
@@ -53,7 +53,7 @@ describe('calameoResolveEmbed', () => {
         ratio: '300/194',
       }
 
-      expect(calameoResolveEmbed(value)).toEqual(expected)
+      expect(calameoResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the language of a private publication', () => {
@@ -66,7 +66,7 @@ describe('calameoResolveEmbed', () => {
         ratio: '300/194',
       }
 
-      expect(calameoResolveEmbed(value)).toEqual(expected)
+      expect(calameoResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the viewer options the publisher chose', () => {
@@ -80,7 +80,34 @@ describe('calameoResolveEmbed', () => {
         ratio: '300/194',
       }
 
-      expect(calameoResolveEmbed(value)).toEqual(expected)
+      expect(calameoResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep the row count of an account library and state its height', () => {
+      const value =
+        'https://v.calameo.com/library/?type=account&id=6112630&rows=5&sortBy=latestPublished&theme=wood&bgColor=&thumbSize=large&showTitle=true&showShadow=true&showGloss=true&showInfo=account&linkTo=view&linkTarget=_blank'
+      const expected: EmbedResolverResult = {
+        provider: 'calameo',
+        id: 'library/account/6112630',
+        src: 'https://v.calameo.com/library/?type=account&id=6112630&rows=5',
+        url: 'https://www.calameo.com/accounts/6112630',
+        height: 925,
+      }
+
+      expect(calameoResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should state one row for an account library naming no row count', () => {
+      const value = 'https://v.calameo.com/library/?type=account&id=5807295'
+      const expected: EmbedResolverResult = {
+        provider: 'calameo',
+        id: 'library/account/5807295',
+        src: 'https://v.calameo.com/library/?type=account&id=5807295',
+        url: 'https://www.calameo.com/accounts/5807295',
+        height: 185,
+      }
+
+      expect(calameoResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -88,7 +115,7 @@ describe('calameoResolveEmbed', () => {
     it('should ignore a library shelf naming no publication', () => {
       const value = 'https://v.calameo.com/library?subscriptionid=123'
 
-      expect(calameoResolveEmbed(value)).toBeUndefined()
+      expect(calameoResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed code as written, even if the player answers an error', () => {
@@ -96,12 +123,12 @@ describe('calameoResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'calameo',
         id: '../books',
-        src: 'https://v.calameo.com/?bkcode=..%2Fbooks',
+        src: 'https://v.calameo.com/?bkcode=../books',
         url: 'https://www.calameo.com/books/..%2Fbooks',
         ratio: '300/194',
       }
 
-      expect(calameoResolveEmbed(value)).toEqual(expected)
+      expect(calameoResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop a tracker beside the viewer options', () => {
@@ -115,7 +142,99 @@ describe('calameoResolveEmbed', () => {
         ratio: '300/194',
       }
 
-      expect(calameoResolveEmbed(value)).toEqual(expected)
+      expect(calameoResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should ignore a library of a type other than an account', () => {
+      const value = 'https://v.calameo.com/library/?type=zzfabricated&id=5807295&rows=1'
+
+      expect(calameoResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should ignore an account library naming no account', () => {
+      const value = 'https://v.calameo.com/library/?type=account&rows=1'
+
+      expect(calameoResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should ignore the library route under another path', () => {
+      const value = 'https://v.calameo.com/x/library/?type=account&id=5807295&rows=1'
+
+      expect(calameoResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should ignore a path below the library route', () => {
+      const value = 'https://v.calameo.com/library/extra?type=account&id=5807295&rows=1'
+
+      expect(calameoResolveEmbed(new URL(value))).toBeUndefined()
+    })
+  })
+
+  describe('edge cases', () => {
+    it('should keep a row count the widget cannot parse and state one row', () => {
+      const value = 'https://v.calameo.com/library/?type=account&id=5807295&rows=auto'
+      const expected: EmbedResolverResult = {
+        provider: 'calameo',
+        id: 'library/account/5807295',
+        src: 'https://v.calameo.com/library/?type=account&id=5807295&rows=auto',
+        url: 'https://www.calameo.com/accounts/5807295',
+        height: 185,
+      }
+
+      expect(calameoResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should state one row for a row count below one', () => {
+      const value = 'https://v.calameo.com/library/?type=account&id=5807295&rows=0'
+      const expected: EmbedResolverResult = {
+        provider: 'calameo',
+        id: 'library/account/5807295',
+        src: 'https://v.calameo.com/library/?type=account&id=5807295&rows=0',
+        url: 'https://www.calameo.com/accounts/5807295',
+        height: 185,
+      }
+
+      expect(calameoResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read the library query names in any case', () => {
+      const value = 'https://v.calameo.com/library/?TYPE=account&ID=5807295&ROWS=2'
+      const expected: EmbedResolverResult = {
+        provider: 'calameo',
+        id: 'library/account/5807295',
+        src: 'https://v.calameo.com/library/?type=account&id=5807295&rows=2',
+        url: 'https://www.calameo.com/accounts/5807295',
+        height: 370,
+      }
+
+      expect(calameoResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read the library type in any case and write it as the widget takes it', () => {
+      const value = 'https://v.calameo.com/library/?type=Account&id=5807295'
+      const expected: EmbedResolverResult = {
+        provider: 'calameo',
+        id: 'library/account/5807295',
+        src: 'https://v.calameo.com/library/?type=account&id=5807295',
+        url: 'https://www.calameo.com/accounts/5807295',
+        height: 185,
+      }
+
+      expect(calameoResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    // Constructed: every lab account id is digits.
+    it('should keep a percent sign in the account id and escape its slash in the page path', () => {
+      const value = 'https://v.calameo.com/library/?type=account&id=58%2F07%2595'
+      const expected: EmbedResolverResult = {
+        provider: 'calameo',
+        id: 'library/account/58/07%95',
+        src: 'https://v.calameo.com/library/?type=account&id=58/07%2595',
+        url: 'https://www.calameo.com/accounts/58%2F07%95',
+        height: 185,
+      }
+
+      expect(calameoResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
@@ -159,6 +278,24 @@ describeForEachParser('calameoEmbedResolver', (parseHtml) => {
           wmode="transparent"
           style="width:240px; height:147px"
           flashvars="bkcode=000108536974e8b083351&amp;langid=es&amp;clickTo=public&amp;clickTarget=_blank&amp;autoFlip=0&amp;showArrows=1&amp;page=1"
+        />
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'calameo',
+        id: '000108536974e8b083351',
+        src: 'https://v.calameo.com/?bkcode=000108536974e8b083351&page=1',
+        url: 'https://www.calameo.com/books/000108536974e8b083351',
+        ratio: '300/194',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should strip the whitespace around the code in the flashvars', async () => {
+      const value = html`
+        <embed
+          src="http://v.calameo.com/2.0/cmini.swf"
+          flashvars="bkcode=000108536974e8b083351 &amp;page=1"
         />
       `
       const expected: EmbedResolverResult = {
@@ -249,6 +386,29 @@ describeForEachParser('calameoEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+
+    it('should read the account library iframe at its height for one row', async () => {
+      const value = html`
+        <iframe
+          loading="lazy"
+          src="https://v.calameo.com/library/?type=account&#038;id=5807295&#038;rows=1&#038;sortBy=latestPublished&#038;theme=wood&#038;bgColor=&#038;thumbSize=large&#038;showTitle=true&#038;showShadow=true&#038;showGloss=true&#038;showInfo=account&#038;linkTo=view&#038;linkTarget=_blank"
+          width="100%"
+          height="240"
+          frameborder="0"
+          allowfullscreen
+          allowtransparency
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'calameo',
+        id: 'library/account/5807295',
+        src: 'https://v.calameo.com/library/?type=account&id=5807295&rows=1',
+        url: 'https://www.calameo.com/accounts/5807295',
+        height: 185,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
   })
 
   describe('sad paths', () => {
@@ -292,6 +452,36 @@ describeForEachParser('calameoEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
   })
+
+  describe('the title the carrier states', () => {
+    it('should read the book name WordPress writes on the frame', async () => {
+      const value = html`
+        <iframe
+          loading="lazy"
+          class="wp-embedded-content"
+          sandbox="allow-scripts"
+          security="restricted"
+          title="Revista Trencalòs 2021"
+          src="https://v.calameo.com/?bkcode=003091129e04613cb9af5#?secret=2DHDfsehu3"
+          data-secret="2DHDfsehu3"
+          width="1416"
+          height="1000"
+          frameborder="0"
+          scrolling="no"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'calameo',
+        id: '003091129e04613cb9af5',
+        src: 'https://v.calameo.com/?bkcode=003091129e04613cb9af5',
+        url: 'https://www.calameo.com/books/003091129e04613cb9af5',
+        ratio: '300/194',
+        title: 'Revista Trencalòs 2021',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
 })
 
 // Only the whole run proves the Flash object reaches this resolver ahead of every other reader
@@ -322,9 +512,9 @@ describeForEachParser('calameoEmbedResolver through the pipeline', (parseHtml) =
       <div
         data-embed-provider="calameo"
         data-embed-id="0077756511c9c6e552299"
-        data-embed-ratio="300/194"
         data-embed-src="https://v.calameo.com/?bkcode=0077756511c9c6e552299"
         data-embed-url="https://www.calameo.com/books/0077756511c9c6e552299"
+        data-embed-ratio="300/194"
       ></div>
     `
 
@@ -348,8 +538,33 @@ describeForEachParser('calameoEmbedResolver through the pipeline', (parseHtml) =
       <div
         data-embed-provider="calameo"
         data-embed-id="002574221fb7a74a40f7a"
-        data-embed-ratio="300/194"
         data-embed-src="https://v.calameo.com/?bkcode=002574221fb7a74a40f7a&amp;authid=WdhyTr98dSUk"
+        data-embed-ratio="300/194"
+      ></div>
+    `
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should turn a protocol-relative account library iframe into a placeholder of its rows', async () => {
+    const value = html`
+      <iframe
+        loading="lazy"
+        src="//v.calameo.com/library/?type=account&#038;id=6112630&#038;rows=5&#038;sortBy=latestPublished&#038;theme=wood&#038;bgColor=&#038;thumbSize=large&#038;showTitle=true&#038;showShadow=true&#038;showGloss=true&#038;showInfo=account&#038;linkTo=view&#038;linkTarget=_blank"
+        width="100%"
+        height="1200"
+        frameborder="0"
+        allowfullscreen
+        allowtransparency
+      ></iframe>
+    `
+    const expected = html`
+      <div
+        data-embed-provider="calameo"
+        data-embed-id="library/account/6112630"
+        data-embed-src="https://v.calameo.com/library/?type=account&amp;id=6112630&amp;rows=5"
+        data-embed-url="https://www.calameo.com/accounts/6112630"
+        data-embed-height="925"
       ></div>
     `
 

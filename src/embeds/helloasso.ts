@@ -1,26 +1,19 @@
-import { getPathSegments } from 'trousse'
-import type { EmbedRenderHint, ResolveEmbed } from '../types.js'
+import { getPathSegments, isAnyOf, startsWithAnyOf } from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
 import { readObjectHeight } from '../utils/hints.js'
-import { parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'helloasso'
 
-const helloassoHosts = ['helloasso.com']
+const hosts = ['helloasso.com']
 
 // A donation, membership, ticketing or shop form, framed from
 // `/associations/{org}/{type}/{slug}/{kind}`, where the kind is `widget` or a `widget-` variant
 // such as `widget-bouton` or `widget-vignette-horizontale`. The form page drops the kind segment.
-export const helloassoResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, helloassoHosts)
+export const helloassoResolveEmbed: ResolveUrlEmbed = (url) => {
+  const [route, org, type, slug, kind, ...rest] = getPathSegments(url)
 
-  if (!parsed) {
-    return
-  }
-
-  const [route, org, type, slug, kind, ...rest] = getPathSegments(parsed)
-
-  if (route !== 'associations' || rest.length > 0 || !kind?.startsWith('widget')) {
+  if (!isAnyOf(route, 'associations') || rest.length > 0 || !startsWithAnyOf(kind, 'widget')) {
     return
   }
 
@@ -34,7 +27,7 @@ export const helloassoResolveEmbed: ResolveEmbed = (url) => {
 }
 
 // HelloAsso's form widget iframe.
-export const helloassoEmbedResolver = createUrlEmbedResolver(helloassoHosts, helloassoResolveEmbed)
+export const helloassoEmbedResolver = createUrlEmbedResolver(hosts, helloassoResolveEmbed)
 
 // The form posts its rendered height unasked as `{ height }`, again on each step it grows to.
 export const helloassoRenderHint: EmbedRenderHint = {

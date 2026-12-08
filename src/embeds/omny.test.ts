@@ -9,14 +9,14 @@ describe('extractOmnyClip', () => {
     const value = 'https://omny.fm/shows/the-show/an-episode-title/embed?style=cover'
     const expected = 'the-show/an-episode-title'
 
-    expect(extractOmnyClip(value)).toBe(expected)
+    expect(extractOmnyClip(new URL(value))).toBe(expected)
   })
 
   it('should read a playlist', () => {
     const value = 'https://omny.fm/shows/the-show/playlists/highlights/embed'
     const expected = 'the-show/playlists/highlights'
 
-    expect(extractOmnyClip(value)).toBe(expected)
+    expect(extractOmnyClip(new URL(value))).toBe(expected)
   })
 
   it('should read a clip whose slug carries digits', () => {
@@ -24,7 +24,7 @@ describe('extractOmnyClip', () => {
       'https://omny.fm/shows/today-fm/could-2023-see-the-end-of-the-russia-ukraine-war/embed'
     const expected = 'today-fm/could-2023-see-the-end-of-the-russia-ukraine-war'
 
-    expect(extractOmnyClip(value)).toBe(expected)
+    expect(extractOmnyClip(new URL(value))).toBe(expected)
   })
 
   // Omny's own slugs are lowercase, and the player serves the same clip under a capitalised one.
@@ -32,32 +32,32 @@ describe('extractOmnyClip', () => {
     const value = 'https://omny.fm/shows/101-3-kdwb-clips/6AM-Hour-Holiday-Awkward/embed'
     const expected = '101-3-kdwb-clips/6AM-Hour-Holiday-Awkward'
 
-    expect(extractOmnyClip(value)).toBe(expected)
+    expect(extractOmnyClip(new URL(value))).toBe(expected)
   })
 
   it('should return undefined for a show page that is not an embed', () => {
     const value = 'https://omny.fm/shows/the-show'
 
-    expect(extractOmnyClip(value)).toBeUndefined()
+    expect(extractOmnyClip(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a playlist page that is not an embed', () => {
     const value = 'https://omny.fm/shows/the-show/playlists/highlights'
 
-    expect(extractOmnyClip(value)).toBeUndefined()
+    expect(extractOmnyClip(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for the clip path under another segment', () => {
     const value = 'https://omny.fm/x/shows/the-show/an-episode/embed'
 
-    expect(extractOmnyClip(value)).toBeUndefined()
+    expect(extractOmnyClip(new URL(value))).toBeUndefined()
   })
 
   it('should use a malformed slug as written, even if the player answers an error', () => {
     const value = 'https://omny.fm/shows/the-show/an%2Fepisode/embed'
     const expected = 'the-show/an%2Fepisode'
 
-    expect(extractOmnyClip(value)).toEqual(expected)
+    expect(extractOmnyClip(new URL(value))).toEqual(expected)
   })
 
   // The player answers 404 for both where the hyphenated slug answers 200.
@@ -75,20 +75,14 @@ describe('extractOmnyClip', () => {
   it.each(malformedSlugUrls)(
     'should use the malformed slug in %s as written, even if the player answers an error',
     (value, expected) => {
-      expect(extractOmnyClip(value)).toEqual(expected)
+      expect(extractOmnyClip(new URL(value))).toEqual(expected)
     },
   )
 
   it('should return undefined when no clip is named', () => {
     const value = 'https://omny.fm/shows/embed'
 
-    expect(extractOmnyClip(value)).toBeUndefined()
-  })
-
-  it('should return undefined for a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(extractOmnyClip(value)).toBeUndefined()
+    expect(extractOmnyClip(new URL(value))).toBeUndefined()
   })
 })
 
@@ -100,10 +94,26 @@ describe('omnyResolveEmbed', () => {
       provider: 'omny',
       id: 'the-show/an-episode',
       src: 'https://omny.fm/shows/the-show/an-episode/embed',
+      thumbnail: 'https://omny.fm/shows/the-show/an-episode/image.jpg',
       height: 180,
     }
 
-    expect(omnyResolveEmbed(value)).toEqual(expected)
+    expect(omnyResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it("should compose the clip's poster from its path", () => {
+    const value =
+      'https://omny.fm/shows/duncan-garner-editor-in-chief/empowering-children-and-tackling-inequality-with-c/embed'
+    const expected: EmbedResolverResult = {
+      provider: 'omny',
+      id: 'duncan-garner-editor-in-chief/empowering-children-and-tackling-inequality-with-c',
+      src: 'https://omny.fm/shows/duncan-garner-editor-in-chief/empowering-children-and-tackling-inequality-with-c/embed',
+      thumbnail:
+        'https://omny.fm/shows/duncan-garner-editor-in-chief/empowering-children-and-tackling-inequality-with-c/image.jpg',
+      height: 180,
+    }
+
+    expect(omnyResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should give the video rendering its own shape', () => {
@@ -112,10 +122,11 @@ describe('omnyResolveEmbed', () => {
       provider: 'omny',
       id: 'the-show/an-episode',
       src: 'https://omny.fm/shows/the-show/an-episode/embed?media=Video',
+      thumbnail: 'https://omny.fm/shows/the-show/an-episode/image.jpg',
       ratio: '16/9',
     }
 
-    expect(omnyResolveEmbed(value)).toEqual(expected)
+    expect(omnyResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read the video rendering in any case', () => {
@@ -124,10 +135,11 @@ describe('omnyResolveEmbed', () => {
       provider: 'omny',
       id: 'the-show/an-episode',
       src: 'https://omny.fm/shows/the-show/an-episode/embed?media=video',
+      thumbnail: 'https://omny.fm/shows/the-show/an-episode/image.jpg',
       ratio: '16/9',
     }
 
-    expect(omnyResolveEmbed(value)).toEqual(expected)
+    expect(omnyResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should drop the square layout and the artwork style', () => {
@@ -136,22 +148,23 @@ describe('omnyResolveEmbed', () => {
       provider: 'omny',
       id: 'the-show/an-episode',
       src: 'https://omny.fm/shows/the-show/an-episode/embed',
+      thumbnail: 'https://omny.fm/shows/the-show/an-episode/image.jpg',
       height: 180,
     }
 
-    expect(omnyResolveEmbed(value)).toEqual(expected)
+    expect(omnyResolveEmbed(new URL(value))).toEqual(expected)
   })
 
-  // The list under the player grows with the playlist, so no height fits it.
-  it('should state no size for a playlist', () => {
+  it('should give a playlist the height of its own box', () => {
     const value = 'https://omny.fm/shows/the-show/playlists/highlights/embed?style=cover'
     const expected: EmbedResolverResult = {
       provider: 'omny',
       id: 'the-show/playlists/highlights',
       src: 'https://omny.fm/shows/the-show/playlists/highlights/embed',
+      height: 500,
     }
 
-    expect(omnyResolveEmbed(value)).toEqual(expected)
+    expect(omnyResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should size a clip whose slug is the playlists word', () => {
@@ -160,10 +173,11 @@ describe('omnyResolveEmbed', () => {
       provider: 'omny',
       id: 'the-show/playlists',
       src: 'https://omny.fm/shows/the-show/playlists/embed',
+      thumbnail: 'https://omny.fm/shows/the-show/playlists/image.jpg',
       height: 180,
     }
 
-    expect(omnyResolveEmbed(value)).toEqual(expected)
+    expect(omnyResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should keep a start offset', () => {
@@ -172,10 +186,11 @@ describe('omnyResolveEmbed', () => {
       provider: 'omny',
       id: 'the-show/an-episode',
       src: 'https://omny.fm/shows/the-show/an-episode/embed?t=70m40s',
+      thumbnail: 'https://omny.fm/shows/the-show/an-episode/image.jpg',
       height: 180,
     }
 
-    expect(omnyResolveEmbed(value)).toEqual(expected)
+    expect(omnyResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // Autoplay is the render hint's to offer on the click that loads the player, and tracking
@@ -187,16 +202,17 @@ describe('omnyResolveEmbed', () => {
       provider: 'omny',
       id: 'the-show/an-episode',
       src: 'https://omny.fm/shows/the-show/an-episode/embed',
+      thumbnail: 'https://omny.fm/shows/the-show/an-episode/image.jpg',
       height: 180,
     }
 
-    expect(omnyResolveEmbed(value)).toEqual(expected)
+    expect(omnyResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a omny url naming no clip', () => {
     const value = 'https://omny.fm/about'
 
-    expect(omnyResolveEmbed(value)).toBeUndefined()
+    expect(omnyResolveEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -211,6 +227,7 @@ describeForEachParser('omnyEmbedResolver', (parseHtml) => {
         provider: 'omny',
         id: 'the-show/an-episode',
         src: 'https://omny.fm/shows/the-show/an-episode/embed',
+        thumbnail: 'https://omny.fm/shows/the-show/an-episode/image.jpg',
         height: 180,
       }
 
@@ -229,6 +246,7 @@ describeForEachParser('omnyEmbedResolver', (parseHtml) => {
         provider: 'omny',
         id: 'the-show/an-episode',
         src: 'https://omny.fm/shows/the-show/an-episode/embed',
+        thumbnail: 'https://omny.fm/shows/the-show/an-episode/image.jpg',
         height: 180,
         title: 'S5E10 Christmas Waltz',
       }
@@ -250,6 +268,7 @@ describeForEachParser('omnyEmbedResolver', (parseHtml) => {
         provider: 'omny',
         id: 'the-show/playlists/highlights',
         src: 'https://omny.fm/shows/the-show/playlists/highlights/embed',
+        height: 500,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -272,6 +291,8 @@ describeForEachParser('omnyEmbedResolver', (parseHtml) => {
         provider: 'omny',
         id: 'the-shift/chris-parry-ceo-of-equity-guru-talks-to-us-about-a',
         src: 'https://omny.fm/shows/the-shift/chris-parry-ceo-of-equity-guru-talks-to-us-about-a/embed?t=41m45s',
+        thumbnail:
+          'https://omny.fm/shows/the-shift/chris-parry-ceo-of-equity-guru-talks-to-us-about-a/image.jpg',
         height: 180,
       }
 
@@ -294,6 +315,8 @@ describeForEachParser('omnyEmbedResolver', (parseHtml) => {
         provider: 'omny',
         id: 'cjad-800/mulcair-what-was-going-on-with-bernard-drainville',
         src: 'https://omny.fm/shows/cjad-800/mulcair-what-was-going-on-with-bernard-drainville/embed',
+        thumbnail:
+          'https://omny.fm/shows/cjad-800/mulcair-what-was-going-on-with-bernard-drainville/image.jpg',
         height: 180,
         title: 'Mulcair: what was going on with Bernard Drainville?',
       }
@@ -327,6 +350,7 @@ describeForEachParser('omnyEmbedResolver', (parseHtml) => {
         provider: 'omny',
         id: 'the-show/an-episode',
         src: 'https://omny.fm/shows/the-show/an-episode/embed',
+        thumbnail: 'https://omny.fm/shows/the-show/an-episode/image.jpg',
         height: 180,
       }
 
@@ -357,9 +381,10 @@ describeForEachParser('omny through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-src="https://omny.fm/shows/the-show/an-episode/embed"
         data-embed-provider="omny"
         data-embed-id="the-show/an-episode"
+        data-embed-src="https://omny.fm/shows/the-show/an-episode/embed"
+        data-embed-thumbnail="https://omny.fm/shows/the-show/an-episode/image.jpg"
         data-embed-height="180"
       ></div>
     `

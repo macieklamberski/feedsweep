@@ -56,6 +56,21 @@ describeForEachParser('onePixelOutFlashMediaResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should strip the whitespace around the file a flashvars attribute names', async () => {
+      const value = html`
+        <embed
+          flashvars="soundFile= http://example.com/Trancemix_389.mp3"
+          src="http://example.com/player.swf"
+        >
+      `
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'http://example.com/Trancemix_389.mp3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should play the file the swf url query names', async () => {
       const value = html`
         <object
@@ -270,6 +285,23 @@ describeForEachParser('onePixelOutFlashMediaResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should read flashvars the feed escaped three times', async () => {
+      const value = html`
+        <embed
+          src="http://s0.wp.com/wp-content/plugins/audio-player/player.swf"
+          flashvars="bg=0xF8F8F8&amp;amp;amp;soundFile=http%3A%2F%2Fexample.com%2Faudio%2Fepisode.mp3"
+          width="290"
+          height="24"
+        />
+      `
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'http://example.com/audio/episode.mp3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should read a swf named by a relative path', async () => {
       const value = html`
         <embed
@@ -406,6 +438,19 @@ describeForEachParser('onePixelOutWidgetMediaResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should pair a mount whose id carries stray whitespace with its call', async () => {
+      const value = html`
+        <p id="audioplayer_1 ">[audio player]</p>
+        <script type="text/javascript">AudioPlayer.embed("audioplayer_1", { soundFile: "http://example.com/audio/files/interview.mp3" });</script>
+      `
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'http://example.com/audio/files/interview.mp3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should play the file the embed call names for the Joomla mount', async () => {
       const value = html`
         <p id="onepixeloutaudioplayer_6ac5b4354d58e">Audio clip: Adobe Flash Player (version 9 or above) is required to play this audio clip.</p>
@@ -519,7 +564,8 @@ describeForEachParser('1 pixel out shapes the pipeline places', (parseHtml) => {
     expect(await convert(value)).toEqualHtml(expected)
   })
 
-  // Once the plugin's script has run, the mount is the swf object and the call still sits beside it.
+  // Once the plugin's script has run, the mount is
+  // the swf object and the call still sits beside it.
   it('should play the file once when the script already swapped the mount for the swf', async () => {
     const value = html`
       <p class="audioplayer_container">

@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { EmbedResolverResult } from '../types.js'
+import {
+  baseContext,
+  createProxyUnwrapFn,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../tests.js'
+import type { EmbedResolverResult, TransformContext } from '../types.js'
 import {
   type MastodonStatus,
-  mastodonEmbedResolver,
+  mastodonBlockquoteEmbedResolver,
+  mastodonEmbettyEmbedResolver,
   parseMastodonStatus,
   readMastodonHeight,
 } from './mastodon.js'
 
-describeForEachParser('mastodonEmbedResolver', (parseHtml) => {
-  const extract = resolverExtractor(parseHtml, mastodonEmbedResolver)
+describeForEachParser('mastodonBlockquoteEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, mastodonBlockquoteEmbedResolver)
 
   describe('happy paths', () => {
     it('should resolve the status the player url names', async () => {
@@ -80,6 +87,32 @@ describeForEachParser('mastodonEmbedResolver', (parseHtml) => {
       }
 
       expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('a status frame behind an embed proxy the caller unwraps', () => {
+    const context: TransformContext = {
+      ...baseContext,
+      cleanUrlFn: createProxyUnwrapFn('cdn.embedly.com', 'src'),
+    }
+    const extractCleaned = resolverExtractor(parseHtml, mastodonBlockquoteEmbedResolver, context)
+
+    it('should resolve the status the unwrapped url names', async () => {
+      const value = html`
+        <iframe
+          src="https://cdn.embedly.com/widgets/media.html?src=https%3A%2F%2Fmastodon.social%2F%40Gargron%2F116535232552529093%2Fembed"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'mastodon',
+        id: 'mastodon.social/116535232552529093',
+        src: 'https://mastodon.social/@Gargron/116535232552529093/embed',
+        url: 'https://mastodon.social/@Gargron/116535232552529093',
+        author: '@Gargron@mastodon.social',
+        publisher: 'mastodon.social',
+      }
+
+      expect(await extractCleaned(value)).toEqual(expected)
     })
   })
 
@@ -271,15 +304,13 @@ describeForEachParser('mastodonEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    // The AP-canonical spelling routes to the same page but is deliberately not matched, so a
-    // carrier stating it has to leave the anchor beside it free to name the post.
-    it('should fall back to the anchor when the embed url is a spelling it does not match', async () => {
+    it('should read the embed url in its ActivityPub spelling', async () => {
       const value = html`
         <blockquote
           class="mastodon-embed"
           data-embed-url="https://ruby.social/users/coder/statuses/110000000000000009/embed"
         >
-          <a href="https://ruby.social/@coder/110000000000000009" target="_blank">
+          <a href="https://ruby.social/@coder/110000000000000001" target="_blank">
             <div>Post by @coder@ruby.social</div>
           </a>
         </blockquote>
@@ -335,6 +366,31 @@ describeForEachParser('mastodonEmbedResolver', (parseHtml) => {
       }
 
       expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('the x-mastodon-embed custom element', () => {
+    it('should read the status out of its url attribute', async () => {
+      const value = html`
+        <x-mastodon-embed url="https://grapheneos.social/@GrapheneOS/113969399692663684"></x-mastodon-embed>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'mastodon',
+        id: 'grapheneos.social/113969399692663684',
+        src: 'https://grapheneos.social/@GrapheneOS/113969399692663684/embed',
+        url: 'https://grapheneos.social/@GrapheneOS/113969399692663684',
+        author: '@GrapheneOS@grapheneos.social',
+        publisher: 'grapheneos.social',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should ignore an element whose url names no status', async () => {
+      const value =
+        '<x-mastodon-embed url="https://grapheneos.social/@GrapheneOS"></x-mastodon-embed>'
+
+      expect(await extract(value)).toBeUndefined()
     })
   })
 
@@ -466,10 +522,40 @@ describe('parseMastodonStatus', () => {
     expect(parseMastodonStatus('https://shop.example/@brand/42')).toBeUndefined()
   })
 
-  it('should reject the ActivityPub spelling of a status url', () => {
-    expect(
-      parseMastodonStatus('https://mastodon.social/users/Gargron/statuses/116535232552529093'),
-    ).toBeUndefined()
+  it('should read the ActivityPub spelling of a status url', () => {
+    const value = 'https://mastodon.social/users/Gargron/statuses/116535232552529093'
+    const expected: MastodonStatus = {
+      origin: 'https://mastodon.social',
+      host: 'mastodon.social',
+      user: 'Gargron',
+      id: '116535232552529093',
+    }
+
+    expect(parseMastodonStatus(value)).toEqual(expected)
+  })
+
+  it('should read the ActivityPub spelling behind the embed suffix', () => {
+    const value = 'https://mastodon.social/users/Gargron/statuses/116535232552529093/embed'
+    const expected: MastodonStatus = {
+      origin: 'https://mastodon.social',
+      host: 'mastodon.social',
+      user: 'Gargron',
+      id: '116535232552529093',
+    }
+
+    expect(parseMastodonStatus(value)).toEqual(expected)
+  })
+
+  it('should reject the ActivityPub spelling under another path', () => {
+    const value = 'https://mastodon.social/x/users/Gargron/statuses/116535232552529093'
+
+    expect(parseMastodonStatus(value)).toBeUndefined()
+  })
+
+  it('should reject the ActivityPub spelling followed by another segment', () => {
+    const value = 'https://mastodon.social/users/Gargron/statuses/116535232552529093/activity'
+
+    expect(parseMastodonStatus(value)).toBeUndefined()
   })
 
   it('should reject a url whose scheme cannot host an embed', () => {
@@ -488,5 +574,39 @@ describe('readMastodonHeight', () => {
 
   it('should read nothing out of another message', () => {
     expect(readMastodonHeight({ type: 'ready' })).toBeUndefined()
+  })
+})
+
+describeForEachParser('mastodonEmbettyEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, mastodonEmbettyEmbedResolver)
+
+  it('should build the player from the status url', async () => {
+    const value = html`
+      <embetty-mastodon status="https://social.heise.de/@heiseonline/110372412617177781"></embetty-mastodon>
+    `
+    const expected: EmbedResolverResult = {
+      provider: 'mastodon',
+      id: 'social.heise.de/110372412617177781',
+      src: 'https://social.heise.de/@heiseonline/110372412617177781/embed',
+      url: 'https://social.heise.de/@heiseonline/110372412617177781',
+      author: '@heiseonline@social.heise.de',
+      publisher: 'social.heise.de',
+    }
+
+    expect(await extract(value)).toEqual(expected)
+  })
+
+  it('should not claim a status url that names no post', async () => {
+    const value = html`
+      <embetty-mastodon status="https://social.heise.de/@heiseonline"></embetty-mastodon>
+    `
+
+    expect(await extract(value)).toBeUndefined()
+  })
+
+  it('should not claim an empty status', async () => {
+    const value = '<embetty-mastodon status=""></embetty-mastodon>'
+
+    expect(await extract(value)).toBeUndefined()
   })
 })

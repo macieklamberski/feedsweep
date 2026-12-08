@@ -1,25 +1,26 @@
-import { getPathSegments } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
-import { parseUrlOnHosts, pickUrlParams } from '../utils/urls.js'
+import { composeQuery, getPathSegments, getQueryParams, isAnyOf } from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'subsplash'
 
-const subsplashHosts = ['subsplash.com']
+const sizes = {
+  player: { ratio: '16/9' },
+}
+
+const hosts = ['subsplash.com']
 
 const leadingPlusRegex = /^\+/
 
-// A media item's short code names it on every org's path and on the `subspla.sh` share link,
-// whatever its case, so the key is the code alone.
+// A media item's short code names it on every org's path and on the `subspla.sh` share link, so
+// the key is the code alone.
 const composeEmbed = (id: string, src: string): EmbedResolverResult => {
-  const key = id.toLowerCase()
-
   return {
     provider,
-    id: key,
+    id,
     src,
-    url: `https://subspla.sh/${key}`,
-    ratio: '16/9',
+    url: `https://subspla.sh/${id}`,
+    ...sizes.player,
   }
 }
 
@@ -28,23 +29,22 @@ const composeEmbed = (id: string, src: string): EmbedResolverResult => {
 // map to offline, so it is kept. The embed reads `t` as the start position, and the rest of its
 // query, `audio`, `video`, `info`, `logoWatermark`, `shareable` and `embeddable`, only changes
 // the display or is ignored.
-export const subsplashResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, subsplashHosts)
-
-  if (!parsed) {
-    return
-  }
-
-  const segments = getPathSegments(parsed)
+export const subsplashResolveEmbed: ResolveUrlEmbed = (url) => {
+  const segments = getPathSegments(url)
 
   if (segments.length === 6) {
-    const [user, org, media, embed, d, id] = segments
+    const [user, org, media, embed, idRoute, id] = segments
 
-    if (user !== 'u' || media !== 'media' || embed !== 'embed' || d !== 'd') {
+    if (
+      !isAnyOf(user, 'u') ||
+      !isAnyOf(media, 'media') ||
+      !isAnyOf(embed, 'embed') ||
+      !isAnyOf(idRoute, 'd')
+    ) {
       return
     }
 
-    const query = pickUrlParams(parsed.href, ['t'])
+    const query = composeQuery(getQueryParams(url, ['t']))
 
     return composeEmbed(id, `https://subsplash.com/u/${org}/media/embed/d/${id}${query}`)
   }
@@ -52,7 +52,7 @@ export const subsplashResolveEmbed: ResolveEmbed = (url) => {
   if (segments.length === 4) {
     const [app, embed, mi, id] = segments
 
-    if (!app.startsWith('+') || embed !== 'embed' || mi !== 'mi') {
+    if (!app.startsWith('+') || !isAnyOf(embed, 'embed') || !isAnyOf(mi, 'mi')) {
       return
     }
 
@@ -63,4 +63,4 @@ export const subsplashResolveEmbed: ResolveEmbed = (url) => {
   }
 }
 
-export const subsplashEmbedResolver = createUrlEmbedResolver(subsplashHosts, subsplashResolveEmbed)
+export const subsplashEmbedResolver = createUrlEmbedResolver(hosts, subsplashResolveEmbed)

@@ -1,13 +1,12 @@
-import { parseUrl } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
+import { composeQuery, decodeBase64Binary, getQueryParam, isAnyOf, isHostOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { composeQuery } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'flipsnack'
 
-const flipsnackHosts = ['cdn.flipsnack.com', 'files.flipsnack.com', 'player.flipsnack.com']
-const playerHost = 'player.flipsnack.com'
+const hosts = ['cdn.flipsnack.com', 'files.flipsnack.com', 'player.flipsnack.com']
+const playerHosts = ['player.flipsnack.com']
 
 // The routes that name the item hash in `hash`, on `cdn.flipsnack.com` and `files.flipsnack.com`.
 const itemHashPaths = [
@@ -17,19 +16,19 @@ const itemHashPaths = [
   '/iframe/embed.html', // Flash era, renders a blank page
 ]
 
-const widgetHeight = 480
+const sizes = {
+  widget: { height: 480 },
+}
 
 // The player's `hash` is the base64 of `{accountId}+{itemHash}`.
 const decodePlayerHash = (hash: string): string | undefined => {
-  try {
-    return atob(hash).split('+')[1]
-  } catch {}
+  return decodeBase64Binary(hash)?.split('+')[1]
 }
 
 const readItemHash = (parsed: URL): string | undefined => {
-  const hash = parsed.searchParams.get('hash') ?? ''
+  const hash = getQueryParam(parsed.searchParams, 'hash') ?? ''
 
-  if (parsed.hostname === playerHost) {
+  if (isHostOf(parsed, playerHosts)) {
     if (parsed.pathname !== '/') {
       return
     }
@@ -37,7 +36,7 @@ const readItemHash = (parsed: URL): string | undefined => {
     return decodePlayerHash(hash)
   }
 
-  if (!itemHashPaths.includes(parsed.pathname)) {
+  if (!isAnyOf(parsed.pathname, itemHashPaths)) {
     return
   }
 
@@ -46,14 +45,8 @@ const readItemHash = (parsed: URL): string | undefined => {
 
 // Flipsnack's flipbook player at `player.flipsnack.com`, the widget at `cdn.flipsnack.com` and the
 // Flash-era frame at `files.flipsnack.com` all mint onto widget v2, which plays every item.
-const flipsnackResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrl(url)
-
-  if (!parsed) {
-    return
-  }
-
-  const itemHash = readItemHash(parsed)
+const flipsnackResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const itemHash = readItemHash(url)
 
   if (!itemHash) {
     return
@@ -63,9 +56,9 @@ const flipsnackResolveEmbed: ResolveEmbed = (url, element) => {
     provider,
     id: itemHash,
     src: `https://cdn.flipsnack.com/widget/v2/widget.html${composeQuery({ hash: itemHash })}`,
-    height: widgetHeight,
+    ...sizes.widget,
     title: attr(element, 'title'),
   }
 }
 
-export const flipsnackEmbedResolver = createUrlEmbedResolver(flipsnackHosts, flipsnackResolveEmbed)
+export const flipsnackEmbedResolver = createUrlEmbedResolver(hosts, flipsnackResolveEmbed)

@@ -16,7 +16,7 @@ describe('traileraddictResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(traileraddictResolveEmbed(value)).toEqual(expected)
+      expect(traileraddictResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should rebuild the other Flash route onto the current player', () => {
@@ -29,7 +29,7 @@ describe('traileraddictResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(traileraddictResolveEmbed(value)).toEqual(expected)
+      expect(traileraddictResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should claim the current player', () => {
@@ -42,7 +42,7 @@ describe('traileraddictResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(traileraddictResolveEmbed(value)).toEqual(expected)
+      expect(traileraddictResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should rebuild the short host onto the current player', () => {
@@ -55,7 +55,7 @@ describe('traileraddictResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(traileraddictResolveEmbed(value)).toEqual(expected)
+      expect(traileraddictResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop everything in the query but the id', () => {
@@ -68,73 +68,74 @@ describe('traileraddictResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(traileraddictResolveEmbed(value)).toEqual(expected)
+      expect(traileraddictResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should return undefined for a foreign host carrying the Flash path', () => {
-      const value = 'https://evil.test/emd/13259'
-
-      expect(traileraddictResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should return undefined for a route word the Flash player did not serve', () => {
       const value = 'https://www.traileraddict.com/emx/13259'
 
-      expect(traileraddictResolveEmbed(value)).toBeUndefined()
+      expect(traileraddictResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a Flash route with no id', () => {
       const value = 'https://www.traileraddict.com/emd/'
 
-      expect(traileraddictResolveEmbed(value)).toBeUndefined()
+      expect(traileraddictResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a segment after the Flash id', () => {
       const value = 'https://www.traileraddict.com/emd/13259/extra'
 
-      expect(traileraddictResolveEmbed(value)).toBeUndefined()
+      expect(traileraddictResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the current player with no id', () => {
       const value = 'https://traileraddict.com/iframe.php'
 
-      expect(traileraddictResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for the current player in capitals, which the server answers 404', () => {
-      const value = 'https://traileraddict.com/IFRAME.PHP?id=13259'
-
-      expect(traileraddictResolveEmbed(value)).toBeUndefined()
+      expect(traileraddictResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the short host with no id', () => {
       const value = 'https://v.traileraddict.com/'
 
-      expect(traileraddictResolveEmbed(value)).toBeUndefined()
+      expect(traileraddictResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a segment after the short host id', () => {
       const value = 'https://v.traileraddict.com/119230/extra'
 
-      expect(traileraddictResolveEmbed(value)).toBeUndefined()
+      expect(traileraddictResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for an id alone on the apex host', () => {
       const value = 'https://traileraddict.com/119230'
 
-      expect(traileraddictResolveEmbed(value)).toBeUndefined()
+      expect(traileraddictResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the watch page', () => {
       const value = 'https://traileraddict.com/watch/13259/untitled/trailer'
 
-      expect(traileraddictResolveEmbed(value)).toBeUndefined()
+      expect(traileraddictResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
   describe('edge cases', () => {
+    it('should read the current player in capitals and mint it in lowercase', () => {
+      const value = 'https://traileraddict.com/IFRAME.PHP?id=13259'
+      const expected: EmbedResolverResult = {
+        provider: 'traileraddict',
+        id: '13259',
+        src: 'https://traileraddict.com/iframe.php?id=13259',
+        url: 'https://traileraddict.com/watch/13259',
+        ratio: '16/9',
+      }
+
+      expect(traileraddictResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
     it('should read the Flash route in any case, as the server redirects it', () => {
       const value = 'https://traileraddict.com/EMD/13259'
       const expected: EmbedResolverResult = {
@@ -145,7 +146,7 @@ describe('traileraddictResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(traileraddictResolveEmbed(value)).toEqual(expected)
+      expect(traileraddictResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should pass an id that is not a number as written', () => {
@@ -158,7 +159,7 @@ describe('traileraddictResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(traileraddictResolveEmbed(value)).toEqual(expected)
+      expect(traileraddictResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should pass a short host id that is not a number as written', () => {
@@ -171,7 +172,7 @@ describe('traileraddictResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(traileraddictResolveEmbed(value)).toEqual(expected)
+      expect(traileraddictResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
@@ -253,11 +254,11 @@ describeForEachParser('traileraddict player through the pipeline', (parseHtml) =
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="13259"
         data-embed-provider="traileraddict"
+        data-embed-id="13259"
         data-embed-src="https://traileraddict.com/iframe.php?id=13259"
         data-embed-url="https://traileraddict.com/watch/13259"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -277,11 +278,11 @@ describeForEachParser('traileraddict player through the pipeline', (parseHtml) =
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="104947"
         data-embed-provider="traileraddict"
+        data-embed-id="104947"
         data-embed-src="https://traileraddict.com/iframe.php?id=104947"
         data-embed-url="https://traileraddict.com/watch/104947"
+        data-embed-ratio="16/9"
       ></div>
     `
 

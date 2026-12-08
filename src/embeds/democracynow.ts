@@ -1,14 +1,16 @@
-import { getPathSegments } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
+import { getPathSegments, isAnyOf } from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'democracynow'
 
-const democracynowHosts = ['democracynow.org']
+const sizes = {
+  player: { ratio: '16/9' },
+}
 
-const scriptLoaders = ['embed_show_v1', 'embed_show_v2']
+const hosts = ['democracynow.org']
 
 // The path after `/embed/` names the item, and each kind has its own page.
 const composeEmbed = (path: string, page: string): EmbedResolverResult => {
@@ -17,29 +19,23 @@ const composeEmbed = (path: string, page: string): EmbedResolverResult => {
     id: path,
     src: `https://www.democracynow.org/embed/${path}`,
     url: `https://www.democracynow.org/${page}`,
-    ratio: '16/9',
+    ...sizes.player,
   }
 }
 
 // Democracy Now!'s video player, `/embed/{kind}/{y}/{m}/{d}`, which plays a day's whole show or
 // its headlines, or one story when a slug follows the date. The server matches the route words in
 // their own case only.
-export const democracynowResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, democracynowHosts)
+export const democracynowResolveEmbed: ResolveUrlEmbed = (url) => {
+  const [embed, kind, year, month, day, slug, ...rest] = getPathSegments(url)
 
-  if (!parsed) {
-    return
-  }
-
-  const [embed, kind, year, month, day, slug, ...rest] = getPathSegments(parsed)
-
-  if (embed !== 'embed' || !day || rest.length > 0) {
+  if (!isAnyOf(embed, 'embed') || !day || rest.length > 0) {
     return
   }
 
   const date = `${year}/${month}/${day}`
 
-  if (kind === 'story') {
+  if (isAnyOf(kind, 'story')) {
     if (!slug) {
       return
     }
@@ -51,46 +47,41 @@ export const democracynowResolveEmbed: ResolveEmbed = (url) => {
     return
   }
 
-  if (kind === 'show') {
+  if (isAnyOf(kind, 'show')) {
     return composeEmbed(`show/${date}`, `shows/${date}`)
   }
 
-  if (kind === 'headlines') {
+  if (isAnyOf(kind, 'headlines')) {
     return composeEmbed(`headlines/${date}`, `${date}/headlines`)
   }
 }
 
 export const democracynowIframeEmbedResolver = createUrlEmbedResolver(
-  democracynowHosts,
+  hosts,
   democracynowResolveEmbed,
 )
 
-// Democracy Now!'s retired loader scripts, which answer 404: v2 `/{width}/{y}/{m}/{d}/story/{slug}`
-// and v1 `/{width}/{y}/{m}/{d}/segment/{n}`. A segment has no player of its own and its number maps
-// to no story offline, so the day's show stands in for it.
+// Democracy Now!'s retired v2 loader script, `/embed_show_v2/{width}/{y}/{m}/{d}/story/{slug}`,
+// which answers 404.
 export const democracynowScriptEmbedResolver = createMarkupEmbedResolver(
-  'script[src*="democracynow.org/embed_show_v"]',
+  hosts.map((host) => `script[src*="${host}/embed_show_v2" i]`).join(', '),
   (element) => {
-    const parsed = parseUrlOnHosts(attr(element, 'src'), democracynowHosts)
+    const parsed = parseUrlOnHosts(attr(element, 'src'), hosts)
 
     if (!parsed) {
       return
     }
 
-    const [loader = '', , year, month, day, kind, item, ...rest] = getPathSegments(parsed)
+    const [loader, , year, month, day, kind, item, ...rest] = getPathSegments(parsed)
 
-    if (!scriptLoaders.includes(loader) || !item || rest.length > 0) {
+    if (!isAnyOf(loader, 'embed_show_v2') || !item || rest.length > 0) {
       return
     }
 
     const date = `${year}/${month}/${day}`
 
-    if (kind === 'story') {
+    if (isAnyOf(kind, 'story')) {
       return composeEmbed(`story/${date}/${item}`, `${date}/${item}`)
-    }
-
-    if (kind === 'segment') {
-      return composeEmbed(`show/${date}`, `shows/${date}`)
     }
   },
 )

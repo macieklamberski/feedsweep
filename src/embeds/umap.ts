@@ -1,9 +1,12 @@
-import { isHttpUrl, parseUrl } from 'trousse'
+import { composeQuery, getOrigin, getQueryParams, parseUrl } from 'trousse'
 import { attr } from '../utils/dom.js'
-import { pickUrlParams } from '../utils/urls.js'
-import { createMarkupEmbedResolver, readCarrierUrl } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, readRepairedCarrierUrl } from '../utils/widgets.js'
 
 const provider = 'umap'
+
+const sizes = {
+  map: { height: 300 },
+}
 
 // A map page, `/{lang}/map/{slug}_{id}`, under the interface language uMap prefixes every page
 // with. The shape is the whole guard, since uMap runs on many instances and there is no host to
@@ -14,16 +17,13 @@ const mapPathRegex = /^\/([a-z]{2,3}(?:-[a-z]+)?)\/map\/([^/]+)_(\d+)$/
 // and panels, which are the reader's to choose.
 const umapEmbedParams = ['datalayers', 'feature']
 
-const mapHeight = 300
-
 // A uMap map framed from any instance. The hash, `#{zoom}/{lat}/{lng}`, is the view the map opens
 // on, so it travels with the src.
-export const umapEmbedResolver = createMarkupEmbedResolver('iframe[src*="/map/"]', (element) => {
-  const link = readCarrierUrl(element)
+export const umapEmbedResolver = createMarkupEmbedResolver('iframe[src]', (element, context) => {
+  const link = readRepairedCarrierUrl(element, context)
   const url = parseUrl(link)
 
-  // A javascript: url parses with a matching pathname, and its origin is the string null.
-  if (!url || !isHttpUrl(url)) {
+  if (!url || !getOrigin(url)) {
     return
   }
 
@@ -35,15 +35,15 @@ export const umapEmbedResolver = createMarkupEmbedResolver('iframe[src*="/map/"]
 
   const [, lang, slug, mapId] = match
   // Every instance 301s `http:` to `https:`, and an https page blocks an `http:` frame.
-  const page = `https://${url.host}/${lang}/map/${slug}_${mapId}`
+  const page = `https://${url.hostname}/${lang}/map/${slug}_${mapId}`
 
   return {
     provider,
     // A map id is unique only within its instance, so the host travels in the id.
-    id: `${url.host}/${mapId}`,
-    src: `${page}${pickUrlParams(link, umapEmbedParams)}${url.hash}`,
+    id: `${url.hostname}/${mapId}`,
+    src: `${page}${composeQuery(getQueryParams(url, umapEmbedParams))}${url.hash}`,
     url: page,
-    height: mapHeight,
+    ...sizes.map,
     title: attr(element, 'title'),
   }
 })

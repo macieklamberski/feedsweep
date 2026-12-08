@@ -1,30 +1,39 @@
-import { getPathSegments, parseUrl, trimObject } from 'trousse'
-import type { EmbedRenderHint, ResolveEmbed } from '../types.js'
+import {
+  composeQuery,
+  getPathSegments,
+  getQueryParams,
+  includesAnyOf,
+  isAnyOf,
+  trimObject,
+} from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { composeQuery, pickQueryParams, placeholderBaseUrl } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'omny'
 
-const omnyHosts = ['omny.fm']
+const hosts = ['omny.fm']
 
 // The boxes Omny's embed dialog writes: 180 tall for the wide audio player, 560 by 315 for the
-// video one. The square layout and the artwork style are dropped with the query that picked them.
-// A playlist grows with its list, so it states none.
-const audioHeight = 180
-const videoRatio = '16/9'
+// video one, and 500 tall for a playlist, which scrolls its list inside the frame. The square
+// layout and the artwork style are dropped with the query that picked them.
+const sizes = {
+  audio: { height: 180 },
+  playlist: { height: 500 },
+  video: { ratio: '16/9' },
+}
 
 // `/shows/{show}/{clip}/embed` is a clip and `/shows/{show}/playlists/{slug}/embed` a playlist.
 // White-label customers serve the same paths from their own domain, which host matching cannot
 // reach: those keep the generic placeholder.
-export const extractOmnyClip = (link: string): string | undefined => {
-  const segments = getPathSegments(link)
+export const extractOmnyClip = (link: URL): string | undefined => {
+  const [route, ...rest] = getPathSegments(link)
 
-  if (segments[0] !== 'shows' || segments[segments.length - 1] !== 'embed') {
+  if (!isAnyOf(route, 'shows') || !isAnyOf(rest.at(-1), 'embed')) {
     return
   }
 
-  const path = segments.slice(1, -1)
+  const path = rest.slice(0, -1)
 
   if (path.length < 2) {
     return
@@ -38,20 +47,19 @@ export const extractOmnyClip = (link: string): string | undefined => {
 // rendering, so only `Video` is written.
 const omnyEmbedParams = ['media', 't']
 
-export const omnyResolveEmbed: ResolveEmbed = (url, element) => {
+export const omnyResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const clip = extractOmnyClip(url)
 
   if (!clip) {
     return
   }
 
-  const { media, t } = pickQueryParams(
-    parseUrl(url, placeholderBaseUrl)?.search ?? '',
-    omnyEmbedParams,
-  )
+  const { media, t } = getQueryParams(url, omnyEmbedParams)
   // The player reads the value in any case.
-  const isVideo = media?.toLowerCase() === 'video'
-  const isPlaylist = clip.includes('/playlists/')
+  const isVideo = isAnyOf(media, 'video')
+  const isPlaylist = includesAnyOf(clip, '/playlists/')
+  const isVideoClip = isVideo && !isPlaylist
+  const audioSize = isPlaylist ? sizes.playlist : sizes.audio
   const query = composeQuery(trimObject({ media: isVideo ? media : undefined, t }))
   const title = attr(element, 'title')
 
@@ -59,14 +67,14 @@ export const omnyResolveEmbed: ResolveEmbed = (url, element) => {
     provider,
     id: clip,
     src: `https://omny.fm/shows/${clip}/embed${query}`,
-    height: isVideo || isPlaylist ? undefined : audioHeight,
-    ratio: isVideo && !isPlaylist ? videoRatio : undefined,
+    thumbnail: isPlaylist ? undefined : `https://omny.fm/shows/${clip}/image.jpg`,
+    ...(isVideoClip ? sizes.video : audioSize),
     title,
   }
 }
 
 // The omny.fm/shows/{show}/{clip}/embed player iframe, often pasted without a height.
-export const omnyEmbedResolver = createUrlEmbedResolver(omnyHosts, omnyResolveEmbed)
+export const omnyEmbedResolver = createUrlEmbedResolver(hosts, omnyResolveEmbed)
 
 // Starts playback on the click that loads the player.
 export const omnyRenderHint: EmbedRenderHint = {

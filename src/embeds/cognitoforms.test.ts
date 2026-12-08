@@ -21,7 +21,7 @@ describe('cognitoformsResolveEmbed', () => {
         height: 600,
       }
 
-      expect(cognitoformsResolveEmbed(value)).toEqual(expected)
+      expect(cognitoformsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should rebuild the older embed host onto the form page', () => {
@@ -34,7 +34,20 @@ describe('cognitoformsResolveEmbed', () => {
         height: 600,
       }
 
-      expect(cognitoformsResolveEmbed(value)).toEqual(expected)
+      expect(cognitoformsResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep a query form number holding a slash inside one path segment', () => {
+      const value = 'https://services.cognitoforms.com/f/udBVZe3Z5EWT79cmnukmOA?id=2%2Fx'
+      const expected: EmbedResolverResult = {
+        provider: 'cognitoforms',
+        id: 'udBVZe3Z5EWT79cmnukmOA/2%2Fx',
+        src: 'https://www.cognitoforms.com/f/udBVZe3Z5EWT79cmnukmOA/2%2Fx',
+        url: 'https://www.cognitoforms.com/f/udBVZe3Z5EWT79cmnukmOA/2%2Fx',
+        height: 600,
+      }
+
+      expect(cognitoformsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the prefill entry in the frame only', () => {
@@ -43,12 +56,12 @@ describe('cognitoformsResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'cognitoforms',
         id: 'yExCAh1c_E2nq69zMpV9RA/48',
-        src: 'https://www.cognitoforms.com/f/yExCAh1c_E2nq69zMpV9RA/48?entry=%7B%22Name%22%3A%22Jane%22%7D',
+        src: 'https://www.cognitoforms.com/f/yExCAh1c_E2nq69zMpV9RA/48?entry={"Name":"Jane"}',
         url: 'https://www.cognitoforms.com/f/yExCAh1c_E2nq69zMpV9RA/48',
         height: 600,
       }
 
-      expect(cognitoformsResolveEmbed(value)).toEqual(expected)
+      expect(cognitoformsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should take the form route word in any case, as the platform does', () => {
@@ -61,7 +74,7 @@ describe('cognitoformsResolveEmbed', () => {
         height: 600,
       }
 
-      expect(cognitoformsResolveEmbed(value)).toEqual(expected)
+      expect(cognitoformsResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -69,31 +82,25 @@ describe('cognitoformsResolveEmbed', () => {
     it('should ignore another route on the host', () => {
       const value = 'https://www.cognitoforms.com/notaroute/yExCAh1c_E2nq69zMpV9RA/48'
 
-      expect(cognitoformsResolveEmbed(value)).toBeUndefined()
+      expect(cognitoformsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the form route with no organisation', () => {
       const value = 'https://services.cognitoforms.com/f/?id=2'
 
-      expect(cognitoformsResolveEmbed(value)).toBeUndefined()
+      expect(cognitoformsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore an organisation with no form', () => {
       const value = 'https://services.cognitoforms.com/f/udBVZe3Z5EWT79cmnukmOA'
 
-      expect(cognitoformsResolveEmbed(value)).toBeUndefined()
+      expect(cognitoformsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a route below the form', () => {
       const value = 'https://www.cognitoforms.com/f/yExCAh1c_E2nq69zMpV9RA/48/extra'
 
-      expect(cognitoformsResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore the form path on another subdomain', () => {
-      const value = 'https://files.cognitoforms.com/f/yExCAh1c_E2nq69zMpV9RA/48'
-
-      expect(cognitoformsResolveEmbed(value)).toBeUndefined()
+      expect(cognitoformsResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -115,6 +122,44 @@ describeForEachParser('cognitoformsScriptEmbedResolver', (parseHtml) => {
         id: 'IW7SzJYLPEa96K8jyNcDaw/346',
         src: 'https://www.cognitoforms.com/f/IW7SzJYLPEa96K8jyNcDaw/346',
         url: 'https://www.cognitoforms.com/f/IW7SzJYLPEa96K8jyNcDaw/346',
+        height: 600,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a data-key holding a slash inside one path segment', async () => {
+      const value = html`
+        <script
+          src="https://www.cognitoforms.com/f/seamless.js"
+          data-key="IW7SzJYLPEa96K8jyNcDaw/x"
+          data-form="346"
+        ></script>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'cognitoforms',
+        id: 'IW7SzJYLPEa96K8jyNcDaw%2Fx/346',
+        src: 'https://www.cognitoforms.com/f/IW7SzJYLPEa96K8jyNcDaw%2Fx/346',
+        url: 'https://www.cognitoforms.com/f/IW7SzJYLPEa96K8jyNcDaw%2Fx/346',
+        height: 600,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a data-form holding a slash inside one path segment', async () => {
+      const value = html`
+        <script
+          src="https://www.cognitoforms.com/f/seamless.js"
+          data-key="IW7SzJYLPEa96K8jyNcDaw"
+          data-form="346/x"
+        ></script>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'cognitoforms',
+        id: 'IW7SzJYLPEa96K8jyNcDaw/346%2Fx',
+        src: 'https://www.cognitoforms.com/f/IW7SzJYLPEa96K8jyNcDaw/346%2Fx',
+        url: 'https://www.cognitoforms.com/f/IW7SzJYLPEa96K8jyNcDaw/346%2Fx',
         height: 600,
       }
 
@@ -221,6 +266,13 @@ describeForEachParser('cognitoformsIframeEmbedResolver', (parseHtml) => {
     }
 
     expect(await extract(value)).toEqual(expected)
+  })
+
+  it('should ignore the form path on another subdomain', async () => {
+    const value =
+      '<iframe src="https://files.cognitoforms.com/f/yExCAh1c_E2nq69zMpV9RA/48"></iframe>'
+
+    expect(await extract(value)).toBeUndefined()
   })
 })
 
@@ -394,6 +446,24 @@ Cognito.load("forms", { id: "41" });
 
       expect(await extract(value)).toEqual(expected)
     })
+
+    it('should keep a load call form number holding a slash inside one path segment', async () => {
+      const value = html`
+        <div class="cognito">
+          <script src="https://services.cognitoforms.com/s/Lt1_lEG75k-lbJUheZ0tSg"></script>
+          <script>Cognito.load("forms", { id: "2/x" });</script>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'cognitoforms',
+        id: 'Lt1_lEG75k-lbJUheZ0tSg/2%2Fx',
+        src: 'https://www.cognitoforms.com/f/Lt1_lEG75k-lbJUheZ0tSg/2%2Fx',
+        url: 'https://www.cognitoforms.com/f/Lt1_lEG75k-lbJUheZ0tSg/2%2Fx',
+        height: 600,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
   })
 })
 
@@ -415,11 +485,11 @@ describeForEachParser('cognitoforms through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="600"
-        data-embed-url="https://www.cognitoforms.com/f/IW7SzJYLPEa96K8jyNcDaw/346"
-        data-embed-id="IW7SzJYLPEa96K8jyNcDaw/346"
         data-embed-provider="cognitoforms"
+        data-embed-id="IW7SzJYLPEa96K8jyNcDaw/346"
         data-embed-src="https://www.cognitoforms.com/f/IW7SzJYLPEa96K8jyNcDaw/346"
+        data-embed-url="https://www.cognitoforms.com/f/IW7SzJYLPEa96K8jyNcDaw/346"
+        data-embed-height="600"
       ></div>
     `
 
@@ -436,11 +506,11 @@ describeForEachParser('cognitoforms through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="600"
-        data-embed-url="https://www.cognitoforms.com/f/BVNBapeyfkKw9J10BiObEQ/462"
-        data-embed-id="BVNBapeyfkKw9J10BiObEQ/462"
         data-embed-provider="cognitoforms"
+        data-embed-id="BVNBapeyfkKw9J10BiObEQ/462"
         data-embed-src="https://www.cognitoforms.com/f/BVNBapeyfkKw9J10BiObEQ/462"
+        data-embed-url="https://www.cognitoforms.com/f/BVNBapeyfkKw9J10BiObEQ/462"
+        data-embed-height="600"
       ></div>
     `
 
@@ -464,18 +534,18 @@ describeForEachParser('cognitoforms through the pipeline', (parseHtml) => {
     const expected = html`
       <p><script>(adsbygoogle = window.adsbygoogle || []).push({});</script></p>
       <div
-        data-embed-height="600"
-        data-embed-url="https://www.cognitoforms.com/f/BVNBapeyfkKw9J10BiObEQ/459"
-        data-embed-id="BVNBapeyfkKw9J10BiObEQ/459"
         data-embed-provider="cognitoforms"
+        data-embed-id="BVNBapeyfkKw9J10BiObEQ/459"
         data-embed-src="https://www.cognitoforms.com/f/BVNBapeyfkKw9J10BiObEQ/459"
+        data-embed-url="https://www.cognitoforms.com/f/BVNBapeyfkKw9J10BiObEQ/459"
+        data-embed-height="600"
       ></div>
       <div
-        data-embed-height="600"
-        data-embed-url="https://www.cognitoforms.com/f/BVNBapeyfkKw9J10BiObEQ/462"
-        data-embed-id="BVNBapeyfkKw9J10BiObEQ/462"
         data-embed-provider="cognitoforms"
+        data-embed-id="BVNBapeyfkKw9J10BiObEQ/462"
         data-embed-src="https://www.cognitoforms.com/f/BVNBapeyfkKw9J10BiObEQ/462"
+        data-embed-url="https://www.cognitoforms.com/f/BVNBapeyfkKw9J10BiObEQ/462"
+        data-embed-height="600"
       ></div>
     `
 
@@ -495,11 +565,11 @@ describeForEachParser('cognitoforms through the pipeline', (parseHtml) => {
     const expected = html`
       <p>Want help building your volunteer program?</p>
       <div
-        data-embed-height="600"
-        data-embed-url="https://www.cognitoforms.com/f/n54Zqftbdk2-_K7h6oGZlg/79"
-        data-embed-id="n54Zqftbdk2-_K7h6oGZlg/79"
         data-embed-provider="cognitoforms"
+        data-embed-id="n54Zqftbdk2-_K7h6oGZlg/79"
         data-embed-src="https://www.cognitoforms.com/f/n54Zqftbdk2-_K7h6oGZlg/79"
+        data-embed-url="https://www.cognitoforms.com/f/n54Zqftbdk2-_K7h6oGZlg/79"
+        data-embed-height="600"
       ></div>
     `
 
@@ -520,11 +590,11 @@ describeForEachParser('cognitoforms through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="600"
-        data-embed-url="https://www.cognitoforms.com/f/udBVZe3Z5EWT79cmnukmOA/2"
-        data-embed-id="udBVZe3Z5EWT79cmnukmOA/2"
         data-embed-provider="cognitoforms"
+        data-embed-id="udBVZe3Z5EWT79cmnukmOA/2"
         data-embed-src="https://www.cognitoforms.com/f/udBVZe3Z5EWT79cmnukmOA/2"
+        data-embed-url="https://www.cognitoforms.com/f/udBVZe3Z5EWT79cmnukmOA/2"
+        data-embed-height="600"
       ></div>
     `
 

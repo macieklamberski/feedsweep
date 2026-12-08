@@ -5,6 +5,7 @@ import { describeForEachParser, html } from './tests.js'
 import { enrichEmbedPlaceholders } from './transforms/dom/enrichEmbedPlaceholders.js'
 
 const lineBreakAfterBraceRegex = /\{\n\s+/
+const preOpenTagRegex = /<pre /g
 
 describeForEachParser('transformContent', (parseHtml) => {
   it('should apply all default transforms', async () => {
@@ -106,6 +107,20 @@ describeForEachParser('transformContent', (parseHtml) => {
     expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
+  it('should remove a lazy Meta Pixel image', async () => {
+    const value = html`
+      <p>Rehab Near Me: Troy<br>518-805-0816</p>
+      <img
+        class="lazy"
+        src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201%201%22%3E%3C%2Fsvg%3E"
+        data-src="https://www.facebook.com/tr?id=1845363462352797&amp;ev=PageView&amp;noscript=1"
+      >
+    `
+    const expected = '<p>Rehab Near Me: Troy<br>518-805-0816</p>'
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+  })
+
   it('should remove a 0x0 tracking pixel', async () => {
     // resolveMediaDimensions drops any width/height that is not a positive integer, so it used
     // to delete the zeros before removeTrackingPixels could read them. The pixel pass keys on
@@ -140,6 +155,31 @@ describeForEachParser('transformContent', (parseHtml) => {
     expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
+  it('should label a Medium code block with its data-code-block-lang language', async () => {
+    const value = html`
+      <pre
+        class="graf graf--pre graf--preV2"
+        data-code-block-lang="bash"
+        data-code-block-mode="2"
+        name="a82b"
+        spellcheck="false"
+      ><span class="pre--content">yum add @langchain/google</span></pre>
+    `
+    const expected = html`
+      <pre
+        class="graf graf--pre graf--preV2"
+        data-code-block-lang="bash"
+        data-code-block-mode="2"
+        name="a82b"
+        spellcheck="false"
+        data-pre-language="bash"
+        data-pre-label="Bash"
+      ><code class="hljs">yum add @langchain/google</code></pre>
+    `
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+  })
+
   it('should keep <br>-delimited code lines multi-line and not merge adjacent blocks', async () => {
     // Prism/Eleventy feeds separate code lines with <br> inside <pre>, not \n.
     // replacePreLineBreaks must run before highlightCode so the lines survive
@@ -150,10 +190,31 @@ describeForEachParser('transformContent', (parseHtml) => {
     ].join('\n')
     const result = await transformContent(value, { parseHtmlFn: parseHtml })
 
-    expect((result.match(/<pre /g) ?? []).length).toBe(2)
+    expect((result.match(preOpenTagRegex) ?? []).length).toBe(2)
     expect(result).toContain('data-pre-label="HTML"')
     expect(result).toContain('data-pre-label="CSS"')
     expect(result).toMatch(lineBreakAfterBraceRegex)
+  })
+
+  it('should label a Tistory code block with its data-ke-language language', async () => {
+    const value = html`
+      <pre
+        id="code_1654877706972"
+        data-ke-language="bash"
+        data-ke-type="codeblock"
+      ><code>npm install</code></pre>
+    `
+    const expected = html`
+      <pre
+        id="code_1654877706972"
+        data-ke-language="bash"
+        data-ke-type="codeblock"
+        data-pre-language="bash"
+        data-pre-label="Bash"
+      ><code class="hljs">npm install</code></pre>
+    `
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should decode a multi-line double-escaped description in full', async () => {
@@ -169,14 +230,12 @@ describeForEachParser('transformContent', (parseHtml) => {
       '&lt;li&gt;&lt;strong&gt;first&lt;/strong&gt; item&lt;/li&gt;',
       '&lt;/ul&gt;',
     ].join('\n')
-    const expected = [
-      '<p>A <a href="https://example.com/about">now page</a>',
-      ': what has my attention.</p>',
-      '<h2><a href="#building" id="building"></a>Building</h2>',
-      '<ul>',
-      '<li><strong>first</strong> item</li>',
-      '</ul>',
-    ].join('\n')
+    const expected = `<p>A <a href="https://example.com/about">now page</a>
+: what has my attention.</p>
+<h2><a href="#building" id="building"></a>Building</h2>
+<ul>
+<li><strong>first</strong> item</li>
+</ul>`
     const result = await transformContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
@@ -281,6 +340,38 @@ describeForEachParser('transformContent', (parseHtml) => {
     expect(result).toEqualHtml(expected)
   })
 
+  it('should strip an enclosure that repeats a body video with a media fragment', async () => {
+    const value = html`
+      <video controls preload="none">
+        <source
+          src="https://www.example.org/wp-content/uploads/2025/05/Station-Platform-Heating-1.3x.mp4#t=5"
+          type="video/mp4"
+        >
+      </video>
+    `
+    const enclosures = [
+      {
+        url: 'https://www.example.org/wp-content/uploads/2025/05/Station-Platform-Heating-1.3x.mp4',
+        type: 'video/mp4',
+      },
+    ]
+    const expected = html`
+      <video controls preload="none">
+        <source
+          src="https://www.example.org/wp-content/uploads/2025/05/Station-Platform-Heating-1.3x.mp4#t=5"
+          type="video/mp4"
+        >
+      </video>
+    `
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      enclosures,
+      heuristics: true,
+    })
+
+    expect(result).toEqualHtml(expected)
+  })
+
   it('should not inject an image enclosure when the content already has an image', async () => {
     // The enclosure is a WordPress-sized copy of the inline content image. Because the
     // content already carries an image, injectEnclosures skips it in both modes, so the
@@ -326,6 +417,63 @@ describeForEachParser('transformContent', (parseHtml) => {
 
     expect(standard).toEqualHtml(expectedStandard)
     expect(heuristic).toBe(value)
+  })
+
+  it('should strip an enclosure behind a measurement prefix that matchUrlFn unwraps', async () => {
+    const value = html`
+      <figure class="wp-block-audio">
+        <audio controls src="https://example.com/wp-content/uploads/2021/05/TEAS9.mp3"></audio>
+      </figure>
+    `
+    const enclosures = [
+      {
+        url: 'https://media.blubrry.com/ms_all_de_la_innovacin/example.com/wp-content/uploads/2021/05/TEAS9.mp3',
+        type: 'audio/mpeg',
+      },
+    ]
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      enclosures,
+      heuristics: true,
+      matchUrlFn: (url) => {
+        return url ===
+          'https://media.blubrry.com/ms_all_de_la_innovacin/example.com/wp-content/uploads/2021/05/TEAS9.mp3'
+          ? 'https://example.com/wp-content/uploads/2021/05/TEAS9.mp3'
+          : url
+      },
+    })
+
+    expect(result).toEqualHtml(value)
+  })
+
+  it('should keep the url an enclosure carries when only matchUrlFn unwraps it', async () => {
+    const value = '<p>Content</p>'
+    const enclosures = [
+      {
+        url: 'https://media.blubrry.com/ms_all_de_la_innovacin/example.com/wp-content/uploads/2021/05/TEAS9.mp3',
+        type: 'audio/mpeg',
+      },
+    ]
+    const expected = html`
+      <audio
+        src="https://media.blubrry.com/ms_all_de_la_innovacin/example.com/wp-content/uploads/2021/05/TEAS9.mp3"
+        controls
+      ></audio>
+      <p>Content</p>
+    `
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      enclosures,
+      heuristics: true,
+      matchUrlFn: (url) => {
+        return url ===
+          'https://media.blubrry.com/ms_all_de_la_innovacin/example.com/wp-content/uploads/2021/05/TEAS9.mp3'
+          ? 'https://example.com/wp-content/uploads/2021/05/TEAS9.mp3'
+          : url
+      },
+    })
+
+    expect(result).toEqualHtml(expected)
   })
 
   it('should remove paragraphs left empty after boundary br stripping', async () => {
@@ -481,9 +629,9 @@ describeForEachParser('transformContent', (parseHtml) => {
     const expected = html`
       <div
         data-cite-provider="tumblr"
-        data-cite-publisher="example.com"
         data-cite-url="https://example.com/post"
         data-cite-title="Page title"
+        data-cite-publisher="example.com"
         data-cite-thumbnail="https://example.com/cover.png"
       ></div>
     `
@@ -592,6 +740,69 @@ describeForEachParser('transformContent', (parseHtml) => {
           height="768"
         >
       </p>
+    `
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/',
+    })
+
+    expect(result).toEqualHtml(expected)
+  })
+
+  it('should carry the alt of a lozad picture onto the image built for it', async () => {
+    const value = html`
+      <picture
+        class="lozad image picture-inbody "
+        title="Sustituir la articulación trapecio-metacarpiana por una prótesis Touch dual mobility es una de las soluciones"
+        data-iesrc="https://example.org/clip/6fb20c6b-b045-452e-a021-2273694fc512_16-9-aspect-ratio_75p_0.jpg"
+        data-alt="Sustituir la articulación trapecio-metacarpiana por una prótesis Touch dual mobility es una de las soluciones"
+        data-loaded="true"
+      >
+        <source
+          srcset="https://example.org/clip/6fb20c6b-b045-452e-a021-2273694fc512_16-9-aspect-ratio_default_0.jpg"
+          media="(max-width:  767px)"
+        >
+        <source
+          srcset="https://example.org/clip/6fb20c6b-b045-452e-a021-2273694fc512_16-9-aspect-ratio_75p_0.jpg"
+          media="(max-width: 1201px)"
+        >
+        <source
+          srcset="https://example.org/clip/6fb20c6b-b045-452e-a021-2273694fc512_16-9-aspect-ratio_default_0.jpg"
+          media="(max-width:  100vw)"
+        >
+      </picture>
+    `
+    const expected = html`
+      <img
+        src="https://example.org/clip/6fb20c6b-b045-452e-a021-2273694fc512_16-9-aspect-ratio_default_0.jpg"
+        srcset="https://example.org/clip/6fb20c6b-b045-452e-a021-2273694fc512_16-9-aspect-ratio_default_0.jpg"
+        alt="Sustituir la articulación trapecio-metacarpiana por una prótesis Touch dual mobility es una de las soluciones"
+      >
+    `
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/',
+    })
+
+    expect(result).toEqualHtml(expected)
+  })
+
+  it('should build no alt for a lozad picture whose data-alt is empty', async () => {
+    const value = html`
+      <picture class="media-block__img lozad lazy-loaded" data-alt="" data-loaded="true">
+        <source srcset="https://example.net/is/image/SIEPDC/ghost-of-yotei-commerce-background-desktop-01-en-17apr25?$4000px$" media="(min-width: 3000px)">
+        <source srcset="https://example.net/is/image/SIEPDC/ghost-of-yotei-commerce-background-desktop-01-en-17apr25?$3200px$" media="(min-width: 1920px)">
+        <source srcset="https://example.net/is/image/SIEPDC/ghost-of-yotei-commerce-background-desktop-01-en-17apr25?$2400px$" media="(min-width: 1367px)">
+        <source srcset="https://example.net/is/image/SIEPDC/ghost-of-yotei-commerce-background-desktop-01-en-17apr25?$1600px$" media="(min-width: 1024px)">
+        <source srcset="https://example.net/is/image/SIEPDC/ghost-of-yotei-commerce-background-desktop-01-en-17apr25?$1200px$" media="(min-width: 768px)">
+        <source srcset="https://example.net/is/image/SIEPDC/ghost-of-yotei-commerce-background-mobile-01-en-17apr25?$800px$" media="(min-width: 320px)">
+      </picture>
+    `
+    const expected = html`
+      <img
+        src="https://example.net/is/image/SIEPDC/ghost-of-yotei-commerce-background-desktop-01-en-17apr25?$4000px$"
+        srcset="https://example.net/is/image/SIEPDC/ghost-of-yotei-commerce-background-desktop-01-en-17apr25?$4000px$"
+      >
     `
     const result = await transformContent(value, {
       parseHtmlFn: parseHtml,
@@ -829,11 +1040,11 @@ describeForEachParser('transformContent', (parseHtml) => {
     const expected = html`
       <p>before</p>
       <div
-        data-embed-width="600"
-        data-embed-url="https://www.pixiv.net/artworks/21083839"
-        data-embed-src="https://embed.pixiv.net/oembed_iframe.php?type=illust&amp;id=21083839"
         data-embed-provider="pixiv"
         data-embed-id="21083839"
+        data-embed-src="https://embed.pixiv.net/oembed_iframe.php?type=illust&amp;id=21083839"
+        data-embed-url="https://www.pixiv.net/artworks/21083839"
+        data-embed-width="600"
         data-embed-height="315"
       ></div>
       <p><noscript>&lt;p&gt;&lt;a href="http://www.pixiv.net/member_illust.php?mode=medium&amp;illust_id=21083839" target="_blank"&gt;博麗神社&lt;/a&gt; by &lt;a href="http://www.pixiv.net/member.php?id=35490" target="_blank"&gt;kirero【二日目へ-22】&lt;/a&gt; on &lt;a href="http://www.pixiv.net/" target="_blank"&gt;pixiv&lt;/a&gt;&lt;/p&gt;</noscript></p>
@@ -1012,7 +1223,10 @@ describeForEachParser('transformContent', (parseHtml) => {
   // the ordering: each heading carries junk beside the bold that an intermediate transform
   // removes, so with the unwrap placed early the bold only came off on a second run.
   it('should unwrap the heading bold once junk siblings are cleaned', async () => {
-    const options = { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' }
+    const options = {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+    }
     const value = html`
       <h2>
         <a href="https://example.com/post#anchored">
@@ -1052,7 +1266,10 @@ describeForEachParser('transformContent', (parseHtml) => {
   // before wrapBareInlineInParagraphs and an embed one after it, so each meets a different
   // set of transforms on a re-run.
   it('should be idempotent for embed and cite placeholders', async () => {
-    const options = { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' }
+    const options = {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+    }
     const value = html`
       <p>Intro</p>
       <iframe src="https://www.youtube.com/embed/abc123"></iframe>
@@ -1122,11 +1339,11 @@ describeForEachParser('transformContent', (parseHtml) => {
       <p>Listen: </p>
       <div data-embed-src="https://www.youtube.com/embed/abc123"></div>
       <div
-        data-embed-height="250"
-        data-embed-url="https://zeno.fm/radio/example-radio/"
-        data-embed-id="example-radio"
         data-embed-provider="zeno"
+        data-embed-id="example-radio"
         data-embed-src="https://zeno.fm/player/example-radio"
+        data-embed-url="https://zeno.fm/radio/example-radio/"
+        data-embed-height="250"
       ></div>
     `
     const result = await transformContent(value, {

@@ -17,7 +17,7 @@ describe('cspanResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(cspanResolveEmbed(value)).toEqual(expected)
+      expect(cspanResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the program player without the slug', () => {
@@ -30,7 +30,7 @@ describe('cspanResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(cspanResolveEmbed(value)).toEqual(expected)
+      expect(cspanResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the start position', () => {
@@ -44,7 +44,33 @@ describe('cspanResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(cspanResolveEmbed(value)).toEqual(expected)
+      expect(cspanResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should write the start position as the publisher wrote it', () => {
+      const value = 'https://www.c-span.org/video/standalone/?c4509010&start=2:36'
+      const expected: EmbedResolverResult = {
+        provider: 'cspan',
+        id: 'c4509010',
+        src: 'https://www.c-span.org/video/standalone/?c4509010&start=2:36',
+        url: 'https://www.c-span.org/video/?c4509010',
+        ratio: '16/9',
+      }
+
+      expect(cspanResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should escape an ampersand inside the start position', () => {
+      const value = 'https://www.c-span.org/video/standalone/?c4509010&start=120%26'
+      const expected: EmbedResolverResult = {
+        provider: 'cspan',
+        id: 'c4509010',
+        src: 'https://www.c-span.org/video/standalone/?c4509010&start=120%26',
+        url: 'https://www.c-span.org/video/?c4509010',
+        ratio: '16/9',
+      }
+
+      expect(cspanResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop a tracker beside the start position', () => {
@@ -57,7 +83,7 @@ describe('cspanResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(cspanResolveEmbed(value)).toEqual(expected)
+      expect(cspanResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should pass the id through as written', () => {
@@ -70,51 +96,45 @@ describe('cspanResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(cspanResolveEmbed(value)).toEqual(expected)
+      expect(cspanResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/video/standalone/?c4509010'
-
-      expect(cspanResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore a path with a leading segment', () => {
       const value = 'https://www.c-span.org/x/video/standalone/?c4509010'
 
-      expect(cspanResolveEmbed(value)).toBeUndefined()
+      expect(cspanResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a path with a trailing segment', () => {
       const value = 'https://www.c-span.org/video/standalone/extra/?c4509010'
 
-      expect(cspanResolveEmbed(value)).toBeUndefined()
+      expect(cspanResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the video page', () => {
       const value = 'https://www.c-span.org/video/?c4509010'
 
-      expect(cspanResolveEmbed(value)).toBeUndefined()
+      expect(cspanResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a standalone route under another section', () => {
       const value = 'https://www.c-span.org/x/standalone/?c4509010'
 
-      expect(cspanResolveEmbed(value)).toBeUndefined()
+      expect(cspanResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the player with no id', () => {
       const value = 'https://www.c-span.org/video/standalone/'
 
-      expect(cspanResolveEmbed(value)).toBeUndefined()
+      expect(cspanResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a named parameter in the lead position', () => {
       const value = 'https://www.c-span.org/video/standalone/?start=10'
 
-      expect(cspanResolveEmbed(value)).toBeUndefined()
+      expect(cspanResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -170,11 +190,11 @@ describeForEachParser('cspan players the pipeline absolutises first', (parseHtml
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://www.c-span.org/video/?c4509010"
-        data-embed-id="c4509010"
         data-embed-provider="cspan"
+        data-embed-id="c4509010"
         data-embed-src="https://www.c-span.org/video/standalone/?c4509010"
+        data-embed-url="https://www.c-span.org/video/?c4509010"
+        data-embed-ratio="16/9"
       ></div>
     `
 

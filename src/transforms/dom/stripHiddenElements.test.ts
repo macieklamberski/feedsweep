@@ -209,7 +209,10 @@ describeForEachParser('stripHiddenElements', (parseHtml) => {
 
     it('should remove a hidden slider when no revealable selectors are set', async () => {
       const value = '<ul class="bxslider-1" style="display:none"><li>Gone</li></ul>'
-      const context = { ...baseContext, revealableSelectors: [] }
+      const context = {
+        ...baseContext,
+        revealableSelectors: [],
+      }
 
       expect(await transform(value, context)).toEqualHtml('')
     })
@@ -318,8 +321,12 @@ describeForEachParser('stripHiddenElements', (parseHtml) => {
     )
 
     it('should have a specimen for every default revealable selector', () => {
-      const specimenSelectors = Object.keys(specimens).sort()
-      const defaultSelectors = [...defaultRevealableSelectors].sort()
+      const specimenSelectors = Object.keys(specimens).sort((left, right) => {
+        return left.localeCompare(right)
+      })
+      const defaultSelectors = [...defaultRevealableSelectors].sort((left, right) => {
+        return left.localeCompare(right)
+      })
 
       expect(specimenSelectors).toEqual(defaultSelectors)
     })
@@ -512,8 +519,8 @@ describeForEachParser('stripHiddenElements through the pipeline', (parseHtml) =>
     `
     const expected = html`
       <div
-        data-embed-ratio="100/90"
         data-embed-src="https://docs.google.com/viewer?url=https%3A%2F%2Fexample.com%2Fwp-content%2Fuploads%2F2026%2F03%2Freport.pdf&embedded=true&hl=en"
+        data-embed-ratio="100/90"
       ></div>
     `
 

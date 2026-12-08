@@ -86,18 +86,18 @@ describeForEachParser('neutralizeUnsafeUrls', (parseHtml) => {
     })
 
     // Each href's scheme as `new URL(href, 'https://a.test/').protocol` reads it in Bun.
-    const hiddenSchemeHrefs: Array<[string, string]> = [
-      ['a newline inside javascript:', 'java\nscript:alert(1)'],
-      ['a carriage return inside javascript:', 'java\rscript:alert(1)'],
-      ['a leading space before javascript:', ' javascript:alert(1)'],
-      ['a tab inside uppercase JAVASCRIPT:', 'JAVA\tSCRIPT:alert(1)'],
-      ['a leading control before VBScript:', '\x1fVBScript:msgbox(1)'],
-      ['a newline inside vbscript:', 'vb\nscript:msgbox(1)'],
-      ['a leading space before uppercase DATA:text/html', ' DATA:text/html,hello'],
-      ['a tab inside data:text/html', 'da\tta:text/html,hello'],
+    const hiddenSchemeHrefs: Array<string> = [
+      'java\nscript:alert(1)', // a newline inside javascript:
+      'java\rscript:alert(1)', // a carriage return inside javascript:
+      ' javascript:alert(1)', // a leading space before javascript:
+      'JAVA\tSCRIPT:alert(1)', // a tab inside uppercase JAVASCRIPT:
+      '\x1fVBScript:msgbox(1)', // a leading control before VBScript:
+      'vb\nscript:msgbox(1)', // a newline inside vbscript:
+      ' DATA:text/html,hello', // a leading space before uppercase DATA:text/html
+      'da\tta:text/html,hello', // a tab inside data:text/html
     ]
 
-    it.each(hiddenSchemeHrefs)('should neutralize a link with %s', async (_name, href) => {
+    it.each(hiddenSchemeHrefs)('should neutralize a link with %s', async (href) => {
       const value = `<a href="${href}">x</a>`
       const expected = '<a href="#unsafe-link">x</a>'
 
@@ -105,14 +105,14 @@ describeForEachParser('neutralizeUnsafeUrls', (parseHtml) => {
     })
 
     // A browser resolves each of these as a relative path, not as a javascript: url.
-    const relativeLookalikeHrefs: Array<[string, string]> = [
-      ['a space inside javascript:', 'java script:x'],
-      ['a no-break space inside javascript:', 'java script:x'],
-      ['a leading no-break space before javascript:', ' javascript:x'],
-      ['a control inside javascript:', 'java\x01script:x'],
+    const relativeLookalikeHrefs: Array<string> = [
+      'java script:x', // a space inside javascript:
+      'java script:x', // a no-break space inside javascript:
+      ' javascript:x', // a leading no-break space before javascript:
+      'java\x01script:x', // a control inside javascript:
     ]
 
-    it.each(relativeLookalikeHrefs)('should leave a link with %s', async (_name, href) => {
+    it.each(relativeLookalikeHrefs)('should leave a link with %s', async (href) => {
       const value = `<a href="${href}">x</a>`
 
       expect(await transform(value)).toEqualHtml(value)
@@ -365,9 +365,9 @@ describeForEachParser('neutralizeUnsafeUrls', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(value)
     })
 
-    // Every element is walked and its tag name looked up in the url attribute table, so a feed
-    // naming a tag after a member every object inherits reaches that lookup with it. It has to answer the
-    // way it answers a tag it does not know.
+    // Every element is walked and its tag name looked up in the url attribute table,
+    // so a feed naming a tag after a member every object inherits reaches that
+    // lookup with it. It has to answer the way it answers a tag it does not know.
     it('should leave an element named after an inherited member untouched', async () => {
       const value = '<constructor href="javascript:alert(1)">text</constructor>'
 
@@ -386,9 +386,9 @@ describeForEachParser('neutralizeUnsafeUrls', (parseHtml) => {
     const unsafeUrl = 'javascript:alert(1)'
     const mintContext: TransformContext = { ...baseContext, resolveUrlFn: () => unsafeUrl }
 
-    // Stands in for a result with every field populated. The point is to fill each field the mint
-    // path knows, not to be a valid result, so the declared field types are asserted away.
+    // Stands in for a result with every field populated, not a valid result.
     const markerFields = <Type>(names: Array<string>): Type => {
+      // biome-ignore lint/plugin/noReturnAssertion: Every field gets a string, whatever its type.
       return Object.fromEntries(names.map((name) => [name, 'not-a-url'])) as Type
     }
 
@@ -409,7 +409,7 @@ describeForEachParser('neutralizeUnsafeUrls', (parseHtml) => {
         prepareEmbedMetadata(metadata, mintContext) as EmbedResolverResult,
       )
 
-      expect(await unchecked(document, placeholder)).toEqual([])
+      expect(await unchecked(document, placeholder)).toHaveLength(0)
     })
 
     it('should check every url a cite placeholder can mint', async () => {
@@ -420,7 +420,7 @@ describeForEachParser('neutralizeUnsafeUrls', (parseHtml) => {
         prepareCiteMetadata(metadata, mintContext) as CiteResolverResult,
       )
 
-      expect(await unchecked(document, placeholder)).toEqual([])
+      expect(await unchecked(document, placeholder)).toHaveLength(0)
     })
   })
 

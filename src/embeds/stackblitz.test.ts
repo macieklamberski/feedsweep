@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { EmbedResolverResult } from '../types.js'
+import { createProxyUnwrapFn, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import type { CleanUrlFn, EmbedResolverResult } from '../types.js'
 import { stackblitzIframeEmbedResolver, stackblitzResolveEmbed } from './stackblitz.js'
+
+const unwrapEmbedlyFn = createProxyUnwrapFn('cdn.embedly.com', 'src')
 
 // Every `data-embed-*` field the placeholder carries, for the shapes that only resolve once the
 // pipeline has repaired them and so cannot be asserted on the resolver alone.
@@ -36,7 +38,7 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the open file and drop the pane', () => {
@@ -50,7 +52,7 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the tracking parameters and the pane from the project query', () => {
@@ -64,7 +66,7 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep every file the embed opens', () => {
@@ -78,7 +80,7 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep an option spelled in another case, as the instance reads it', () => {
@@ -91,7 +93,7 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the path the preview opens on', () => {
@@ -104,7 +106,7 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the click-to-load flag the placeholder already stands in for', () => {
@@ -117,7 +119,7 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the long spelling of the click-to-load flag', () => {
@@ -130,7 +132,7 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read a slug ending in the hash a generated project carries', () => {
@@ -143,7 +145,7 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read a slug longer than eighty characters', () => {
@@ -157,7 +159,7 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read a project on the www host', () => {
@@ -170,7 +172,7 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the npm script the project starts', () => {
@@ -183,7 +185,7 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // The layout, the theme and the settings the project runs with.
@@ -212,29 +214,29 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
     it('should ignore the host root, which names no project', () => {
-      expect(stackblitzResolveEmbed('https://stackblitz.com/')).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL('https://stackblitz.com/'))).toBeUndefined()
     })
 
     it('should ignore an author page', () => {
-      expect(stackblitzResolveEmbed('https://stackblitz.com/@trungvose')).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL('https://stackblitz.com/@trungvose'))).toBeUndefined()
     })
 
     it('should ignore a foreign host carrying the same path', () => {
       const value = 'https://evil.test/edit/angular-ivy-snow'
 
-      expect(stackblitzResolveEmbed(value)).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the documentation subdomain carrying the same path', () => {
       const value = 'https://developer.stackblitz.com/edit/angular-ivy-snow'
 
-      expect(stackblitzResolveEmbed(value)).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed slug as written, even if the player answers an error', () => {
@@ -247,7 +249,7 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should use a malformed capitalised slug as written, even if the player answers an error', () => {
@@ -260,13 +262,13 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('edge cases', () => {
     it('should ignore the edit route with no slug behind it', () => {
-      expect(stackblitzResolveEmbed('https://stackblitz.com/edit')).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL('https://stackblitz.com/edit'))).toBeUndefined()
     })
   })
 
@@ -281,7 +283,7 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the publisher layout across the repair', () => {
@@ -294,11 +296,11 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should ignore the bare run route, which redirects to the home page', () => {
-      expect(stackblitzResolveEmbed('https://stackblitz.com/run?embed=1')).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL('https://stackblitz.com/run?embed=1'))).toBeUndefined()
     })
   })
 
@@ -306,13 +308,13 @@ describe('stackblitzResolveEmbed', () => {
     it('should refuse a repository embed, which the oEmbed endpoint cannot look up', () => {
       const value = 'https://stackblitz.com/github/okikio/astro-form-data/main?embed=1'
 
-      expect(stackblitzResolveEmbed(value)).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should refuse the fork-on-load repository route', () => {
       const value = 'https://stackblitz.com/fork/github/vuejs/core?embed=1'
 
-      expect(stackblitzResolveEmbed(value)).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     // The enclosure probe reads this same url shape, so a media file on the host would otherwise
@@ -325,7 +327,7 @@ describe('stackblitzResolveEmbed', () => {
     ]
 
     it.each(fileNameUrls)('should refuse the file name %s', (value) => {
-      expect(stackblitzResolveEmbed(value)).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -431,12 +433,19 @@ describeForEachParser('stackblitzIframeEmbedResolver', (parseHtml) => {
 // The Embedly wrapper only names the project after an earlier pass has decoded its query, so the
 // assertion belongs at the end of the pipeline.
 describeForEachParser('stackblitz shapes the pipeline repairs first', (parseHtml) => {
-  const convert = (value: string): Promise<string> => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+  const convert = (value: string, cleanUrlFn?: CleanUrlFn): Promise<string> => {
+    return transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      cleanUrlFn,
+    })
   }
 
-  const placeholder = async (value: string): Promise<Record<string, string>> => {
-    return readPlaceholder(await convert(value), parseHtml)
+  const placeholder = async (
+    value: string,
+    cleanUrlFn?: CleanUrlFn,
+  ): Promise<Record<string, string>> => {
+    return readPlaceholder(await convert(value, cleanUrlFn), parseHtml)
   }
 
   it('should resolve the project Embedly proxies for Medium and Substack', async () => {
@@ -456,7 +465,7 @@ describeForEachParser('stackblitz shapes the pipeline repairs first', (parseHtml
       height: '500',
     }
 
-    expect(await placeholder(value)).toEqual(expected)
+    expect(await placeholder(value, unwrapEmbedlyFn)).toEqual(expected)
   })
 
   it('should not leave the Embedly wrapper behind', async () => {
@@ -469,7 +478,7 @@ describeForEachParser('stackblitz shapes the pipeline repairs first', (parseHtml
       ></iframe>
     `
 
-    expect(await convert(value)).not.toContain('cdn.embedly.com')
+    expect(await convert(value, unwrapEmbedlyFn)).not.toContain('cdn.embedly.com')
   })
 
   // injectEnclosures offers every attachment a feed carries to this resolver, and only this path

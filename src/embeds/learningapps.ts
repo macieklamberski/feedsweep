@@ -1,26 +1,31 @@
-import { getPathSegments, parseUrl } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
-import { composeQuery, digitsRegex } from '../utils/urls.js'
+import { composeQuery, getPathSegments, getQueryParam, isAnyOf } from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import { digitsRegex } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
-const learningappsHosts = ['learningapps.org']
+const provider = 'learningapps'
+
+const sizes = {
+  player: { height: 500 },
+}
+
+const hosts = ['learningapps.org']
 
 const exerciseRoutes = ['watch', 'show']
 const exerciseParams = ['app', 'v', 'id']
 
 // LearningApps's exercise player, `learningapps.org/watch?app={id}`, and its `show` route and `v`
-// and `id` spellings. A numeric id also names its icon. An alphanumeric one keys its icon by an
-// internal number the url does not carry.
-export const learningappsResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url)
-  const [route] = parsed ? getPathSegments(parsed) : []
+// and `id` spellings. A numeric id also names its page and its icon. An alphanumeric one keys
+// both by an internal number the url does not carry.
+export const learningappsResolveEmbed: ResolveUrlEmbed = (url) => {
+  const [route] = getPathSegments(url)
 
-  if (!parsed || !route || !exerciseRoutes.includes(route)) {
+  if (!route || !isAnyOf(route, exerciseRoutes)) {
     return
   }
 
-  const param = exerciseParams.find((name) => parsed.searchParams.has(name))
-  const appId = param ? parsed.searchParams.get(param) : undefined
+  const param = exerciseParams.find((name) => getQueryParam(url.searchParams, name) !== undefined)
+  const appId = param ? getQueryParam(url.searchParams, param) : undefined
 
   if (!appId) {
     return
@@ -34,18 +39,22 @@ export const learningappsResolveEmbed: ResolveEmbed = (url) => {
   }
 
   const result: EmbedResolverResult = {
-    provider: 'learningapps',
+    provider,
     id: appId,
     src: `https://learningapps.org/watch${composeQuery({ app: appId })}`,
-    height: 500,
+    ...sizes.player,
   }
 
-  return isNumericAppId
-    ? { ...result, thumbnail: `https://learningapps.org/appicons/1/${appId}.png` }
-    : result
+  if (!isNumericAppId) {
+    return result
+  }
+
+  // The exercise page, which only a numeric id addresses: an alphanumeric one redirects away.
+  return {
+    ...result,
+    url: `https://learningapps.org/${appId}`,
+    thumbnail: `https://learningapps.org/appicons/1/${appId}.png`,
+  }
 }
 
-export const learningappsEmbedResolver = createUrlEmbedResolver(
-  learningappsHosts,
-  learningappsResolveEmbed,
-)
+export const learningappsEmbedResolver = createUrlEmbedResolver(hosts, learningappsResolveEmbed)

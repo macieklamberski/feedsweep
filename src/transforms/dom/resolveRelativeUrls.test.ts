@@ -6,59 +6,45 @@ import { resolveRelativeUrls } from './resolveRelativeUrls.js'
 
 const baseContext: TransformContext = { ...defaultContext, baseUrl: 'https://example.com' }
 
-const hostPrefixedSrcs: Array<[string, string, string]> = [
+const hostPrefixedSrcs: Array<[string, string]> = [
   [
-    'at.ua',
     'https://karmelitanki.at.ua//www.youtube.com/embed/4_VzRdCCGXo',
     'https://www.youtube.com/embed/4_VzRdCCGXo',
-  ],
+  ], // at.ua
   [
-    'auxerretv.com',
     'http://www.auxerretv.com//www.dailymotion.com/embed/video/x152g3f',
     'http://www.dailymotion.com/embed/video/x152g3f',
-  ],
+  ], // auxerretv.com
   [
-    'clan.su',
     'http://www.znamya.clan.su//www.youtube.com/embed/NHSO_XO4dtE',
     'http://www.youtube.com/embed/NHSO_XO4dtE',
-  ],
+  ], // clan.su
   [
-    'ppcp.de',
     'http://bernikay.ppcp.de//www.youtube.com/v/Bpt56ZueM-M?version=3&hl=en_US&rel=0',
     'http://www.youtube.com/v/Bpt56ZueM-M?version=3&hl=en_US&rel=0',
-  ],
+  ], // ppcp.de
   [
-    'smart-lab.ru',
     'https://smart-lab.ru//www.youtube.com/embed/3vqldCtBlqM?si=yzn8_ivf_5ebnKCn',
     'https://www.youtube.com/embed/3vqldCtBlqM?si=yzn8_ivf_5ebnKCn',
-  ],
+  ], // smart-lab.ru
+  ['https://tsubasa.ucoz.org//yandex.st/share/share.js', 'https://yandex.st/share/share.js'], // ucoz.org
   [
-    'ucoz.org',
-    'https://tsubasa.ucoz.org//yandex.st/share/share.js',
-    'https://yandex.st/share/share.js',
-  ],
-  [
-    'ucoz.ru',
     'https://stalker-living.ucoz.ru//www.youtube.com/embed/Pa1sl7mJtP8?rel=0',
     'https://www.youtube.com/embed/Pa1sl7mJtP8?rel=0',
-  ],
+  ], // ucoz.ru
   [
-    'wikidot.com',
     'http://asabrownell834.wikidot.com//www.youtube.com/embed/0fxXu5p1wUE',
     'http://www.youtube.com/embed/0fxXu5p1wUE',
-  ],
+  ], // wikidot.com
 ]
 
-const hostPrefixedKeptCarriers: Array<[string, string]> = [
-  ['img src', '<img src="https://example.com//www.youtube.com/embed/MLANv9VJ5Ws">'],
-  ['anchor href', '<a href="https://example.com//www.youtube.com/embed/MLANv9VJ5Ws">link</a>'],
-  ['video src', '<video src="https://example.com//cdn.example.org/clip.mp4"></video>'],
-  ['video poster', '<video poster="https://example.com//cdn.example.org/poster.jpg"></video>'],
-  ['object data', '<object data="https://example.com//www.youtube.com/v/MLANv9VJ5Ws"></object>'],
-  [
-    'blockquote cite',
-    '<blockquote cite="https://example.com//www.example.org/post">quote</blockquote>',
-  ],
+const hostPrefixedKeptCarriers: Array<string> = [
+  '<img src="https://example.com//www.youtube.com/embed/MLANv9VJ5Ws">', // img src
+  '<a href="https://example.com//www.youtube.com/embed/MLANv9VJ5Ws">link</a>', // anchor href
+  '<video src="https://example.com//cdn.example.org/clip.mp4"></video>', // video src
+  '<video poster="https://example.com//cdn.example.org/poster.jpg"></video>', // video poster
+  '<object data="https://example.com//www.youtube.com/v/MLANv9VJ5Ws"></object>', // object data
+  '<blockquote cite="https://example.com//www.example.org/post">quote</blockquote>', // blockquote cite
 ]
 
 describeForEachParser('resolveRelativeUrls', (parseHtml) => {
@@ -84,6 +70,21 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
     const value = '<map name="m"><area href="#section" alt="x"></map>'
 
     expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should resolve a relative form action', async () => {
+    const value = '<form action="/search"><input name="q"></form>'
+    const expected = '<form action="https://example.com/search"><input name="q"></form>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should resolve a relative formaction on a button', async () => {
+    const value = '<form><button formaction="/subscribe">Subscribe</button></form>'
+    const expected =
+      '<form><button formaction="https://example.com/subscribe">Subscribe</button></form>'
+
+    expect(await transform(value)).toEqualHtml(expected)
   })
 
   it('should resolve through the configured resolveUrlFn', async () => {
@@ -114,6 +115,43 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
   it('should resolve relative data on object elements', async () => {
     const value = '<object data="/player.swf"></object>'
     const expected = '<object data="https://example.com/player.swf"></object>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should resolve the movie param of an object without data', async () => {
+    const value = '<object><param name="Movie" value="//www.youtube.com/v/oq4-7rK3dUM"></object>'
+    const expected =
+      '<object><param name="Movie" value="https://www.youtube.com/v/oq4-7rK3dUM"></object>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should leave the movie param of an object with data as written', async () => {
+    const value = '<object data="/player.swf"><param name="movie" value="/player.swf"></object>'
+    const expected =
+      '<object data="https://example.com/player.swf"><param name="movie" value="/player.swf"></object>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should leave the movie param of an object holding another player as written', async () => {
+    const value = html`
+      <object classid="clsid:D27CDB6E-AE6D-11cf-96B8-444553540000" width="780" height="420">
+        <param name="movie" value="myContent.swf">
+        <object type="application/x-shockwave-flash" data="myContent.swf" width="780" height="420">
+          <p>Alternative content</p>
+        </object>
+      </object>
+    `
+    const expected = html`
+      <object classid="clsid:D27CDB6E-AE6D-11cf-96B8-444553540000" width="780" height="420">
+        <param name="movie" value="myContent.swf">
+        <object type="application/x-shockwave-flash" data="https://example.com/myContent.swf" width="780" height="420">
+          <p>Alternative content</p>
+        </object>
+      </object>
+    `
 
     expect(await transform(value)).toEqualHtml(expected)
   })
@@ -415,15 +453,12 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
-  it.each(hostPrefixedSrcs)(
-    'should strip the %s site host from a host-prefixed src',
-    async (_site, src, expectedSrc) => {
-      const value = `<iframe src="${src}"></iframe>`
-      const expected = `<iframe src="${expectedSrc}"></iframe>`
+  it.each(hostPrefixedSrcs)('should strip the site host from %s', async (src, expectedSrc) => {
+    const value = `<iframe src="${src}"></iframe>`
+    const expected = `<iframe src="${expectedSrc}"></iframe>`
 
-      expect(await transform(value)).toEqualHtml(expected)
-    },
-  )
+    expect(await transform(value)).toEqualHtml(expected)
+  })
 
   it('should strip the site host from a host-prefixed script src', async () => {
     const value = html`
@@ -519,10 +554,12 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
-  it('should keep an inner double slash in an iframe src path', async () => {
+  it('should collapse an inner double slash in an iframe src path', async () => {
     const value = '<iframe src="https://video.example.com/embed//player/?id=20210101abc"></iframe>'
+    const expected =
+      '<iframe src="https://video.example.com/embed/player/?id=20210101abc"></iframe>'
 
-    expect(await transform(value)).toEqualHtml(value)
+    expect(await transform(value)).toEqualHtml(expected)
   })
 
   it('should keep a url embedded in an iframe src path', async () => {
@@ -543,7 +580,7 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
-  it.each(hostPrefixedKeptCarriers)('should keep a host-prefixed %s', async (_carrier, value) => {
+  it.each(hostPrefixedKeptCarriers)('should keep the host-prefixed url in %s', async (value) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
@@ -582,9 +619,47 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
-  it('should keep a double slash deeper in the path', async () => {
+  it('should strip the site host and directory from a host-prefixed src', async () => {
     const value =
       '<iframe src="https://ahtary-city.ucoz.com/news//www.youtube.com/embed/MLANv9VJ5Ws"></iframe>'
+    const expected = '<iframe src="https://www.youtube.com/embed/MLANv9VJ5Ws"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should strip the site host and directory from a src prefixed with three slashes', async () => {
+    const value =
+      '<iframe src="https://crfm.int/~uwohxjxf///www.youtube.com/embed/Rh_syZg2Pts?rel=0"></iframe>'
+    const expected = '<iframe src="https://www.youtube.com/embed/Rh_syZg2Pts?rel=0"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should strip a site host behind several directories', async () => {
+    const value =
+      '<iframe src="https://ubenet.com/JavaBridge/joomla15///www.facebook.com/plugins/likebox.php"></iframe>'
+    const expected = '<iframe src="https://www.facebook.com/plugins/likebox.php"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep a url carried in a web archive path', async () => {
+    const value =
+      '<iframe src="https://web.archive.org/web/20140327055211oe_/http://www.youtube.com/v/ogzjfJtg3TA"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should keep a percent-encoded url carried in the path', async () => {
+    const value =
+      '<iframe src="https://example.com/p/https%3A//www.youtube.com/embed/MLANv9VJ5Ws"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should keep a directory naming a host after a single slash', async () => {
+    const value =
+      '<iframe src="https://example.com/news/www.youtube.com/embed/MLANv9VJ5Ws"></iframe>'
 
     expect(await transform(value)).toEqualHtml(value)
   })

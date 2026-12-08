@@ -1,18 +1,24 @@
 import { describe, expect, it } from 'bun:test'
 import { parseHtml } from './parsers/linkedom.js'
-import { html, queryElement, selectParsers } from './tests.js'
+import { carrierUrl, html, queryElement, selectParsers } from './tests.js'
 
 describe('selectParsers', () => {
   it('should return every parser when no library is selected', () => {
-    expect(selectParsers(undefined).map(([name]) => name)).toEqual(['linkedom', 'jsdom'])
+    const parserNames = selectParsers(undefined).map(([name]) => name)
+
+    expect(parserNames).toEqual(['linkedom', 'jsdom'])
   })
 
   it('should narrow to the selected library', () => {
-    expect(selectParsers('jsdom').map(([name]) => name)).toEqual(['jsdom'])
+    const parserNames = selectParsers('jsdom').map(([name]) => name)
+
+    expect(parserNames).toEqual(['jsdom'])
   })
 
   it('should narrow to the linkedom library', () => {
-    expect(selectParsers('linkedom').map(([name]) => name)).toEqual(['linkedom'])
+    const parserNames = selectParsers('linkedom').map(([name]) => name)
+
+    expect(parserNames).toEqual(['linkedom'])
   })
 
   it('should throw on an unknown library', () => {
@@ -20,13 +26,20 @@ describe('selectParsers', () => {
 
     expect(throwing).toThrow('Unknown DOM_LIBRARY "bogus"')
   })
+
+  it('should throw on a name inherited from Object.prototype', () => {
+    const throwing = () => selectParsers('constructor')
+
+    expect(throwing).toThrow('Unknown DOM_LIBRARY "constructor"')
+  })
 })
 
 describe('queryElement', () => {
   it('should return the element matching the selector', () => {
     const document = parseHtml('<p><img src="photo.jpg"></p>')
+    const src = queryElement(document, 'img').getAttribute('src')
 
-    expect(queryElement(document, 'img').getAttribute('src')).toBe('photo.jpg')
+    expect(src).toBe('photo.jpg')
   })
 
   it('should throw when no element matches', () => {
@@ -34,6 +47,22 @@ describe('queryElement', () => {
     const throwing = () => queryElement(document, 'video')
 
     expect(throwing).toThrow('No element matches selector "video".')
+  })
+})
+
+describe('carrierUrl', () => {
+  it('should hand back the url the factory would give a reader', () => {
+    const value = 'https://platform.example/v/123&t=6s'
+
+    expect(carrierUrl(value, 'platform.example').search).toBe('?t=6s')
+  })
+
+  it('should throw for a fixture off the hosts', () => {
+    const throwing = () => carrierUrl('https://elsewhere.example/v/123', 'platform.example')
+
+    expect(throwing).toThrow(
+      'Not a carrier url on platform.example: https://elsewhere.example/v/123.',
+    )
   })
 })
 

@@ -19,7 +19,7 @@ describe('acuityschedulingResolveEmbed', () => {
         url: 'https://app.acuityscheduling.com/schedule.php?owner=14276092',
       }
 
-      expect(acuityschedulingResolveEmbed(value)).toEqual(expected)
+      expect(acuityschedulingResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the appointment type and put it in the key', () => {
@@ -32,7 +32,7 @@ describe('acuityschedulingResolveEmbed', () => {
         url: 'https://app.acuityscheduling.com/schedule.php?owner=19828685&appointmentType=28566466',
       }
 
-      expect(acuityschedulingResolveEmbed(value)).toEqual(expected)
+      expect(acuityschedulingResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the owner once where the embed code repeats it', () => {
@@ -45,7 +45,7 @@ describe('acuityschedulingResolveEmbed', () => {
         url: 'https://app.acuityscheduling.com/schedule.php?owner=12572531&appointmentType=1914136',
       }
 
-      expect(acuityschedulingResolveEmbed(value)).toEqual(expected)
+      expect(acuityschedulingResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep a category of appointment types as written', () => {
@@ -54,11 +54,11 @@ describe('acuityschedulingResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'acuityscheduling',
         id: '13689466/category:Campfire Mini Sessions',
-        src: 'https://app.acuityscheduling.com/schedule.php?owner=13689466&appointmentType=category%3ACampfire+Mini+Sessions',
-        url: 'https://app.acuityscheduling.com/schedule.php?owner=13689466&appointmentType=category%3ACampfire+Mini+Sessions',
+        src: 'https://app.acuityscheduling.com/schedule.php?owner=13689466&appointmentType=category:Campfire%20Mini%20Sessions',
+        url: 'https://app.acuityscheduling.com/schedule.php?owner=13689466&appointmentType=category:Campfire%20Mini%20Sessions',
       }
 
-      expect(acuityschedulingResolveEmbed(value)).toEqual(expected)
+      expect(acuityschedulingResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the calendar', () => {
@@ -70,7 +70,7 @@ describe('acuityschedulingResolveEmbed', () => {
         url: 'https://app.acuityscheduling.com/schedule.php?owner=12493437&calendarID=651411',
       }
 
-      expect(acuityschedulingResolveEmbed(value)).toEqual(expected)
+      expect(acuityschedulingResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the location', () => {
@@ -82,7 +82,7 @@ describe('acuityschedulingResolveEmbed', () => {
         url: 'https://app.acuityscheduling.com/schedule.php?owner=12493437&location=Studio',
       }
 
-      expect(acuityschedulingResolveEmbed(value)).toEqual(expected)
+      expect(acuityschedulingResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the referral source and tracking', () => {
@@ -95,7 +95,7 @@ describe('acuityschedulingResolveEmbed', () => {
         url: 'https://app.acuityscheduling.com/schedule.php?owner=13184170&appointmentType=54171635',
       }
 
-      expect(acuityschedulingResolveEmbed(value)).toEqual(expected)
+      expect(acuityschedulingResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -103,25 +103,19 @@ describe('acuityschedulingResolveEmbed', () => {
     it('should ignore a scheduler with no owner', () => {
       const value = 'https://app.acuityscheduling.com/schedule.php?appointmentType=28566466'
 
-      expect(acuityschedulingResolveEmbed(value)).toBeUndefined()
+      expect(acuityschedulingResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore another route on the host', () => {
       const value = 'https://app.acuityscheduling.com/catalog.php?owner=14276092'
 
-      expect(acuityschedulingResolveEmbed(value)).toBeUndefined()
+      expect(acuityschedulingResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the button script, which opens the scheduler in an overlay', () => {
       const value = 'https://embed.acuityscheduling.com/embed/button/19367985.js'
 
-      expect(acuityschedulingResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore the scheduler path on another subdomain', () => {
-      const value = 'https://embed.acuityscheduling.com/schedule.php?owner=14276092'
-
-      expect(acuityschedulingResolveEmbed(value)).toBeUndefined()
+      expect(acuityschedulingResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -153,6 +147,13 @@ describeForEachParser('acuityschedulingEmbedResolver', (parseHtml) => {
   describe('sad paths', () => {
     it('should ignore a foreign host carrying the same path', async () => {
       const value = '<iframe src="https://evil.test/schedule.php?owner=14276092"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore the scheduler path on another subdomain', async () => {
+      const value =
+        '<iframe src="https://embed.acuityscheduling.com/schedule.php?owner=14276092"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -210,10 +211,10 @@ describeForEachParser('acuityscheduling through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-url="https://app.acuityscheduling.com/schedule.php?owner=12572531&amp;appointmentType=1914136"
-        data-embed-id="12572531/1914136"
         data-embed-provider="acuityscheduling"
+        data-embed-id="12572531/1914136"
         data-embed-src="https://app.acuityscheduling.com/schedule.php?owner=12572531&amp;appointmentType=1914136"
+        data-embed-url="https://app.acuityscheduling.com/schedule.php?owner=12572531&amp;appointmentType=1914136"
       ></div>
     `
 

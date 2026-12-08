@@ -157,7 +157,8 @@ describeForEachParser('ridewithgpsEmbedResolver', (parseHtml) => {
     })
 
     it('should keep the privacy code of a private route in the src and mint no page or thumbnail', async () => {
-      const value = html`<iframe src="https://ridewithgps.com/embeds?type=route&id=34497677&privacyCode=Kq7WdN2hPzVmT4rY"></iframe>`
+      const value =
+        '<iframe src="https://ridewithgps.com/embeds?type=route&id=34497677&privacyCode=Kq7WdN2hPzVmT4rY"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'ridewithgps',
         id: 'route/34497677',
@@ -169,7 +170,8 @@ describeForEachParser('ridewithgpsEmbedResolver', (parseHtml) => {
     })
 
     it('should read the title of a private route and keep only its privacy code in the src', async () => {
-      const value = html`<iframe src="https://ridewithgps.com/embeds?type=route&id=34497677&title=Loop&privacyCode=Kq7WdN2hPzVmT4rY"></iframe>`
+      const value =
+        '<iframe src="https://ridewithgps.com/embeds?type=route&id=34497677&title=Loop&privacyCode=Kq7WdN2hPzVmT4rY"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'ridewithgps',
         id: 'route/34497677',
@@ -210,6 +212,20 @@ describeForEachParser('ridewithgpsEmbedResolver', (parseHtml) => {
   })
 
   describe('edge cases', () => {
+    it('should keep a kind written in capitals as written', async () => {
+      const value = '<iframe src="https://ridewithgps.com/embeds?type=Route&id=38984773"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'ridewithgps',
+        id: 'Route/38984773',
+        src: 'https://ridewithgps.com/embeds?type=Route&id=38984773',
+        url: 'https://ridewithgps.com/routes/38984773',
+        thumbnail: 'https://ridewithgps.com/routes/38984773/thumb.png',
+        height: 700,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should ignore a kind that is only a property of Object.prototype', async () => {
       const value =
         '<iframe src="https://ridewithgps.com/embeds?type=constructor&undefined=38984773"></iframe>'
@@ -223,7 +239,7 @@ describeForEachParser('ridewithgpsEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'ridewithgps',
         id: 'route/1%2F..%2F9',
-        src: 'https://ridewithgps.com/embeds?type=route&id=1%2F..%2F9',
+        src: 'https://ridewithgps.com/embeds?type=route&id=1/../9',
         url: 'https://ridewithgps.com/routes/1%2F..%2F9',
         thumbnail: 'https://ridewithgps.com/routes/1%2F..%2F9/thumb.png',
         height: 700,
@@ -348,7 +364,7 @@ describeForEachParser('ridewithgpsEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'ridewithgps',
         id: 'route/1%2F..%2F9',
-        src: 'https://ridewithgps.com/embeds?type=route&id=1%2F..%2F9',
+        src: 'https://ridewithgps.com/embeds?type=route&id=1/../9',
         url: 'https://ridewithgps.com/routes/1%2F..%2F9',
         thumbnail: 'https://ridewithgps.com/routes/1%2F..%2F9/thumb.png',
         height: 700,
@@ -357,7 +373,7 @@ describeForEachParser('ridewithgpsEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should carry a stray percent sign in the path id as written', async () => {
+    it('should escape a stray percent sign in the path id in the query only', async () => {
       const value = '<iframe src="https://ridewithgps.com/routes/10953871%zz/embed"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'ridewithgps',

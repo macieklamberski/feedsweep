@@ -1,5 +1,6 @@
+import { toMap } from 'trousse'
 import type { EmojiResolver } from '../types.js'
-import { attr, isElement, isNonWhitespaceText, isWhitespaceText } from '../utils/dom.js'
+import { attr, isElement, isNonWhitespaceText, isWhitespaceText, text } from '../utils/dom.js'
 import {
   getFileStem,
   glyphFromCodepoints,
@@ -30,6 +31,7 @@ export const facebookEmojiResolver: EmojiResolver = {
 const emojiPath = '/images/emoji.php/'
 // The CDN serves from subdomains like `static.xx.fbcdn.net`, older pastes from the main host.
 const emojiHosts = ['fbcdn.net', 'www.facebook.com', 'fbstatic-a.akamaihd.net']
+
 // The host is read up to the path, not parsed, since pasted styles mangle the scheme, as in
 // `https: //static.xx.fbcdn.net/…`.
 const emojiHostRegex = /\/\/([a-z0-9.-]+)\/images\/emoji\.php\//i
@@ -41,7 +43,7 @@ export const facebookElementEmojiResolver: EmojiResolver = {
   selector: `span[style*="${emojiPath}" i], i[style*="${emojiPath}" i]`,
   extract: (element) => {
     const url = bgImage(element)
-    const host = url?.match(emojiHostRegex)?.[1].toLowerCase()
+    const host = emojiHostRegex.exec(url ?? '')?.[1].toLowerCase()
 
     if (!url || !host) {
       return
@@ -51,14 +53,14 @@ export const facebookElementEmojiResolver: EmojiResolver = {
       return
     }
 
-    const text = element.textContent?.trim()
+    const content = text(element)
 
-    if (text) {
-      if (!isEmojiShaped(text)) {
+    if (content) {
+      if (!isEmojiShaped(content)) {
         return
       }
 
-      return { glyph: text }
+      return { glyph: content }
     }
 
     const glyph = glyphFromCodepoints(getFileStem(url).toLowerCase())
@@ -68,7 +70,7 @@ export const facebookElementEmojiResolver: EmojiResolver = {
 }
 
 // The code Facebook's chat turned into each classic emoticon, by the class suffix it painted.
-const classicCodes: Record<string, string> = {
+const classicCodes = toMap({
   smile: ':)',
   frown: ':(',
   tongue: ':P',
@@ -97,11 +99,13 @@ const classicCodes: Record<string, string> = {
   putnam: ':putnam:',
   42: ':42:',
   poop: ':poop:',
-}
+})
 
-const classicNames = Object.keys(classicCodes)
+const classicNames = [...classicCodes.keys()]
+
 // Only Facebook's own names, since other widgets name classes like `emoticon_box` the same way.
 const classicClassRegex = new RegExp(`(?:^|\\s)emoticon_(${classicNames.join('|')})(?:\\s|$)`)
+
 const textClassSelector = 'span[class~="emoticon_text"]'
 const hiddenCodeSelector = 'span[class~="_4mcd"]'
 
@@ -115,7 +119,7 @@ export const facebookClassicEmojiResolver: EmojiResolver = {
   kind: 'emoji',
   selector: classicNames.map((name) => `span[class~="emoticon_${name}"]`).join(', '),
   extract: (element) => {
-    const name = attr(element, 'class')?.match(classicClassRegex)?.[1]
+    const name = classicClassRegex.exec(attr(element, 'class') ?? '')?.[1]
 
     // The class also rides on wrappers around pictures, which replacing would delete.
     if (!name || element.querySelector(':not(span)')) {
@@ -123,10 +127,10 @@ export const facebookClassicEmojiResolver: EmojiResolver = {
     }
 
     const title = attr(element, 'title')
-    const code = classicCodes[name]
-    const text = element.textContent?.trim()
+    const code = classicCodes.get(name)
+    const content = text(element)
 
-    if (text && text !== title && text !== code) {
+    if (content && content !== title && content !== code) {
       return
     }
 
@@ -141,7 +145,7 @@ export const facebookClassicEmojiResolver: EmojiResolver = {
     }
 
     const fallback =
-      isElement(previous) && previous.matches(textClassSelector) ? previous.textContent?.trim() : ''
+      isElement(previous) && previous.matches(textClassSelector) ? text(previous) : undefined
 
     if (previous && fallback) {
       if (!glyph) {
@@ -169,7 +173,7 @@ export const facebookClassicEmojiResolver: EmojiResolver = {
     // A later paste puts the hidden code after the emoticon instead.
     const next = element.nextElementSibling
 
-    if (glyph && next?.matches(hiddenCodeSelector) && next.textContent?.trim() === code) {
+    if (glyph && next?.matches(hiddenCodeSelector) && text(next) === code) {
       next.remove()
     }
 
@@ -209,9 +213,9 @@ const isBareSprite = (sprite: Element): boolean => {
     }
   }
 
-  const text = sprite.textContent?.trim()
+  const content = text(sprite)
 
-  return !text || !!glyphFromShortcode(text)
+  return !content || !!glyphFromShortcode(content)
 }
 
 // A later chat markup of the classic emoticon: a span or `i` holding a painted sprite, its code at
@@ -227,12 +231,16 @@ export const facebookLabelEmojiResolver: EmojiResolver = {
       image?.matches('img') &&
       (!hidden || hidden.matches(hiddenTextSelector)) &&
       !rest.length &&
-      element.textContent?.trim() === (hidden?.textContent?.trim() ?? '')
+      text(element) === text(hidden)
 
     if (isImageWrapper) {
       const result = facebookEmojiResolver.extract(image)
 
-      return result && 'glyph' in result ? result : undefined
+      if (!result || !('glyph' in result)) {
+        return
+      }
+
+      return result
     }
 
     // Some pastes drop the sprite and keep only the zero-size span.
@@ -251,19 +259,18 @@ export const facebookLabelEmojiResolver: EmojiResolver = {
       return
     }
 
-    const name = attr(element, 'title')?.match(labelNameRegex)?.[1].toLowerCase()
+    const name = labelNameRegex.exec(attr(element, 'title') ?? '')?.[1].toLowerCase()
 
     if (!name) {
       return
     }
 
-    const code = classicCodes[name]
+    const code = classicCodes.get(name)
     const glyph = glyphFromShortcode(code)
 
     if (zeroSize) {
       const hiddenImage = zeroSize.querySelector('img')
-      const hiddenText =
-        zeroSize.textContent?.trim() || (hiddenImage ? attr(hiddenImage, 'alt') : undefined)
+      const hiddenText = text(zeroSize) ?? (hiddenImage ? attr(hiddenImage, 'alt') : undefined)
       const isCode = hiddenText === code || (!!glyph && glyphFromShortcode(hiddenText) === glyph)
       const isGlyph =
         !!glyph &&

@@ -1,33 +1,32 @@
-import { getPathSegments } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { parseUrlOnHosts } from '../utils/urls.js'
+import { getPathSegments, isAnyOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
-const ispotHosts = ['www.ispot.tv']
+const provider = 'ispot'
+
+const sizes = {
+  commercial: { ratio: '16/9' },
+}
+
+const hosts = ['www.ispot.tv']
 
 // iSpot.tv's TV commercial player, `www.ispot.tv/share/{id}`. The id is case-sensitive: another
 // casing names another spot or none. The `/ad/{id}` page answers 404 without its slug, so no page
 // url composes from the id.
-export const ispotResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, ispotHosts)
+export const ispotResolveEmbed: ResolveUrlEmbed = (url) => {
+  const [route, id, ...rest] = getPathSegments(url)
 
-  if (!parsed) {
-    return
-  }
-
-  const [route, id, ...rest] = getPathSegments(parsed)
-
-  if (route !== 'share' || !id || rest.length > 0) {
+  if (!isAnyOf(route, 'share') || !id || rest.length > 0) {
     return
   }
 
   return {
-    provider: 'ispot',
+    provider,
     id,
     src: `https://www.ispot.tv/share/${id}`,
     thumbnail: `https://images-cdn.ispot.tv/ad/${id}/default-large.jpg`,
-    ratio: '16/9',
+    ...sizes.commercial,
   }
 }
 
-export const ispotEmbedResolver = createUrlEmbedResolver(ispotHosts, ispotResolveEmbed)
+export const ispotEmbedResolver = createUrlEmbedResolver(hosts, ispotResolveEmbed)

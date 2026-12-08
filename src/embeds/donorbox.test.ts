@@ -12,10 +12,9 @@ describe('donorboxResolveEmbed', () => {
         id: 'donation-form-248',
         src: 'https://donorbox.org/embed/donation-form-248',
         url: 'https://donorbox.org/donation-form-248',
-        height: 900,
       }
 
-      expect(donorboxResolveEmbed(value)).toEqual(expected)
+      expect(donorboxResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the amount the publisher prefilled', () => {
@@ -25,10 +24,9 @@ describe('donorboxResolveEmbed', () => {
         id: 'donation-form-248',
         src: 'https://donorbox.org/embed/donation-form-248?amount=25',
         url: 'https://donorbox.org/donation-form-248',
-        height: 900,
       }
 
-      expect(donorboxResolveEmbed(value)).toEqual(expected)
+      expect(donorboxResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read a slug longer than the campaign names in circulation', () => {
@@ -39,30 +37,35 @@ describe('donorboxResolveEmbed', () => {
         id: 'help-us-rebuild-the-old-town-library-roof-after-the-storm-and-keep-the-reading-room-open-to-every-family-in-the-county-this-winter',
         src: 'https://donorbox.org/embed/help-us-rebuild-the-old-town-library-roof-after-the-storm-and-keep-the-reading-room-open-to-every-family-in-the-county-this-winter',
         url: 'https://donorbox.org/help-us-rebuild-the-old-town-library-roof-after-the-storm-and-keep-the-reading-room-open-to-every-family-in-the-county-this-winter',
-        height: 900,
       }
 
-      expect(donorboxResolveEmbed(value)).toEqual(expected)
+      expect(donorboxResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
     it('should ignore the campaign page, which is a link and not a form', () => {
-      expect(donorboxResolveEmbed('https://donorbox.org/donation-form-248')).toBeUndefined()
+      const value = 'https://donorbox.org/donation-form-248'
+
+      expect(donorboxResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a blog post on the same host', () => {
       const value = 'https://donorbox.org/nonprofit-blog/end-of-year-giving-statistics'
 
-      expect(donorboxResolveEmbed(value)).toBeUndefined()
+      expect(donorboxResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a form path with a trailing segment', () => {
-      expect(donorboxResolveEmbed('https://donorbox.org/embed/donation-form-248/x')).toBeUndefined()
+      const value = 'https://donorbox.org/embed/donation-form-248/x'
+
+      expect(donorboxResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a form path naming no campaign', () => {
-      expect(donorboxResolveEmbed('https://donorbox.org/embed')).toBeUndefined()
+      const value = 'https://donorbox.org/embed'
+
+      expect(donorboxResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed slug as written, even if the player answers an error', () => {
@@ -72,14 +75,9 @@ describe('donorboxResolveEmbed', () => {
         id: 'donation-form-248%2F..',
         src: 'https://donorbox.org/embed/donation-form-248%2F..',
         url: 'https://donorbox.org/donation-form-248%2F..',
-        height: 900,
       }
 
-      expect(donorboxResolveEmbed(value)).toEqual(expected)
-    })
-
-    it('should ignore a foreign host carrying the same path', () => {
-      expect(donorboxResolveEmbed('https://evil.test/embed/donation-form-248')).toBeUndefined()
+      expect(donorboxResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
@@ -88,7 +86,7 @@ describeForEachParser('donorboxEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, donorboxEmbedResolver)
 
   describe('happy paths', () => {
-    it('should size a frame that states no height', async () => {
+    it('should state no height on a frame that states none, since the form posts its own', async () => {
       const value = html`
         <iframe
           src="https://donorbox.org/embed/global-voices-challenge"
@@ -106,7 +104,6 @@ describeForEachParser('donorboxEmbedResolver', (parseHtml) => {
         id: 'global-voices-challenge',
         src: 'https://donorbox.org/embed/global-voices-challenge',
         url: 'https://donorbox.org/global-voices-challenge',
-        height: 900,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -130,7 +127,6 @@ describeForEachParser('donorboxEmbedResolver', (parseHtml) => {
         id: 'donation-form-248',
         src: 'https://donorbox.org/embed/donation-form-248',
         url: 'https://donorbox.org/donation-form-248',
-        height: 900,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -158,7 +154,6 @@ describeForEachParser('donorboxEmbedResolver', (parseHtml) => {
         id: 'kde-community',
         src: 'https://donorbox.org/embed/kde-community',
         url: 'https://donorbox.org/kde-community',
-        height: 900,
       }
 
       expect(await extract(value)).toEqual(expected)

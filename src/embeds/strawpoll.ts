@@ -1,17 +1,17 @@
-import { isHostOf, isPlainObject, parseUrl } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveEmbed } from '../types.js'
-import { attr } from '../utils/dom.js'
+import { encodePathSegment, isHostOf, isPlainObject } from 'trousse'
+import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import { attr, isWhitespaceText } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
-import { placeholderBaseUrl } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'strawpoll'
 
 // Exact: `cdn.strawpoll.com` serves the loader script and the preview images.
-const strawpollHosts = ['strawpoll.com']
+const hosts = ['strawpoll.com']
 
-// The route words are case-sensitive, and so is the id.
-const embedPathRegex = /^\/embed\/(?:polls\/)?([^/]+)\/?$/
+// The server answers the route words in lowercase only, so `src` mints them that way. The id is
+// case-sensitive.
+const embedPathRegex = /^\/embed\/(?:polls\/)?([^/]+)\/?$/i
 
 const mountIdPrefix = 'strawpoll_'
 
@@ -26,14 +26,8 @@ const composeEmbed = (pollId: string): EmbedResolverResult => {
 }
 
 // StrawPoll's poll frame, `/embed/{id}`, and the older `/embed/polls/{id}` it still serves.
-export const strawpollResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-
-  if (!parsed || !isHostOf(parsed, strawpollHosts)) {
-    return
-  }
-
-  const pollId = parsed.pathname.match(embedPathRegex)?.[1]
+export const strawpollResolveEmbed: ResolveUrlEmbed = (url) => {
+  const pollId = embedPathRegex.exec(url.pathname)?.[1]
 
   if (!pollId) {
     return
@@ -42,17 +36,16 @@ export const strawpollResolveEmbed: ResolveEmbed = (url) => {
   return composeEmbed(pollId)
 }
 
-export const strawpollIframeEmbedResolver = createUrlEmbedResolver(
-  strawpollHosts,
-  strawpollResolveEmbed,
-)
+export const strawpollIframeEmbedResolver = createUrlEmbedResolver(hosts, strawpollResolveEmbed, {
+  isOnHost: isHostOf,
+})
 
 const emptyMountTags = ['br', 'script']
 
 // A publisher pastes its own images and text inside the wrapper, which a placeholder would delete.
 const isEmptyMount = (element: Element): boolean => {
   for (const node of element.childNodes) {
-    if (node.nodeType === node.TEXT_NODE && !node.textContent?.trim()) {
+    if (isWhitespaceText(node)) {
       continue
     }
 
@@ -74,7 +67,8 @@ const isEmptyMount = (element: Element): boolean => {
 export const strawpollMountEmbedResolver = createMarkupEmbedResolver(
   `div.strawpoll-embed[id^="${mountIdPrefix}"]`,
   (element) => {
-    const pollId = attr(element, 'id')?.slice(mountIdPrefix.length)
+    // The id comes out of its attribute decoded, and the poll in it goes into a path.
+    const pollId = encodePathSegment(attr(element, 'id')?.slice(mountIdPrefix.length) ?? '')
 
     if (!pollId) {
       return
@@ -86,7 +80,7 @@ export const strawpollMountEmbedResolver = createMarkupEmbedResolver(
       `[data-embed-provider="${provider}"]`,
     )
     const hasPlaceholder = [...(placeholders ?? [])].some((placeholder) => {
-      return placeholder.getAttribute('data-embed-id') === pollId
+      return attr(placeholder, 'data-embed-id') === pollId
     })
 
     if (hasPlaceholder || !isEmptyMount(element)) {

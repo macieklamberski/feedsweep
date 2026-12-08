@@ -79,6 +79,18 @@ describeForEachParser('rebuildRocketYoutubePreviews', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should keep a data-id holding a slash inside one path segment', async () => {
+    const value = html`
+      <div
+        class="rll-youtube-player"
+        data-id="dQw4w9WgXcQ/x"
+      ></div>
+    `
+    const expected = '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ%2Fx"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
   it('should leave the element untouched when it states no video at all', async () => {
     const value = html`
       <div class="rll-youtube-player" data-query="feature=oembed"></div>
@@ -101,9 +113,9 @@ describeForEachParser('rebuildRocketYoutubePreviews', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-provider="youtube"
         data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"

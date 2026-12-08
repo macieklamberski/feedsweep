@@ -42,6 +42,7 @@ import { abcnewsEmbedResolver } from '../embeds/abcnews.js'
 import { abcotvEmbedResolver } from '../embeds/abcotv.js'
 import { acastEmbedResolver } from '../embeds/acast.js'
 import { acuityschedulingEmbedResolver } from '../embeds/acuityscheduling.js'
+import { airtableEmbedResolver } from '../embeds/airtable.js'
 import { allocineEmbedResolver } from '../embeds/allocine.js'
 import {
   amebaImagePageEmbedResolver,
@@ -51,8 +52,8 @@ import {
 import { anchorEmbedResolver } from '../embeds/anchor.js'
 import { anyflipEmbedResolver } from '../embeds/anyflip.js'
 import { aparatIframeEmbedResolver, aparatScriptEmbedResolver } from '../embeds/aparat.js'
-import { appleEmbedResolver, appleToolsEmbedResolver } from '../embeds/apple.js'
-import { arcgisEmbedResolver } from '../embeds/arcgis.js'
+import { appleIframeEmbedResolver, appleToolsEmbedResolver } from '../embeds/apple.js'
+import { arcgisIframeEmbedResolver, arcgisWidgetEmbedResolver } from '../embeds/arcgis.js'
 import {
   archiveAudioEmbedResolver,
   archiveFlashEmbedResolver,
@@ -72,7 +73,7 @@ import { bandcampEmbedResolver } from '../embeds/bandcamp.js'
 import { bbcIframeEmbedResolver } from '../embeds/bbc.js'
 import { bitchuteEmbedResolver } from '../embeds/bitchute.js'
 import { bloggerEmbedResolver } from '../embeds/blogger.js'
-import { blubrryEmbedResolver } from '../embeds/blubrry.js'
+import { blubrryIframeEmbedResolver, blubrryPowerpressEmbedResolver } from '../embeds/blubrry.js'
 import {
   blueskyBlockquoteEmbedResolver,
   blueskyIframeEmbedResolver,
@@ -86,6 +87,7 @@ import {
   brightcoveExperienceEmbedResolver,
   brightcoveFlashEmbedResolver,
   brightcoveIframeEmbedResolver,
+  brightcoveSkyEmbedResolver,
   brightcoveVideoJsEmbedResolver,
 } from '../embeds/brightcove.js'
 import { bundestagIframeEmbedResolver, bundestagScriptEmbedResolver } from '../embeds/bundestag.js'
@@ -126,7 +128,10 @@ import {
 } from '../embeds/crowdsignal.js'
 import { cspanEmbedResolver } from '../embeds/cspan.js'
 import { dailymailEmbedResolver } from '../embeds/dailymail.js'
-import { dailymotionEmbedResolver, dailymotionScriptEmbedResolver } from '../embeds/dailymotion.js'
+import {
+  dailymotionIframeEmbedResolver,
+  dailymotionScriptEmbedResolver,
+} from '../embeds/dailymotion.js'
 import { deezerEmbedResolver } from '../embeds/deezer.js'
 import {
   democracynowIframeEmbedResolver,
@@ -156,7 +161,7 @@ import { figmaEmbedResolver } from '../embeds/figma.js'
 import { figshareEmbedResolver } from '../embeds/figshare.js'
 import { firesideEmbedResolver } from '../embeds/fireside.js'
 import { firstoryEmbedResolver } from '../embeds/firstory.js'
-import { flickrEmbedResolver } from '../embeds/flickr.js'
+import { flickrAnchorEmbedResolver, flickrIframeEmbedResolver } from '../embeds/flickr.js'
 import {
   fliphtml5IframeEmbedResolver,
   fliphtml5LightBoxEmbedResolver,
@@ -180,19 +185,21 @@ import { googledriveEmbedResolver } from '../embeds/googledrive.js'
 import { googleformsEmbedResolver } from '../embeds/googleforms.js'
 import { googlesheetsEmbedResolver } from '../embeds/googlesheets.js'
 import { googleslidesEmbedResolver } from '../embeds/googleslides.js'
-import { guardianEmbedResolver } from '../embeds/guardian.js'
+import { guardianFlashEmbedResolver, guardianIframeEmbedResolver } from '../embeds/guardian.js'
 import { hearthisEmbedResolver } from '../embeds/hearthis.js'
 import { helloassoEmbedResolver } from '../embeds/helloasso.js'
 import { heyzineEmbedResolver } from '../embeds/heyzine.js'
 import { hudlIframeEmbedResolver, hudlWidgetEmbedResolver } from '../embeds/hudl.js'
 import { iheartEmbedResolver } from '../embeds/iheart.js'
 import { imdbEmbedResolver } from '../embeds/imdb.js'
+import { imgflipEmbedResolver } from '../embeds/imgflip.js'
 import {
   imgurBlockquoteEmbedResolver,
+  imgurGifvEmbedResolver,
   imgurIframeEmbedResolver,
   imgurS9eEmbedResolver,
 } from '../embeds/imgur.js'
-import { inaEmbedResolver, inaScriptEmbedResolver } from '../embeds/ina.js'
+import { inaIframeEmbedResolver, inaScriptEmbedResolver } from '../embeds/ina.js'
 import { indavideoEmbedResolver } from '../embeds/indavideo.js'
 import {
   infogramIframeEmbedResolver,
@@ -219,6 +226,7 @@ import {
   jwplayerSetupEmbedResolver,
 } from '../embeds/jwplayer.js'
 import { kalturaIframeEmbedResolver, kalturaScriptEmbedResolver } from '../embeds/kaltura.js'
+import { kickstarterEmbedResolver } from '../embeds/kickstarter.js'
 import { kindleEmbedResolver } from '../embeds/kindle.js'
 import { komootEmbedResolver } from '../embeds/komoot.js'
 import { learningappsEmbedResolver } from '../embeds/learningapps.js'
@@ -227,15 +235,18 @@ import { libsynEmbedResolver } from '../embeds/libsyn.js'
 import { linkedinEmbedResolver } from '../embeds/linkedin.js'
 import { listennotesEmbedResolver } from '../embeds/listennotes.js'
 import { lividIframeEmbedResolver, lividMetasliderEmbedResolver } from '../embeds/livid.js'
-import { mailruEmbedResolver, mailruWidgetEmbedResolver } from '../embeds/mailru.js'
-import { mastodonEmbedResolver } from '../embeds/mastodon.js'
+import { mailruIframeEmbedResolver, mailruWidgetEmbedResolver } from '../embeds/mailru.js'
+import {
+  mastodonBlockquoteEmbedResolver,
+  mastodonEmbettyEmbedResolver,
+} from '../embeds/mastodon.js'
 import { matterportEmbedResolver } from '../embeds/matterport.js'
 import { mediacccEmbedResolver } from '../embeds/mediaccc.js'
 import { mediavineScriptEmbedResolver, mediavineWidgetEmbedResolver } from '../embeds/mediavine.js'
 import { megaphoneEmbedResolver } from '../embeds/megaphone.js'
 import { megatvEmbedResolver } from '../embeds/megatv.js'
 import { mixcloudEmbedResolver } from '../embeds/mixcloud.js'
-import { mrcvideoEmbedResolver, mrcvideoFlashEmbedResolver } from '../embeds/mrcvideo.js'
+import { mrcvideoFlashEmbedResolver, mrcvideoIframeEmbedResolver } from '../embeds/mrcvideo.js'
 import { namashaEmbedResolver } from '../embeds/namasha.js'
 import { nbcnewsEmbedResolver } from '../embeds/nbcnews.js'
 import { neteaseEmbedResolver } from '../embeds/netease.js'
@@ -268,8 +279,9 @@ import { podcloudIframeEmbedResolver, podcloudWidgetEmbedResolver } from '../emb
 import { podetizeIframeEmbedResolver, podetizeScriptEmbedResolver } from '../embeds/podetize.js'
 import { podigeeIframeEmbedResolver, podigeeScriptEmbedResolver } from '../embeds/podigee.js'
 import { podomaticEmbedResolver } from '../embeds/podomatic.js'
+import { pollmakerFormEmbedResolver, pollmakerIframeEmbedResolver } from '../embeds/pollmaker.js'
 import { preziEmbedResolver } from '../embeds/prezi.js'
-import { puzzlemeEmbedResolver, puzzlemeWidgetEmbedResolver } from '../embeds/puzzleme.js'
+import { puzzlemeIframeEmbedResolver, puzzlemeWidgetEmbedResolver } from '../embeds/puzzleme.js'
 import { radioradicaleEmbedResolver } from '../embeds/radioradicale.js'
 import { redcircleIframeEmbedResolver, redcircleScriptEmbedResolver } from '../embeds/redcircle.js'
 import {
@@ -306,6 +318,11 @@ import { standfmEmbedResolver } from '../embeds/standfm.js'
 import { steamEmbedResolver } from '../embeds/steam.js'
 import { stravaIframeEmbedResolver, stravaPlaceholderEmbedResolver } from '../embeds/strava.js'
 import { strawpollIframeEmbedResolver, strawpollMountEmbedResolver } from '../embeds/strawpoll.js'
+import {
+  streamableIframeEmbedResolver,
+  streamableMlbEmbedResolver,
+  streamableWidgetEmbedResolver,
+} from '../embeds/streamable.js'
 import { subsplashEmbedResolver } from '../embeds/subsplash.js'
 import { swayEmbedResolver } from '../embeds/sway.js'
 import { symbalooEmbedResolver } from '../embeds/symbaloo.js'
@@ -323,6 +340,7 @@ import {
 import { tencentEmbedResolver } from '../embeds/tencent.js'
 import { tenorIframeEmbedResolver, tenorWidgetEmbedResolver } from '../embeds/tenor.js'
 import { thinglinkEmbedResolver } from '../embeds/thinglink.js'
+import { threadsBlockquoteEmbedResolver } from '../embeds/threads.js'
 import { tickettailorScriptEmbedResolver } from '../embeds/tickettailor.js'
 import {
   tiktokBlockquoteEmbedResolver,
@@ -333,11 +351,16 @@ import {
 import { tmzEmbedResolver } from '../embeds/tmz.js'
 import { traileraddictEmbedResolver } from '../embeds/traileraddict.js'
 import { transistorEmbedResolver } from '../embeds/transistor.js'
-import { tumblrIframeEmbedResolver, tumblrPostEmbedResolver } from '../embeds/tumblr.js'
+import {
+  tumblrIframeEmbedResolver,
+  tumblrPostEmbedResolver,
+  tumblrS9eEmbedResolver,
+} from '../embeds/tumblr.js'
 import { tuneinEmbedResolver } from '../embeds/tunein.js'
 import {
   twitterAmpEmbedResolver,
   twitterBlockquoteEmbedResolver,
+  twitterEmbettyEmbedResolver,
   twitterIframeEmbedResolver,
   twitterS9eEmbedResolver,
   twitterSubstackEmbedResolver,
@@ -355,8 +378,8 @@ import {
   vidyardImageEmbedResolver,
   vidyardScriptEmbedResolver,
 } from '../embeds/vidyard.js'
-import { vimeoEmbedResolver, vimeoMetasliderEmbedResolver } from '../embeds/vimeo.js'
-import { vkEmbedResolver, vkWidgetEmbedResolver } from '../embeds/vk.js'
+import { vimeoIframeEmbedResolver, vimeoMetasliderEmbedResolver } from '../embeds/vimeo.js'
+import { vkIframeEmbedResolver, vkWidgetEmbedResolver } from '../embeds/vk.js'
 import { vokiFlashEmbedResolver, vokiIframeEmbedResolver } from '../embeds/voki.js'
 import { wakeletEmbedResolver } from '../embeds/wakelet.js'
 import { washingtonpostEmbedResolver } from '../embeds/washingtonpost.js'
@@ -367,11 +390,14 @@ import {
   yandexMapsIframeEmbedResolver,
   yandexMapsScriptEmbedResolver,
 } from '../embeds/yandexmaps.js'
+import { yandexMusicEmbedResolver } from '../embeds/yandexmusic.js'
 import { youkuEmbedResolver } from '../embeds/youku.js'
 import {
   youtubeAmpEmbedResolver,
   youtubeFc2EmbedResolver,
+  youtubeFrontendEmbedResolver,
   youtubeIframeEmbedResolver,
+  youtubeLiteEmbedResolver,
   youtubeMetasliderEmbedResolver,
 } from '../embeds/youtube.js'
 import { yumpuEmbedResolver } from '../embeds/yumpu.js'
@@ -491,23 +517,18 @@ import { metasliderMediaResolver } from '../media/metaslider.js'
 import { odeoMediaResolver } from '../media/odeo.js'
 import { podbeanFlashMediaResolver } from '../media/podbean.js'
 import { podloveMediaResolver } from '../media/podlove.js'
+import { podomaticFlashMediaResolver } from '../media/podomatic.js'
 import { substackMediaResolver } from '../media/substack.js'
 import { tumblrMediaResolver } from '../media/tumblr.js'
 import { wechatMediaResolver } from '../media/wechat.js'
-import { weeblyFlashMediaResolver, weeblyMediaResolver } from '../media/weebly.js'
+import { weeblyFlashMediaResolver, weeblyVideoMediaResolver } from '../media/weebly.js'
 import { wikimediaMediaResolver } from '../media/wikimedia.js'
-import type {
-  CiteResolver,
-  EmbedResolver,
-  EmojiResolver,
-  MediaResolver,
-  WidgetResolver,
-} from '../types.js'
+import type { EmojiResolver, WidgetResolver } from '../types.js'
 
 // Alphabetical by platform, so a new resolver lands on its own line instead of at the tail.
 // Order still matters when selectors overlap: each resolver runs in array order and a claimed
 // element can't be re-matched, so a broader selector leaves the alphabet and moves below.
-const embedResolvers: Array<EmbedResolver> = [
+const embedResolvers: Array<WidgetResolver> = [
   oneTwoThreeFormBuilderScriptEmbedResolver,
   oneTwoThreeFormBuilderIframeEmbedResolver,
   channelOneEmbedResolver,
@@ -516,6 +537,7 @@ const embedResolvers: Array<EmbedResolver> = [
   abcotvEmbedResolver,
   acastEmbedResolver,
   acuityschedulingEmbedResolver,
+  airtableEmbedResolver,
   allocineEmbedResolver,
   amebaImagePageEmbedResolver,
   amebaMoviePlayerEmbedResolver,
@@ -524,9 +546,10 @@ const embedResolvers: Array<EmbedResolver> = [
   anyflipEmbedResolver,
   aparatIframeEmbedResolver,
   aparatScriptEmbedResolver,
-  appleEmbedResolver,
+  appleIframeEmbedResolver,
   appleToolsEmbedResolver,
-  arcgisEmbedResolver,
+  arcgisIframeEmbedResolver,
+  arcgisWidgetEmbedResolver,
   archiveIframeEmbedResolver,
   archiveFlashEmbedResolver,
   archiveAudioEmbedResolver,
@@ -542,7 +565,8 @@ const embedResolvers: Array<EmbedResolver> = [
   bbcIframeEmbedResolver,
   bitchuteEmbedResolver,
   bloggerEmbedResolver,
-  blubrryEmbedResolver,
+  blubrryIframeEmbedResolver,
+  blubrryPowerpressEmbedResolver,
   blueskyBlockquoteEmbedResolver,
   blueskyIframeEmbedResolver,
   blueskyS9eEmbedResolver,
@@ -553,6 +577,7 @@ const embedResolvers: Array<EmbedResolver> = [
   brightcoveExperienceEmbedResolver,
   brightcoveFlashEmbedResolver,
   brightcoveIframeEmbedResolver,
+  brightcoveSkyEmbedResolver,
   brightcoveVideoJsEmbedResolver,
   bundestagIframeEmbedResolver,
   bundestagScriptEmbedResolver,
@@ -586,7 +611,7 @@ const embedResolvers: Array<EmbedResolver> = [
   crowdsignalScriptEmbedResolver,
   cspanEmbedResolver,
   dailymailEmbedResolver,
-  dailymotionEmbedResolver,
+  dailymotionIframeEmbedResolver,
   dailymotionScriptEmbedResolver,
   deezerEmbedResolver,
   democracynowIframeEmbedResolver,
@@ -611,7 +636,8 @@ const embedResolvers: Array<EmbedResolver> = [
   figshareEmbedResolver,
   firesideEmbedResolver,
   firstoryEmbedResolver,
-  flickrEmbedResolver,
+  flickrAnchorEmbedResolver,
+  flickrIframeEmbedResolver,
   fliphtml5IframeEmbedResolver,
   fliphtml5LightBoxEmbedResolver,
   flipsnackEmbedResolver,
@@ -634,7 +660,8 @@ const embedResolvers: Array<EmbedResolver> = [
   googleformsEmbedResolver,
   googlesheetsEmbedResolver,
   googleslidesEmbedResolver,
-  guardianEmbedResolver,
+  guardianIframeEmbedResolver,
+  guardianFlashEmbedResolver,
   hearthisEmbedResolver,
   helloassoEmbedResolver,
   heyzineEmbedResolver,
@@ -642,10 +669,12 @@ const embedResolvers: Array<EmbedResolver> = [
   hudlWidgetEmbedResolver,
   iheartEmbedResolver,
   imdbEmbedResolver,
+  imgflipEmbedResolver,
   imgurBlockquoteEmbedResolver,
+  imgurGifvEmbedResolver,
   imgurIframeEmbedResolver,
   imgurS9eEmbedResolver,
-  inaEmbedResolver,
+  inaIframeEmbedResolver,
   inaScriptEmbedResolver,
   indavideoEmbedResolver,
   infogramIframeEmbedResolver,
@@ -670,6 +699,7 @@ const embedResolvers: Array<EmbedResolver> = [
   jwplayerMountEmbedResolver,
   kalturaIframeEmbedResolver,
   kalturaScriptEmbedResolver,
+  kickstarterEmbedResolver,
   kindleEmbedResolver,
   komootEmbedResolver,
   learningappsEmbedResolver,
@@ -680,9 +710,9 @@ const embedResolvers: Array<EmbedResolver> = [
   listennotesEmbedResolver,
   lividIframeEmbedResolver,
   lividMetasliderEmbedResolver,
-  // Ahead of mailruEmbedResolver, whose placeholders would hide the iframes a span is compared to.
+  // Ahead of mailruIframeEmbedResolver, whose placeholders would hide the iframes a span is compared to.
   mailruWidgetEmbedResolver,
-  mailruEmbedResolver,
+  mailruIframeEmbedResolver,
   matterportEmbedResolver,
   mediacccEmbedResolver,
   mediavineWidgetEmbedResolver,
@@ -690,7 +720,7 @@ const embedResolvers: Array<EmbedResolver> = [
   megaphoneEmbedResolver,
   megatvEmbedResolver,
   mixcloudEmbedResolver,
-  mrcvideoEmbedResolver,
+  mrcvideoIframeEmbedResolver,
   mrcvideoFlashEmbedResolver,
   namashaEmbedResolver,
   nbcnewsEmbedResolver,
@@ -728,8 +758,10 @@ const embedResolvers: Array<EmbedResolver> = [
   podigeeScriptEmbedResolver,
   podigeeIframeEmbedResolver,
   podomaticEmbedResolver,
+  pollmakerIframeEmbedResolver,
+  pollmakerFormEmbedResolver,
   preziEmbedResolver,
-  puzzlemeEmbedResolver,
+  puzzlemeIframeEmbedResolver,
   puzzlemeWidgetEmbedResolver,
   radioradicaleEmbedResolver,
   redcircleScriptEmbedResolver,
@@ -767,6 +799,9 @@ const embedResolvers: Array<EmbedResolver> = [
   stravaPlaceholderEmbedResolver,
   strawpollIframeEmbedResolver,
   strawpollMountEmbedResolver,
+  streamableIframeEmbedResolver,
+  streamableMlbEmbedResolver,
+  streamableWidgetEmbedResolver,
   subsplashEmbedResolver,
   swayEmbedResolver,
   symbalooEmbedResolver,
@@ -781,6 +816,7 @@ const embedResolvers: Array<EmbedResolver> = [
   tenorIframeEmbedResolver,
   tenorWidgetEmbedResolver,
   thinglinkEmbedResolver,
+  threadsBlockquoteEmbedResolver,
   tickettailorScriptEmbedResolver,
   tiktokBlockquoteEmbedResolver,
   tiktokIframeEmbedResolver,
@@ -791,9 +827,11 @@ const embedResolvers: Array<EmbedResolver> = [
   transistorEmbedResolver,
   tumblrIframeEmbedResolver,
   tumblrPostEmbedResolver,
+  tumblrS9eEmbedResolver,
   tuneinEmbedResolver,
   twitterBlockquoteEmbedResolver,
   twitterAmpEmbedResolver,
+  twitterEmbettyEmbedResolver,
   twitterSubstackEmbedResolver,
   twitterIframeEmbedResolver,
   twitterS9eEmbedResolver,
@@ -806,9 +844,9 @@ const embedResolvers: Array<EmbedResolver> = [
   vidyardIframeEmbedResolver,
   vidyardImageEmbedResolver,
   vidyardScriptEmbedResolver,
-  vimeoEmbedResolver,
+  vimeoIframeEmbedResolver,
   vimeoMetasliderEmbedResolver,
-  vkEmbedResolver,
+  vkIframeEmbedResolver,
   vkWidgetEmbedResolver,
   vokiFlashEmbedResolver,
   vokiIframeEmbedResolver,
@@ -818,11 +856,14 @@ const embedResolvers: Array<EmbedResolver> = [
   wordwallEmbedResolver,
   yandexMapsIframeEmbedResolver,
   yandexMapsScriptEmbedResolver,
+  yandexMusicEmbedResolver,
   youkuEmbedResolver,
   youtubeIframeEmbedResolver,
   youtubeAmpEmbedResolver,
   youtubeFc2EmbedResolver,
+  youtubeLiteEmbedResolver,
   youtubeMetasliderEmbedResolver,
+  youtubeFrontendEmbedResolver,
   yumpuEmbedResolver,
   zencastrBlockquoteEmbedResolver,
   zencastrIframeEmbedResolver,
@@ -831,7 +872,8 @@ const embedResolvers: Array<EmbedResolver> = [
 
   // Last, outside the alphabet: keyed on a path shape rather than a host, so every resolver
   // naming a host gets the carrier first.
-  mastodonEmbedResolver,
+  mastodonBlockquoteEmbedResolver,
+  mastodonEmbettyEmbedResolver,
   wikimediaEmbedResolver,
   peertubeEmbedResolver,
   umapEmbedResolver,
@@ -839,7 +881,7 @@ const embedResolvers: Array<EmbedResolver> = [
 
 // Alphabetical by platform. Wikimedia's bare `iframe` selector sits last so a host-keyed
 // resolver gets the carrier first.
-const mediaResolvers: Array<MediaResolver> = [
+const mediaResolvers: Array<WidgetResolver> = [
   onePixelOutFlashMediaResolver,
   onePixelOutWidgetMediaResolver,
   discourseMediaResolver,
@@ -851,17 +893,18 @@ const mediaResolvers: Array<MediaResolver> = [
   odeoMediaResolver,
   podbeanFlashMediaResolver,
   podloveMediaResolver,
+  podomaticFlashMediaResolver,
   substackMediaResolver,
   tumblrMediaResolver,
   wechatMediaResolver,
-  weeblyMediaResolver,
+  weeblyVideoMediaResolver,
   weeblyFlashMediaResolver,
   wikimediaMediaResolver,
 ]
 
 // Alphabetical by platform. A resolver replaces the element it matches, so a later one never
 // sees it, and a broader selector leaves the alphabet and moves below.
-const citeResolvers: Array<CiteResolver> = [
+const citeResolvers: Array<WidgetResolver> = [
   affingerCiteResolver,
   amebaCiteResolver,
   blogCardCiteResolver,
@@ -896,10 +939,11 @@ const citeResolvers: Array<CiteResolver> = [
   microformatsCiteResolver,
 ]
 
+// One block step runs them in this order, so a card claims its element before a player does.
 export const defaultWidgetResolvers: Array<WidgetResolver> = [
+  ...citeResolvers,
   ...embedResolvers,
   ...mediaResolvers,
-  ...citeResolvers,
 ]
 
 // First claim wins, so every resolver that reads a filename sits ahead of the ones that only

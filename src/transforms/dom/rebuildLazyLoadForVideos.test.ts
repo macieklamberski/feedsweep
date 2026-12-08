@@ -114,6 +114,41 @@ describeForEachParser('rebuildLazyLoadForVideos', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
+  it('should rebuild a youtube facade whose href glues the query onto the id', async () => {
+    const value = html`
+      <a
+        href="https://www.youtube.com/embed/dQw4w9WgXcQ&amp;t=30s"
+        class="preview-lazyload preview-youtube"
+      ></a>
+    `
+    const expected = '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ?start=30"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should rebuild a vimeo facade whose href glues the hash onto the id', async () => {
+    const value = html`
+      <a
+        href="https://vimeo.com/76979871&amp;h=abc123def4"
+        class="preview-lazyload preview-vimeo"
+      ></a>
+    `
+    const expected = '<iframe src="https://player.vimeo.com/video/76979871?h=abc123def4"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should leave the facade untouched when its url does not parse', async () => {
+    const value = html`
+      <a
+        href="https://[vimeo.com/76979871"
+        class="preview-lazyload preview-vimeo"
+      ></a>
+    `
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
   it('should produce a youtube placeholder end to end', async () => {
     const value = html`
       <div class="container-lazyload preview-lazyload container-youtube">
@@ -127,9 +162,9 @@ describeForEachParser('rebuildLazyLoadForVideos', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-provider="youtube"
         data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
@@ -159,11 +194,11 @@ describeForEachParser('rebuildLazyLoadForVideos', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-src="https://player.vimeo.com/video/76979871"
         data-embed-provider="vimeo"
         data-embed-id="76979871"
-        data-embed-ratio="16/9"
+        data-embed-src="https://player.vimeo.com/video/76979871"
         data-embed-url="https://vimeo.com/76979871"
+        data-embed-ratio="16/9"
         data-embed-title="Glass Beach"
       ></div>
     `

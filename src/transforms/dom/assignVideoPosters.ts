@@ -1,46 +1,53 @@
-import { escapeRegex } from 'trousse'
-import type { CleanUrlFn, DomTransform } from '../../types.js'
-import { removeWithEmptyWrappers } from '../../utils/dom.js'
-import { buildMediaKey, enclosureMarker } from '../../utils/enclosures.js'
+import type { DomTransform, TransformContext, UrlPattern } from '../../types.js'
+import { attr, removeWithEmptyWrappers } from '../../utils/dom.js'
+import { buildMediaFingerprint, enclosureMarker } from '../../utils/enclosures.js'
 import { findPosterEvidence, getVideoThumbnail } from '../../utils/images.js'
+import { isUsableSrc, matchesUrlPattern, prepareUrl } from '../../utils/urls.js'
 import { updateEmbedPlaceholder } from '../../utils/widgets.js'
 
-// A player without a resolver, like JW Player, carries no data-embed-provider to match on.
-const videoHostFragments = [
-  'youtube.com', // YouTube
-  'youtu.be', // YouTube share links
-  'player.vimeo.com', // Vimeo player
-  'vimeo.com/video', // Vimeo video path
-  'jwplayer', // JW Player (cdn.jwplayer.com)
-  'dailymotion.com', // Dailymotion
-  'wistia', // Wistia (fast.wistia.net/.com)
-  'videopress.com', // VideoPress (WordPress.com)
-  'brightcove', // Brightcove
-  'streamable.com', // Streamable
-  'v.redd.it', // Reddit-hosted video
+// A player without a resolver, like JW Player, carries no data-embed-provider to match on, and
+// a provider names no kind, so the video players are listed by the urls their resolvers mint.
+const videoPlayers: Array<UrlPattern> = [
+  { host: 'youtube.com', path: /^\/embed(?:\/|$)/i }, // YouTube player, not its live chat
+  { host: 'youtu.be' }, // YouTube share links
+  { host: 'player.vimeo.com' }, // Vimeo player
+  { host: 'vimeo.com', path: /^\/video\//i }, // Vimeo video path
+  { host: 'vimeo.com', path: /^\/(?:showcase|event)\/[^/]+\/embed/i }, // Vimeo showcase and event
+  { host: 'jwplayer.com' }, // JW Player
+  { host: 'dailymotion.com' }, // Dailymotion
+  { host: 'wistia.net' }, // Wistia player
+  { host: 'wistia.com' }, // Wistia legacy player
+  { host: 'videopress.com' }, // VideoPress
+  { host: 'video.wordpress.com' }, // VideoPress player as its resolver mints it
+  { host: 'brightcove.net' }, // Brightcove player
+  { host: 'streamable.com' }, // Streamable
+  { host: 'v.redd.it' }, // Reddit-hosted video
+  { host: 'rutube.ru', path: /^\/play\/embed\//i }, // Rutube player
+  { host: 'vk.ru', path: /^\/(?:video|clip)_ext\.php$/i }, // VK video and clip players, not widgets
+  { host: 'nbcnews.com', path: /^\/(?:news\/embedded-video|widget\/video-embed)\//i }, // NBC News
+  { host: 'today.com', path: /\/embedded-video\//i }, // TODAY
 ]
-const videoHostRegex = new RegExp(videoHostFragments.map(escapeRegex).join('|'), 'i')
 
 const playerSelector = '[data-embed-src], iframe[src], video'
 
-const getFileKeys = (player: Element, cleanUrlFn?: CleanUrlFn): Array<string> => {
+const getFileFingerprints = (player: Element, context: TransformContext): Array<string> => {
   return [player, ...player.querySelectorAll('source')]
-    .map((file) => buildMediaKey(file, cleanUrlFn))
+    .map((file) => buildMediaFingerprint(file, context))
     .filter(Boolean)
 }
 
 // An injected enclosure that repeats a body player: stripDuplicateEnclosures removes that copy
 // later, with any poster set on it.
-const findRepeats = (players: Array<Element>, cleanUrlFn?: CleanUrlFn): Set<Element> => {
-  const bodyKeys = new Set(
+const findRepeats = (players: Array<Element>, context: TransformContext): Set<Element> => {
+  const bodyFingerprints = new Set(
     players
       .filter((player) => !player.hasAttribute(enclosureMarker))
-      .flatMap((player) => getFileKeys(player, cleanUrlFn)),
+      .flatMap((player) => getFileFingerprints(player, context)),
   )
   const repeats = players.filter((player) => {
     return (
       player.hasAttribute(enclosureMarker) &&
-      getFileKeys(player, cleanUrlFn).some((key) => bodyKeys.has(key))
+      getFileFingerprints(player, context).some((fingerprint) => bodyFingerprints.has(fingerprint))
     )
   })
 
@@ -55,7 +62,7 @@ const findVideoElement = (players: Array<Element>): Element | undefined => {
   }
   const isHostedEmbed = (player: Element) => {
     const src = player.getAttribute('data-embed-src') ?? player.getAttribute('src') ?? ''
-    return player.localName !== 'video' && videoHostRegex.test(src)
+    return player.localName !== 'video' && matchesUrlPattern(src, videoPlayers)
   }
 
   return players.find(isNative) ?? players.find(isHostedEmbed)
@@ -64,15 +71,20 @@ const findVideoElement = (players: Array<Element>): Element | undefined => {
 // Give the video its poster, then drop the now-redundant standalone image. By default an
 // existing poster is kept (e.g. a YouTube resolver thumbnail). Pass overwrite to replace it
 // with a better one.
-const moveImageToVideoPoster = (image: Element, video: Element, overwrite = false): void => {
-  const url = image.getAttribute('src')
+const moveImageToVideoPoster = (
+  image: Element,
+  video: Element,
+  context: TransformContext,
+  overwrite = false,
+): void => {
+  const url = prepareUrl(attr(image, 'src'), context)
 
   if (url) {
     if (video.localName === 'video') {
-      if (overwrite || !video.getAttribute('poster')) {
+      if (overwrite || !isUsableSrc(video.getAttribute('poster'))) {
         video.setAttribute('poster', url)
       }
-    } else if (overwrite || !video.getAttribute('data-embed-thumbnail')) {
+    } else if (overwrite || !isUsableSrc(video.getAttribute('data-embed-thumbnail'))) {
       updateEmbedPlaceholder(video, { thumbnail: url })
     }
   }
@@ -93,14 +105,14 @@ const moveImageToVideoPoster = (image: Element, video: Element, overwrite = fals
 export const assignVideoPosters: DomTransform = (context) => (document) => {
   // (A) Any image, inline or an enclosure, that something static ties to a player.
   const players = [...document.querySelectorAll(playerSelector)]
-  const repeats = findRepeats(players, context.cleanUrlFn)
+  const repeats = findRepeats(players, context)
   const videos = players.filter((player) => !repeats.has(player))
 
   for (const image of videos.length ? document.querySelectorAll('img[src]') : []) {
     const src = image.getAttribute('src') ?? ''
 
     for (const video of videos) {
-      const evidence = findPosterEvidence(src, video, context.cleanUrlFn)
+      const evidence = findPosterEvidence(src, video, context)
 
       if (!evidence) {
         continue
@@ -108,7 +120,7 @@ export const assignVideoPosters: DomTransform = (context) => (document) => {
 
       // Only a feed-defined enclosure thumbnail outranks a named poster, not a resolver's guess.
       const isFeedDefined = video.hasAttribute(enclosureMarker)
-      moveImageToVideoPoster(image, video, evidence === 'id' && !isFeedDefined)
+      moveImageToVideoPoster(image, video, context, evidence === 'id' && !isFeedDefined)
       break
     }
   }
@@ -135,7 +147,7 @@ export const assignVideoPosters: DomTransform = (context) => (document) => {
   const isPoster = !hasThumbnail && repeats.size === 0
 
   if (isPoster) {
-    moveImageToVideoPoster(poster, video)
+    moveImageToVideoPoster(poster, video, context)
   }
 
   // Without the marker a repeat run reads them as the item's own images and moves none.

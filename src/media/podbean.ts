@@ -1,36 +1,42 @@
-import { getPathSegments } from 'trousse'
-import type { MediaResolver } from '../types.js'
+import { getPathSegments, getQueryParam, isAnyOf } from 'trousse'
+import type { WidgetResolver } from '../types.js'
 import { paramValue } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { readCarrierUrl } from '../utils/widgets.js'
+import { matchUrl, pluginCarrierSelector, readCarrierUrl } from '../utils/widgets.js'
 
-const podbeanHosts = ['podbean.com']
+const hosts = ['podbean.com']
 const playerRoute = 'podcast-audio-video-blog-player'
 
 // Podbean's Flash mp3 player, an `<embed>` or `<object>` whose swf query names the file in
 // `audioPath`. Flash no longer runs, so it renders nothing.
-export const podbeanFlashMediaResolver: MediaResolver = {
+export const podbeanFlashMediaResolver: WidgetResolver = {
+  step: 'block',
   kind: 'media',
   selector: [
-    `embed[src*="podbean.com/${playerRoute}/"]`,
-    `object[data*="podbean.com/${playerRoute}/"]`,
+    pluginCarrierSelector,
     // An Internet Explorer object names the swf in its `movie` param.
     'object[classid]',
   ].join(', '),
-  extract: (element) => {
-    let playerUrl: string | undefined = readCarrierUrl(element)
+  extract: (element, context) => {
+    let playerUrl: string | undefined = matchUrl(readCarrierUrl(element), context)
 
     if (!playerUrl) {
-      playerUrl = paramValue(element, 'movie')
+      playerUrl = matchUrl(paramValue(element, 'movie'), context)
     }
 
-    const player = parseUrlOnHosts(playerUrl, podbeanHosts)
+    const player = parseUrlOnHosts(playerUrl, hosts)
 
-    if (!player || getPathSegments(player)[0] !== playerRoute) {
+    if (!player) {
       return
     }
 
-    const src = player.searchParams.get('audioPath')
+    const [route] = getPathSegments(player)
+
+    if (!isAnyOf(route, playerRoute)) {
+      return
+    }
+
+    const src = getQueryParam(player.searchParams, 'audioPath')
 
     if (!src) {
       return

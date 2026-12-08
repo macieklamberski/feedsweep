@@ -1,22 +1,20 @@
-import type { EmbedRenderHint, ResolveEmbed } from '../types.js'
-import { parseUrlOnHosts, pickUrlParams } from '../utils/urls.js'
+import { composeQuery, getQueryParams } from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'dzen'
 
-const dzenHosts = ['dzen.ru']
+const sizes = {
+  player: { ratio: '16/9' },
+}
 
-const embedPathRegex = /^\/embed\/([^/]+)\/?$/
+const hosts = ['dzen.ru']
+
+const embedPathRegex = /^\/embed\/([^/]+)\/?$/i
 
 // Dzen's video player, `dzen.ru/embed/{id}`. The player reads `t` as the start position.
-export const dzenResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, dzenHosts)
-
-  if (!parsed) {
-    return
-  }
-
-  const id = parsed.pathname.match(embedPathRegex)?.[1]
+export const dzenResolveEmbed: ResolveUrlEmbed = (url) => {
+  const id = embedPathRegex.exec(url.pathname)?.[1]
 
   if (!id) {
     return
@@ -25,12 +23,12 @@ export const dzenResolveEmbed: ResolveEmbed = (url) => {
   return {
     provider,
     id,
-    src: `https://dzen.ru/embed/${id}${pickUrlParams(parsed.href, ['t'])}`,
-    ratio: '16/9',
+    src: `https://dzen.ru/embed/${id}${composeQuery(getQueryParams(url, ['t']))}`,
+    ...sizes.player,
   }
 }
 
-export const dzenEmbedResolver = createUrlEmbedResolver(dzenHosts, dzenResolveEmbed)
+export const dzenEmbedResolver = createUrlEmbedResolver(hosts, dzenResolveEmbed)
 
 export const dzenRenderHint: EmbedRenderHint = {
   provider,

@@ -1,32 +1,26 @@
-import { isHostOf, parseUrl } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { placeholderBaseUrl } from '../utils/urls.js'
+import { isHostOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'scratch'
 
 // The subdomains `assets`, `cdn2` and `uploads` serve files, so only the page hosts are read.
-const scratchHosts = [
+const hosts = [
   'alpha.scratch.mit.edu', // The retired Scratch 2.0 host, sharing the main site's ids
   'scratch.mit.edu',
 ]
 
 // The current spelling and the legacy one, which redirects to it.
-const projectEmbedRegex = /^\/projects\/(?:([^/]+)\/embed|embed\/([^/]+))\/?$/
+const projectEmbedRegex = /^\/projects\/(?:([^/]+)\/embed|embed\/([^/]+))\/?$/i
 
 // The box the share snippet writes.
-const snippetWidth = 485
-const snippetHeight = 402
+const sizes = {
+  player: { width: 485, height: 402 },
+}
 
 // Scratch's project player.
-export const scratchResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-
-  if (!parsed || !isHostOf(parsed, scratchHosts)) {
-    return
-  }
-
-  const match = parsed.pathname.match(projectEmbedRegex)
+export const scratchResolveEmbed: ResolveUrlEmbed = (url) => {
+  const match = projectEmbedRegex.exec(url.pathname)
   const projectId = match?.[1] ?? match?.[2]
 
   if (!projectId) {
@@ -39,9 +33,10 @@ export const scratchResolveEmbed: ResolveEmbed = (url) => {
     src: `https://scratch.mit.edu/projects/${projectId}/embed`,
     url: `https://scratch.mit.edu/projects/${projectId}/`,
     thumbnail: `https://cdn2.scratch.mit.edu/get_image/project/${projectId}_480x360.png`,
-    width: snippetWidth,
-    height: snippetHeight,
+    ...sizes.player,
   }
 }
 
-export const scratchEmbedResolver = createUrlEmbedResolver(scratchHosts, scratchResolveEmbed)
+export const scratchEmbedResolver = createUrlEmbedResolver(hosts, scratchResolveEmbed, {
+  isOnHost: isHostOf,
+})

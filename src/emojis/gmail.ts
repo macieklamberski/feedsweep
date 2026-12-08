@@ -8,21 +8,22 @@ import {
   resolveEmojiImage,
 } from '../utils/emojis.js'
 
-const notoFilePrefixRegex = /^emoji_u/
+const notoFilePrefixRegex = /^emoji_u/i
 // Google's own id, bare like `1B6`, as its U+FExxx code like `fe4ea`, or after the drawing set it
 // picks, like `ezweb_ne_jp/B61`.
 const legacyIdRegex = /(?:^|[./])(?:fe)?([0-9a-f]{3})$/i
 
 const getLegacyId = (element: Element): string | undefined => {
   const code = attr(element, 'data-goomoji') ?? attr(element, 'goomoji')
-  const [, legacyId] = (code ?? element.getAttribute('src') ?? '').match(legacyIdRegex) ?? []
+  const [, legacyId] = legacyIdRegex.exec(code ?? element.getAttribute('src') ?? '') ?? []
 
   return legacyId
 }
 
 const getGlyph = (element: Element): EmojiGlyph | undefined => {
   const code = attr(element, 'data-goomoji') ?? attr(element, 'goomoji')
-  const stem = getFileStem(element.getAttribute('src') ?? '').replace(notoFilePrefixRegex, '')
+  const fileStem = getFileStem(element.getAttribute('src') ?? '')
+  const stem = fileStem.replace(notoFilePrefixRegex, '')
 
   return glyphFromCodepoints((code ?? stem).toLowerCase())
 }

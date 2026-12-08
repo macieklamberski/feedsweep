@@ -36,12 +36,12 @@ export const stripLeadingIndentation: DomTransform = () => {
 
       // Consecutive entities parse to adjacent text nodes, so one node never holds the whole run.
       let combinedLeading = ''
-      const whitespaceNodes = []
+      const whitespaceNodes: Array<Text> = []
       let boundaryNode = null
       let boundaryLength = 0
 
       while (isText(node)) {
-        const leading = node.data.match(leadingWhitespaceRegex)?.[0] ?? ''
+        const leading = leadingWhitespaceRegex.exec(node.data)?.[0] ?? ''
         combinedLeading += leading
 
         if (leading.length === node.data.length) {

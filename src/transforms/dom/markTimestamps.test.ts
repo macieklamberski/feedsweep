@@ -225,7 +225,22 @@ describeForEachParser('markTimestamps', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
-  const unwrappableTags: Array<string> = ['a', 'pre', 'code', 'kbd', 'samp', 'var', 'script']
+  const unwrappableTags: Array<string> = [
+    'a',
+    'pre',
+    'code',
+    'kbd',
+    'samp',
+    'var',
+    'iframe',
+    'noembed',
+    'noframes',
+    'noscript',
+    'script',
+    'textarea',
+    'title',
+    'xmp',
+  ]
 
   it.each(unwrappableTags)('should not wrap a timestamp inside %s tag', async (tag) => {
     const value = `<${tag}>00:00 - Intro</${tag}>`
@@ -257,6 +272,12 @@ describeForEachParser('markTimestamps', (parseHtml) => {
     expect(result).toEqualHtml(expected)
   })
 
+  it('should stay linear on a long whitespace run after a colon', async () => {
+    const value = `<p>:${' '.repeat(80000)}</p>`
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
   it('should be idempotent', async () => {
     const value = '<p>01:21 - Intro</p>'
     const once = await transform(value)
@@ -271,12 +292,6 @@ describeForEachParser('markTimestamps', (parseHtml) => {
     const twice = await transform(once)
 
     expect(twice).toEqualHtml(once)
-  })
-
-  it('should stay linear on a long whitespace run after a colon', async () => {
-    const value = `<p>:${' '.repeat(80000)}</p>`
-
-    expect(await transform(value)).toEqualHtml(value)
   })
 })
 

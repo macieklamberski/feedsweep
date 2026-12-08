@@ -1,4 +1,6 @@
+import { includesAnyOf } from 'trousse'
 import type { EmojiResolver } from '../types.js'
+import { text } from '../utils/dom.js'
 import {
   getFileStem,
   glyphFromUtf8Hex,
@@ -49,15 +51,19 @@ export const telegramElementEmojiResolver: EmojiResolver = {
   kind: 'emoji',
   selector: `i[style*="${paintedPath}" i], span[style*="${paintedPath}" i]`,
   extract: (element) => {
-    const text = element.textContent?.trim()
+    const content = text(element)
 
-    if (text) {
-      return isEmojiShaped(text) ? { glyph: text } : undefined
+    if (content) {
+      if (!isEmojiShaped(content)) {
+        return
+      }
+
+      return { glyph: content }
     }
 
     const url = bgImage(element)
 
-    if (!url?.toLowerCase().includes(paintedPath)) {
+    if (!url || !includesAnyOf(url, paintedPath)) {
       return
     }
 

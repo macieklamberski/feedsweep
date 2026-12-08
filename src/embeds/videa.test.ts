@@ -10,36 +10,36 @@ describe('videaResolveEmbed', () => {
       const value = 'https://videa.hu/player?v=SHLXcKsORfejnD1a'
       const expected: EmbedResolverResult = {
         provider: 'videa',
-        id: 'shlxcksorfejnd1a',
+        id: 'SHLXcKsORfejnD1a',
         src: 'https://videa.hu/player?v=SHLXcKsORfejnD1a',
         ratio: '16/9',
       }
 
-      expect(videaResolveEmbed(value)).toEqual(expected)
+      expect(videaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the current player for the retired Flash player', () => {
       const value = 'http://videa.hu/flvplayer.swf?v=C6rvO1ZfIkfLILrI'
       const expected: EmbedResolverResult = {
         provider: 'videa',
-        id: 'c6rvo1zfikflilri',
+        id: 'C6rvO1ZfIkfLILrI',
         src: 'https://videa.hu/player?v=C6rvO1ZfIkfLILrI',
         ratio: '16/9',
       }
 
-      expect(videaResolveEmbed(value)).toEqual(expected)
+      expect(videaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the apex for the www host', () => {
       const value = 'https://www.videa.hu/player?v=RJiqVlMkla4Ckqf3'
       const expected: EmbedResolverResult = {
         provider: 'videa',
-        id: 'rjiqvlmkla4ckqf3',
+        id: 'RJiqVlMkla4Ckqf3',
         src: 'https://videa.hu/player?v=RJiqVlMkla4Ckqf3',
         ratio: '16/9',
       }
 
-      expect(videaResolveEmbed(value)).toEqual(expected)
+      expect(videaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the start position and drop a tracker and the autoplay', () => {
@@ -47,24 +47,36 @@ describe('videaResolveEmbed', () => {
         'https://videa.hu/player?v=RJiqVlMkla4Ckqf3&start=120&autoplay=1&utm_source=feed'
       const expected: EmbedResolverResult = {
         provider: 'videa',
-        id: 'rjiqvlmkla4ckqf3',
+        id: 'RJiqVlMkla4Ckqf3',
         src: 'https://videa.hu/player?v=RJiqVlMkla4Ckqf3&start=120',
         ratio: '16/9',
       }
 
-      expect(videaResolveEmbed(value)).toEqual(expected)
+      expect(videaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should use the id as written in the player and fold its case in the key', () => {
-      const value = 'https://videa.hu/player?v=rjiqvlmkla4ckqf3'
+    it('should keep the case of the id in the player and the key', () => {
+      const value = 'https://videa.hu/player?v=WjgvSWHwiKyPOyit'
       const expected: EmbedResolverResult = {
         provider: 'videa',
-        id: 'rjiqvlmkla4ckqf3',
-        src: 'https://videa.hu/player?v=rjiqvlmkla4ckqf3',
+        id: 'WjgvSWHwiKyPOyit',
+        src: 'https://videa.hu/player?v=WjgvSWHwiKyPOyit',
         ratio: '16/9',
       }
 
-      expect(videaResolveEmbed(value)).toEqual(expected)
+      expect(videaResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read the player route in another case and mint it in lowercase', () => {
+      const value = 'https://videa.hu/PLAYER?v=RJiqVlMkla4Ckqf3'
+      const expected: EmbedResolverResult = {
+        provider: 'videa',
+        id: 'RJiqVlMkla4Ckqf3',
+        src: 'https://videa.hu/player?v=RJiqVlMkla4Ckqf3',
+        ratio: '16/9',
+      }
+
+      expect(videaResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -72,39 +84,33 @@ describe('videaResolveEmbed', () => {
     it('should ignore the player with no video', () => {
       const value = 'https://videa.hu/player?start=120'
 
-      expect(videaResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore the player route in another case, which the server answers with 404', () => {
-      const value = 'https://videa.hu/PLAYER?v=RJiqVlMkla4Ckqf3'
-
-      expect(videaResolveEmbed(value)).toBeUndefined()
+      expect(videaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a path with a leading segment', () => {
       const value = 'https://videa.hu/x/player?v=RJiqVlMkla4Ckqf3'
 
-      expect(videaResolveEmbed(value)).toBeUndefined()
+      expect(videaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a path with a trailing slash, which the server answers with 404', () => {
       const value = 'https://videa.hu/player/?v=RJiqVlMkla4Ckqf3'
 
-      expect(videaResolveEmbed(value)).toBeUndefined()
+      expect(videaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the watch page', () => {
       const value =
         'https://videa.hu/videok/vilaggazdasag/az-emberiseg-meg-fel-sem-RJiqVlMkla4Ckqf3'
 
-      expect(videaResolveEmbed(value)).toBeUndefined()
+      expect(videaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a video file', () => {
       const value =
         'https://video5.videa.hu/static/w480p/8.3805899.2579076.1.0.385.385?md5=9o58npU0Q'
 
-      expect(videaResolveEmbed(value)).toBeUndefined()
+      expect(videaResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -125,7 +131,7 @@ describeForEachParser('videaEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'videa',
-        id: 'cify8e3ih3inf2nx',
+        id: 'cIfy8E3IH3INf2Nx',
         src: 'https://videa.hu/player?v=cIfy8E3IH3INf2Nx',
         ratio: '16/9',
       }
@@ -144,7 +150,7 @@ describeForEachParser('videaEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'videa',
-        id: 'ra62ema3ctjrjmym',
+        id: 'ra62eMa3CTjrjmYm',
         src: 'https://videa.hu/player?v=ra62eMa3CTjrjmYm',
         ratio: '16/9',
       }
@@ -180,8 +186,8 @@ describeForEachParser('videa through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-id="c6rvo1zfikflilri"
         data-embed-provider="videa"
+        data-embed-id="C6rvO1ZfIkfLILrI"
         data-embed-src="https://videa.hu/player?v=C6rvO1ZfIkfLILrI"
         data-embed-ratio="16/9"
       ></div>
@@ -202,8 +208,8 @@ describeForEachParser('videa through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-id="qgjdl0tabo6homhv"
         data-embed-provider="videa"
+        data-embed-id="qgjdl0tABo6homHV"
         data-embed-src="https://videa.hu/player?v=qgjdl0tABo6homHV"
         data-embed-ratio="16/9"
       ></div>

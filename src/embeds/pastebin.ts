@@ -1,27 +1,25 @@
-import { getPathSegments } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
+import { encodePathSegment, getPathSegments, getQueryParam, isAnyOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { encodePathSegment, parseUrlOnHosts } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'pastebin'
 
-const pastebinHosts = ['pastebin.com']
+const sizes = {
+  player: { height: 150 },
+}
+
+const hosts = ['pastebin.com']
 
 // Both carriers in both generations. The `.php?i={id}` spelling answers 404 for every id,
 // including one whose paste is alive on the path form, so the two share an id space.
 const embedRoutes = ['embed_iframe', 'embed_js', 'embed_iframe.php', 'embed_js.php']
 
-const readPasteId = (url: string | undefined): string | undefined => {
-  const parsed = parseUrlOnHosts(url, pastebinHosts)
+const readPasteId = (url: URL): string | undefined => {
+  const [route, pasteId, ...rest] = getPathSegments(url)
 
-  if (!parsed) {
-    return
-  }
-
-  const [route, pasteId, ...rest] = getPathSegments(parsed)
-
-  if (!route || !embedRoutes.includes(route) || rest.length) {
+  if (!route || !isAnyOf(route, embedRoutes) || rest.length) {
     return
   }
 
@@ -29,7 +27,7 @@ const readPasteId = (url: string | undefined): string | undefined => {
     return pasteId
   }
 
-  const queryId = parsed.searchParams.get('i')
+  const queryId = getQueryParam(url.searchParams, 'i')
 
   if (!queryId) {
     return
@@ -39,7 +37,7 @@ const readPasteId = (url: string | undefined): string | undefined => {
   return encodePathSegment(queryId)
 }
 
-export const pastebinResolveEmbed: ResolveEmbed = (url) => {
+export const pastebinResolveEmbed: ResolveUrlEmbed = (url) => {
   const pasteId = readPasteId(url)
 
   if (!pasteId) {
@@ -51,20 +49,23 @@ export const pastebinResolveEmbed: ResolveEmbed = (url) => {
     id: pasteId,
     src: `https://pastebin.com/embed_iframe/${pasteId}`,
     url: `https://pastebin.com/${pasteId}`,
-    height: 150,
+    ...sizes.player,
   }
 }
 
 // Pastebin's paste frame, on the path form or the retired `.php?i={id}` one.
-export const pastebinIframeEmbedResolver = createUrlEmbedResolver(
-  pastebinHosts,
-  pastebinResolveEmbed,
-)
+export const pastebinIframeEmbedResolver = createUrlEmbedResolver(hosts, pastebinResolveEmbed)
 
 // The same paste as a script that writes its markup inline, which a reader never runs.
 export const pastebinScriptEmbedResolver = createMarkupEmbedResolver(
-  'script[src*="pastebin.com/embed_js"]',
+  hosts.map((host) => `script[src*="${host}/embed_js" i]`).join(', '),
   (element) => {
-    return pastebinResolveEmbed(attr(element, 'src') ?? '')
+    const url = parseUrlOnHosts(attr(element, 'src'), hosts)
+
+    if (!url) {
+      return
+    }
+
+    return pastebinResolveEmbed(url)
   },
 )

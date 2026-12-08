@@ -17,7 +17,7 @@ describe('dailymailResolveEmbed', () => {
         ratioHeightOffset: 234,
       }
 
-      expect(dailymailResolveEmbed(value)).toEqual(expected)
+      expect(dailymailResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the edition host as written', () => {
@@ -31,7 +31,7 @@ describe('dailymailResolveEmbed', () => {
         ratioHeightOffset: 234,
       }
 
-      expect(dailymailResolveEmbed(value)).toEqual(expected)
+      expect(dailymailResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop a query the player does not read', () => {
@@ -46,39 +46,41 @@ describe('dailymailResolveEmbed', () => {
         ratioHeightOffset: 234,
       }
 
-      expect(dailymailResolveEmbed(value)).toEqual(expected)
+      expect(dailymailResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read the route in capitals and mint it in lowercase', () => {
+      const value = 'https://www.dailymail.co.uk/EMBED/VIDEO/1763642.html'
+      const expected: EmbedResolverResult = {
+        provider: 'dailymail',
+        id: '1763642',
+        src: 'https://www.dailymail.co.uk/embed/video/1763642.html',
+        url: 'https://www.dailymail.co.uk/video/video-1763642.html',
+        ratio: '16/9',
+        ratioHeightOffset: 234,
+      }
+
+      expect(dailymailResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should return undefined for a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/embed/video/1763642.html'
-
-      expect(dailymailResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should return undefined for the route below another segment', () => {
       const value = 'https://www.dailymail.co.uk/news/embed/video/1763642.html'
 
-      expect(dailymailResolveEmbed(value)).toBeUndefined()
+      expect(dailymailResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a segment after the id', () => {
       const value = 'https://www.dailymail.co.uk/embed/video/1763642.html/related'
 
-      expect(dailymailResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for the route in capitals, which the player answers 404', () => {
-      const value = 'https://www.dailymail.co.uk/EMBED/VIDEO/1763642.html'
-
-      expect(dailymailResolveEmbed(value)).toBeUndefined()
+      expect(dailymailResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the id without its extension, which the player answers 404', () => {
       const value = 'https://www.dailymail.co.uk/embed/video/1763642'
 
-      expect(dailymailResolveEmbed(value)).toBeUndefined()
+      expect(dailymailResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -94,7 +96,7 @@ describe('dailymailResolveEmbed', () => {
         ratioHeightOffset: 234,
       }
 
-      expect(dailymailResolveEmbed(value)).toEqual(expected)
+      expect(dailymailResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -103,14 +105,14 @@ describe('dailymailResolveEmbed', () => {
       const value =
         'https://videos.dailymail.co.uk/video/mol/2019/04/03/1763642/1024x576_MP4_1763642.mp4'
 
-      expect(dailymailResolveEmbed(value)).toBeUndefined()
+      expect(dailymailResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the video page', () => {
       const value =
         'https://www.dailymail.co.uk/video/tvshowbiz/video-1763642/Video-look-Joaquin-Phoenix-playing-supervillain-Joker.html'
 
-      expect(dailymailResolveEmbed(value)).toBeUndefined()
+      expect(dailymailResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -198,12 +200,12 @@ describeForEachParser('dailymail player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-ratio-height-offset="234"
-        data-embed-id="2685575"
         data-embed-provider="dailymail"
+        data-embed-id="2685575"
         data-embed-src="https://www.dailymail.co.uk/embed/video/2685575.html"
         data-embed-url="https://www.dailymail.co.uk/video/video-2685575.html"
+        data-embed-ratio="16/9"
+        data-embed-ratio-height-offset="234"
       ></div>
     `
 

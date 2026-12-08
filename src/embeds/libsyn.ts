@@ -1,40 +1,47 @@
-import { getPathSegments, parseUrl } from 'trousse'
-import type { FieldCleaner, ResolveEmbed } from '../types.js'
+import { getPathSegments, isAnyOf } from 'trousse'
+import type { FieldCleaner, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
+import { digitsRegex, isMediaFile } from '../utils/urls.js'
+import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'libsyn'
 
-import { digitsRegex, isMediaFile, placeholderBaseUrl } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
-
-const libsynHosts = ['libsyn.com']
+const hosts = ['libsyn.com']
 
 // `show` renders an error and `destination` is another id space, so a show carrier falls through.
 const embedKinds = ['episode', 'destination']
 
 // The player renders this tall at any width, whatever height option its path names.
-const playerHeight = 128
+const sizes = {
+  player: { height: 128 },
+}
 
 // Libsyn spells its player options as path segments, not a query string:
 // `/embed/episode/id/{id}/height/{px}/theme/{name}/thumbnail/{yes|no}/…`.
 const readPathOption = (segments: Array<string>, name: string): string | undefined => {
-  const index = segments.indexOf(name)
+  const index = segments.findIndex((segment) => isAnyOf(segment, name))
+  const [, value] = index >= 0 ? segments.slice(index) : []
 
-  return index >= 0 ? segments[index + 1] : undefined
+  return value
 }
 
-export const extractLibsynEmbed = (link: string): { kind: string; id: string } | undefined => {
-  const parsed = parseUrl(link, placeholderBaseUrl)
+type LibsynEmbed = {
+  kind: string
+  id: string
+  start?: string
+}
 
+export const extractLibsynEmbed = (url: URL): LibsynEmbed | undefined => {
   // An audio file on the player path would otherwise trade its audio element for a placeholder.
   // Libsyn serves the episode audio from the same domain as the players.
-  if (!parsed || isMediaFile(parsed.pathname)) {
+  if (isMediaFile(url.pathname)) {
     return
   }
 
-  const segments = getPathSegments(parsed)
+  const segments = getPathSegments(url)
+  const [route, kind] = segments
 
-  if (segments[0] !== 'embed' || !embedKinds.includes(segments[1] ?? '')) {
+  if (!isAnyOf(route, 'embed') || !isAnyOf(kind, embedKinds)) {
     return
   }
 
@@ -45,12 +52,14 @@ export const extractLibsynEmbed = (link: string): { kind: string; id: string } |
   }
 
   return {
-    kind: segments[1] as string,
+    kind: kind as string,
     id,
+    // The player seeks to `time-start/{hh:mm:ss}` once loaded.
+    start: readPathOption(segments, 'time-start'),
   }
 }
 
-export const libsynResolveEmbed: ResolveEmbed = (url, element) => {
+export const libsynResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const embed = extractLibsynEmbed(url)
 
   if (!embed) {
@@ -60,18 +69,20 @@ export const libsynResolveEmbed: ResolveEmbed = (url, element) => {
   // No thumbnail and no canonical url: `oembed.libsyn.com` answers `No valid media found` to
   // `?item_id={id}` and an HTML page to `?url={player url}`, and artwork needs an authenticated
   // api call.
+  const start = embed.start ? `time-start/${embed.start}/` : ''
+
   return {
     provider,
     id: `${embed.kind}/${embed.id}`,
-    src: `https://play.libsyn.com/embed/${embed.kind}/id/${embed.id}/`,
-    height: playerHeight,
+    src: `https://play.libsyn.com/embed/${embed.kind}/id/${embed.id}/${start}`,
+    ...sizes.player,
     title: attr(element, 'title'),
   }
 }
 
 // Libsyn's player iframe, whose old html5-player.libsyn.com host answers 500 for older episodes.
 // `play.libsyn.com` serves all of them.
-export const libsynEmbedResolver = createUrlEmbedResolver(libsynHosts, libsynResolveEmbed)
+export const libsynEmbedResolver = createUrlEmbedResolver(hosts, libsynResolveEmbed)
 
 export const libsynFieldCleaners: Array<FieldCleaner> = [
   { provider, field: 'title', drop: 'Embed Player' },

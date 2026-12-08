@@ -1,20 +1,29 @@
-import { getPathSegments, isAnyOf } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
-import { composeQuery, encodePathSegment, parseUrlOnHosts } from '../utils/urls.js'
+import {
+  composeQuery,
+  encodePathSegment,
+  getPathSegments,
+  getQueryParam,
+  isAnyOf,
+  isHostOf,
+} from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'traileraddict'
 
-const traileraddictHosts = ['traileraddict.com']
+const sizes = {
+  player: { ratio: '16/9' },
+}
+
+const hosts = ['traileraddict.com']
 
 // The Flash player's two routes, which now 301 to the trailer's watch page.
 const flashRoutes = ['emb', 'emd']
 
-// The server matches this path in its own case only.
 const playerPath = '/iframe.php'
 
 // Only this host takes the id as its only segment. The apex serves pages there, such as `/search`.
-const shortHost = 'v.traileraddict.com'
+const shortHosts = ['v.traileraddict.com']
 
 const composeEmbed = (id: string): EmbedResolverResult => {
   return {
@@ -22,22 +31,16 @@ const composeEmbed = (id: string): EmbedResolverResult => {
     id,
     src: `https://traileraddict.com/iframe.php${composeQuery({ id })}`,
     url: `https://traileraddict.com/watch/${encodePathSegment(id)}`,
-    ratio: '16/9',
+    ...sizes.player,
   }
 }
 
 // Trailer Addict's player, `/iframe.php?id={id}`, the `embedUrl` its watch pages name. The Flash
 // player, `/emd/{id}` or `/emb/{id}`, and the short `v.traileraddict.com/{id}` took the same id,
 // so both are rebuilt onto the current one.
-export const traileraddictResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, traileraddictHosts)
-
-  if (!parsed) {
-    return
-  }
-
-  if (parsed.hostname === shortHost) {
-    const [id, ...rest] = getPathSegments(parsed)
+export const traileraddictResolveEmbed: ResolveUrlEmbed = (url) => {
+  if (isHostOf(url, shortHosts)) {
+    const [id, ...rest] = getPathSegments(url)
 
     if (!id || rest.length > 0) {
       return
@@ -46,8 +49,8 @@ export const traileraddictResolveEmbed: ResolveEmbed = (url) => {
     return composeEmbed(id)
   }
 
-  if (parsed.pathname === playerPath) {
-    const id = parsed.searchParams.get('id')
+  if (isAnyOf(url.pathname, playerPath)) {
+    const id = getQueryParam(url.searchParams, 'id')
 
     if (!id) {
       return
@@ -56,7 +59,7 @@ export const traileraddictResolveEmbed: ResolveEmbed = (url) => {
     return composeEmbed(id)
   }
 
-  const [route, id, ...rest] = getPathSegments(parsed)
+  const [route, id, ...rest] = getPathSegments(url)
 
   if (!isAnyOf(route, flashRoutes) || !id || rest.length > 0) {
     return
@@ -65,7 +68,4 @@ export const traileraddictResolveEmbed: ResolveEmbed = (url) => {
   return composeEmbed(id)
 }
 
-export const traileraddictEmbedResolver = createUrlEmbedResolver(
-  traileraddictHosts,
-  traileraddictResolveEmbed,
-)
+export const traileraddictEmbedResolver = createUrlEmbedResolver(hosts, traileraddictResolveEmbed)

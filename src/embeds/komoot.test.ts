@@ -15,20 +15,34 @@ describe('komootResolveEmbed', () => {
         height: 440,
       }
 
-      expect(komootResolveEmbed(value)).toEqual(expected)
+      expect(komootResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should drop the locale from the map and the page', () => {
+    it('should keep the locale in the map and drop it from the page', () => {
       const value = 'https://www.komoot.com/de-de/tour/2011745032/embed'
       const expected: EmbedResolverResult = {
         provider: 'komoot',
         id: '2011745032',
-        src: 'https://www.komoot.com/tour/2011745032/embed',
+        src: 'https://www.komoot.com/de-de/tour/2011745032/embed',
         url: 'https://www.komoot.com/tour/2011745032',
         height: 440,
       }
 
-      expect(komootResolveEmbed(value)).toEqual(expected)
+      expect(komootResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    // The route 404s on the uppercase locale, as the feed's own frame does.
+    it('should keep an uppercase locale as written, even if the route does not serve it', () => {
+      const value = 'https://www.komoot.com/DE-DE/tour/727321743/embed'
+      const expected: EmbedResolverResult = {
+        provider: 'komoot',
+        id: '727321743',
+        src: 'https://www.komoot.com/DE-DE/tour/727321743/embed',
+        url: 'https://www.komoot.com/tour/727321743',
+        height: 440,
+      }
+
+      expect(komootResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the share token and drop the language and the gallery layout', () => {
@@ -41,7 +55,7 @@ describe('komootResolveEmbed', () => {
         height: 440,
       }
 
-      expect(komootResolveEmbed(value)).toEqual(expected)
+      expect(komootResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the classic layout the publisher chose', () => {
@@ -54,7 +68,7 @@ describe('komootResolveEmbed', () => {
         height: 440,
       }
 
-      expect(komootResolveEmbed(value)).toEqual(expected)
+      expect(komootResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should build the collection map and page and drop the map layout', () => {
@@ -68,7 +82,7 @@ describe('komootResolveEmbed', () => {
         height: 440,
       }
 
-      expect(komootResolveEmbed(value)).toEqual(expected)
+      expect(komootResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -76,20 +90,20 @@ describe('komootResolveEmbed', () => {
     it('should ignore the tour page itself', () => {
       const value = 'https://www.komoot.com/tour/727321743'
 
-      expect(komootResolveEmbed(value)).toBeUndefined()
+      expect(komootResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a collection with no slug, which no carrier writes', () => {
       const value = 'https://www.komoot.com/collection/3965053/embed'
 
-      expect(komootResolveEmbed(value)).toBeUndefined()
+      expect(komootResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a collection page that is not the map', () => {
       const value =
         'https://www.komoot.com/collection/3965053/best-of-national-cycling-routes-of-estonian-islands/share'
 
-      expect(komootResolveEmbed(value)).toBeUndefined()
+      expect(komootResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed collection slug as written, even if the player answers an error', () => {
@@ -102,7 +116,7 @@ describe('komootResolveEmbed', () => {
         height: 440,
       }
 
-      expect(komootResolveEmbed(value)).toEqual(expected)
+      expect(komootResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should use a malformed collection id as written, even if the player answers an error', () => {
@@ -116,14 +130,14 @@ describe('komootResolveEmbed', () => {
         height: 440,
       }
 
-      expect(komootResolveEmbed(value)).toEqual(expected)
+      expect(komootResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should ignore a route word that is neither a tour nor a collection', () => {
       const value =
         'https://www.komoot.com/highlight/3965053/best-of-national-cycling-routes-of-estonian-islands/embed'
 
-      expect(komootResolveEmbed(value)).toBeUndefined()
+      expect(komootResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed tour id as written, even if the player answers an error', () => {
@@ -136,58 +150,52 @@ describe('komootResolveEmbed', () => {
         height: 440,
       }
 
-      expect(komootResolveEmbed(value)).toEqual(expected)
+      expect(komootResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should ignore a foreign host carrying the tour route', () => {
-      const value = 'https://evil.test/tour/727321743/embed'
+    it('should ignore a locale segment with a digit before it', () => {
+      const value = 'https://www.komoot.com/1de-de/tour/727321743/embed'
 
-      expect(komootResolveEmbed(value)).toBeUndefined()
+      expect(komootResolveEmbed(new URL(value))).toBeUndefined()
     })
 
-    it('should ignore a locale segment with a prefix', () => {
-      const value = 'https://www.komoot.com/xde-de/tour/727321743/embed'
+    it('should ignore a locale segment with a digit after it', () => {
+      const value = 'https://www.komoot.com/de-de1/tour/727321743/embed'
 
-      expect(komootResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore a locale segment with a suffix', () => {
-      const value = 'https://www.komoot.com/de-dex/tour/727321743/embed'
-
-      expect(komootResolveEmbed(value)).toBeUndefined()
+      expect(komootResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a locale language carrying a query separator', () => {
       const value = 'https://www.komoot.com/d&-de/tour/727321743/embed'
 
-      expect(komootResolveEmbed(value)).toBeUndefined()
+      expect(komootResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a locale region carrying a query separator', () => {
       const value = 'https://www.komoot.com/de-d=/tour/727321743/embed'
 
-      expect(komootResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore an uppercase locale segment, which the route does not serve', () => {
-      const value = 'https://www.komoot.com/DE-DE/tour/727321743/embed'
-
-      expect(komootResolveEmbed(value)).toBeUndefined()
+      expect(komootResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
   describe('edge cases', () => {
+    it('should ignore a prefix naming no language or country', () => {
+      const value = 'https://www.komoot.com/xx-yy/tour/727321743/embed'
+
+      expect(komootResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
     it('should keep the share token and name no page for a private tour', () => {
       const value =
         'https://www.komoot.com/de-de/tour/2011745032/embed?share_token=aBTJUZkJPE0Q0fxRFmoCr1AfWEChEEtXO4Bm57ZbsAKrVDvgb8&profile=1'
       const expected: EmbedResolverResult = {
         provider: 'komoot',
         id: '2011745032',
-        src: 'https://www.komoot.com/tour/2011745032/embed?share_token=aBTJUZkJPE0Q0fxRFmoCr1AfWEChEEtXO4Bm57ZbsAKrVDvgb8',
+        src: 'https://www.komoot.com/de-de/tour/2011745032/embed?share_token=aBTJUZkJPE0Q0fxRFmoCr1AfWEChEEtXO4Bm57ZbsAKrVDvgb8',
         height: 440,
       }
 
-      expect(komootResolveEmbed(value)).toEqual(expected)
+      expect(komootResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop a tracking parameter the player does not read', () => {
@@ -200,7 +208,7 @@ describe('komootResolveEmbed', () => {
         height: 440,
       }
 
-      expect(komootResolveEmbed(value)).toEqual(expected)
+      expect(komootResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint no locale for a tour framed on the German host', () => {
@@ -213,7 +221,7 @@ describe('komootResolveEmbed', () => {
         height: 440,
       }
 
-      expect(komootResolveEmbed(value)).toEqual(expected)
+      expect(komootResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint no locale for a tour framed on the English subdomain of the German host', () => {
@@ -226,7 +234,7 @@ describe('komootResolveEmbed', () => {
         height: 440,
       }
 
-      expect(komootResolveEmbed(value)).toEqual(expected)
+      expect(komootResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })

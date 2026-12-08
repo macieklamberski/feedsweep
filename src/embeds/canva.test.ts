@@ -16,7 +16,7 @@ describe('canvaResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(canvaResolveEmbed(value)).toEqual(expected)
+      expect(canvaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read a design id carrying a dash', () => {
@@ -29,7 +29,7 @@ describe('canvaResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(canvaResolveEmbed(value)).toEqual(expected)
+      expect(canvaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read a share token carrying a dash', () => {
@@ -42,7 +42,7 @@ describe('canvaResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(canvaResolveEmbed(value)).toEqual(expected)
+      expect(canvaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the watch route of a video design', () => {
@@ -55,7 +55,7 @@ describe('canvaResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(canvaResolveEmbed(value)).toEqual(expected)
+      expect(canvaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the older snippet that names no share token', () => {
@@ -68,7 +68,7 @@ describe('canvaResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(canvaResolveEmbed(value)).toEqual(expected)
+      expect(canvaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the meta flag the oEmbed snippet writes', () => {
@@ -82,7 +82,7 @@ describe('canvaResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(canvaResolveEmbed(value)).toEqual(expected)
+      expect(canvaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should frame the design page and drop its tracking query', () => {
@@ -96,7 +96,7 @@ describe('canvaResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(canvaResolveEmbed(value)).toEqual(expected)
+      expect(canvaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the bare canva.com host', () => {
@@ -109,29 +109,48 @@ describe('canvaResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(canvaResolveEmbed(value)).toEqual(expected)
+      expect(canvaResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read an uppercase view route and mint it as written', () => {
+      const value = 'https://www.canva.com/design/DAHLowacSd4/Iib_p9ZXNzXpiYJosyMbIw/VIEW?embed'
+      const expected: EmbedResolverResult = {
+        provider: 'canva',
+        id: 'DAHLowacSd4/Iib_p9ZXNzXpiYJosyMbIw',
+        src: 'https://www.canva.com/design/DAHLowacSd4/Iib_p9ZXNzXpiYJosyMbIw/VIEW?embed',
+        url: 'https://www.canva.com/design/DAHLowacSd4/Iib_p9ZXNzXpiYJosyMbIw/VIEW',
+        ratio: '16/9',
+      }
+
+      expect(canvaResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read an uppercase design route', () => {
+      const value = 'https://www.canva.com/DESIGN/DAHLowacSd4/Iib_p9ZXNzXpiYJosyMbIw/view?embed'
+      const expected: EmbedResolverResult = {
+        provider: 'canva',
+        id: 'DAHLowacSd4/Iib_p9ZXNzXpiYJosyMbIw',
+        src: 'https://www.canva.com/design/DAHLowacSd4/Iib_p9ZXNzXpiYJosyMbIw/view?embed',
+        url: 'https://www.canva.com/design/DAHLowacSd4/Iib_p9ZXNzXpiYJosyMbIw/view',
+        ratio: '16/9',
+      }
+
+      expect(canvaResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore the design route on a canva.com subdomain', () => {
-      const value =
-        'https://document-export.canva.com/design/DAHLowacSd4/Iib_p9ZXNzXpiYJosyMbIw/view?embed'
-
-      expect(canvaResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore a design url with no view route', () => {
       const value = 'https://www.canva.com/design/DAHLowacSd4/Iib_p9ZXNzXpiYJosyMbIw/edit'
 
-      expect(canvaResolveEmbed(value)).toBeUndefined()
+      expect(canvaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a path with more segments than a design and its token', () => {
       const value =
         'https://www.canva.com/design/DAHLowacSd4/Iib_p9ZXNzXpiYJosyMbIw/extra/view?embed'
 
-      expect(canvaResolveEmbed(value)).toBeUndefined()
+      expect(canvaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed share token as written, even if the player answers an error', () => {
@@ -144,37 +163,25 @@ describe('canvaResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(canvaResolveEmbed(value)).toEqual(expected)
+      expect(canvaResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should ignore a design route below another path', () => {
       const value = 'https://www.canva.com/templates/design/DAHLowacSd4/view?embed'
 
-      expect(canvaResolveEmbed(value)).toBeUndefined()
+      expect(canvaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a page below the view route', () => {
       const value = 'https://www.canva.com/design/DAHLowacSd4/view/comments'
 
-      expect(canvaResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore an uppercase view route', () => {
-      const value = 'https://www.canva.com/design/DAHLowacSd4/Iib_p9ZXNzXpiYJosyMbIw/VIEW?embed'
-
-      expect(canvaResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore an uppercase design route', () => {
-      const value = 'https://www.canva.com/DESIGN/DAHLowacSd4/Iib_p9ZXNzXpiYJosyMbIw/view?embed'
-
-      expect(canvaResolveEmbed(value)).toBeUndefined()
+      expect(canvaResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a marketing page', () => {
       const value = 'https://www.canva.com/templates/EAFabc/view'
 
-      expect(canvaResolveEmbed(value)).toBeUndefined()
+      expect(canvaResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -215,6 +222,13 @@ describeForEachParser('canvaIframeEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toBeUndefined()
     })
+
+    it('should ignore the design route on a canva.com subdomain', async () => {
+      const value =
+        '<iframe src="https://document-export.canva.com/design/DAHLowacSd4/Iib_p9ZXNzXpiYJosyMbIw/view?embed"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
   })
 })
 
@@ -244,7 +258,7 @@ describeForEachParser('canvaWidgetEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
-    it('should use a malformed design id as written, even if the player answers an error', async () => {
+    it('should leave the percent signs of a design id as written', async () => {
       const value = html`
         <div class="canva-embed" data-height-ratio="1" data-design-id="DAC3_5NqG20%2F..%2Fedit"></div>
       `
@@ -253,6 +267,25 @@ describeForEachParser('canvaWidgetEmbedResolver', (parseHtml) => {
         id: 'DAC3_5NqG20%2F..%2Fedit',
         src: 'https://www.canva.com/design/DAC3_5NqG20%2F..%2Fedit/view?embed',
         url: 'https://www.canva.com/design/DAC3_5NqG20%2F..%2Fedit/view',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a design id holding a slash inside one path segment', async () => {
+      const value = html`
+        <div
+          class="canva-embed"
+          data-height-ratio="1"
+          data-design-id="DAC3_5NqG20/edit"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'canva',
+        id: 'DAC3_5NqG20/edit',
+        src: 'https://www.canva.com/design/DAC3_5NqG20%2Fedit/view?embed',
+        url: 'https://www.canva.com/design/DAC3_5NqG20%2Fedit/view',
         ratio: '16/9',
       }
 

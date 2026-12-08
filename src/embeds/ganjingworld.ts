@@ -1,70 +1,56 @@
-import { getPathSegments } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { keepIfMatches } from '../utils/dom.js'
+import { getPathSegments, isAnyOf, isLocaleOrRegion } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
+import { attr } from '../utils/dom.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
-// `ganjing.com` 301s onto `www.ganjingworld.com/embed/{same id}`, so both hosts name one embed.
-const ganjingworldHosts = ['ganjingworld.com', 'ganjing.com']
+const provider = 'ganjingworld'
 
-// The platform's locale segment is case-sensitive: `zh-CN` 301s onto the bare id, `zh-cn` 404s.
-// Only the platform's own spelling is claimed, so a lowercase one falls to the generic fallback.
-const localeRegex = /^[a-z]{2}-[A-Z]{2}$/
-
-type Video = {
-  locale?: string
-  id: string
+const sizes = {
+  player: { ratio: '16/9' },
 }
 
-const readVideo = (url: string): Video | undefined => {
-  const [first, second, third] = getPathSegments(url)
+// `ganjing.com` 301s onto `www.ganjingworld.com/embed/{same id}`, so both hosts name one embed.
+const hosts = ['ganjingworld.com', 'ganjing.com']
+
+const readVideoId = (url: URL): string | undefined => {
+  const [routeOrLocale, idOrRoute, localizedId] = getPathSegments(url)
 
   // The route word tells an embed from a channel, `/channel`, or a shared post, `/s`.
-  if (first === 'embed') {
-    if (!second) {
-      return
-    }
-
-    return { id: second }
+  if (isAnyOf(routeOrLocale, 'embed')) {
+    return idOrRoute
   }
 
-  if (second !== 'embed') {
+  if (!isAnyOf(idOrRoute, 'embed')) {
     return
   }
 
-  const locale = keepIfMatches(first, localeRegex)
-
-  if (!locale || !third) {
+  // A locale such as `zh-CN` tells itself from the route words that share its slot, such as `live`.
+  if (!isLocaleOrRegion(routeOrLocale ?? '')) {
     return
   }
 
-  return { locale, id: third }
+  return localizedId
 }
 
-// No title: the carrier states one, but Gan Jing World is unmeasured, so reading it risks putting
-// a player label in the item's title. No thumbnail: the poster is a uuid on a separate cdn and
-// nothing composes it from the video id.
-const ganjingworldResolveEmbed: ResolveEmbed = (url) => {
-  const video = readVideo(url)
+// No thumbnail: the poster is a uuid on a separate cdn and nothing composes it from the video id.
+const ganjingworldResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const videoId = readVideoId(url)
 
-  if (!video) {
+  if (!videoId) {
     return
   }
 
-  // The locale stays in `src` and `url` and out of the `id`, so one video has one key.
-  const prefix = video.locale ? `/${video.locale}` : ''
-
+  // The locale is dropped: both locale routes answer 301 to the bare route for the same id.
   return {
-    provider: 'ganjingworld',
-    id: video.id,
-    src: `https://www.ganjingworld.com${prefix}/embed/${video.id}`,
-    url: `https://www.ganjingworld.com${prefix}/video/${video.id}`,
-    ratio: '16/9',
+    provider,
+    id: videoId,
+    src: `https://www.ganjingworld.com/embed/${videoId}`,
+    url: `https://www.ganjingworld.com/video/${videoId}`,
+    ...sizes.player,
+    title: attr(element, 'title'),
   }
 }
 
 // Gan Jing World's share iframe on the canonical host and on the `ganjing.com` mirror, with or
 // without a locale segment.
-export const ganjingworldEmbedResolver = createUrlEmbedResolver(
-  ganjingworldHosts,
-  ganjingworldResolveEmbed,
-)
+export const ganjingworldEmbedResolver = createUrlEmbedResolver(hosts, ganjingworldResolveEmbed)

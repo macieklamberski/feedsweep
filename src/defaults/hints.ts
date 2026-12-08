@@ -1,10 +1,12 @@
 import { oneTwoThreeFormBuilderRenderHint } from '../embeds/123formbuilder.js'
 import { acastRenderHint } from '../embeds/acast.js'
 import { acuityschedulingRenderHint } from '../embeds/acuityscheduling.js'
+import { airtableRenderHint } from '../embeds/airtable.js'
 import { archiveRenderHint } from '../embeds/archive.js'
 import { arteRenderHint } from '../embeds/arte.js'
 import { audioboomRenderHint } from '../embeds/audioboom.js'
 import { aushaRenderHint } from '../embeds/ausha.js'
+import { bitchuteRenderHint } from '../embeds/bitchute.js'
 import { blubrryRenderHint } from '../embeds/blubrry.js'
 import { blueskyRenderHint } from '../embeds/bluesky.js'
 import { brRenderHint } from '../embeds/br.js'
@@ -37,6 +39,7 @@ import { inaRenderHint } from '../embeds/ina.js'
 import { indavideoRenderHint } from '../embeds/indavideo.js'
 import { infogramRenderHint } from '../embeds/infogram.js'
 import { instagramRenderHint } from '../embeds/instagram.js'
+import { jwplayerRenderHint } from '../embeds/jwplayer.js'
 import { kalturaRenderHint } from '../embeds/kaltura.js'
 import { mailruRenderHint } from '../embeds/mailru.js'
 import { mastodonRenderHint } from '../embeds/mastodon.js'
@@ -69,10 +72,12 @@ import { spotifyRenderHint } from '../embeds/spotify.js'
 import { spreakerRenderHint } from '../embeds/spreaker.js'
 import { srgplayRenderHint } from '../embeds/srgplay.js'
 import { strawpollRenderHint } from '../embeds/strawpoll.js'
+import { streamableRenderHint } from '../embeds/streamable.js'
 import { tableauRenderHint } from '../embeds/tableau.js'
 import { tedRenderHint } from '../embeds/ted.js'
 import { telegramRenderHint } from '../embeds/telegram.js'
 import { tencentRenderHint } from '../embeds/tencent.js'
+import { threadsRenderHint } from '../embeds/threads.js'
 import { tickettailorRenderHint } from '../embeds/tickettailor.js'
 import { transistorRenderHint } from '../embeds/transistor.js'
 import { tumblrRenderHint } from '../embeds/tumblr.js'
@@ -96,10 +101,12 @@ import type { EmbedRenderHint } from '../types.js'
 export const defaultEmbedRenderHints: Array<EmbedRenderHint> = [
   acastRenderHint,
   acuityschedulingRenderHint,
+  airtableRenderHint,
   archiveRenderHint,
   arteRenderHint,
   audioboomRenderHint,
   aushaRenderHint,
+  bitchuteRenderHint,
   blubrryRenderHint,
   blueskyRenderHint,
   bridRenderHint,
@@ -133,6 +140,7 @@ export const defaultEmbedRenderHints: Array<EmbedRenderHint> = [
   indavideoRenderHint,
   infogramRenderHint,
   instagramRenderHint,
+  jwplayerRenderHint,
   kalturaRenderHint,
   mailruRenderHint,
   mastodonRenderHint,
@@ -166,10 +174,12 @@ export const defaultEmbedRenderHints: Array<EmbedRenderHint> = [
   spreakerRenderHint,
   srgplayRenderHint,
   strawpollRenderHint,
+  streamableRenderHint,
   tableauRenderHint,
   tedRenderHint,
   telegramRenderHint,
   tencentRenderHint,
+  threadsRenderHint,
   tickettailorRenderHint,
   transistorRenderHint,
   tumblrRenderHint,

@@ -18,7 +18,7 @@ describe('podetizeResolveEmbed', () => {
       height: 200,
     }
 
-    expect(podetizeResolveEmbed(value)).toEqual(expected)
+    expect(podetizeResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should leave the mode off when the url does not ask for it', () => {
@@ -30,19 +30,19 @@ describe('podetizeResolveEmbed', () => {
       height: 200,
     }
 
-    expect(podetizeResolveEmbed(value)).toEqual(expected)
+    expect(podetizeResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a url naming no episode', () => {
     const value = 'https://player.podetize.com/?epmode=true'
 
-    expect(podetizeResolveEmbed(value)).toBeUndefined()
+    expect(podetizeResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for the loader script url', () => {
     const value = 'https://player.podetize.com/loadShowcasePlayer.js'
 
-    expect(podetizeResolveEmbed(value)).toBeUndefined()
+    expect(podetizeResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should use a malformed episode id as written, even if the player answers an error', () => {
@@ -50,17 +50,11 @@ describe('podetizeResolveEmbed', () => {
     const expected: EmbedResolverResult = {
       provider: 'podetize',
       id: 'P8RH/../vvMsf',
-      src: 'https://player.podetize.com/?id=P8RH%2F..%2FvvMsf',
+      src: 'https://player.podetize.com/?id=P8RH/../vvMsf',
       height: 200,
     }
 
-    expect(podetizeResolveEmbed(value)).toEqual(expected)
-  })
-
-  it('should return undefined for a lookalike host', () => {
-    const value = 'https://player.podetize.com.evil.test/?id=P8RHvvMsf'
-
-    expect(podetizeResolveEmbed(value)).toBeUndefined()
+    expect(podetizeResolveEmbed(new URL(value))).toEqual(expected)
   })
 })
 
@@ -128,7 +122,7 @@ describeForEachParser('podetizeScriptEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'podetize',
         id: 'P8RH vvMsf',
-        src: 'https://player.podetize.com/?id=P8RH+vvMsf',
+        src: 'https://player.podetize.com/?id=P8RH%20vvMsf',
         height: 200,
       }
 
@@ -194,8 +188,8 @@ describeForEachParser('podetize through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-id="zvFEj7DPJ"
         data-embed-provider="podetize"
+        data-embed-id="zvFEj7DPJ"
         data-embed-src="https://player.podetize.com/?id=zvFEj7DPJ&amp;epmode=true"
         data-embed-height="200"
       ></div>

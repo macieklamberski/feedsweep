@@ -67,6 +67,12 @@ describeForEachParser('vidyardIframeEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
+    it('should ignore a uuid outside the alphanumeric alphabet', async () => {
+      const value = '<iframe src="https://play.vidyard.com/gdoa-8386mue3jppdkpZc9A.html"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
     it('should ignore a player path served by a foreign host', async () => {
       const value = '<iframe src="https://evil.test/gdoa8386mue3jppdkpZc9A.html"></iframe>'
 
@@ -94,6 +100,20 @@ describeForEachParser('vidyardIframeEmbedResolver', (parseHtml) => {
   })
 
   describe('edge cases', () => {
+    it('should build the placeholder from a uuid of unusual length as written', async () => {
+      const value = '<iframe src="https://play.vidyard.com/gdoa8386.html"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'vidyard',
+        id: 'gdoa8386',
+        src: 'https://play.vidyard.com/gdoa8386.html',
+        url: 'https://share.vidyard.com/watch/gdoa8386',
+        thumbnail: 'https://play.vidyard.com/gdoa8386.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should ignore a player page nested under another path', async () => {
       const value =
         '<iframe src="https://play.vidyard.com/embed/gdoa8386mue3jppdkpZc9A.html"></iframe>'
@@ -185,7 +205,7 @@ describeForEachParser('vidyardImageEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should use a malformed uuid as written, even if the player answers an error', async () => {
+    it('should keep a uuid holding slashes inside one path segment', async () => {
       const value = html`
         <img
           class="vidyard-player-embed"
@@ -194,10 +214,10 @@ describeForEachParser('vidyardImageEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'vidyard',
-        id: '../../stolen',
-        src: 'https://play.vidyard.com/../../stolen.html',
-        url: 'https://share.vidyard.com/watch/../../stolen',
-        thumbnail: 'https://play.vidyard.com/../../stolen.jpg',
+        id: '..%2F..%2Fstolen',
+        src: 'https://play.vidyard.com/..%2F..%2Fstolen.html',
+        url: 'https://share.vidyard.com/watch/..%2F..%2Fstolen',
+        thumbnail: 'https://play.vidyard.com/..%2F..%2Fstolen.jpg',
         ratio: '16/9',
       }
 
@@ -344,12 +364,12 @@ describeForEachParser('vidyard shapes the pipeline repairs first', (parseHtml) =
     const value = '<p><iframe src="//play.vidyard.com/gdoa8386mue3jppdkpZc9A.html?"></iframe></p>'
     const expected = html`
       <div
-        data-embed-thumbnail="https://play.vidyard.com/gdoa8386mue3jppdkpZc9A.jpg"
-        data-embed-url="https://share.vidyard.com/watch/gdoa8386mue3jppdkpZc9A"
-        data-embed-id="gdoa8386mue3jppdkpZc9A"
         data-embed-provider="vidyard"
-        data-embed-ratio="16/9"
+        data-embed-id="gdoa8386mue3jppdkpZc9A"
         data-embed-src="https://play.vidyard.com/gdoa8386mue3jppdkpZc9A.html"
+        data-embed-url="https://share.vidyard.com/watch/gdoa8386mue3jppdkpZc9A"
+        data-embed-thumbnail="https://play.vidyard.com/gdoa8386mue3jppdkpZc9A.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -377,12 +397,12 @@ describeForEachParser('vidyard shapes the pipeline repairs first', (parseHtml) =
     const expected = html`
       <p>Watch the walkthrough:</p>
       <div
-        data-embed-thumbnail="https://play.vidyard.com/usZcdjA3ec9sxvixST7xKf.jpg"
-        data-embed-url="https://share.vidyard.com/watch/usZcdjA3ec9sxvixST7xKf"
-        data-embed-id="usZcdjA3ec9sxvixST7xKf"
         data-embed-provider="vidyard"
-        data-embed-ratio="16/9"
+        data-embed-id="usZcdjA3ec9sxvixST7xKf"
         data-embed-src="https://play.vidyard.com/usZcdjA3ec9sxvixST7xKf.html"
+        data-embed-url="https://share.vidyard.com/watch/usZcdjA3ec9sxvixST7xKf"
+        data-embed-thumbnail="https://play.vidyard.com/usZcdjA3ec9sxvixST7xKf.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -401,11 +421,11 @@ describeForEachParser('vidyard shapes the pipeline repairs first', (parseHtml) =
     `
     const expected = html`
       <div
-        data-embed-thumbnail="https://play.vidyard.com/Bx22B6hw1HabD7rqhnwTBw.jpg"
-        data-embed-url="https://share.vidyard.com/watch/Bx22B6hw1HabD7rqhnwTBw"
-        data-embed-id="Bx22B6hw1HabD7rqhnwTBw"
         data-embed-provider="vidyard"
+        data-embed-id="Bx22B6hw1HabD7rqhnwTBw"
         data-embed-src="https://play.vidyard.com/Bx22B6hw1HabD7rqhnwTBw.html"
+        data-embed-url="https://share.vidyard.com/watch/Bx22B6hw1HabD7rqhnwTBw"
+        data-embed-thumbnail="https://play.vidyard.com/Bx22B6hw1HabD7rqhnwTBw.jpg"
         data-embed-ratio="16/9"
       ></div>
     `

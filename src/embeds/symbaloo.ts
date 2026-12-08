@@ -1,33 +1,29 @@
-import { getPathSegments, isHostOf, parseUrl } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { placeholderBaseUrl } from '../utils/urls.js'
+import { getPathSegments, isAnyOf, isHostOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'symbaloo'
 
 // Exact: `cdn01.symbaloo.com` serves files, and `blog.symbaloo.com` answers its index to any path.
-const symbalooHosts = ['symbaloo.com', 'www.symbaloo.com', 'edu.symbaloo.com']
+const hosts = ['symbaloo.com', 'www.symbaloo.com', 'edu.symbaloo.com']
 
-const webmixHeight = 500
+const sizes = {
+  player: { height: 500 },
+}
 
 // Symbaloo's embedded webmix, `/embed/{slug}` for a published webmix and `/embed/shared/{token}`
-// for one shared by link. The route words are case-sensitive, the slug and the token are not.
-export const symbalooResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
+// for one shared by link. The route words are read in any case. The slug is minted as written,
+// and Symbaloo answers it in any case.
+export const symbalooResolveEmbed: ResolveUrlEmbed = (url) => {
+  const [route, name, token, ...rest] = getPathSegments(url)
 
-  if (!parsed || !isHostOf(parsed, symbalooHosts)) {
-    return
-  }
-
-  const [route, name, token, ...rest] = getPathSegments(parsed)
-
-  if (route !== 'embed' || !name || rest.length > 0) {
+  if (!isAnyOf(route, 'embed') || !name || rest.length > 0) {
     return
   }
 
   // A two-segment `/embed/shared` is the webmix whose slug is `shared`.
   if (token) {
-    if (name !== 'shared') {
+    if (!isAnyOf(name, 'shared')) {
       return
     }
 
@@ -35,17 +31,19 @@ export const symbalooResolveEmbed: ResolveEmbed = (url) => {
     return {
       provider,
       src: `https://www.symbaloo.com/embed/shared/${token}`,
-      height: webmixHeight,
+      ...sizes.player,
     }
   }
 
   return {
     provider,
-    id: name.toLowerCase(),
+    id: name,
     src: `https://www.symbaloo.com/embed/${name}`,
     url: `https://www.symbaloo.com/mix/${name}`,
-    height: webmixHeight,
+    ...sizes.player,
   }
 }
 
-export const symbalooEmbedResolver = createUrlEmbedResolver(symbalooHosts, symbalooResolveEmbed)
+export const symbalooEmbedResolver = createUrlEmbedResolver(hosts, symbalooResolveEmbed, {
+  isOnHost: isHostOf,
+})

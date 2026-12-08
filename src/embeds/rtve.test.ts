@@ -17,20 +17,21 @@ describe('rtveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(rtveResolveEmbed(value)).toEqual(expected)
+      expect(rtveResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should build the placeholder from an audio player url without a poster', () => {
+    it('should build the placeholder from an audio player url with its poster', () => {
       const value = 'https://secure-embed.rtve.es/drmn/embed/audio/1925451/'
       const expected: EmbedResolverResult = {
         provider: 'rtve',
         id: 'audio/1925451',
         src: 'https://www.rtve.es/drmn/embed/audio/1925451/',
         url: 'https://www.rtve.es/a/1925451/',
+        thumbnail: 'https://img.rtve.es/a/1925451/',
         ratio: '16/9',
       }
 
-      expect(rtveResolveEmbed(value)).toEqual(expected)
+      expect(rtveResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // RTVE's asset ids have been growing since 2008, and the length is not what names one.
@@ -45,21 +46,15 @@ describe('rtveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(rtveResolveEmbed(value)).toEqual(expected)
+      expect(rtveResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should return undefined for a foreign host carrying the same path', () => {
-      const value = 'https://rtve.es.evil.test/drmn/embed/video/2474214'
-
-      expect(rtveResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should return undefined for a kind the player does not serve', () => {
       const value = 'https://www.rtve.es/drmn/embed/photo/2474214'
 
-      expect(rtveResolveEmbed(value)).toBeUndefined()
+      expect(rtveResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed asset id as written, even if the player answers an error', () => {
@@ -73,31 +68,31 @@ describe('rtveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(rtveResolveEmbed(value)).toEqual(expected)
+      expect(rtveResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should return undefined for a player url naming no asset', () => {
       const value = 'https://www.rtve.es/drmn/embed/video/'
 
-      expect(rtveResolveEmbed(value)).toBeUndefined()
+      expect(rtveResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the embed path outside the drmn directory', () => {
       const value = 'https://www.rtve.es/player/embed/video/2474214'
 
-      expect(rtveResolveEmbed(value)).toBeUndefined()
+      expect(rtveResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a drmn path that is not the embed', () => {
       const value = 'https://www.rtve.es/drmn/share/video/2474214'
 
-      expect(rtveResolveEmbed(value)).toBeUndefined()
+      expect(rtveResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for an rtve url that is not the player', () => {
       const value = 'https://www.rtve.es/play/videos/la-aventura-del-saber/copyleft/2474214/'
 
-      expect(rtveResolveEmbed(value)).toBeUndefined()
+      expect(rtveResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -164,6 +159,7 @@ describeForEachParser('rtveIframeEmbedResolver', (parseHtml) => {
         id: 'audio/2518208',
         src: 'https://www.rtve.es/drmn/embed/audio/2518208/',
         url: 'https://www.rtve.es/a/2518208/',
+        thumbnail: 'https://img.rtve.es/a/2518208/',
         ratio: '16/9',
       }
 
@@ -227,6 +223,7 @@ describeForEachParser('rtveFlashEmbedResolver', (parseHtml) => {
         id: 'audio/1025053',
         src: 'https://www.rtve.es/drmn/embed/audio/1025053/',
         url: 'https://www.rtve.es/a/1025053/',
+        thumbnail: 'https://img.rtve.es/a/1025053/',
         ratio: '16/9',
       }
 
@@ -329,6 +326,7 @@ describeForEachParser('rtveFlashEmbedResolver', (parseHtml) => {
         id: 'audio/383526',
         src: 'https://www.rtve.es/drmn/embed/audio/383526/',
         url: 'https://www.rtve.es/a/383526/',
+        thumbnail: 'https://img.rtve.es/a/383526/',
         ratio: '16/9',
         title: 'Mediterráneo: 18 enero 2009',
       }
@@ -349,8 +347,29 @@ describeForEachParser('rtveFlashEmbedResolver', (parseHtml) => {
         id: 'audio/420589',
         src: 'https://www.rtve.es/drmn/embed/audio/420589/',
         url: 'https://www.rtve.es/a/420589/',
+        thumbnail: 'https://img.rtve.es/a/420589/',
         ratio: '16/9',
         title: 'Videodrome: Encrucijada (22 febrero 2009)',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a beacon asset holding a slash inside one path segment', async () => {
+      const value = html`
+        <embed
+          src="http://www.rtve.es/swf/FLVPlayer.swf"
+          flashvars="nielsen=assetID::420589/x,title::Videodrome&amp;config=http://www.rtve.es/swf/data/rtve_config_audio_embed.xml"
+        />
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'rtve',
+        id: 'audio/420589%2Fx',
+        src: 'https://www.rtve.es/drmn/embed/audio/420589%2Fx/',
+        url: 'https://www.rtve.es/a/420589%2Fx/',
+        thumbnail: 'https://img.rtve.es/a/420589%2Fx/',
+        ratio: '16/9',
+        title: 'Videodrome',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -499,6 +518,7 @@ describeForEachParser('rtveFlashEmbedResolver', (parseHtml) => {
         id: 'audio/1251286',
         src: 'https://www.rtve.es/drmn/embed/audio/1251286/',
         url: 'https://www.rtve.es/a/1251286/',
+        thumbnail: 'https://img.rtve.es/a/1251286/',
         ratio: '16/9',
       }
 
@@ -517,16 +537,16 @@ describeForEachParser('rtveFlashEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should use a malformed asset id as written, even if the player answers an error', async () => {
+    it('should keep an asset id holding a slash inside one path segment', async () => {
       const value = html`
         <embed src="http://www.rtve.es/swf/v2/RTVEPlayer.swf?assetID=../evil_es_videos" />
       `
       const expected: EmbedResolverResult = {
         provider: 'rtve',
-        id: 'video/../evil',
-        src: 'https://www.rtve.es/drmn/embed/video/../evil/',
-        url: 'https://www.rtve.es/v/../evil/',
-        thumbnail: 'https://img.rtve.es/v/../evil/',
+        id: 'video/..%2Fevil',
+        src: 'https://www.rtve.es/drmn/embed/video/..%2Fevil/',
+        url: 'https://www.rtve.es/v/..%2Fevil/',
+        thumbnail: 'https://img.rtve.es/v/..%2Fevil/',
         ratio: '16/9',
       }
 
@@ -626,12 +646,12 @@ describeForEachParser('rtve through the pipeline', (parseHtml) => {
       ></div>
     `
 
-    expect(
-      await transformContent(value, {
-        parseHtmlFn: parseHtml,
-        baseUrl: 'https://example.com/post',
-      }),
-    ).toEqualHtml(expected)
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+    })
+
+    expect(result).toEqualHtml(expected)
   })
 
   it('should turn an audio FLVPlayer nested in its object into one placeholder', async () => {
@@ -660,17 +680,18 @@ describeForEachParser('rtve through the pipeline', (parseHtml) => {
         data-embed-id="audio/383526"
         data-embed-src="https://www.rtve.es/drmn/embed/audio/383526/"
         data-embed-url="https://www.rtve.es/a/383526/"
+        data-embed-thumbnail="https://img.rtve.es/a/383526/"
         data-embed-ratio="16/9"
         data-embed-title="Mediterráneo: 18 enero 2009"
       ></div>
     `
 
-    expect(
-      await transformContent(value, {
-        parseHtmlFn: parseHtml,
-        baseUrl: 'https://example.com/post',
-      }),
-    ).toEqualHtml(expected)
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+    })
+
+    expect(result).toEqualHtml(expected)
   })
 
   it('should leave an audio enclosure on the rtve host playable', async () => {
@@ -686,12 +707,12 @@ describeForEachParser('rtve through the pipeline', (parseHtml) => {
       <p>Body</p>
     `
 
-    expect(
-      await transformContent('<p>Body</p>', {
-        parseHtmlFn: parseHtml,
-        baseUrl: 'https://example.com/post',
-        enclosures,
-      }),
-    ).toEqualHtml(expected)
+    const result = await transformContent('<p>Body</p>', {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      enclosures,
+    })
+
+    expect(result).toEqualHtml(expected)
   })
 })

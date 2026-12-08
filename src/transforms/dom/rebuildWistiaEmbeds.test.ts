@@ -56,6 +56,20 @@ describeForEachParser('rebuildWistiaEmbeds', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should take the facade id as written up to the end of its class token', async () => {
+    const value = '<div class="wistia_embed wistia_async_u3gz5bka6b-old popover=true"></div>'
+    const expected = '<iframe src="https://fast.wistia.net/embed/iframe/u3gz5bka6b-old"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep a facade id holding a slash inside one path segment', async () => {
+    const value = '<div class="wistia_embed wistia_async_u3gz5bka6b/x"></div>'
+    const expected = '<iframe src="https://fast.wistia.net/embed/iframe/u3gz5bka6b%2Fx"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
   it('should rebuild a custom element whose id is uppercase, keeping its case', async () => {
     const value = '<wistia-player media-id="U3GZ5BKA6B"></wistia-player>'
     const expected = '<iframe src="https://fast.wistia.net/embed/iframe/U3GZ5BKA6B"></iframe>'
@@ -77,9 +91,9 @@ describeForEachParser('rebuildWistiaEmbeds', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-src="https://fast.wistia.net/embed/iframe/u3gz5bka6b"
         data-embed-provider="wistia"
         data-embed-id="u3gz5bka6b"
+        data-embed-src="https://fast.wistia.net/embed/iframe/u3gz5bka6b"
         data-embed-ratio="16/9"
       ></div>
     `
@@ -122,7 +136,14 @@ describeForEachParser('rebuildWistiaEmbeds', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
-  it('should use a malformed media id as written, even if the player answers an error', async () => {
+  it('should keep a media-id holding a slash inside one path segment', async () => {
+    const value = '<wistia-player media-id="u3gz5bka6b/x"></wistia-player>'
+    const expected = '<iframe src="https://fast.wistia.net/embed/iframe/u3gz5bka6b%2Fx"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should leave the percent signs of a media id as written', async () => {
     const value = '<wistia-player media-id="u3gz5bka6b%2F..%2Fchannel"></wistia-player>'
     const expected =
       '<iframe src="https://fast.wistia.net/embed/iframe/u3gz5bka6b%2F..%2Fchannel"></iframe>'
@@ -233,6 +254,13 @@ describeForEachParser('rebuildWistiaEmbeds', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(expected)
     })
 
+    it('should keep a mount div id holding a slash inside one path segment', async () => {
+      const value = '<div class="wistia_embed" id="wistia_nz50sn6qxt/x">&nbsp;</div>'
+      const expected = '<iframe src="https://fast.wistia.net/embed/iframe/nz50sn6qxt%2Fx"></iframe>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
     it('should rebuild an iframe from a mount div a plugin classes as a video', async () => {
       const value = html`
         <div class="wistia-video-wrapper" data-wistia-id="1y421nqe4n">
@@ -291,9 +319,9 @@ describeForEachParser('rebuildWistiaEmbeds', (parseHtml) => {
       `
       const expected = html`
         <div
-          data-embed-src="https://fast.wistia.net/embed/iframe/vufv0kvnq3"
           data-embed-provider="wistia"
           data-embed-id="vufv0kvnq3"
+          data-embed-src="https://fast.wistia.net/embed/iframe/vufv0kvnq3"
           data-embed-ratio="16/9"
         ></div>
       `

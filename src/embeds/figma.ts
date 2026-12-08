@@ -1,21 +1,27 @@
-import { getPathSegments, isHostOf, parseUrl } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
-import { composeQuery, pickQueryParams, placeholderBaseUrl } from '../utils/urls.js'
+import {
+  composeQuery,
+  getPathSegments,
+  getQueryParam,
+  getQueryParams,
+  isAnyOf,
+  isHostOf,
+} from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import { alphanumericRegex, lettersRegex, parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
-const figmaHost = 'figma.com'
-const figmaEmbedHost = 'embed.figma.com'
+const provider = 'figma'
+
+const sizes = {
+  player: { ratio: '16/9' },
+}
+
+const hosts = ['figma.com']
+const embedHosts = ['embed.figma.com']
 
 // Other figma subdomains serve pages the wrapper never frames: `help.figma.com/hc/articles/{id}`
 // has three segments and would mint a 404.
-const figmaFileHosts = ['figma.com', 'www.figma.com']
-
-// Figma keeps opening kinds: `design`, `make` and `slides` sit beside the `file`, `proto`,
-// `board` and `deck` the feeds carry, and every one of them takes the same route shape.
-const kindRegex = /^[a-z]+$/
-
-// A file key is base62, so a hyphenated marketing slug sitting in the same position is not one.
-const fileKeyRegex = /^[A-Za-z0-9]+$/
+const fileHosts = ['figma.com', 'www.figma.com']
 
 // `node-id` names the frame the embed opens on, `page-id` the page that holds it,
 // `starting-point-node-id` the node that starts a prototype's flow, and `version-id` the version.
@@ -36,55 +42,53 @@ const readFileEmbed = (url: URL): EmbedResolverResult | undefined => {
     return
   }
 
-  if (!kindRegex.test(kind) || kind === catalogueKind || !fileKeyRegex.test(key)) {
+  // Figma keeps opening kinds beside the `file`, `proto`, `board` and `deck` the feeds carry, and
+  // every one takes the same route shape. A file key is base62, so a hyphenated slug is not one.
+  if (!lettersRegex.test(kind) || isAnyOf(kind, catalogueKind) || !alphanumericRegex.test(key)) {
     return
   }
 
-  const params = pickQueryParams(url.search, contentParams)
+  const params = getQueryParams(url, contentParams)
   const path = `${kind}/${key}/${name}`
   // Figma renamed the `file` route to `design`, and both name one file, so they share one key.
-  const idKind = kind === 'file' ? 'design' : kind
+  const idKind = isAnyOf(kind, 'file') ? 'design' : kind
 
   return {
-    provider: 'figma',
+    provider,
     // The id carries the kind because `proto` and `board` are different views of one file, and the
     // oEmbed url it rebuilds is `figma.com/{kind}/{key}`.
     id: `${idKind}/${key}`,
     // `embed-host` is what makes the route serve a player at all, not a reader's preference.
-    src: `https://${figmaEmbedHost}/${path}${composeQuery({ ...params, 'embed-host': 'share' })}`,
-    url: `https://www.${figmaHost}/${path}${composeQuery(params)}`,
-    ratio: '16/9',
+    src: `https://embed.figma.com/${path}${composeQuery({ ...params, 'embed-host': 'share' })}`,
+    url: `https://www.figma.com/${path}${composeQuery(params)}`,
+    ...sizes.player,
   }
 }
 
-const resolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
+const resolveEmbed: ResolveUrlEmbed = (url) => {
+  const segments = getPathSegments(url)
+  const [route] = segments
 
-  if (!parsed) {
-    return
-  }
+  if (segments.length === 1 && isAnyOf(route, 'embed')) {
+    // The wrapper frames whatever its `url` names, so
+    // a value off figma is refused and never minted.
+    const wrapped = parseUrlOnHosts(getQueryParam(url.searchParams, 'url'), fileHosts, isHostOf)
 
-  const segments = getPathSegments(parsed)
-
-  if (segments.length === 1 && segments[0] === 'embed') {
-    // The wrapper frames whatever its `url` names, so a value off figma is refused and never minted.
-    const wrapped = parseUrl(parsed.searchParams.get('url') ?? '', placeholderBaseUrl)
-
-    if (!wrapped || !isHostOf(wrapped, figmaFileHosts)) {
+    if (!wrapped) {
       return
     }
 
     return readFileEmbed(wrapped)
   }
 
-  if (!isHostOf(parsed, figmaEmbedHost)) {
+  if (!isHostOf(url, embedHosts)) {
     return
   }
 
-  return readFileEmbed(parsed)
+  return readFileEmbed(url)
 }
 
 // Figma's two embed codes: the older `figma.com/embed?embed_host=share&url={encoded figma url}`,
 // which leaves the file inside a percent-encoded query nothing downstream reads, and the current
 // `embed.figma.com/{kind}/{key}/{name}`.
-export const figmaEmbedResolver = createUrlEmbedResolver([figmaHost], resolveEmbed)
+export const figmaEmbedResolver = createUrlEmbedResolver(hosts, resolveEmbed)

@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
+import { createProxyUnwrapFn, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import type { CleanUrlFn, EmbedRenderHint, EmbedResolverResult } from '../types.js'
 import { readIframeResizeHeight } from '../utils/hints.js'
 import {
   codesandboxIframeEmbedResolver,
   codesandboxRenderHint,
   codesandboxResolveEmbed,
 } from './codesandbox.js'
+
+const unwrapEmbedlyFn = createProxyUnwrapFn('cdn.embedly.com', 'src')
 
 // Every `data-embed-*` field the placeholder carries, for the shapes that only resolve once the
 // pipeline has repaired them and so cannot be asserted on the resolver alone.
@@ -41,7 +43,7 @@ describe('codesandboxResolveEmbed', () => {
         height: 500,
       }
 
-      expect(codesandboxResolveEmbed(value)).toEqual(expected)
+      expect(codesandboxResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should take the id from the hash behind a human-readable slug', () => {
@@ -54,7 +56,7 @@ describe('codesandboxResolveEmbed', () => {
         height: 500,
       }
 
-      expect(codesandboxResolveEmbed(value)).toEqual(expected)
+      expect(codesandboxResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the apex host for an embed url on the www host', () => {
@@ -67,7 +69,7 @@ describe('codesandboxResolveEmbed', () => {
         height: 500,
       }
 
-      expect(codesandboxResolveEmbed(value)).toEqual(expected)
+      expect(codesandboxResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the font size, the navigation and the theme', () => {
@@ -81,7 +83,7 @@ describe('codesandboxResolveEmbed', () => {
         height: 500,
       }
 
-      expect(codesandboxResolveEmbed(value)).toEqual(expected)
+      expect(codesandboxResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the file the editor opens on', () => {
@@ -95,7 +97,7 @@ describe('codesandboxResolveEmbed', () => {
         height: 500,
       }
 
-      expect(codesandboxResolveEmbed(value)).toEqual(expected)
+      expect(codesandboxResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the pane and the module view', () => {
@@ -109,29 +111,31 @@ describe('codesandboxResolveEmbed', () => {
         height: 500,
       }
 
-      expect(codesandboxResolveEmbed(value)).toEqual(expected)
+      expect(codesandboxResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
     it('should ignore the host root, which names no sandbox', () => {
-      expect(codesandboxResolveEmbed('https://codesandbox.io/')).toBeUndefined()
+      expect(codesandboxResolveEmbed(new URL('https://codesandbox.io/'))).toBeUndefined()
     })
 
     it('should ignore the running preview a sandbox serves on its own subdomain', () => {
-      expect(codesandboxResolveEmbed('https://k3201jy9jo.sse.codesandbox.io/')).toBeUndefined()
+      const value = 'https://k3201jy9jo.sse.codesandbox.io/'
+
+      expect(codesandboxResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a foreign host carrying the same path', () => {
       const value = 'https://evil.test/embed/83wzkj'
 
-      expect(codesandboxResolveEmbed(value)).toBeUndefined()
+      expect(codesandboxResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a subdomain even when the path names a sandbox', () => {
       const value = 'https://sse.codesandbox.io/embed/83wzkj'
 
-      expect(codesandboxResolveEmbed(value)).toBeUndefined()
+      expect(codesandboxResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed hash as written, even if the player answers an error', () => {
@@ -144,7 +148,7 @@ describe('codesandboxResolveEmbed', () => {
         height: 500,
       }
 
-      expect(codesandboxResolveEmbed(value)).toEqual(expected)
+      expect(codesandboxResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -159,7 +163,7 @@ describe('codesandboxResolveEmbed', () => {
         height: 500,
       }
 
-      expect(codesandboxResolveEmbed(value)).toEqual(expected)
+      expect(codesandboxResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -174,7 +178,7 @@ describe('codesandboxResolveEmbed', () => {
         height: 500,
       }
 
-      expect(codesandboxResolveEmbed(value)).toEqual(expected)
+      expect(codesandboxResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the mixed-case nine-character hash of the 2018 era', () => {
@@ -187,7 +191,7 @@ describe('codesandboxResolveEmbed', () => {
         height: 500,
       }
 
-      expect(codesandboxResolveEmbed(value)).toEqual(expected)
+      expect(codesandboxResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the ten-character hash written without a slug', () => {
@@ -200,7 +204,7 @@ describe('codesandboxResolveEmbed', () => {
         height: 500,
       }
 
-      expect(codesandboxResolveEmbed(value)).toEqual(expected)
+      expect(codesandboxResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the embed renderer for the legacy user url', () => {
@@ -213,7 +217,7 @@ describe('codesandboxResolveEmbed', () => {
         height: 500,
       }
 
-      expect(codesandboxResolveEmbed(value)).toEqual(expected)
+      expect(codesandboxResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should link a DevBox route to its own page rather than the sandbox route', () => {
@@ -226,7 +230,7 @@ describe('codesandboxResolveEmbed', () => {
         height: 500,
       }
 
-      expect(codesandboxResolveEmbed(value)).toEqual(expected)
+      expect(codesandboxResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the file and the embed flag on a DevBox route', () => {
@@ -235,12 +239,12 @@ describe('codesandboxResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'codesandbox',
         id: 'nrhln8',
-        src: 'https://codesandbox.io/p/sandbox/wizardly-wildflower-nrhln8?file=%2Fsrc%2Findex.js&embed=1',
+        src: 'https://codesandbox.io/p/sandbox/wizardly-wildflower-nrhln8?file=/src/index.js&embed=1',
         url: 'https://codesandbox.io/p/sandbox/wizardly-wildflower-nrhln8',
         height: 500,
       }
 
-      expect(codesandboxResolveEmbed(value)).toEqual(expected)
+      expect(codesandboxResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should link a DevBox sandbox route to its own page too', () => {
@@ -253,7 +257,7 @@ describe('codesandboxResolveEmbed', () => {
         height: 500,
       }
 
-      expect(codesandboxResolveEmbed(value)).toEqual(expected)
+      expect(codesandboxResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -262,29 +266,29 @@ describe('codesandboxResolveEmbed', () => {
       const value =
         'https://codesandbox.io/embed/github/crimx/observable-hooks/tree/master/examples/pomodoro-timer'
 
-      expect(codesandboxResolveEmbed(value)).toBeUndefined()
+      expect(codesandboxResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should refuse a repository embed on the legacy user route', () => {
       const value = 'https://codesandbox.io/s/github/reduxjs/redux-essentials-example-app'
 
-      expect(codesandboxResolveEmbed(value)).toBeUndefined()
+      expect(codesandboxResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should refuse the Define API, which carries a payload and no sandbox', () => {
       const value = 'https://codesandbox.io/api/v1/sandboxes/define?parameters=N4IgZglgNgpg'
 
-      expect(codesandboxResolveEmbed(value)).toBeUndefined()
+      expect(codesandboxResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should refuse the starter-template route, which saves no sandbox', () => {
-      expect(codesandboxResolveEmbed('https://codesandbox.io/embed/new')).toBeUndefined()
+      expect(codesandboxResolveEmbed(new URL('https://codesandbox.io/embed/new'))).toBeUndefined()
     })
 
     it('should refuse the fork route, which names no sandbox', () => {
       const value = 'https://codesandbox.io/embed/fork'
 
-      expect(codesandboxResolveEmbed(value)).toBeUndefined()
+      expect(codesandboxResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -385,12 +389,19 @@ describeForEachParser('codesandboxIframeEmbedResolver', (parseHtml) => {
 // The lazy attribute and the Embedly wrapper only name a sandbox after earlier passes have promoted
 // or unwrapped them, so the assertion belongs at the end of the pipeline.
 describeForEachParser('codesandbox shapes the pipeline repairs first', (parseHtml) => {
-  const convert = (value: string): Promise<string> => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+  const convert = (value: string, cleanUrlFn?: CleanUrlFn): Promise<string> => {
+    return transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      cleanUrlFn,
+    })
   }
 
-  const placeholder = async (value: string): Promise<Record<string, string>> => {
-    return readPlaceholder(await convert(value), parseHtml)
+  const placeholder = async (
+    value: string,
+    cleanUrlFn?: CleanUrlFn,
+  ): Promise<Record<string, string>> => {
+    return readPlaceholder(await convert(value, cleanUrlFn), parseHtml)
   }
 
   it('should resolve a frame whose url only arrives once the lazy attribute is promoted', async () => {
@@ -428,7 +439,7 @@ describeForEachParser('codesandbox shapes the pipeline repairs first', (parseHtm
       height: '500',
     }
 
-    expect(await placeholder(value)).toEqual(expected)
+    expect(await placeholder(value, unwrapEmbedlyFn)).toEqual(expected)
   })
 
   it('should not leave the Embedly wrapper behind', async () => {
@@ -441,7 +452,7 @@ describeForEachParser('codesandbox shapes the pipeline repairs first', (parseHtm
       ></iframe>
     `
 
-    expect(await convert(value)).not.toContain('cdn.embedly.com')
+    expect(await convert(value, unwrapEmbedlyFn)).not.toContain('cdn.embedly.com')
   })
 })
 
@@ -468,12 +479,12 @@ describeForEachParser('codesandbox through the pipeline', (parseHtml) => {
       <p>Body</p>
     `
 
-    expect(
-      await transformContent('<p>Body</p>', {
-        parseHtmlFn: parseHtml,
-        baseUrl: 'https://example.com/post',
-        enclosures,
-      }),
-    ).toEqualHtml(expected)
+    const result = await transformContent('<p>Body</p>', {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      enclosures,
+    })
+
+    expect(result).toEqualHtml(expected)
   })
 })

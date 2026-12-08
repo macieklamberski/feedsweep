@@ -1,32 +1,39 @@
-import { getPathSegments } from 'trousse'
+import { getPathSegments, includesAnyOf, isAnyOf } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
-import { attr } from '../utils/dom.js'
+import { attr, find } from '../utils/dom.js'
 import { iframeResizerHeightRequest, readIframeResizerHeight } from '../utils/hints.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'tickettailor'
 
-const tickettailorHosts = ['tickettailor.com']
+const hosts = ['tickettailor.com']
 
 const readKey = (segments: Array<string>): string | undefined => {
-  const [route, first, second, third, fourth, fifth] = segments
+  const [route, boxOffice, eventId] = segments
 
-  if (route === 'all-tickets' && first) {
-    return first
+  if (isAnyOf(route, 'all-tickets') && boxOffice) {
+    return boxOffice
   }
 
-  if (route === 'events' && first && second) {
-    return `${first}/${second}`
+  if (isAnyOf(route, 'events') && boxOffice && eventId) {
+    return `${boxOffice}/${eventId}`
   }
 
   // A checkout names the event by id beside a checksum it answers 404 without.
-  if (route === 'checkout' && first === 'new-session' && second === 'id' && fourth === 'chk') {
-    if (!fifth) {
+  const [, session, idLabel, checkoutEventId, checksumLabel, checksum] = segments
+
+  if (
+    isAnyOf(route, 'checkout') &&
+    isAnyOf(session, 'new-session') &&
+    isAnyOf(idLabel, 'id') &&
+    isAnyOf(checksumLabel, 'chk')
+  ) {
+    if (!checksum) {
       return
     }
 
-    return `checkout/${third}`
+    return `checkout/${checkoutEventId}`
   }
 }
 
@@ -51,26 +58,25 @@ const composeEmbed = (page: URL): EmbedResolverResult | undefined => {
 // frames one whose own `type` is `inline`, or whose parent's class is exactly `tt-widget`, so a
 // script that WordPress wrapped in a paragraph inside the snippet's div stays a link.
 const isInlineLoader = (element: Element): boolean => {
-  if (attr(element, 'src')?.includes('tt-widget.js')) {
-    return attr(element, 'data-type') === 'inline'
+  if (includesAnyOf(attr(element, 'src'), 'tt-widget.js')) {
+    return isAnyOf(attr(element, 'data-type'), 'inline')
   }
 
   return (
-    attr(element, 'type') === 'inline' ||
-    element.parentElement?.getAttribute('class') === 'tt-widget'
+    isAnyOf(attr(element, 'type'), 'inline') || attr(element.parentElement, 'class') === 'tt-widget'
   )
 }
 
 // Ticket Tailor's inline widget: the loader reads the box or event page off `data-url` and
 // frames it in place, and the pipeline drops the script.
 export const tickettailorScriptEmbedResolver = createMarkupEmbedResolver(
-  'script[src*="tickettailor"][data-url], script[src*="tt-widget.js"][data-url]',
-  (element) => {
+  'script[src*="tickettailor" i][data-url], script[src*="tt-widget.js" i][data-url]',
+  (element, context) => {
     if (!isInlineLoader(element)) {
       return
     }
 
-    const page = parseUrlOnHosts(attr(element, 'data-url'), tickettailorHosts)
+    const page = parseUrlOnHosts(matchUrl(attr(element, 'data-url'), context), hosts)
 
     if (!page) {
       return
@@ -85,9 +91,9 @@ export const tickettailorScriptEmbedResolver = createMarkupEmbedResolver(
     // The snippet's fallback links to the same page, for a reader with no script.
     const siblings = [...(element.parentElement?.children ?? [])]
     const fallback = siblings.find((sibling) => sibling.classList.contains('tt-widget-fallback'))
-    const fallbackLink = attr(fallback?.querySelector('a[href]'), 'href')
+    const fallbackLink = attr(find(fallback, 'a[href]'), 'href')
 
-    if (fallback && parseUrlOnHosts(fallbackLink, tickettailorHosts)?.pathname === page.pathname) {
+    if (fallback && parseUrlOnHosts(fallbackLink, hosts)?.pathname === page.pathname) {
       fallback.remove()
     }
 

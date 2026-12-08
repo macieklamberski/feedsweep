@@ -88,14 +88,31 @@ describeForEachParser('peertubeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should carry over the subtitle track', async () => {
+    it('should carry over the loop', async () => {
+      const value = html`
+        <iframe
+          src="https://tube.funfacts.de/videos/embed/4RnoEXF5EfXb8iZCjnJsx9?loop=1&amp;autoplay=1"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'peertube',
+        id: '4RnoEXF5EfXb8iZCjnJsx9',
+        src: 'https://tube.funfacts.de/videos/embed/4RnoEXF5EfXb8iZCjnJsx9?loop=1',
+        url: 'https://tube.funfacts.de/w/4RnoEXF5EfXb8iZCjnJsx9',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should drop the subtitle language', async () => {
       const value = html`
         <iframe src="https://tube.funfacts.de/w/4RnoEXF5EfXb8iZCjnJsx9?subtitle=de"></iframe>
       `
       const expected: EmbedResolverResult = {
         provider: 'peertube',
         id: '4RnoEXF5EfXb8iZCjnJsx9',
-        src: 'https://tube.funfacts.de/videos/embed/4RnoEXF5EfXb8iZCjnJsx9?subtitle=de',
+        src: 'https://tube.funfacts.de/videos/embed/4RnoEXF5EfXb8iZCjnJsx9',
         url: 'https://tube.funfacts.de/w/4RnoEXF5EfXb8iZCjnJsx9',
         ratio: '16/9',
       }
@@ -137,6 +154,12 @@ describeForEachParser('peertubeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
+    it('should ignore a frame whose src does not parse', async () => {
+      const value = '<iframe src="https://[/w/4RnoEXF5EfXb8iZCjnJsx9"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
     it('should ignore a javascript url whose path reads as a watch page', async () => {
       const value = '<iframe src="javascript:/w/4RnoEXF5EfXb8iZCjnJsx9"></iframe>'
 
@@ -149,8 +172,48 @@ describeForEachParser('peertubeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should ignore a playlist watch page, which names no single video', async () => {
-      const value = '<iframe src="https://tube.funfacts.de/w/p/rJqTfUEXmJVn8xWfyjGMLN"></iframe>'
+    it('should ignore a playlist id holding a character the alphabet excludes', async () => {
+      const value = '<iframe src="https://tube.funfacts.de/w/p/rJqTfUEXmJVn8xWfyjGML0"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+  })
+
+  describe('playlists', () => {
+    it('should read the playlist player and keep the video it opens on', async () => {
+      const value = html`
+        <iframe
+          src="https://video.mateuaguilo.com/video-playlists/embed/b3b96ff7-8791-4815-a2a5-54091b6da326?playlistPosition=2&warningTitle=0"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'peertube',
+        id: 'playlist/b3b96ff7-8791-4815-a2a5-54091b6da326',
+        src: 'https://video.mateuaguilo.com/video-playlists/embed/b3b96ff7-8791-4815-a2a5-54091b6da326?playlistPosition=2',
+        url: 'https://video.mateuaguilo.com/w/p/b3b96ff7-8791-4815-a2a5-54091b6da326',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should rebuild a playlist watch page onto the playlist player', async () => {
+      const value = html`
+        <iframe src="https://video.mateuaguilo.com/w/p/b3b96ff7-8791-4815-a2a5-54091b6da326"></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'peertube',
+        id: 'playlist/b3b96ff7-8791-4815-a2a5-54091b6da326',
+        src: 'https://video.mateuaguilo.com/video-playlists/embed/b3b96ff7-8791-4815-a2a5-54091b6da326',
+        url: 'https://video.mateuaguilo.com/w/p/b3b96ff7-8791-4815-a2a5-54091b6da326',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should ignore a playlist path naming no id', async () => {
+      const value = '<iframe src="https://video.mateuaguilo.com/video-playlists/embed/"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -218,9 +281,9 @@ describeForEachParser('peertube through the pipeline', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-src="https://tube.funfacts.de/videos/embed/4RnoEXF5EfXb8iZCjnJsx9"
         data-embed-provider="peertube"
         data-embed-id="4RnoEXF5EfXb8iZCjnJsx9"
+        data-embed-src="https://tube.funfacts.de/videos/embed/4RnoEXF5EfXb8iZCjnJsx9"
         data-embed-url="https://tube.funfacts.de/w/4RnoEXF5EfXb8iZCjnJsx9"
         data-embed-ratio="16/9"
       ></div>
@@ -244,9 +307,9 @@ describeForEachParser('peertube through the pipeline', (parseHtml) => {
     const expected = html`
       <div
         data-enclosure=""
-        data-embed-src="https://tube.funfacts.de/videos/embed/4RnoEXF5EfXb8iZCjnJsx9"
         data-embed-provider="peertube"
         data-embed-id="4RnoEXF5EfXb8iZCjnJsx9"
+        data-embed-src="https://tube.funfacts.de/videos/embed/4RnoEXF5EfXb8iZCjnJsx9"
         data-embed-url="https://tube.funfacts.de/w/4RnoEXF5EfXb8iZCjnJsx9"
         data-embed-ratio="16/9"
       ></div>

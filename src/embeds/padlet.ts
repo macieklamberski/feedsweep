@@ -1,19 +1,27 @@
-import type { ResolveEmbed } from '../types.js'
-import { isFileName, parseUrlOnHosts } from '../utils/urls.js'
+import type { ResolveUrlEmbed } from '../types.js'
+import { isFileName } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
-const padletHosts = ['padlet.com']
-const embedPathRegex = /^\/embed\/([^/]+)\/?$/
-const previewPathRegex = /^\/padlets\/([^/]+)\/embeds\/preview_embed\/?$/
+const provider = 'padlet'
 
-// The share code sizes the board `height: 608px` at full width, and nearly every carrier
-// repeats that; the preview form sizes itself `height: 100%` and so states nothing usable.
-const boardHeight = 608
+const hosts = ['padlet.com']
 
-const padletResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, padletHosts)
+const embedPathRegex = /^\/embed\/([^/]+)\/?$/i
+const previewPathRegex = /^\/padlets\/([^/]+)\/embeds\/preview_embed\/?$/i
+// The board page, `/{user}/{slug}-{id}`, refuses framing. Its id follows the slug's last hyphen.
+const boardPathRegex = /^\/[^/]+\/[^/]*-([^/-]+)\/?$/
+
+const sizes = {
+  // The share code sizes the board `height: 608px` at full width, and nearly every carrier
+  // repeats that; the preview form sizes itself `height: 100%` and so states nothing usable.
+  board: { height: 608 },
+}
+
+const padletResolveEmbed: ResolveUrlEmbed = (url) => {
   const boardId =
-    parsed?.pathname.match(embedPathRegex)?.[1] ?? parsed?.pathname.match(previewPathRegex)?.[1]
+    embedPathRegex.exec(url.pathname)?.[1] ??
+    previewPathRegex.exec(url.pathname)?.[1] ??
+    boardPathRegex.exec(url.pathname)?.[1]
 
   if (!boardId) {
     return
@@ -29,13 +37,14 @@ const padletResolveEmbed: ResolveEmbed = (url) => {
   // the embed route 404s it. The board page is padlet.com/{user}/{slug}-{id}, and neither half is
   // in the embed url.
   return {
-    provider: 'padlet',
+    provider,
     id: boardId,
     src: `https://padlet.com/embed/${boardId}`,
     thumbnail: `https://padlet.net/social-previews/board/${boardId}/opengraph.jpg`,
-    height: boardHeight,
+    ...sizes.board,
   }
 }
 
-// The padlet.com/embed/{board} iframe, and its preview form, which sizes itself height: 100%.
-export const padletEmbedResolver = createUrlEmbedResolver(padletHosts, padletResolveEmbed)
+// The padlet.com/embed/{board} iframe, its preview form, which sizes itself height: 100%, and the
+// board page, rebuilt onto the embed.
+export const padletEmbedResolver = createUrlEmbedResolver(hosts, padletResolveEmbed)

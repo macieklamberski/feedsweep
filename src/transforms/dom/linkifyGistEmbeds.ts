@@ -1,10 +1,13 @@
+import { encodePathSegment } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { attr, isElement, isSkippable, isText } from '../../utils/dom.js'
-import { absoluteUrlRegex } from '../../utils/urls.js'
+import { absoluteUrlRegex, parseUrlOnHosts } from '../../utils/urls.js'
 import { createLink } from '../../utils/widgets.js'
 
-const gistScriptRegex = /gist\.github\.com\/(?:([^/?"]+)\/)?([^/?"#]+)\.js/
-const jsonSuffixRegex = /\.json$/
+const hosts = ['gist.github.com']
+
+const gistScriptRegex = /gist\.github\.com\/(?:(?<user>[^/?"]+)\/)?(?<id>[^/?"#]+)\.js/i
+const jsonSuffixRegex = /\.json$/i
 const gistIdRegex = /^(?:\d+|[0-9a-f]{20}|[0-9a-f]{32})$/i
 const combiningMarkRegex = /[\u0300-\u036f]/g // Combining diacritical marks
 const fileAnchorSeparatorRegex = /[^a-z0-9_]+/g
@@ -20,23 +23,29 @@ const gistMountSelectors = [
 const gistMountSelector = gistMountSelectors.join(', ')
 
 const gistCarrierSelector = [
-  'script[src*="gist.github.com"]',
+  'script[src*="gist.github.com" i]',
   'amp-gist[data-gistid]',
   ...gistMountSelectors,
 ].join(', ')
+
+// An attribute names the gist decoded, as an id or an `{owner}/{id}` path, and each of its
+// segments goes into the link as one.
+const encodeGistPath = (value: string): string => {
+  return value.split('/').map(encodePathSegment).join('/')
+}
 
 const readGistPath = (element: Element): string | undefined => {
   // <amp-gist> names the gist by id alone, with no owner. `gist.github.com/{id}` redirects to
   // the owned URL, so the bare id makes the same link the script form does.
   if (element.localName === 'amp-gist') {
-    return element.getAttribute('data-gistid') || undefined
+    return encodeGistPath(element.getAttribute('data-gistid') ?? '')
   }
 
   if (element.matches(gistMountSelector)) {
     const value = attr(element, 'data-gist-id') ?? attr(element, 'data-id')
 
     if (value) {
-      return value
+      return encodeGistPath(value)
     }
 
     // gist-oembed writes the path of the gist's .json endpoint.
@@ -53,16 +62,17 @@ const readGistPath = (element: Element): string | undefined => {
       return
     }
 
-    return gist
+    return encodeGistPath(gist)
   }
 
-  const match = element.getAttribute('src')?.match(gistScriptRegex)
+  const src = element.getAttribute('src')
+  const script = gistScriptRegex.exec(src ?? '')?.groups
 
-  if (!match) {
+  if (!parseUrlOnHosts(src, hosts) || !script) {
     return
   }
 
-  return match[1] ? `${match[1]}/${match[2]}` : match[2]
+  return script.user ? `${script.user}/${script.id}` : script.id
 }
 
 // GitHub's anchor for one file on the gist page, such as `#file-reduce-kt` for `reduce.kt`.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { carrierUrl, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
   archiveAudioEmbedResolver,
@@ -8,6 +8,7 @@ import {
   archiveIframeEmbedResolver,
   archiveResolveEmbed,
   extractArchiveIdentifier,
+  hosts,
 } from './archive.js'
 
 describe('extractArchiveIdentifier', () => {
@@ -89,7 +90,7 @@ describe('archiveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(archiveResolveEmbed(value)).toEqual(expected)
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     // The query says which of the item's files play and which part of them.
@@ -104,7 +105,7 @@ describe('archiveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(archiveResolveEmbed(value)).toEqual(expected)
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should keep the end of the span that plays', () => {
@@ -118,11 +119,11 @@ describe('archiveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(archiveResolveEmbed(value)).toEqual(expected)
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
-    // Publishers spelled the query with a leading ampersand, and that url answers 404 today
-    // while the `?` spelling answers 200.
+    // archive.org's own details pages spell the query with a leading ampersand, and that url
+    // answers 404 today while the `?` spelling answers 200.
     it('should repair a query the ampersand form stranded in the path', () => {
       const value = 'https://archive.org/embed/some_album&playlist=1'
       const expected: EmbedResolverResult = {
@@ -134,7 +135,21 @@ describe('archiveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(archiveResolveEmbed(value)).toEqual(expected)
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
+    })
+
+    it('should trim whitespace around the identifier', () => {
+      const value = 'https://archive.org/embed/some_album%20'
+      const expected: EmbedResolverResult = {
+        provider: 'archive',
+        id: 'some_album',
+        src: 'https://archive.org/embed/some_album',
+        url: 'https://archive.org/details/some_album',
+        thumbnail: 'https://archive.org/services/img/some_album',
+        ratio: '16/9',
+      }
+
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should keep every stranded parameter, not just the first', () => {
@@ -148,7 +163,7 @@ describe('archiveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(archiveResolveEmbed(value)).toEqual(expected)
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     // Autoplay is the reader's call and the render hint carries it, so a publisher who asked for
@@ -165,7 +180,23 @@ describe('archiveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(archiveResolveEmbed(value)).toEqual(expected)
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
+    })
+
+    // greatscottgadgets.com strands a poster url, and its slashes are no file inside the item.
+    it('should keep a stranded poster url out of the file path', () => {
+      const value =
+        'https://archive.org/embed/making-usb-accessible-teardown-2019&poster=https://archive.org/download/making-usb-accessible-teardown-2019/making-usb-accessible-teardown-2019.thumbs/making-usb-accessible-teardown-2019_000001.jpg'
+      const expected: EmbedResolverResult = {
+        provider: 'archive',
+        id: 'making-usb-accessible-teardown-2019',
+        src: 'https://archive.org/embed/making-usb-accessible-teardown-2019',
+        url: 'https://archive.org/details/making-usb-accessible-teardown-2019',
+        thumbnail: 'https://archive.org/services/img/making-usb-accessible-teardown-2019',
+        ratio: '16/9',
+      }
+
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     // `ui`, `wrapper` and `view` describe the details page, and this mints the embed route, so
@@ -181,7 +212,7 @@ describe('archiveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(archiveResolveEmbed(value)).toEqual(expected)
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should mint the embed url from a details url', () => {
@@ -195,7 +226,7 @@ describe('archiveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(archiveResolveEmbed(value)).toEqual(expected)
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should send a BookReader stream url to the modern player', () => {
@@ -209,7 +240,7 @@ describe('archiveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(archiveResolveEmbed(value)).toEqual(expected)
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     // `embed/{identifier}` plays the item's first file, so dropping the file plays another one.
@@ -224,7 +255,7 @@ describe('archiveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(archiveResolveEmbed(value)).toEqual(expected)
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     it('should keep a file a details url names inside a folder of the item', () => {
@@ -238,7 +269,7 @@ describe('archiveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(archiveResolveEmbed(value)).toEqual(expected)
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
 
     // The stream route names the book's own file, which the embed route does not take.
@@ -253,7 +284,7 @@ describe('archiveResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(archiveResolveEmbed(value)).toEqual(expected)
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
   })
 
@@ -261,27 +292,21 @@ describe('archiveResolveEmbed', () => {
     it('should return undefined for an archive url naming no item', () => {
       const value = 'https://archive.org/about'
 
-      expect(archiveResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for a url that cannot be parsed', () => {
-      const value = 'https://['
-
-      expect(archiveResolveEmbed(value)).toBeUndefined()
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toBeUndefined()
     })
 
     it('should use a malformed identifier as written, even if the player answers an error', () => {
-      const value = 'https://archive.org/embed/..&playlist=1'
+      const value = 'https://archive.org/embed/..%2Fsome_album&playlist=1'
       const expected: EmbedResolverResult = {
         provider: 'archive',
-        id: '..',
-        src: 'https://archive.org/embed/..?playlist=1',
-        url: 'https://archive.org/details/..',
-        thumbnail: 'https://archive.org/services/img/..',
+        id: '..%2Fsome_album',
+        src: 'https://archive.org/embed/..%2Fsome_album?playlist=1',
+        url: 'https://archive.org/details/..%2Fsome_album',
+        thumbnail: 'https://archive.org/services/img/..%2Fsome_album',
         ratio: '16/9',
       }
 
-      expect(archiveResolveEmbed(value)).toEqual(expected)
+      expect(archiveResolveEmbed(carrierUrl(value, hosts))).toEqual(expected)
     })
   })
 })
@@ -515,6 +540,26 @@ describeForEachParser('archiveAudioEmbedResolver', (parseHtml) => {
         provider: 'archive',
         id: 'joh-18-mp-3',
         src: 'https://archive.org/embed/joh-18-mp-3',
+        url: 'https://archive.org/details/joh-18-mp-3',
+        thumbnail: 'https://archive.org/services/img/joh-18-mp-3',
+        height: 30,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    // Constructed: an `<audio>` gets no repair from the resolver factory.
+    it('should drop a slash closing a query value', async () => {
+      const value = html`
+        <audio
+          controls
+          src="https://archive.org/details/joh-18-mp-3?playlist=1/"
+        ></audio>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'archive',
+        id: 'joh-18-mp-3',
+        src: 'https://archive.org/embed/joh-18-mp-3?playlist=1',
         url: 'https://archive.org/details/joh-18-mp-3',
         thumbnail: 'https://archive.org/services/img/joh-18-mp-3',
         height: 30,
@@ -1045,6 +1090,46 @@ describeForEachParser('archiveFlashEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
   })
+
+  describe('edge cases', () => {
+    it('should keep an XSPF identifier holding a slash inside one path segment', async () => {
+      const value = html`
+        <embed
+          src="http://www.archive.org/audio/xspf_player.swf?autoload=true&amp;playlist_url=http%3A%2F%2Fwww.archive.org%2Faudio%2Fxspf-maker.php%3Fidentifier%3DWeezy%252FSwish"
+        />
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'archive',
+        id: 'Weezy%2FSwish',
+        src: 'https://archive.org/embed/Weezy%2FSwish',
+        url: 'https://archive.org/details/Weezy%2FSwish',
+        thumbnail: 'https://archive.org/services/img/Weezy%2FSwish',
+        height: 30,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a config identifier holding a fragment sign inside one path segment', async () => {
+      const value = html`
+        <embed
+          type="application/x-shockwave-flash"
+          src="http://www.archive.org/flow/flowplayer.commercial-3.2.1.swf"
+          flashvars='config={"playlist":[{"url":"http://www.archive.org/download/nasa#hubble/clip.mp4"}]}'
+        />
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'archive',
+        id: 'nasa%23hubble',
+        src: 'https://archive.org/embed/nasa%23hubble',
+        url: 'https://archive.org/details/nasa%23hubble',
+        thumbnail: 'https://archive.org/services/img/nasa%23hubble',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
 })
 
 // The placeholder's src is what every consumer of the feed gets, so what the query carries has
@@ -1068,12 +1153,12 @@ describeForEachParser('archive iframe embeds through the pipeline', (parseHtml) 
     `
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/some_album?playlist=1"
         data-embed-provider="archive"
         data-embed-id="some_album"
-        data-embed-height="30"
+        data-embed-src="https://archive.org/embed/some_album?playlist=1"
         data-embed-url="https://archive.org/details/some_album"
         data-embed-thumbnail="https://archive.org/services/img/some_album"
+        data-embed-height="30"
       ></div>
     `
 
@@ -1087,6 +1172,53 @@ describeForEachParser('archive iframe embeds through the pipeline', (parseHtml) 
     ]
     const expected = html`
       <audio data-enclosure="" controls src="https://archive.org/download/nasa_hubble/nasa_hubble.mp3"></audio>
+      <p>Body</p>
+    `
+
+    expect(await convert('<p>Body</p>', enclosures)).toEqualHtml(expected)
+  })
+
+  // WordPress encloses a linked details page when it answers with the file's audio type.
+  it('should give an audio enclosure on a details page the audio bar', async () => {
+    const enclosures = [
+      {
+        url: 'https://archive.org/details/nonfiction023_librivox/snf023_declarationofindependence_jefferson_bg.mp3',
+        type: 'audio/mpeg',
+      },
+    ]
+    const expected = html`
+      <div
+        data-enclosure=""
+        data-embed-provider="archive"
+        data-embed-id="nonfiction023_librivox"
+        data-embed-src="https://archive.org/embed/nonfiction023_librivox/snf023_declarationofindependence_jefferson_bg.mp3"
+        data-embed-url="https://archive.org/details/nonfiction023_librivox/snf023_declarationofindependence_jefferson_bg.mp3"
+        data-embed-thumbnail="https://archive.org/services/img/nonfiction023_librivox"
+        data-embed-height="30"
+      ></div>
+      <p>Body</p>
+    `
+
+    expect(await convert('<p>Body</p>', enclosures)).toEqualHtml(expected)
+  })
+
+  it('should keep the video player for a video enclosure on a details page', async () => {
+    const enclosures = [
+      {
+        url: 'https://archive.org/details/ArteTV-093029-047-A/093029-047-A.de.mp4',
+        type: 'video/mp4',
+      },
+    ]
+    const expected = html`
+      <div
+        data-enclosure=""
+        data-embed-provider="archive"
+        data-embed-id="ArteTV-093029-047-A"
+        data-embed-src="https://archive.org/embed/ArteTV-093029-047-A/093029-047-A.de.mp4"
+        data-embed-url="https://archive.org/details/ArteTV-093029-047-A/093029-047-A.de.mp4"
+        data-embed-thumbnail="https://archive.org/services/img/ArteTV-093029-047-A"
+        data-embed-ratio="16/9"
+      ></div>
       <p>Body</p>
     `
 
@@ -1117,12 +1249,12 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
 
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/nasa_hubble"
         data-embed-provider="archive"
         data-embed-id="nasa_hubble"
-        data-embed-ratio="16/9"
+        data-embed-src="https://archive.org/embed/nasa_hubble"
         data-embed-url="https://archive.org/details/nasa_hubble"
         data-embed-thumbnail="https://archive.org/services/img/nasa_hubble"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -1149,12 +1281,12 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
 
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/Eecc_twistedVideo"
         data-embed-provider="archive"
         data-embed-id="Eecc_twistedVideo"
-        data-embed-ratio="16/9"
+        data-embed-src="https://archive.org/embed/Eecc_twistedVideo"
         data-embed-url="https://archive.org/details/Eecc_twistedVideo"
         data-embed-thumbnail="https://archive.org/services/img/Eecc_twistedVideo"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -1188,12 +1320,12 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
 
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/WeezyAndTheSwish"
         data-embed-provider="archive"
         data-embed-id="WeezyAndTheSwish"
-        data-embed-height="30"
+        data-embed-src="https://archive.org/embed/WeezyAndTheSwish"
         data-embed-url="https://archive.org/details/WeezyAndTheSwish"
         data-embed-thumbnail="https://archive.org/services/img/WeezyAndTheSwish"
+        data-embed-height="30"
       ></div>
     `
 
@@ -1220,12 +1352,12 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
 
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/7meNiebo/7n265_Roznice_miedzy_kobietami_a_mezczyznami.mp3"
         data-embed-provider="archive"
         data-embed-id="7meNiebo"
-        data-embed-height="30"
+        data-embed-src="https://archive.org/embed/7meNiebo/7n265_Roznice_miedzy_kobietami_a_mezczyznami.mp3"
         data-embed-url="https://archive.org/details/7meNiebo/7n265_Roznice_miedzy_kobietami_a_mezczyznami.mp3"
         data-embed-thumbnail="https://archive.org/services/img/7meNiebo"
+        data-embed-height="30"
       ></div>
     `
 
@@ -1254,12 +1386,12 @@ describeForEachParser('archive audio elements through the pipeline', (parseHtml)
     `
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/MickeyMouseTheateroftheAir/MMToA_38-03-13_ep11-The_Pied_Piper.mp3"
         data-embed-provider="archive"
         data-embed-id="MickeyMouseTheateroftheAir"
-        data-embed-height="30"
+        data-embed-src="https://archive.org/embed/MickeyMouseTheateroftheAir/MMToA_38-03-13_ep11-The_Pied_Piper.mp3"
         data-embed-url="https://archive.org/details/MickeyMouseTheateroftheAir/MMToA_38-03-13_ep11-The_Pied_Piper.mp3"
         data-embed-thumbnail="https://archive.org/services/img/MickeyMouseTheateroftheAir"
+        data-embed-height="30"
       ></div>
     `
 
@@ -1277,12 +1409,12 @@ describeForEachParser('archive audio elements through the pipeline', (parseHtml)
     `
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/tkl-1-06-v-2/TKL1-00_v2.mp3"
         data-embed-provider="archive"
         data-embed-id="tkl-1-06-v-2"
-        data-embed-height="30"
+        data-embed-src="https://archive.org/embed/tkl-1-06-v-2/TKL1-00_v2.mp3"
         data-embed-url="https://archive.org/details/tkl-1-06-v-2/TKL1-00_v2.mp3"
         data-embed-thumbnail="https://archive.org/services/img/tkl-1-06-v-2"
+        data-embed-height="30"
       ></div>
     `
 
@@ -1298,12 +1430,12 @@ describeForEachParser('archive audio elements through the pipeline', (parseHtml)
     `
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/joh-18-mp-3"
         data-embed-provider="archive"
         data-embed-id="joh-18-mp-3"
-        data-embed-height="30"
+        data-embed-src="https://archive.org/embed/joh-18-mp-3"
         data-embed-url="https://archive.org/details/joh-18-mp-3"
         data-embed-thumbnail="https://archive.org/services/img/joh-18-mp-3"
+        data-embed-height="30"
       ></div>
     `
 
@@ -1334,12 +1466,12 @@ describeForEachParser('archive audio elements through the pipeline', (parseHtml)
     `
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/alexyz"
         data-embed-provider="archive"
         data-embed-id="alexyz"
-        data-embed-height="30"
+        data-embed-src="https://archive.org/embed/alexyz"
         data-embed-url="https://archive.org/details/alexyz"
         data-embed-thumbnail="https://archive.org/services/img/alexyz"
+        data-embed-height="30"
       ></div>
       <figure class="wp-block-audio">
         <audio controls src="https://archive.org/details/alexyz"></audio>

@@ -18,7 +18,7 @@ describe('extractSpreakerEmbed', () => {
       id: '52842990',
     }
 
-    expect(extractSpreakerEmbed(value)).toEqual(expected)
+    expect(extractSpreakerEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read a show player', () => {
@@ -29,19 +29,19 @@ describe('extractSpreakerEmbed', () => {
       id: '1234567',
     }
 
-    expect(extractSpreakerEmbed(value)).toEqual(expected)
+    expect(extractSpreakerEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined when the player names nothing', () => {
     const value = 'https://widget.spreaker.com/player?theme=dark'
 
-    expect(extractSpreakerEmbed(value)).toBeUndefined()
+    expect(extractSpreakerEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a spreaker url that is not a player', () => {
     const value = 'https://www.spreaker.com/show/some-show'
 
-    expect(extractSpreakerEmbed(value)).toBeUndefined()
+    expect(extractSpreakerEmbed(new URL(value))).toBeUndefined()
   })
 
   // This route is gone: it answers 404 for a live episode id and for a fabricated one alike,
@@ -55,13 +55,13 @@ describe('extractSpreakerEmbed', () => {
       id: '4901266',
     }
 
-    expect(extractSpreakerEmbed(value)).toEqual(expected)
+    expect(extractSpreakerEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a segment that merely starts with the player route', () => {
     const value = 'https://www.spreaker.com/user/foo/players?episode_id=42'
 
-    expect(extractSpreakerEmbed(value)).toBeUndefined()
+    expect(extractSpreakerEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -78,7 +78,7 @@ describe('spreakerResolveEmbed', () => {
       height: 200,
     }
 
-    expect(spreakerResolveEmbed(value)).toEqual(expected)
+    expect(spreakerResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should mint the show page for a show player', () => {
@@ -91,26 +91,64 @@ describe('spreakerResolveEmbed', () => {
       height: 200,
     }
 
-    expect(spreakerResolveEmbed(value)).toEqual(expected)
+    expect(spreakerResolveEmbed(new URL(value))).toEqual(expected)
   })
 
-  it('should use a malformed episode id as written over a named show, even if the player answers an error', () => {
-    const value = 'https://widget.spreaker.com/player?episode_id=abc&show_id=1433865'
+  it('should keep whether the player plays on through the episode list', () => {
+    const value =
+      'https://widget.spreaker.com/player?episode_id=72762230&theme=light&playlist=false&playlist-continuous=false&chapters-image=true'
     const expected: EmbedResolverResult = {
       provider: 'spreaker',
-      id: 'episode/abc',
-      src: 'https://widget.spreaker.com/player?episode_id=abc',
-      url: 'https://www.spreaker.com/episode/abc',
+      id: 'episode/72762230',
+      src: 'https://widget.spreaker.com/player?episode_id=72762230&playlist-continuous=false',
+      url: 'https://www.spreaker.com/episode/72762230',
       height: 200,
     }
 
-    expect(spreakerResolveEmbed(value)).toEqual(expected)
+    expect(spreakerResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should refuse a non-digit episode id without falling back to the show', () => {
+    const value = 'https://widget.spreaker.com/player?episode_id=abc&show_id=1433865'
+
+    expect(spreakerResolveEmbed(new URL(value))).toBeUndefined()
+  })
+
+  it('should refuse an episode id that decodes into a second parameter', () => {
+    const value = 'https://widget.spreaker.com/player?episode_id=1%26autoplay%3Dtrue'
+
+    expect(spreakerResolveEmbed(new URL(value))).toBeUndefined()
+  })
+
+  it('should refuse a non-digit show id', () => {
+    const value = 'https://widget.spreaker.com/player?show_id=abc'
+
+    expect(spreakerResolveEmbed(new URL(value))).toBeUndefined()
+  })
+
+  it('should use an episode id of unusual length as written', () => {
+    const value = 'https://widget.spreaker.com/player?episode_id=123456789012'
+    const expected: EmbedResolverResult = {
+      provider: 'spreaker',
+      id: 'episode/123456789012',
+      src: 'https://widget.spreaker.com/player?episode_id=123456789012',
+      url: 'https://www.spreaker.com/episode/123456789012',
+      height: 200,
+    }
+
+    expect(spreakerResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should return undefined for an episode id holding a slash', () => {
+    const value = 'https://widget.spreaker.com/player?episode_id=52842990%2Fx'
+
+    expect(spreakerResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a spreaker url naming no episode', () => {
     const value = 'https://widget.spreaker.com/player?x=1'
 
-    expect(spreakerResolveEmbed(value)).toBeUndefined()
+    expect(spreakerResolveEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -250,22 +288,15 @@ describeForEachParser('spreakerAnchorEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
-    it('should use a malformed episode id as written, even if the player answers an error', async () => {
+    it('should return undefined for a non-digit episode id', async () => {
       const value = html`
         <a
           class="spreaker-player"
           data-resource="episode_id=abc"
         >Listen to "An episode" on Spreaker.</a>
       `
-      const expected: EmbedResolverResult = {
-        provider: 'spreaker',
-        id: 'episode/abc',
-        src: 'https://widget.spreaker.com/player?episode_id=abc',
-        url: 'https://www.spreaker.com/episode/abc',
-        height: 200,
-      }
 
-      expect(await extract(value)).toEqual(expected)
+      expect(await extract(value)).toBeUndefined()
     })
 
     // A user player is documented and dead, and nothing else names a resource this resolver
@@ -287,8 +318,9 @@ describeForEachParser('spreakerAnchorEmbedResolver', (parseHtml) => {
       const value = html`
       <a class="spreaker-player" href="https://www.spreaker.com/episode/42">Listen.</a>
     `
+      const anchor = parseHtml(value).querySelector(spreakerAnchorEmbedResolver.selector)
 
-      expect(parseHtml(value).querySelector(spreakerAnchorEmbedResolver.selector)).toBeNull()
+      expect(anchor).toBeNull()
     })
   })
 
@@ -336,16 +368,13 @@ describeForEachParser('spreakerAnchorEmbedResolver', (parseHtml) => {
   // sampled drops the name silently, and any two quote characters in the sentence bind a wrong
   // one. `data-title` states it without parsing, and Spreaker's oEmbed states it for the rest.
   describe('the localized call to action', () => {
-    const quotedTitleLabels: Array<[string, string]> = [
-      ['Spanish, straight quotes', 'Escucha"FREEROCK #433 270418 INCOGNITO" en Spreaker.'],
-      [
-        'English, curly quotes',
-        'Listen to \u201C306. Italy Ancestry Research Tips\u201D on Spreaker.',
-      ],
-      ['a name quoting something itself', 'Listen to "The "best" episode" on Spreaker.'],
+    const quotedTitleLabels: Array<string> = [
+      'Escucha"FREEROCK #433 270418 INCOGNITO" en Spreaker.', // Spanish, straight quotes
+      'Listen to \u201C306. Italy Ancestry Research Tips\u201D on Spreaker.', // English, curly quotes
+      'Listen to "The "best" episode" on Spreaker.', // a name quoting something itself
     ]
 
-    it.each(quotedTitleLabels)('should state no title for %s', async (_, text) => {
+    it.each(quotedTitleLabels)('should state no title for %s', async (text) => {
       const value = `<a class="spreaker-player" data-resource="episode_id=42">${text}</a>`
       const expected: EmbedResolverResult = {
         provider: 'spreaker',

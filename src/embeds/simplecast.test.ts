@@ -18,7 +18,7 @@ describe('extractSimplecastEpisode', () => {
       isCurrent: true,
     }
 
-    expect(extractSimplecastEpisode(value)).toEqual(expected)
+    expect(extractSimplecastEpisode(new URL(value))).toEqual(expected)
   })
 
   it('should read the legacy embed id', () => {
@@ -28,7 +28,7 @@ describe('extractSimplecastEpisode', () => {
       isCurrent: false,
     }
 
-    expect(extractSimplecastEpisode(value)).toEqual(expected)
+    expect(extractSimplecastEpisode(new URL(value))).toEqual(expected)
   })
 
   it('should read the legacy numeric form', () => {
@@ -38,43 +38,41 @@ describe('extractSimplecastEpisode', () => {
       isCurrent: false,
     }
 
-    expect(extractSimplecastEpisode(value)).toEqual(expected)
+    expect(extractSimplecastEpisode(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a simplecast url naming no episode', () => {
     const value = 'https://simplecast.com/pricing'
 
-    expect(extractSimplecastEpisode(value)).toBeUndefined()
+    expect(extractSimplecastEpisode(new URL(value))).toBeUndefined()
   })
 
-  it('should return undefined for a legacy segment longer than the eight-character id', () => {
+  it('should keep a legacy segment of another length as written', () => {
     const value = 'https://embed.simplecast.com/a1b2c3d4e5f6'
+    const expected = {
+      id: 'a1b2c3d4e5f6',
+      isCurrent: false,
+    }
 
-    expect(extractSimplecastEpisode(value)).toBeUndefined()
+    expect(extractSimplecastEpisode(new URL(value))).toEqual(expected)
   })
 
-  it('should return undefined for a legacy segment ending in the eight-character id', () => {
+  it('should return undefined for a legacy segment holding a character outside the hex class', () => {
     const value = 'https://embed.simplecast.com/x-a1b2c3d4'
 
-    expect(extractSimplecastEpisode(value)).toBeUndefined()
+    expect(extractSimplecastEpisode(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a legacy segment carrying an encoded separator', () => {
     const value = 'https://embed.simplecast.com/ab%2Fc3d'
 
-    expect(extractSimplecastEpisode(value)).toBeUndefined()
-  })
-
-  it('should return undefined for a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(extractSimplecastEpisode(value)).toBeUndefined()
+    expect(extractSimplecastEpisode(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a simplecast url naming no path', () => {
     const value = 'https://simplecast.com/'
 
-    expect(extractSimplecastEpisode(value)).toBeUndefined()
+    expect(extractSimplecastEpisode(new URL(value))).toBeUndefined()
   })
 })
 
@@ -89,7 +87,7 @@ describe('simplecastResolveEmbed', () => {
       height: 200,
     }
 
-    expect(simplecastResolveEmbed(value)).toEqual(expected)
+    expect(simplecastResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should mint the player host from the share host, which names the same uuid', () => {
@@ -101,7 +99,7 @@ describe('simplecastResolveEmbed', () => {
       height: 200,
     }
 
-    expect(simplecastResolveEmbed(value)).toEqual(expected)
+    expect(simplecastResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // The legacy id is a separate id space: the server maps `fc9a4d22` to a uuid we cannot
@@ -115,7 +113,7 @@ describe('simplecastResolveEmbed', () => {
       height: 200,
     }
 
-    expect(simplecastResolveEmbed(value)).toEqual(expected)
+    expect(simplecastResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should keep a legacy numeric url', () => {
@@ -127,7 +125,7 @@ describe('simplecastResolveEmbed', () => {
       height: 200,
     }
 
-    expect(simplecastResolveEmbed(value)).toEqual(expected)
+    expect(simplecastResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should drop the display style from a legacy numeric url', () => {
@@ -139,7 +137,7 @@ describe('simplecastResolveEmbed', () => {
       height: 200,
     }
 
-    expect(simplecastResolveEmbed(value)).toEqual(expected)
+    expect(simplecastResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should drop the display color from a legacy embed url', () => {
@@ -151,13 +149,13 @@ describe('simplecastResolveEmbed', () => {
       height: 200,
     }
 
-    expect(simplecastResolveEmbed(value)).toEqual(expected)
+    expect(simplecastResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a simplecast url naming no episode', () => {
     const value = 'https://simplecast.com/pricing'
 
-    expect(simplecastResolveEmbed(value)).toBeUndefined()
+    expect(simplecastResolveEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -204,6 +202,32 @@ describeForEachParser('simplecastEmbedResolver', (parseHtml) => {
         id: '7f2c9a10-3b4d-4e5f-8a9b-0c1d2e3f4a5b',
         src: 'https://player.simplecast.com/7f2c9a10-3b4d-4e5f-8a9b-0c1d2e3f4a5b',
         height: 200,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('the title the carrier states', () => {
+    it('should read the episode name the frame states', async () => {
+      const value = html`
+        <iframe
+          loading="lazy"
+          title="Beyond the Deals: Student-Athlete Identity, Development, and NIL With 42U&apos;s Stephen Bienko"
+          src="https://player.simplecast.com/e720e8de-94c2-4c89-a588-4fa1535f3cde"
+          height="200"
+          width="100%"
+          frameborder="0"
+          scrolling="no"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'simplecast',
+        id: 'e720e8de-94c2-4c89-a588-4fa1535f3cde',
+        src: 'https://player.simplecast.com/e720e8de-94c2-4c89-a588-4fa1535f3cde',
+        height: 200,
+        title:
+          "Beyond the Deals: Student-Athlete Identity, Development, and NIL With 42U's Stephen Bienko",
       }
 
       expect(await extract(value)).toEqual(expected)

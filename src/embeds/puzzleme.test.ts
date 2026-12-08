@@ -2,10 +2,10 @@ import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
-import { puzzlemeEmbedResolver, puzzlemeWidgetEmbedResolver } from './puzzleme.js'
+import { puzzlemeIframeEmbedResolver, puzzlemeWidgetEmbedResolver } from './puzzleme.js'
 
-describeForEachParser('puzzlemeEmbedResolver', (parseHtml) => {
-  const extract = resolverExtractor(parseHtml, puzzlemeEmbedResolver)
+describeForEachParser('puzzlemeIframeEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, puzzlemeIframeEmbedResolver)
 
   describe('happy paths', () => {
     it('should rebuild the apex host player onto the puzzleme host', async () => {
@@ -189,6 +189,27 @@ describeForEachParser('puzzlemeWidgetEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+
+    it('should keep a puzzle type holding a slash inside one path segment', async () => {
+      const value = html`
+        <div
+          class="pm-embed-div"
+          data-id="54602d16"
+          data-set="5af39ea5bb2b35a56ac4bd3ce390f334711dcd7db2135f17dcababdeae256d48"
+          data-puzzletype="cross/word"
+          data-height="700px"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'puzzleme',
+        id: '5af39ea5bb2b35a56ac4bd3ce390f334711dcd7db2135f17dcababdeae256d48/54602d16',
+        src: 'https://puzzleme.amuselabs.com/pmm/cross%2Fword?id=54602d16&set=5af39ea5bb2b35a56ac4bd3ce390f334711dcd7db2135f17dcababdeae256d48&embed=1',
+        url: 'https://puzzleme.amuselabs.com/pmm/cross%2Fword?id=54602d16&set=5af39ea5bb2b35a56ac4bd3ce390f334711dcd7db2135f17dcababdeae256d48',
+        height: 700,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
   })
 
   describe('sad paths', () => {
@@ -263,11 +284,11 @@ describeForEachParser('puzzleme through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="700"
-        data-embed-id="66ec9635ecbe3d3edf3a74bfe0bdbefbd90f7186bb71b1a7f9adb80dda3a06c7/ef03f959"
         data-embed-provider="puzzleme"
+        data-embed-id="66ec9635ecbe3d3edf3a74bfe0bdbefbd90f7186bb71b1a7f9adb80dda3a06c7/ef03f959"
         data-embed-src="https://puzzleme.amuselabs.com/pmm/crossword?id=ef03f959&amp;set=66ec9635ecbe3d3edf3a74bfe0bdbefbd90f7186bb71b1a7f9adb80dda3a06c7&amp;embed=1"
         data-embed-url="https://puzzleme.amuselabs.com/pmm/crossword?id=ef03f959&amp;set=66ec9635ecbe3d3edf3a74bfe0bdbefbd90f7186bb71b1a7f9adb80dda3a06c7"
+        data-embed-height="700"
       ></div>
     `
 
@@ -286,11 +307,11 @@ describeForEachParser('puzzleme through the pipeline', (parseHtml) => {
     const expected = html`
       <p><code><script id="pm-script" src="https://puzzleme.amuselabs.com/pmm/js/puzzleme-embed.js"></script></code></p>
       <div
-        data-embed-height="700"
-        data-embed-id="5af39ea5bb2b35a56ac4bd3ce390f334711dcd7db2135f17dcababdeae256d48/54602d16"
         data-embed-provider="puzzleme"
+        data-embed-id="5af39ea5bb2b35a56ac4bd3ce390f334711dcd7db2135f17dcababdeae256d48/54602d16"
         data-embed-src="https://puzzleme.amuselabs.com/pmm/crossword?id=54602d16&amp;set=5af39ea5bb2b35a56ac4bd3ce390f334711dcd7db2135f17dcababdeae256d48&amp;embed=1"
         data-embed-url="https://puzzleme.amuselabs.com/pmm/crossword?id=54602d16&amp;set=5af39ea5bb2b35a56ac4bd3ce390f334711dcd7db2135f17dcababdeae256d48"
+        data-embed-height="700"
       ></div>
       <p>Today's mini crossword.</p>
     `

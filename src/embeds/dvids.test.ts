@@ -16,7 +16,7 @@ describe('dvidsResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(dvidsResolveEmbed(value)).toEqual(expected)
+      expect(dvidsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the canonical host from the apex', () => {
@@ -29,7 +29,7 @@ describe('dvidsResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(dvidsResolveEmbed(value)).toEqual(expected)
+      expect(dvidsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop a query the player does not read', () => {
@@ -42,46 +42,47 @@ describe('dvidsResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(dvidsResolveEmbed(value)).toEqual(expected)
+      expect(dvidsResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read the route in capitals and mint it in lowercase', () => {
+      const value = 'https://www.dvidshub.net/VIDEO/EMBED/549765'
+      const expected: EmbedResolverResult = {
+        provider: 'dvids',
+        id: '549765',
+        src: 'https://www.dvidshub.net/video/embed/549765',
+        url: 'https://www.dvidshub.net/video/549765',
+        ratio: '16/9',
+      }
+
+      expect(dvidsResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should return undefined for a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/video/embed/549765'
-
-      expect(dvidsResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should return undefined for the route below another segment', () => {
       const value = 'https://www.dvidshub.net/unit/video/embed/549765'
 
-      expect(dvidsResolveEmbed(value)).toBeUndefined()
+      expect(dvidsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a segment after the id', () => {
       const value = 'https://www.dvidshub.net/video/embed/549765/extra'
 
-      expect(dvidsResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for the route in capitals, which the server answers 404', () => {
-      const value = 'https://www.dvidshub.net/VIDEO/EMBED/549765'
-
-      expect(dvidsResolveEmbed(value)).toBeUndefined()
+      expect(dvidsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for the video page', () => {
       const value =
         'https://www.dvidshub.net/video/549765/102nd-intelligence-wing-airmen-provide-disaster-relief'
 
-      expect(dvidsResolveEmbed(value)).toBeUndefined()
+      expect(dvidsResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a webcast', () => {
       const value = 'https://www.dvidshub.net/webcast/embed/12345'
 
-      expect(dvidsResolveEmbed(value)).toBeUndefined()
+      expect(dvidsResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -96,7 +97,7 @@ describe('dvidsResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(dvidsResolveEmbed(value)).toEqual(expected)
+      expect(dvidsResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should pass an id that is not a number as written', () => {
@@ -109,7 +110,7 @@ describe('dvidsResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(dvidsResolveEmbed(value)).toEqual(expected)
+      expect(dvidsResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
@@ -171,11 +172,11 @@ describeForEachParser('dvids player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://www.dvidshub.net/video/549765"
-        data-embed-id="549765"
         data-embed-provider="dvids"
+        data-embed-id="549765"
         data-embed-src="https://www.dvidshub.net/video/embed/549765"
+        data-embed-url="https://www.dvidshub.net/video/549765"
+        data-embed-ratio="16/9"
       ></div>
     `
 

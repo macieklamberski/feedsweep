@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { EmbedResolverResult } from '../types.js'
+import { createProxyUnwrapFn, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import type { CleanUrlFn, EmbedResolverResult } from '../types.js'
 import {
   codepenIframeEmbedResolver,
   codepenResolveEmbed,
   codepenWidgetEmbedResolver,
 } from './codepen.js'
+
+const unwrapEmbedlyFn = createProxyUnwrapFn('cdn.embedly.com', 'src')
 
 // Every `data-embed-*` field the placeholder carries, for the shapes that only resolve once the
 // pipeline has repaired them and so cannot be asserted on the resolver alone.
@@ -42,7 +44,7 @@ describe('codepenResolveEmbed', () => {
         author: '@argyleink',
       }
 
-      expect(codepenResolveEmbed(value)).toEqual(expected)
+      expect(codepenResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // CodePen route words that still play the pen when they stand in the username position.
@@ -59,7 +61,7 @@ describe('codepenResolveEmbed', () => {
         height: 300,
       }
 
-      expect(codepenResolveEmbed(value)).toEqual(expected)
+      expect(codepenResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read a route word in the username position in any case', () => {
@@ -73,7 +75,7 @@ describe('codepenResolveEmbed', () => {
         height: 300,
       }
 
-      expect(codepenResolveEmbed(value)).toEqual(expected)
+      expect(codepenResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the hex slug CodePen mints for its own pens', () => {
@@ -87,7 +89,7 @@ describe('codepenResolveEmbed', () => {
         height: 300,
       }
 
-      expect(codepenResolveEmbed(value)).toEqual(expected)
+      expect(codepenResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the panes the publisher picked', () => {
@@ -102,7 +104,7 @@ describe('codepenResolveEmbed', () => {
         author: '@argyleink',
       }
 
-      expect(codepenResolveEmbed(value)).toEqual(expected)
+      expect(codepenResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // Three slug lengths are already in the wild, and the length is not what names a pen.
@@ -119,7 +121,7 @@ describe('codepenResolveEmbed', () => {
         author: '@argyleink',
       }
 
-      expect(codepenResolveEmbed(value)).toEqual(expected)
+      expect(codepenResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // The username selects the pen's page and its screenshot, and its length selects neither.
@@ -136,7 +138,7 @@ describe('codepenResolveEmbed', () => {
         author: '@argyleink-with-a-much-longer-handle',
       }
 
-      expect(codepenResolveEmbed(value)).toEqual(expected)
+      expect(codepenResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -156,13 +158,13 @@ describe('codepenResolveEmbed', () => {
         author: '@keyframers',
       }
 
-      expect(codepenResolveEmbed(value)).toEqual(expected)
+      expect(codepenResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should ignore a bare team profile, which names no pen', () => {
       const value = 'https://codepen.io/team/keyframers'
 
-      expect(codepenResolveEmbed(value)).toBeUndefined()
+      expect(codepenResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -170,7 +172,7 @@ describe('codepenResolveEmbed', () => {
     it('should ignore a pen page, which is a link rather than a player', () => {
       const value = 'https://codepen.io/argyleink/pen/XJpKqXm'
 
-      expect(codepenResolveEmbed(value)).toBeUndefined()
+      expect(codepenResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     // The path here is a valid embed path, so only the host check can reject it. A realistic
@@ -178,20 +180,20 @@ describe('codepenResolveEmbed', () => {
     it('should ignore a subdomain even when the path names a pen', () => {
       const value = 'https://blog.codepen.io/argyleink/embed/XJpKqXm'
 
-      expect(codepenResolveEmbed(value)).toBeUndefined()
+      expect(codepenResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a foreign host carrying the editor path', () => {
       const value = 'https://evil.test/editor/anon/embed/019dcdfc-1e41-77c8-afdf-810ebc6f2480'
 
-      expect(codepenResolveEmbed(value)).toBeUndefined()
+      expect(codepenResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     // www.codepen.io redirects every path to the site root, so the player never loads.
     it('should ignore the www host', () => {
       const value = 'https://www.codepen.io/argyleink/embed/XJpKqXm'
 
-      expect(codepenResolveEmbed(value)).toBeUndefined()
+      expect(codepenResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     // `cpe` is the 2.0 editor's own path and the prefill endpoint sits under it, so this has the
@@ -199,51 +201,51 @@ describe('codepenResolveEmbed', () => {
     it('should ignore a path segment CodePen owns in the username position', () => {
       const value = 'https://codepen.io/cpe/embed/prefill'
 
-      expect(codepenResolveEmbed(value)).toBeUndefined()
+      expect(codepenResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the collection segment in the username position', () => {
       const value = 'https://codepen.io/collection/embed/XJpKqXm'
 
-      expect(codepenResolveEmbed(value)).toBeUndefined()
+      expect(codepenResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the spark segment in the username position', () => {
       const value = 'https://codepen.io/spark/embed/XJpKqXm'
 
-      expect(codepenResolveEmbed(value)).toBeUndefined()
+      expect(codepenResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     // A separate product with its own id space and no screenshot endpoint. Zero in the corpus.
     it('should ignore a project embed', () => {
       const value = 'https://codepen.io/argyleink/project/embed/ABCDEF'
 
-      expect(codepenResolveEmbed(value)).toBeUndefined()
+      expect(codepenResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     // `cdpn.io` serves a pen's raw output without the player chrome, so it is not an embed.
     it('should ignore the asset host', () => {
       const value = 'https://cdpn.io/pen/debug/XJpKqXm/abc123'
 
-      expect(codepenResolveEmbed(value)).toBeUndefined()
+      expect(codepenResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a foreign host carrying the same path', () => {
       const value = 'https://evil.test/argyleink/embed/XJpKqXm'
 
-      expect(codepenResolveEmbed(value)).toBeUndefined()
+      expect(codepenResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a player url naming no pen', () => {
       const value = 'https://codepen.io/argyleink/embed'
 
-      expect(codepenResolveEmbed(value)).toBeUndefined()
+      expect(codepenResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a slug carrying a file name', () => {
       const value = 'https://codepen.io/argyleink/embed/XJpKqXm.mp4'
 
-      expect(codepenResolveEmbed(value)).toBeUndefined()
+      expect(codepenResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -697,6 +699,26 @@ describeForEachParser('codepenWidgetEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should find the key behind an ampersand the feed escaped three times', async () => {
+      const value = html`
+        <p
+          class="codepen"
+          data-href="https://codepen.io/argyleink/pen/XJpKqXm?editors=1010&amp;amp;amp;key=abc123XYZ"
+        ></p>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'codepen',
+        id: 'XJpKqXm',
+        src: 'https://codepen.io/argyleink/embed/XJpKqXm?key=abc123XYZ',
+        url: 'https://codepen.io/argyleink/pen/XJpKqXm?key=abc123XYZ',
+        thumbnail: 'https://shots.codepen.io/argyleink/pen/XJpKqXm-512.jpg',
+        height: 300,
+        author: '@argyleink',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     // The url in `data-href` is the player's own, and the height in its query is the carrier's,
     // which shallow handling does not read.
     it('should state the default height over the height the url names', async () => {
@@ -831,6 +853,28 @@ describeForEachParser('codepenWidgetEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should keep a data-token holding a query separator inside one path segment', async () => {
+      const value = html`
+        <p
+          class="codepen"
+          data-slug-hash="XJpKqXm"
+          data-user="argyleink"
+          data-token="c8ec7595b68381e99d38441487db546f?autoplay=1"
+        ></p>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'codepen',
+        id: 'XJpKqXm',
+        src: 'https://codepen.io/argyleink/embed/XJpKqXm/c8ec7595b68381e99d38441487db546f%3Fautoplay=1',
+        url: 'https://codepen.io/argyleink/pen/XJpKqXm/c8ec7595b68381e99d38441487db546f%3Fautoplay=1',
+        thumbnail: 'https://shots.codepen.io/argyleink/pen/XJpKqXm-512.jpg',
+        height: 300,
+        author: '@argyleink',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should read a bare slug in data-href', async () => {
       const value = html`
         <p
@@ -883,13 +927,34 @@ describeForEachParser('codepenWidgetEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
+    it('should keep a data-user holding a query inside one path segment', async () => {
+      const value = html`
+        <p
+          class="codepen"
+          data-slug-hash="XJpKqXm"
+          data-user="argyle?ink"
+        ></p>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'codepen',
+        id: 'XJpKqXm',
+        src: 'https://codepen.io/argyle%3Fink/embed/XJpKqXm',
+        url: 'https://codepen.io/argyle%3Fink/pen/XJpKqXm',
+        thumbnail: 'https://shots.codepen.io/argyle%3Fink/pen/XJpKqXm-512.jpg',
+        height: 300,
+        author: '@argyle%3Fink',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should ignore a block naming no pen', async () => {
       const value = '<p class="codepen"><span>See the Pen on CodePen.</span></p>'
 
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should use a malformed slug hash as written, even if the player answers an error', async () => {
+    it('should keep a slug hash holding spaces inside one path segment', async () => {
       const value = html`
         <p
           class="codepen"
@@ -900,17 +965,17 @@ describeForEachParser('codepenWidgetEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'codepen',
-        id: 'not a slug',
-        src: 'https://codepen.io/anon/embed/not a slug',
-        url: 'https://codepen.io/anon/pen/not a slug',
-        thumbnail: 'https://shots.codepen.io/anon/pen/not a slug-512.jpg',
+        id: 'not%20a%20slug',
+        src: 'https://codepen.io/anon/embed/not%20a%20slug',
+        url: 'https://codepen.io/anon/pen/not%20a%20slug',
+        thumbnail: 'https://shots.codepen.io/anon/pen/not%20a%20slug-512.jpg',
         height: 300,
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should use a malformed slug hash carrying a query as written, even if the player answers an error', async () => {
+    it('should keep a slug hash carrying a query inside one path segment', async () => {
       const value = html`
         <p
           class="codepen"
@@ -921,10 +986,10 @@ describeForEachParser('codepenWidgetEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'codepen',
-        id: 'XJpKqXm?x=1',
-        src: 'https://codepen.io/anon/embed/XJpKqXm?x=1',
-        url: 'https://codepen.io/anon/pen/XJpKqXm?x=1',
-        thumbnail: 'https://shots.codepen.io/anon/pen/XJpKqXm?x=1-512.jpg',
+        id: 'XJpKqXm%3Fx=1',
+        src: 'https://codepen.io/anon/embed/XJpKqXm%3Fx=1',
+        url: 'https://codepen.io/anon/pen/XJpKqXm%3Fx=1',
+        thumbnail: 'https://shots.codepen.io/anon/pen/XJpKqXm%3Fx=1-512.jpg',
         height: 300,
       }
 
@@ -1323,11 +1388,18 @@ describeForEachParser('codepenIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should ignore an editor segment in capitals, which CodePen does not serve', async () => {
+    it('should read an editor segment in capitals and mint it in lowercase', async () => {
       const value =
         '<iframe src="https://codepen.io/EDITOR/anon/embed/019dcdfc-1e41-77c8-afdf-810ebc6f2480"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'codepen',
+        id: '019dcdfc-1e41-77c8-afdf-810ebc6f2480',
+        src: 'https://codepen.io/editor/anon/embed/019dcdfc-1e41-77c8-afdf-810ebc6f2480',
+        url: 'https://codepen.io/anon/pen/019dcdfc-1e41-77c8-afdf-810ebc6f2480',
+        height: 300,
+      }
 
-      expect(await extract(value)).toBeUndefined()
+      expect(await extract(value)).toEqual(expected)
     })
 
     it('should use a malformed slug as written, even if the player answers an error', async () => {
@@ -1459,8 +1531,8 @@ describeForEachParser('codepenIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'codepen',
         id: 'XJpKqXm',
-        src: 'https://codepen.io/argyleink/embed/XJpKqXm?key=abc%26autoplay%3D1',
-        url: 'https://codepen.io/argyleink/pen/XJpKqXm?key=abc%26autoplay%3D1',
+        src: 'https://codepen.io/argyleink/embed/XJpKqXm?key=abc%26autoplay=1',
+        url: 'https://codepen.io/argyleink/pen/XJpKqXm?key=abc%26autoplay=1',
         thumbnail: 'https://shots.codepen.io/argyleink/pen/XJpKqXm-512.jpg',
         height: 300,
         author: '@argyleink',
@@ -1636,12 +1708,19 @@ describeForEachParser('codepenIframeEmbedResolver', (parseHtml) => {
 // The Embedly wrapper and the plain-link forms only reach their final state after earlier passes
 // have unwrapped or left them alone, so the assertion belongs at the end of the pipeline.
 describeForEachParser('codepen shapes the pipeline settles first', (parseHtml) => {
-  const convert = (value: string): Promise<string> => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+  const convert = (value: string, cleanUrlFn?: CleanUrlFn): Promise<string> => {
+    return transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      cleanUrlFn,
+    })
   }
 
-  const placeholder = async (value: string): Promise<Record<string, string>> => {
-    return readPlaceholder(await convert(value), parseHtml)
+  const placeholder = async (
+    value: string,
+    cleanUrlFn?: CleanUrlFn,
+  ): Promise<Record<string, string>> => {
+    return readPlaceholder(await convert(value, cleanUrlFn), parseHtml)
   }
 
   describe('Variant #1: the anchor block and its loader', () => {
@@ -1711,7 +1790,7 @@ describeForEachParser('codepen shapes the pipeline settles first', (parseHtml) =
   })
 
   // Embedly proxies the whole embed for platforms that route third-party content through it.
-  // `rebuildEmbedlyEmbeds` unwraps it to the inner player before the widget pass, and the poster
+  // The caller's cleanUrlFn unwraps it to the inner player before the widget pass, and the poster
   // Embedly names is the exact frame the publisher chose, so it outranks the derived screenshot.
   describe('Variant #3: the Embedly-proxied player', () => {
     it('should resolve the inner pen and keep the proxied poster', async () => {
@@ -1732,7 +1811,7 @@ describeForEachParser('codepen shapes the pipeline settles first', (parseHtml) =
         author: '@argyleink',
       }
 
-      expect(await placeholder(value)).toEqual(expected)
+      expect(await placeholder(value, unwrapEmbedlyFn)).toEqual(expected)
     })
   })
 
@@ -1802,12 +1881,12 @@ describeForEachParser('codepen through the pipeline', (parseHtml) => {
       <p>Body</p>
     `
 
-    expect(
-      await transformContent('<p>Body</p>', {
-        parseHtmlFn: parseHtml,
-        baseUrl: 'https://example.com/post',
-        enclosures,
-      }),
-    ).toEqualHtml(expected)
+    const result = await transformContent('<p>Body</p>', {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      enclosures,
+    })
+
+    expect(result).toEqualHtml(expected)
   })
 })

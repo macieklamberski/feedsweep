@@ -4,6 +4,7 @@ import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
   extractJwplayerId,
+  isJwplayerReady,
   jwplayerAmpEmbedResolver,
   jwplayerIframeEmbedResolver,
   jwplayerLibraryEmbedResolver,
@@ -18,14 +19,14 @@ describe('extractJwplayerId', () => {
     const value = 'https://cdn.jwplayer.com/players/H4GXr873-abc12345.html'
     const expected = 'H4GXr873'
 
-    expect(extractJwplayerId(value)).toBe(expected)
+    expect(extractJwplayerId(new URL(value))).toBe(expected)
   })
 
   it('should extract the media id when no player id is present', () => {
     const value = 'https://cdn.jwplayer.com/players/H4GXr873.html'
     const expected = 'H4GXr873'
 
-    expect(extractJwplayerId(value)).toBe(expected)
+    expect(extractJwplayerId(new URL(value))).toBe(expected)
   })
 
   // Business Insider's feed ships JW Player embeds with an empty player id, leaving a
@@ -36,71 +37,66 @@ describe('extractJwplayerId', () => {
     const value = 'https://cdn.jwplayer.com/players/H4GXr873-.html'
     const expected = 'H4GXr873'
 
-    expect(extractJwplayerId(value)).toBe(expected)
+    expect(extractJwplayerId(new URL(value))).toBe(expected)
   })
 
   it('should extract the media id from a jwplatform.com host', () => {
     const value = 'https://content.jwplatform.com/players/H4GXr873-abc12345.html'
     const expected = 'H4GXr873'
 
-    expect(extractJwplayerId(value)).toBe(expected)
+    expect(extractJwplayerId(new URL(value))).toBe(expected)
   })
 
   it('should return undefined for the player route naming no media', () => {
     const value = 'https://cdn.jwplayer.com/players'
 
-    expect(extractJwplayerId(value)).toBeUndefined()
-  })
-
-  it('should return undefined for an invalid url', () => {
-    const value = 'not a url'
-
-    expect(extractJwplayerId(value)).toBeUndefined()
+    expect(extractJwplayerId(new URL(value))).toBeUndefined()
   })
 
   it('should read an id off the previews route', () => {
     const value = 'https://cdn.jwplayer.com/previews/H4GXr873'
     const expected = 'H4GXr873'
 
-    expect(extractJwplayerId(value)).toBe(expected)
+    expect(extractJwplayerId(new URL(value))).toBe(expected)
   })
 
   // `products` is eight characters, so the bound this replaces read it as a media id.
   it('should return undefined for a marketing page whose slug fits the id shape', () => {
     const value = 'https://www.jwplayer.com/products'
 
-    expect(extractJwplayerId(value)).toBeUndefined()
+    expect(extractJwplayerId(new URL(value))).toBeUndefined()
   })
 
   it('should read an id longer than the eight characters JW mints today', () => {
     const value = 'https://cdn.jwplayer.com/players/H4GXr873xyz-abc12345.html'
     const expected = 'H4GXr873xyz'
 
-    expect(extractJwplayerId(value)).toBe(expected)
+    expect(extractJwplayerId(new URL(value))).toBe(expected)
   })
 
-  // An underscore is outside the alphabet a media id is written in, and it is what tells a
-  // malformed id from a short one, since a short id fails the same whether minted or passed through.
+  // An underscore is outside the alphabet a media id is written in,
+  // and it is what tells a malformed id from a short one, since a
+  // short id fails the same whether minted or passed through.
   it('should use a malformed media id as written, even if the player answers an error', () => {
     const value = 'https://cdn.jwplayer.com/players/H4GX_r873-abc12345.html'
     const expected = 'H4GX_r873'
 
-    expect(extractJwplayerId(value)).toEqual(expected)
+    expect(extractJwplayerId(new URL(value))).toEqual(expected)
   })
 })
 
 describe('jwplayerResolveEmbed', () => {
-  it('should build the embed with a thumbnail', () => {
-    const value = 'https://cdn.jwplayer.com/players/H4GXr873-abc12345.html'
+  it('should build the embed with the player id and a thumbnail', () => {
+    const value = 'https://cdn.jwplayer.com/players/WhyBTEB0-s7K47A6Z.html'
     const expected: EmbedResolverResult = {
       provider: 'jwplayer',
-      id: 'H4GXr873',
-      src: 'https://cdn.jwplayer.com/players/H4GXr873.html',
-      thumbnail: 'https://cdn.jwplayer.com/v2/media/H4GXr873/poster.jpg',
+      id: 'WhyBTEB0',
+      src: 'https://cdn.jwplayer.com/players/WhyBTEB0-s7K47A6Z.html',
+      thumbnail: 'https://cdn.jwplayer.com/v2/media/WhyBTEB0/poster.jpg',
       ratio: '16/9',
     }
 
-    expect(jwplayerResolveEmbed(value)).toEqual(expected)
+    expect(jwplayerResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // The rebuilt src drops the empty player-id segment that 404s in the Business Insider feed.
@@ -114,35 +110,55 @@ describe('jwplayerResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(jwplayerResolveEmbed(value)).toEqual(expected)
-  })
-
-  it('should return undefined when no media id can be extracted', () => {
-    const value = 'not a url'
-
-    expect(jwplayerResolveEmbed(value)).toBeUndefined()
+    expect(jwplayerResolveEmbed(new URL(value))).toEqual(expected)
   })
 })
 
 describeForEachParser('jwplayerIframeEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, jwplayerIframeEmbedResolver)
 
-  it('should resolve a jwplayer iframe', async () => {
-    const value = '<iframe src="https://cdn.jwplayer.com/players/H4GXr873-.html"></iframe>'
+  it('should keep the player id a frame names', async () => {
+    const value = '<iframe src="https://cdn.jwplayer.com/players/WhyBTEB0-s7K47A6Z.html"></iframe>'
     const expected: EmbedResolverResult = {
       provider: 'jwplayer',
-      id: 'H4GXr873',
-      src: 'https://cdn.jwplayer.com/players/H4GXr873.html',
-      thumbnail: 'https://cdn.jwplayer.com/v2/media/H4GXr873/poster.jpg',
+      id: 'WhyBTEB0',
+      src: 'https://cdn.jwplayer.com/players/WhyBTEB0-s7K47A6Z.html',
+      thumbnail: 'https://cdn.jwplayer.com/v2/media/WhyBTEB0/poster.jpg',
       ratio: '16/9',
     }
 
     expect(await extract(value)).toEqual(expected)
   })
 
-  it('should resolve a jwplatform iframe', async () => {
+  it('should keep the player id of a jwplatform frame', async () => {
     const value =
-      '<iframe src="https://content.jwplatform.com/players/H4GXr873-abc12345.html"></iframe>'
+      '<iframe src="https://content.jwplatform.com/players/pMReMeXT-U4CTA3JQ.html"></iframe>'
+    const expected: EmbedResolverResult = {
+      provider: 'jwplayer',
+      id: 'pMReMeXT',
+      src: 'https://cdn.jwplayer.com/players/pMReMeXT-U4CTA3JQ.html',
+      thumbnail: 'https://cdn.jwplayer.com/v2/media/pMReMeXT/poster.jpg',
+      ratio: '16/9',
+    }
+
+    expect(await extract(value)).toEqual(expected)
+  })
+
+  it('should keep a frame naming no player id on the default player', async () => {
+    const value = '<iframe src="https://content.jwplatform.com/players/b8H2n00O.html"></iframe>'
+    const expected: EmbedResolverResult = {
+      provider: 'jwplayer',
+      id: 'b8H2n00O',
+      src: 'https://cdn.jwplayer.com/players/b8H2n00O.html',
+      thumbnail: 'https://cdn.jwplayer.com/v2/media/b8H2n00O/poster.jpg',
+      ratio: '16/9',
+    }
+
+    expect(await extract(value)).toEqual(expected)
+  })
+
+  it('should give a frame with an empty player id the default player', async () => {
+    const value = '<iframe src="https://cdn.jwplayer.com/players/H4GXr873-.html"></iframe>'
     const expected: EmbedResolverResult = {
       provider: 'jwplayer',
       id: 'H4GXr873',
@@ -159,23 +175,48 @@ describeForEachParser('jwplayerIframeEmbedResolver', (parseHtml) => {
 
     expect(await extract(value)).toBeUndefined()
   })
+
+  it('should read the media name the frame states', async () => {
+    const value = html`
+      <iframe
+        src="https://content.jwplatform.com/players/cqFQ5oTg.html"
+        id="cqFQ5oTg"
+        title="Windows 11 in 2026: First look at NEW features and changes coming this year"
+        width="1920"
+        height="1080"
+        frameborder="0"
+        scrolling="auto"
+        allowfullscreen
+      ></iframe>
+    `
+    const expected: EmbedResolverResult = {
+      provider: 'jwplayer',
+      id: 'cqFQ5oTg',
+      src: 'https://cdn.jwplayer.com/players/cqFQ5oTg.html',
+      thumbnail: 'https://cdn.jwplayer.com/v2/media/cqFQ5oTg/poster.jpg',
+      ratio: '16/9',
+      title: 'Windows 11 in 2026: First look at NEW features and changes coming this year',
+    }
+
+    expect(await extract(value)).toEqual(expected)
+  })
 })
 
 describeForEachParser('jwplayerScriptEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, jwplayerScriptEmbedResolver)
 
-  it('should resolve the script embed to the default-player placeholder', async () => {
+  it('should keep the player id the script embed names', async () => {
     const value = html`
       <script
         type="application/javascript"
-        src="https://cdn.jwplayer.com/players/H4GXr873-abc12345.js"
+        src="https://cdn.jwplayer.com/players/3yxeA1jN-owKqLLyJ.js"
       ></script>
     `
     const expected: EmbedResolverResult = {
       provider: 'jwplayer',
-      id: 'H4GXr873',
-      src: 'https://cdn.jwplayer.com/players/H4GXr873.html',
-      thumbnail: 'https://cdn.jwplayer.com/v2/media/H4GXr873/poster.jpg',
+      id: '3yxeA1jN',
+      src: 'https://cdn.jwplayer.com/players/3yxeA1jN-owKqLLyJ.html',
+      thumbnail: 'https://cdn.jwplayer.com/v2/media/3yxeA1jN/poster.jpg',
       ratio: '16/9',
     }
 
@@ -237,15 +278,15 @@ describeForEachParser('jwplayerAmpEmbedResolver', (parseHtml) => {
     expect(await extract(value)).toEqual(expected)
   })
 
-  it('should use a malformed media id as written, even if the player answers an error', async () => {
+  it('should keep a media id holding slashes inside one path segment', async () => {
     const value = html`
       <amp-jwplayer data-media-id="../../evil" data-player-id="abc12345"></amp-jwplayer>
     `
     const expected: EmbedResolverResult = {
       provider: 'jwplayer',
-      id: '../../evil',
-      src: 'https://cdn.jwplayer.com/players/../../evil.html',
-      thumbnail: 'https://cdn.jwplayer.com/v2/media/../../evil/poster.jpg',
+      id: '..%2F..%2Fevil',
+      src: 'https://cdn.jwplayer.com/players/..%2F..%2Fevil.html',
+      thumbnail: 'https://cdn.jwplayer.com/v2/media/..%2F..%2Fevil/poster.jpg',
       ratio: '16/9',
     }
 
@@ -383,6 +424,24 @@ describeForEachParser('jwplayerSetupEmbedResolver', (parseHtml) => {
     `
 
     expect(await extract(value)).toBeUndefined()
+  })
+
+  it('should keep a media id running into a fragment inside one path segment', async () => {
+    const value = html`
+      <div class="jwplayer" id="botr_hwhuyhFf_h5bP9bKQ_div"></div>
+      <script>
+        jwplayer("botr_hwhuyhFf_h5bP9bKQ_div").setup({"playlist":"https://cdn.jwplayer.com/v2/media/hwhuyhFf#t"});
+      </script>
+    `
+    const expected: EmbedResolverResult = {
+      provider: 'jwplayer',
+      id: 'hwhuyhFf%23t',
+      src: 'https://cdn.jwplayer.com/players/hwhuyhFf%23t.html',
+      thumbnail: 'https://cdn.jwplayer.com/v2/media/hwhuyhFf%23t/poster.jpg',
+      ratio: '16/9',
+    }
+
+    expect(await extract(value)).toEqual(expected)
   })
 
   it('should return undefined for a player div carrying no script', async () => {
@@ -637,6 +696,23 @@ describeForEachParser('jwplayerLibraryEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
+    it('should keep a media id running into a fragment inside one path segment', async () => {
+      const value = html`
+        <div id="jwppp-video-169721" class="jwplayer"></div>
+        <script src="https://content.jwplatform.com/libraries/Aq9gyX5k.js"></script>
+        <script>jwplayer("jwppp-video-169721").setup({playlist: "https://cdn.jwplayer.com/v2/media/NEnylXdA#t"})</script>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'jwplayer',
+        id: 'NEnylXdA%23t',
+        src: 'https://cdn.jwplayer.com/players/NEnylXdA%23t.html',
+        thumbnail: 'https://cdn.jwplayer.com/v2/media/NEnylXdA%23t/poster.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should return undefined for a setup call that names no mount', async () => {
       const value = html`
         <script src="https://content.jwplatform.com/libraries/Aq9gyX5k.js"></script>
@@ -675,7 +751,7 @@ describeForEachParser('jwplayerMountEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, jwplayerMountEmbedResolver)
 
   describe('happy paths', () => {
-    it('should read the media id out of a lazy data-key mount', async () => {
+    it('should read the media and player ids out of a lazy data-key mount', async () => {
       const value = html`
         <div
           data-player="fuSXM6PS"
@@ -688,7 +764,7 @@ describeForEachParser('jwplayerMountEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'jwplayer',
         id: '0DG8htfR',
-        src: 'https://cdn.jwplayer.com/players/0DG8htfR.html',
+        src: 'https://cdn.jwplayer.com/players/0DG8htfR-fuSXM6PS.html',
         thumbnail: 'https://cdn.jwplayer.com/v2/media/0DG8htfR/poster.jpg',
         ratio: '16/9',
       }
@@ -696,7 +772,61 @@ describeForEachParser('jwplayerMountEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should read the media id out of a mount copied after the player ran', async () => {
+    it('should read the ids out of a mount whose id ends in a space', async () => {
+      const value = html`
+        <div
+          class="jwplayer"
+          id="jwplayer_0DG8htfR_fuSXM6PS_20_div "
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'jwplayer',
+        id: '0DG8htfR',
+        src: 'https://cdn.jwplayer.com/players/0DG8htfR-fuSXM6PS.html',
+        thumbnail: 'https://cdn.jwplayer.com/v2/media/0DG8htfR/poster.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a mount media id holding a slash inside one path segment', async () => {
+      const value = html`
+        <div
+          class="jwplayer"
+          id="jwplayer_0DG8/htfR_fuSXM6PS_20_div"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'jwplayer',
+        id: '0DG8%2FhtfR',
+        src: 'https://cdn.jwplayer.com/players/0DG8%2FhtfR-fuSXM6PS.html',
+        thumbnail: 'https://cdn.jwplayer.com/v2/media/0DG8%2FhtfR/poster.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a mount player id holding a slash inside one path segment', async () => {
+      const value = html`
+        <div
+          class="jwplayer"
+          id="jwplayer_0DG8htfR_fuSX/M6PS_20_div"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'jwplayer',
+        id: '0DG8htfR',
+        src: 'https://cdn.jwplayer.com/players/0DG8htfR-fuSX%2FM6PS.html',
+        thumbnail: 'https://cdn.jwplayer.com/v2/media/0DG8htfR/poster.jpg',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the media and player ids out of a mount copied after the player ran', async () => {
       const value = html`
         <div id="jwplayer_XtkmEUkk_mFslriqe_div" class="jwplayer jw-reset jw-state-paused jw-stretch-uniform jw-breakpoint-4" role="application" aria-label="Video Player">
           <div class="jw-aspect jw-reset"></div>
@@ -705,7 +835,7 @@ describeForEachParser('jwplayerMountEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'jwplayer',
         id: 'XtkmEUkk',
-        src: 'https://cdn.jwplayer.com/players/XtkmEUkk.html',
+        src: 'https://cdn.jwplayer.com/players/XtkmEUkk-mFslriqe.html',
         thumbnail: 'https://cdn.jwplayer.com/v2/media/XtkmEUkk/poster.jpg',
         ratio: '16/9',
       }
@@ -774,13 +904,13 @@ describeForEachParser('jwplayerIframeEmbedResolver through the pipeline', (parse
       <p>Body</p>
     `
 
-    expect(
-      await transformContent('<p>Body</p>', {
-        parseHtmlFn: parseHtml,
-        baseUrl: 'https://example.com/post',
-        enclosures,
-      }),
-    ).toEqualHtml(expected)
+    const result = await transformContent('<p>Body</p>', {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      enclosures,
+    })
+
+    expect(result).toEqualHtml(expected)
   })
 })
 
@@ -810,11 +940,11 @@ describeForEachParser('jwplayerLibraryEmbedResolver through the pipeline', (pars
     const expected = html`
       <p>Loading the player...</p>
       <div
-        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/NEnylXdA/poster.jpg"
-        data-embed-src="https://cdn.jwplayer.com/players/NEnylXdA.html"
-        data-embed-ratio="16/9"
         data-embed-provider="jwplayer"
         data-embed-id="NEnylXdA"
+        data-embed-src="https://cdn.jwplayer.com/players/NEnylXdA.html"
+        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/NEnylXdA/poster.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -840,12 +970,12 @@ describeForEachParser('jwplayerLibraryEmbedResolver through the pipeline', (pars
       <meta itemprop="contentUrl" content="https://cdn.jwplayer.com/v2/media/H4mbSOk5">
       <p>Loading the player…</p>
       <div
-        data-embed-title="Exercise 1"
-        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/H4mbSOk5/poster.jpg"
-        data-embed-src="https://cdn.jwplayer.com/players/H4mbSOk5.html"
-        data-embed-ratio="16/9"
         data-embed-provider="jwplayer"
         data-embed-id="H4mbSOk5"
+        data-embed-src="https://cdn.jwplayer.com/players/H4mbSOk5.html"
+        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/H4mbSOk5/poster.jpg"
+        data-embed-ratio="16/9"
+        data-embed-title="Exercise 1"
       ></div>
     `
 
@@ -862,11 +992,11 @@ describeForEachParser('jwplayerLibraryEmbedResolver through the pipeline', (pars
     `
     const expected = html`
       <div
-        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/7kakZqpT/poster.jpg"
-        data-embed-src="https://cdn.jwplayer.com/players/7kakZqpT.html"
-        data-embed-ratio="16/9"
         data-embed-provider="jwplayer"
         data-embed-id="7kakZqpT"
+        data-embed-src="https://cdn.jwplayer.com/players/7kakZqpT.html"
+        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/7kakZqpT/poster.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -888,11 +1018,11 @@ describeForEachParser('jwplayerLibraryEmbedResolver through the pipeline', (pars
     const expected = html`
       <p>In einem fremden Land. </p>
       <div
-        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/QJmMZD9a/poster.jpg"
-        data-embed-src="https://cdn.jwplayer.com/players/QJmMZD9a.html"
-        data-embed-ratio="16/9"
         data-embed-provider="jwplayer"
         data-embed-id="QJmMZD9a"
+        data-embed-src="https://cdn.jwplayer.com/players/QJmMZD9a.html"
+        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/QJmMZD9a/poster.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -919,15 +1049,43 @@ describeForEachParser('jwplayerMountEmbedResolver through the pipeline', (parseH
     `
     const expected = html`
       <div
-        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/0DG8htfR/poster.jpg"
-        data-embed-src="https://cdn.jwplayer.com/players/0DG8htfR.html"
-        data-embed-ratio="16/9"
         data-embed-provider="jwplayer"
         data-embed-id="0DG8htfR"
+        data-embed-src="https://cdn.jwplayer.com/players/0DG8htfR-fuSXM6PS.html"
+        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/0DG8htfR/poster.jpg"
+        data-embed-ratio="16/9"
       ></div>
       <h2>How to ride the maze exercise</h2>
     `
 
     expect(await convert(value)).toEqualHtml(expected)
+  })
+})
+
+describe('isJwplayerReady', () => {
+  it('should accept the ready event the AMP channel posts', () => {
+    const value = {
+      event: 'ready',
+      detail: {
+        playlistItem: {
+          duration: 562.582,
+          title: "The Descendants | Hollywood's Hawai'i - FLUX TV",
+          mediaid: 'WhyBTEB0',
+        },
+        muted: false,
+      },
+    }
+
+    expect(isJwplayerReady(value)).toBe(true)
+  })
+
+  it('should refuse the setup event the AMP channel posts before it', () => {
+    const value = { event: 'setup' }
+
+    expect(isJwplayerReady(value)).toBe(false)
+  })
+
+  it('should refuse a message with no payload', () => {
+    expect(isJwplayerReady(null)).toBe(false)
   })
 })

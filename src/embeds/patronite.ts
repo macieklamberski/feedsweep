@@ -1,37 +1,33 @@
-import { getPathSegments } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { parseUrlOnHosts } from '../utils/urls.js'
+import { getPathSegments, isAnyOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'patronite'
 
-const patroniteHosts = ['patronite.pl']
+const hosts = ['patronite.pl']
 
-// The widget card stays this tall at any width from 300 up.
-const widgetHeight = 306
+const sizes = {
+  // The widget card stays this tall at any width from 300 up.
+  widget: { height: 306 },
+}
 
 // Patronite's support widget, framed from `/widget/{slug}/{id}/{size}/{colors}`. The widget
-// renders by the numeric id alone, and the slug names the creator page.
-export const patroniteResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, patroniteHosts)
+// renders by the numeric id alone, and the slug names the creator page. `small` is the only size
+// the route serves, and it answers 404 without both color segments.
+export const patroniteResolveEmbed: ResolveUrlEmbed = (url) => {
+  const [route, slug, id] = getPathSegments(url)
 
-  if (!parsed) {
-    return
-  }
-
-  const [route, slug, id] = getPathSegments(parsed)
-
-  if (route !== 'widget' || !id) {
+  if (!isAnyOf(route, 'widget') || !id) {
     return
   }
 
   return {
     provider,
     id,
-    src: url,
+    src: `https://patronite.pl/widget/${slug}/${id}/small/light/colorful`,
     url: `https://patronite.pl/${slug}`,
-    height: widgetHeight,
+    ...sizes.widget,
   }
 }
 
-export const patroniteEmbedResolver = createUrlEmbedResolver(patroniteHosts, patroniteResolveEmbed)
+export const patroniteEmbedResolver = createUrlEmbedResolver(hosts, patroniteResolveEmbed)

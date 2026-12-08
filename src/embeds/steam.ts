@@ -1,35 +1,42 @@
-import { getPathSegments, parseUrl } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { pickUrlParams } from '../utils/urls.js'
+import { composeQuery, getPathSegments, getQueryParam, getQueryParams, isAnyOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
+import { digitsRegex } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
-// The store's purchase box is a fixed bar.
-const widgetHeight = 190
+const provider = 'steam'
+
+const sizes = {
+  // The store's purchase box is a fixed bar.
+  player: { height: 190 },
+}
 
 // `t` is the text the widget prints under the game's name.
 const widgetParams = ['t']
 
 // Steam's store widget, `store.steampowered.com/widget/{appId}`, with an optional purchase option
 // after the app and a `t=` description in the query.
-export const steamResolveEmbed: ResolveEmbed = (url) => {
+export const steamResolveEmbed: ResolveUrlEmbed = (url) => {
   const [route, appId, subId] = getPathSegments(url)
 
-  if (route !== 'widget' || !appId) {
+  if (!isAnyOf(route, 'widget') || !digitsRegex.test(appId)) {
+    return
+  }
+
+  if (subId && !digitsRegex.test(subId)) {
     return
   }
 
   const widget = subId ? `${appId}/${subId}` : appId
   // The widget prints `t` in place of the game's own blurb, so it is the publisher's text.
-  const parsed = parseUrl(url)
-  const description = parsed?.searchParams.get('t')?.trim() || undefined
+  const description = getQueryParam(url.searchParams, 't')
 
   return {
-    provider: 'steam',
+    provider,
     id: appId,
-    src: `https://store.steampowered.com/widget/${widget}/${pickUrlParams(url, widgetParams)}`,
+    src: `https://store.steampowered.com/widget/${widget}/${composeQuery(getQueryParams(url, widgetParams))}`,
     url: `https://store.steampowered.com/app/${appId}/`,
     thumbnail: `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/header.jpg`,
-    height: widgetHeight,
+    ...sizes.player,
     description,
   }
 }

@@ -65,6 +65,27 @@ describeForEachParser('yumpuEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+
+    it('should rebuild the older document embed route onto the player', async () => {
+      const value = html`
+        <iframe
+          allowfullscreen=""
+          allowtransparency="true"
+          frameborder="0"
+          height="384px"
+          src="https://www.yumpu.com/es/document/embed/HItJxtpSy3tdyhFd"
+          width="512px"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'yumpu',
+        id: 'HItJxtpSy3tdyhFd',
+        src: 'https://www.yumpu.com/es/embed/view/HItJxtpSy3tdyhFd',
+        ratio: '4/3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
   })
 
   describe('sad paths', () => {
@@ -91,6 +112,13 @@ describeForEachParser('yumpuEmbedResolver', (parseHtml) => {
     it('should ignore a document page pasted into the carrier', async () => {
       const value =
         '<iframe src="https://www.yumpu.com/de/document/view/71235096/sukultur-2026"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore another route under the document path', async () => {
+      const value =
+        '<iframe src="https://www.yumpu.com/es/document/other/HItJxtpSy3tdyhFd"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -135,6 +163,42 @@ describeForEachParser('yumpuEmbedResolver', (parseHtml) => {
   })
 
   describe('edge cases', () => {
+    it('should keep a locale prefix of another length', async () => {
+      const value = '<iframe src="https://www.yumpu.com/deu/embed/view/z4xYaRXnsDqwc2GE"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'yumpu',
+        id: 'z4xYaRXnsDqwc2GE',
+        src: 'https://www.yumpu.com/deu/embed/view/z4xYaRXnsDqwc2GE',
+        ratio: '4/3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should mint the English locale for a prefix naming no language', async () => {
+      const value = '<iframe src="https://www.yumpu.com/xx/embed/view/z4xYaRXnsDqwc2GE"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'yumpu',
+        id: 'z4xYaRXnsDqwc2GE',
+        src: 'https://www.yumpu.com/en/embed/view/z4xYaRXnsDqwc2GE',
+        ratio: '4/3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep an uppercase locale prefix as written', async () => {
+      const value = '<iframe src="https://www.yumpu.com/DE/embed/view/z4xYaRXnsDqwc2GE"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'yumpu',
+        id: 'z4xYaRXnsDqwc2GE',
+        src: 'https://www.yumpu.com/DE/embed/view/z4xYaRXnsDqwc2GE',
+        ratio: '4/3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should ignore the embed route naming no document', async () => {
       const value = '<iframe src="https://www.yumpu.com/de/embed/view/"></iframe>'
 
@@ -203,6 +267,23 @@ describeForEachParser('yumpuEmbedResolver', (parseHtml) => {
         id: 'z4xYaRXnsDqwc2GE',
         src: 'https://www.yumpu.com/de/embed/view/z4xYaRXnsDqwc2GE',
         url: 'https://www.yumpu.com/de/document/view/71235096/sukultur-2026',
+        ratio: '4/3',
+        title: 'SUKULTUR 2026',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read an anchor whose locale runs past two letters', async () => {
+      const value = html`
+        <iframe src="https://www.yumpu.com/de/embed/view/z4xYaRXnsDqwc2GE"></iframe>
+        <a href="https://www.yumpu.com/fil/document/view/71235096/sukultur-2026">SUKULTUR 2026</a>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'yumpu',
+        id: 'z4xYaRXnsDqwc2GE',
+        src: 'https://www.yumpu.com/de/embed/view/z4xYaRXnsDqwc2GE',
+        url: 'https://www.yumpu.com/fil/document/view/71235096/sukultur-2026',
         ratio: '4/3',
         title: 'SUKULTUR 2026',
       }
@@ -318,10 +399,10 @@ describeForEachParser('yumpu through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-id="z4xYaRXnsDqwc2GE"
         data-embed-provider="yumpu"
-        data-embed-ratio="4/3"
+        data-embed-id="z4xYaRXnsDqwc2GE"
         data-embed-src="https://www.yumpu.com/de/embed/view/z4xYaRXnsDqwc2GE"
+        data-embed-ratio="4/3"
       ></div>
     `
 
@@ -355,12 +436,12 @@ describeForEachParser('yumpu through the pipeline', (parseHtml) => {
         <a href="https://www.yumpu.com/de/document/view/71235096/sukultur-2026">catalogue</a>.
       </p>
       <div
-        data-embed-id="z4xYaRXnsDqwc2GE"
         data-embed-provider="yumpu"
-        data-embed-ratio="4/3"
+        data-embed-id="z4xYaRXnsDqwc2GE"
         data-embed-src="https://www.yumpu.com/de/embed/view/z4xYaRXnsDqwc2GE"
-        data-embed-title="SUKULTUR 2026"
         data-embed-url="https://www.yumpu.com/de/document/view/71235096/sukultur-2026"
+        data-embed-ratio="4/3"
+        data-embed-title="SUKULTUR 2026"
       ></div>
     `
 
@@ -376,12 +457,12 @@ describeForEachParser('yumpu through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-id="z4xYaRXnsDqwc2GE"
         data-embed-provider="yumpu"
+        data-embed-id="z4xYaRXnsDqwc2GE"
         data-embed-src="https://www.yumpu.com/de/embed/view/z4xYaRXnsDqwc2GE"
-        data-embed-title="SUKULTUR 2026"
         data-embed-url="https://www.yumpu.com/de/document/view/71235096/sukultur-2026"
         data-embed-ratio="4/3"
+        data-embed-title="SUKULTUR 2026"
       ></div>
     `
 

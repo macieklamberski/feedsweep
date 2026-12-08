@@ -16,7 +16,7 @@ describe('steamResolveEmbed', () => {
         height: 190,
       }
 
-      expect(steamResolveEmbed(value)).toEqual(expected)
+      expect(steamResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep the purchase option and the text the widget prints', () => {
@@ -25,7 +25,7 @@ describe('steamResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'steam',
         id: '249610',
-        src: 'https://store.steampowered.com/widget/249610/30245/?t=Top-down%2C+2.5D+action+that+combines+elements+of+old-school+shooters+like+Star-Control+and+action-RPGs+like+Diablo+with+an+evolving+weapons+system%2C+32-player+dedicated+servers%2C+coop%2C+and+PVP.',
+        src: 'https://store.steampowered.com/widget/249610/30245/?t=Top-down,%202.5D%20action%20that%20combines%20elements%20of%20old-school%20shooters%20like%20Star-Control%20and%20action-RPGs%20like%20Diablo%20with%20an%20evolving%20weapons%20system,%2032-player%20dedicated%20servers,%20coop,%20and%20PVP.',
         url: 'https://store.steampowered.com/app/249610/',
         thumbnail: 'https://cdn.akamai.steamstatic.com/steam/apps/249610/header.jpg',
         height: 190,
@@ -33,7 +33,7 @@ describe('steamResolveEmbed', () => {
           'Top-down, 2.5D action that combines elements of old-school shooters like Star-Control and action-RPGs like Diablo with an evolving weapons system, 32-player dedicated servers, coop, and PVP.',
       }
 
-      expect(steamResolveEmbed(value)).toEqual(expected)
+      expect(steamResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop a tracking parameter beside the text', () => {
@@ -42,7 +42,7 @@ describe('steamResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'steam',
         id: '249610',
-        src: 'https://store.steampowered.com/widget/249610/30245/?t=Top-down%2C+2.5D+action+that+combines+elements+of+old-school+shooters+like+Star-Control+and+action-RPGs+like+Diablo+with+an+evolving+weapons+system%2C+32-player+dedicated+servers%2C+coop%2C+and+PVP.',
+        src: 'https://store.steampowered.com/widget/249610/30245/?t=Top-down,%202.5D%20action%20that%20combines%20elements%20of%20old-school%20shooters%20like%20Star-Control%20and%20action-RPGs%20like%20Diablo%20with%20an%20evolving%20weapons%20system,%2032-player%20dedicated%20servers,%20coop,%20and%20PVP.',
         url: 'https://store.steampowered.com/app/249610/',
         thumbnail: 'https://cdn.akamai.steamstatic.com/steam/apps/249610/header.jpg',
         height: 190,
@@ -50,7 +50,7 @@ describe('steamResolveEmbed', () => {
           'Top-down, 2.5D action that combines elements of old-school shooters like Star-Control and action-RPGs like Diablo with an evolving weapons system, 32-player dedicated servers, coop, and PVP.',
       }
 
-      expect(steamResolveEmbed(value)).toEqual(expected)
+      expect(steamResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should drop the label language', () => {
@@ -59,7 +59,7 @@ describe('steamResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'steam',
         id: '249610',
-        src: 'https://store.steampowered.com/widget/249610/30245/?t=Top-down%2C+2.5D+action+that+combines+elements+of+old-school+shooters+like+Star-Control+and+action-RPGs+like+Diablo+with+an+evolving+weapons+system%2C+32-player+dedicated+servers%2C+coop%2C+and+PVP.',
+        src: 'https://store.steampowered.com/widget/249610/30245/?t=Top-down,%202.5D%20action%20that%20combines%20elements%20of%20old-school%20shooters%20like%20Star-Control%20and%20action-RPGs%20like%20Diablo%20with%20an%20evolving%20weapons%20system,%2032-player%20dedicated%20servers,%20coop,%20and%20PVP.',
         url: 'https://store.steampowered.com/app/249610/',
         thumbnail: 'https://cdn.akamai.steamstatic.com/steam/apps/249610/header.jpg',
         height: 190,
@@ -67,7 +67,7 @@ describe('steamResolveEmbed', () => {
           'Top-down, 2.5D action that combines elements of old-school shooters like Star-Control and action-RPGs like Diablo with an evolving weapons system, 32-player dedicated servers, coop, and PVP.',
       }
 
-      expect(steamResolveEmbed(value)).toEqual(expected)
+      expect(steamResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -75,41 +75,41 @@ describe('steamResolveEmbed', () => {
     it('should ignore the store page itself', () => {
       const value = 'https://store.steampowered.com/app/355060/'
 
-      expect(steamResolveEmbed(value)).toBeUndefined()
+      expect(steamResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a package page, whose id is not an app id', () => {
       const value = 'https://store.steampowered.com/sub/62345/'
 
-      expect(steamResolveEmbed(value)).toBeUndefined()
+      expect(steamResolveEmbed(new URL(value))).toBeUndefined()
     })
 
-    it('should use a malformed app id as written, even if the widget answers an error', () => {
+    it('should return undefined for an app id that is not digits', () => {
       const value = 'https://store.steampowered.com/widget/news'
-      const expected: EmbedResolverResult = {
-        provider: 'steam',
-        id: 'news',
-        src: 'https://store.steampowered.com/widget/news/',
-        url: 'https://store.steampowered.com/app/news/',
-        thumbnail: 'https://cdn.akamai.steamstatic.com/steam/apps/news/header.jpg',
-        height: 190,
-      }
 
-      expect(steamResolveEmbed(value)).toEqual(expected)
+      expect(steamResolveEmbed(new URL(value))).toBeUndefined()
     })
 
-    it('should use a malformed purchase option as written, even if the widget answers an error', () => {
+    it('should return undefined for a purchase option that is not digits', () => {
       const value = 'https://store.steampowered.com/widget/355060/abc'
+
+      expect(steamResolveEmbed(new URL(value))).toBeUndefined()
+    })
+  })
+
+  describe('edge cases', () => {
+    it('should use an app id of unusual length as written', () => {
+      const value = 'https://store.steampowered.com/widget/12345678901'
       const expected: EmbedResolverResult = {
         provider: 'steam',
-        id: '355060',
-        src: 'https://store.steampowered.com/widget/355060/abc/',
-        url: 'https://store.steampowered.com/app/355060/',
-        thumbnail: 'https://cdn.akamai.steamstatic.com/steam/apps/355060/header.jpg',
+        id: '12345678901',
+        src: 'https://store.steampowered.com/widget/12345678901/',
+        url: 'https://store.steampowered.com/app/12345678901/',
+        thumbnail: 'https://cdn.akamai.steamstatic.com/steam/apps/12345678901/header.jpg',
         height: 190,
       }
 
-      expect(steamResolveEmbed(value)).toEqual(expected)
+      expect(steamResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })

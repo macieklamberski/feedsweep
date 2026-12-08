@@ -1,23 +1,25 @@
-import { parseUrl } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveEmbed } from '../types.js'
+import { encodePathSegment, isAnyOf, startsWithAnyOf } from 'trousse'
+import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, flashVar } from '../utils/dom.js'
-import { encodePathSegment } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'ccma'
 
-const ccmaHosts = [
+const hosts = [
   '3cat.cat', // The current player frame
   'ccma.cat', // The player frame before the 3Cat rebrand
   'tv3.cat', // The Flash players
 ]
 
-const embedPathRegex = /^\/3cat\/video\/([^/]+)\/embed\/?$/
-const legacyEmbedPathRegex = /^\/video\/embed\/(super3\/)?(\d+)\/?$/
-const audioEmbedPathRegex = /^\/audio\/embed\/([^/]+)\/?$/
-const evpPlayerPathRegex = /^\/ria\/players\//
-const svpPlayerPathRegex = /^\/svp2\/svp2\.swf$/
-const svpObjectIdRegex = /^SVP(\d+)IE$/
+const embedPathRegex = /^\/3cat\/video\/([^/]+)\/embed\/?$/i
+const legacyEmbedPathRegex = /^\/video\/embed\/(super3\/)?(\d+)\/?$/i
+const audioEmbedPathRegex = /^\/audio\/embed\/([^/]+)\/?$/i
+const svpObjectIdRegex = /^SVP(\d+)IE$/i
+
+const sizes = {
+  // The video and the audio player both draw a 16:9 box at every width.
+  player: { ratio: '16/9' },
+}
 
 // The article page answers `x-frame-options: SAMEORIGIN`, so the embed route is the only target
 // a reader can frame. The Super3 frame redirects onto its own skin on the `sx3` route.
@@ -36,7 +38,7 @@ const composeResult = (
       ? `https://www.3cat.cat/video/embed/sx3/${videoId}/`
       : `https://www.3cat.cat/3cat/video/${videoId}/embed/`,
     url: `https://www.ccma.cat/video/${videoId}/`,
-    ratio: '16/9',
+    ...sizes.player,
   }
 }
 
@@ -46,6 +48,7 @@ const composeAudioResult = (audioId: string): EmbedResolverResult => {
     provider,
     id: `audio/${audioId}`,
     src: `https://www.3cat.cat/3cat/audio/${audioId}/embed/`,
+    ...sizes.player,
   }
 }
 
@@ -63,45 +66,39 @@ const readFlashVideoId = (element: Element | undefined, name: string): string | 
 // The player frame in its 3Cat and CCMA spellings, the CCMA audio frame, and CCMA's two Flash
 // players, both dead: the EVP generation carrying `videoid` in its flashvars, and the older SVP2
 // carrying `VIDEO_ID`.
-export const ccmaResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrl(url)
-
-  if (!parsed) {
-    return
-  }
-
-  const framedVideoId = parsed.pathname.match(embedPathRegex)?.[1]
+export const ccmaResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const framedVideoId = embedPathRegex.exec(url.pathname)?.[1]
 
   if (framedVideoId) {
     return composeResult(framedVideoId)
   }
 
-  const legacyFramed = parsed.pathname.match(legacyEmbedPathRegex)
+  const legacyFramed = legacyEmbedPathRegex.exec(url.pathname)
 
   if (legacyFramed) {
     return composeResult(legacyFramed[2], !!legacyFramed[1])
   }
 
-  const audioId = parsed.pathname.match(audioEmbedPathRegex)?.[1]
+  const audioId = audioEmbedPathRegex.exec(url.pathname)?.[1]
 
   if (audioId) {
     return composeAudioResult(audioId)
   }
 
-  if (evpPlayerPathRegex.test(parsed.pathname)) {
+  if (startsWithAnyOf(url.pathname, '/ria/players/')) {
     return composeResult(readFlashVideoId(element, 'videoid'))
   }
 
-  if (svpPlayerPathRegex.test(parsed.pathname)) {
+  if (isAnyOf(url.pathname, '/svp2/svp2.swf')) {
     const objectId = attr(element?.closest('object'), 'id')
 
     return composeResult(
-      readFlashVideoId(element, 'VIDEO_ID') ?? objectId?.match(svpObjectIdRegex)?.[1],
+      readFlashVideoId(element, 'VIDEO_ID') ?? svpObjectIdRegex.exec(objectId ?? '')?.[1],
     )
   }
 }
 
-export const ccmaEmbedResolver = createUrlEmbedResolver(ccmaHosts, ccmaResolveEmbed)
+export const ccmaEmbedResolver = createUrlEmbedResolver(hosts, ccmaResolveEmbed)
 
 export const ccmaRenderHint: EmbedRenderHint = {
   provider,

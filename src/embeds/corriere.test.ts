@@ -17,7 +17,7 @@ describe('corriereResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(corriereResolveEmbed(value)).toEqual(expected)
+      expect(corriereResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the player over https from an http carrier', () => {
@@ -30,7 +30,7 @@ describe('corriereResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(corriereResolveEmbed(value)).toEqual(expected)
+      expect(corriereResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should repair the widget player from the feed in its query', () => {
@@ -44,7 +44,7 @@ describe('corriereResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(corriereResolveEmbed(value)).toEqual(expected)
+      expect(corriereResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should pass the id through as written', () => {
@@ -57,83 +57,70 @@ describe('corriereResolveEmbed', () => {
         ratio: '16/9',
       }
 
-      expect(corriereResolveEmbed(value)).toEqual(expected)
+      expect(corriereResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/video-embed/885087cc-33c7-11ea-bebf-10b7ce31a40c'
-
-      expect(corriereResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should leave the regional host alone', () => {
-      const value =
-        'https://video.corrieredelmezzogiorno.corriere.it/video-embed/68cff9f4-e814-11e4-a298-5bf537ea878f'
-
-      expect(corriereResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore a path with a leading segment', () => {
       const value = 'https://video.corriere.it/x/video-embed/885087cc-33c7-11ea-bebf-10b7ce31a40c'
 
-      expect(corriereResolveEmbed(value)).toBeUndefined()
+      expect(corriereResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a path with a trailing segment', () => {
       const value =
         'https://video.corriere.it/video-embed/885087cc-33c7-11ea-bebf-10b7ce31a40c/extra/x'
 
-      expect(corriereResolveEmbed(value)).toBeUndefined()
+      expect(corriereResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore the watch page', () => {
       const value = 'https://video.corriere.it/x/885087cc-33c7-11ea-bebf-10b7ce31a40c'
 
-      expect(corriereResolveEmbed(value)).toBeUndefined()
+      expect(corriereResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a widget route under another section', () => {
       const value =
         'https://video.corriere.it/x/players/player_tv_video_iFrame.shtml?videoId=http://static2.video.corriereobjects.it/widget/content/video/rss/video_184654.rss'
 
-      expect(corriereResolveEmbed(value)).toBeUndefined()
+      expect(corriereResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a widget asset that is not a player', () => {
       const value =
         'https://video.corriere.it/widget/content/adv.xml?videoId=http://static2.video.corriereobjects.it/widget/content/video/rss/video_184654.rss'
 
-      expect(corriereResolveEmbed(value)).toBeUndefined()
+      expect(corriereResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a widget player whose feed is on a foreign host', () => {
       const value =
         'https://video.corriere.it/widget/players/player_tv_video_iFrame.shtml?videoId=http://evil.test/widget/content/video/rss/video_184654.rss'
 
-      expect(corriereResolveEmbed(value)).toBeUndefined()
+      expect(corriereResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a feed file with a prefix before its name', () => {
       const value =
         'https://video.corriere.it/widget/players/player_tv_video_iFrame.shtml?videoId=http://static2.video.corriereobjects.it/widget/content/video/rss/old_video_184654.rss'
 
-      expect(corriereResolveEmbed(value)).toBeUndefined()
+      expect(corriereResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a feed file with a suffix after its extension', () => {
       const value =
         'https://video.corriere.it/widget/players/player_tv_video_iFrame.shtml?videoId=http://static2.video.corriereobjects.it/widget/content/video/rss/video_184654.rss.bak'
 
-      expect(corriereResolveEmbed(value)).toBeUndefined()
+      expect(corriereResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a widget player whose feed names no video', () => {
       const value =
         'https://video.corriere.it/widget/players/player_tv_video_iFrame.shtml?videoId=http://static2.video.corriereobjects.it/widget/content/conf/PolymediaCorriere_4.xml'
 
-      expect(corriereResolveEmbed(value)).toBeUndefined()
+      expect(corriereResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -189,6 +176,13 @@ describeForEachParser('corriereEmbedResolver', (parseHtml) => {
     it('should ignore a foreign host carrying the same path', async () => {
       const value =
         '<iframe src="https://evil.test/video-embed/885087cc-33c7-11ea-bebf-10b7ce31a40c"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should leave the regional host alone', async () => {
+      const value =
+        '<iframe src="https://video.corrieredelmezzogiorno.corriere.it/video-embed/68cff9f4-e814-11e4-a298-5bf537ea878f"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -256,11 +250,11 @@ describeForEachParser('corriere players through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://video.corriere.it/x/790590a2-7f4a-11e2-b0f8-b0cda815bb62"
-        data-embed-id="790590a2-7f4a-11e2-b0f8-b0cda815bb62"
         data-embed-provider="corriere"
+        data-embed-id="790590a2-7f4a-11e2-b0f8-b0cda815bb62"
         data-embed-src="https://video.corriere.it/video-embed/790590a2-7f4a-11e2-b0f8-b0cda815bb62"
+        data-embed-url="https://video.corriere.it/x/790590a2-7f4a-11e2-b0f8-b0cda815bb62"
+        data-embed-ratio="16/9"
       ></div>
     `
 

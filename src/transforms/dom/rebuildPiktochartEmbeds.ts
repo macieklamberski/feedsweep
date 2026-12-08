@@ -1,20 +1,22 @@
-import { composePiktochartEmbedUrl } from '../../embeds/piktochart.js'
+import { encodePathSegment, isAnyOf } from 'trousse'
+import { composeEmbedUrl } from '../../embeds/piktochart.js'
 import type { DomTransform } from '../../types.js'
-import { attr, isElement, isText } from '../../utils/dom.js'
+import { attr, isElement, isWhitespaceText, text } from '../../utils/dom.js'
 import { parseUrlOnHosts } from '../../utils/urls.js'
 import { createIframe } from '../../utils/widgets.js'
 
 const loadingTextRegex = /^Loading(?:\.\.\.|…)$/
+
 const loaderWrappers = ['.embed-loading-overlay', '.pikto-canvas-wrap', '.pikto-canvas']
 
 const isLoadingGif = (element: Element): boolean => {
   const parsed = parseUrlOnHosts(attr(element, 'src'), 'piktochart.com')
 
-  return parsed?.pathname === '/loading.gif'
+  return isAnyOf(parsed?.pathname, '/loading.gif')
 }
 
 const isLoadingText = (element: Element): boolean => {
-  return element.children.length === 0 && loadingTextRegex.test(element.textContent?.trim() ?? '')
+  return element.children.length === 0 && loadingTextRegex.test(text(element) ?? '')
 }
 
 const removeLoaderChrome = (element: Element): void => {
@@ -25,7 +27,7 @@ const removeLoaderChrome = (element: Element): void => {
 
     let next = image.nextSibling
 
-    while (isText(next) && !next.textContent?.trim()) {
+    while (next && isWhitespaceText(next)) {
       next = next.nextSibling
     }
 
@@ -51,7 +53,8 @@ const removeLoaderChrome = (element: Element): void => {
 // infographic. Bloggers' editors put prose inside its loading overlay, so that prose stays.
 export const rebuildPiktochartEmbeds: DomTransform = () => (document) => {
   for (const element of document.querySelectorAll('div.piktowrapper-embed')) {
-    const uid = attr(element, 'data-uid') ?? attr(element, 'pikto-uid')
+    // The uid comes out of its attribute decoded, and it goes into a path.
+    const uid = encodePathSegment(attr(element, 'data-uid') ?? attr(element, 'pikto-uid') ?? '')
 
     if (!uid) {
       continue
@@ -60,6 +63,7 @@ export const rebuildPiktochartEmbeds: DomTransform = () => (document) => {
     removeLoaderChrome(element)
 
     element.before(...element.childNodes)
-    element.replaceWith(createIframe(document, composePiktochartEmbedUrl(uid)))
+    const embedUrl = composeEmbedUrl(uid)
+    element.replaceWith(createIframe(document, embedUrl))
   }
 }

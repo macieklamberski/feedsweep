@@ -15,7 +15,7 @@ describe('extractTransistorEmbed', () => {
       id: 'c3be87f9',
     } as const
 
-    expect(extractTransistorEmbed(value)).toEqual(expected)
+    expect(extractTransistorEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read an episode embed carrying display options', () => {
@@ -25,7 +25,7 @@ describe('extractTransistorEmbed', () => {
       id: 'c3be87f9',
     } as const
 
-    expect(extractTransistorEmbed(value)).toEqual(expected)
+    expect(extractTransistorEmbed(new URL(value))).toEqual(expected)
   })
 
   // Transistor has minted eight-character episode ids so far, and the length selects nothing.
@@ -36,7 +36,7 @@ describe('extractTransistorEmbed', () => {
       id: 'a1b2c3d4e5f6g7h8',
     } as const
 
-    expect(extractTransistorEmbed(value)).toEqual(expected)
+    expect(extractTransistorEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read an episode id shorter than the ones minted so far', () => {
@@ -46,7 +46,7 @@ describe('extractTransistorEmbed', () => {
       id: 'a1b2c',
     } as const
 
-    expect(extractTransistorEmbed(value)).toEqual(expected)
+    expect(extractTransistorEmbed(new URL(value))).toEqual(expected)
   })
 
   // The share page and the player take the same id, so the share url reads as the episode.
@@ -57,7 +57,7 @@ describe('extractTransistorEmbed', () => {
       id: '668ca5be',
     } as const
 
-    expect(extractTransistorEmbed(value)).toEqual(expected)
+    expect(extractTransistorEmbed(new URL(value))).toEqual(expected)
   })
 
   // Transistor writes an episode's transcript beside it as `/s/{id}/{token}.{ext}`. The share
@@ -73,7 +73,7 @@ describe('extractTransistorEmbed', () => {
   it.each(transcriptSidecarUrls)(
     'should return undefined for the transcript sidecar %s',
     (value) => {
-      expect(extractTransistorEmbed(value)).toBeUndefined()
+      expect(extractTransistorEmbed(new URL(value))).toBeUndefined()
     },
   )
 
@@ -84,9 +84,10 @@ describe('extractTransistorEmbed', () => {
     const expected = {
       kind: 'latest',
       id: 'megamaker',
+      mode: 'latest',
     } as const
 
-    expect(extractTransistorEmbed(value)).toEqual(expected)
+    expect(extractTransistorEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read a show playlist player as its own subject', () => {
@@ -94,9 +95,10 @@ describe('extractTransistorEmbed', () => {
     const expected = {
       kind: 'playlist',
       id: 'megamaker',
+      mode: 'playlist',
     } as const
 
-    expect(extractTransistorEmbed(value)).toEqual(expected)
+    expect(extractTransistorEmbed(new URL(value))).toEqual(expected)
   })
 
   // A show slug is the publisher's own words, so it hyphenates where an episode id never does.
@@ -105,9 +107,10 @@ describe('extractTransistorEmbed', () => {
     const expected = {
       kind: 'latest',
       id: 'build-your-saas',
+      mode: 'latest',
     } as const
 
-    expect(extractTransistorEmbed(value)).toEqual(expected)
+    expect(extractTransistorEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read a show slug led by a digit', () => {
@@ -115,9 +118,10 @@ describe('extractTransistorEmbed', () => {
     const expected = {
       kind: 'playlist',
       id: '100-segundos-para-la-media-noche',
+      mode: 'playlist',
     } as const
 
-    expect(extractTransistorEmbed(value)).toEqual(expected)
+    expect(extractTransistorEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read a show slug carrying a digit past its start', () => {
@@ -125,9 +129,10 @@ describe('extractTransistorEmbed', () => {
     const expected = {
       kind: 'latest',
       id: 'talk2bewell',
+      mode: 'latest',
     } as const
 
-    expect(extractTransistorEmbed(value)).toEqual(expected)
+    expect(extractTransistorEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read a single-character show slug', () => {
@@ -135,9 +140,10 @@ describe('extractTransistorEmbed', () => {
     const expected = {
       kind: 'playlist',
       id: 'z',
+      mode: 'playlist',
     } as const
 
-    expect(extractTransistorEmbed(value)).toEqual(expected)
+    expect(extractTransistorEmbed(new URL(value))).toEqual(expected)
   })
 
   // Transistor serves the episode audio on the player host, and the file-name check is what keeps
@@ -149,7 +155,7 @@ describe('extractTransistorEmbed', () => {
   ]
 
   it.each(fileUrls)('should return undefined for a file on the host at %s', (value) => {
-    expect(extractTransistorEmbed(value)).toBeUndefined()
+    expect(extractTransistorEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should use a malformed episode id as written, even if the player answers an error', () => {
@@ -159,7 +165,18 @@ describe('extractTransistorEmbed', () => {
       id: 'c3be87f9%2Fx',
     } as const
 
-    expect(extractTransistorEmbed(value)).toEqual(expected)
+    expect(extractTransistorEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should read a show mode in any case and keep it as the feed wrote it', () => {
+    const value = 'https://share.transistor.fm/e/megamaker/Latest'
+    const expected = {
+      kind: 'latest',
+      id: 'megamaker',
+      mode: 'Latest',
+    } as const
+
+    expect(extractTransistorEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should use a malformed show slug as written, even if the player answers an error', () => {
@@ -167,27 +184,22 @@ describe('extractTransistorEmbed', () => {
     const expected = {
       kind: 'latest',
       id: 'build-your-saas%2Fx',
+      mode: 'latest',
     } as const
 
-    expect(extractTransistorEmbed(value)).toEqual(expected)
+    expect(extractTransistorEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for the player route with no id behind it', () => {
     const value = 'https://share.transistor.fm/e'
 
-    expect(extractTransistorEmbed(value)).toBeUndefined()
+    expect(extractTransistorEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a transistor url naming nothing', () => {
     const value = 'https://share.transistor.fm/pricing'
 
-    expect(extractTransistorEmbed(value)).toBeUndefined()
-  })
-
-  it('should return undefined for a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(extractTransistorEmbed(value)).toBeUndefined()
+    expect(extractTransistorEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -204,7 +216,20 @@ describe('transistorResolveEmbed', () => {
       height: 180,
     }
 
-    expect(transistorResolveEmbed(value)).toEqual(expected)
+    expect(transistorResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should keep the start the player reads from the fragment', () => {
+    const value = 'https://share.transistor.fm/e/9c9c187c#t=20m55s'
+    const expected: EmbedResolverResult = {
+      provider: 'transistor',
+      id: 'episode/9c9c187c',
+      src: 'https://share.transistor.fm/e/9c9c187c#t=20m55s',
+      url: 'https://share.transistor.fm/s/9c9c187c',
+      height: 180,
+    }
+
+    expect(transistorResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // 180 across 49 of 49 sampled corpus iframes, and their oEmbed agrees.
@@ -218,7 +243,7 @@ describe('transistorResolveEmbed', () => {
       height: 180,
     }
 
-    expect(transistorResolveEmbed(value)).toEqual(expected)
+    expect(transistorResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // The share page refuses framing, so the mint has to be the `/e/` player it fronts, which
@@ -233,7 +258,7 @@ describe('transistorResolveEmbed', () => {
       height: 180,
     }
 
-    expect(transistorResolveEmbed(value)).toEqual(expected)
+    expect(transistorResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // A show mode states no url, because the embed slug names no page on the platform.
@@ -246,7 +271,20 @@ describe('transistorResolveEmbed', () => {
       height: 180,
     }
 
-    expect(transistorResolveEmbed(value)).toEqual(expected)
+    expect(transistorResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  // Transistor answers `/Latest` with 404, so the player shows broken as the feed wrote it.
+  it('should write a show mode as the feed wrote it', () => {
+    const value = 'https://share.transistor.fm/e/megamaker/Latest'
+    const expected: EmbedResolverResult = {
+      provider: 'transistor',
+      id: 'latest/megamaker',
+      src: 'https://share.transistor.fm/e/megamaker/Latest',
+      height: 180,
+    }
+
+    expect(transistorResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // The whole show rather than one episode, so it takes the taller player.
@@ -259,13 +297,13 @@ describe('transistorResolveEmbed', () => {
       height: 390,
     }
 
-    expect(transistorResolveEmbed(value)).toEqual(expected)
+    expect(transistorResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a transistor url naming no episode', () => {
     const value = 'https://share.transistor.fm/about'
 
-    expect(transistorResolveEmbed(value)).toBeUndefined()
+    expect(transistorResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   // `injectEnclosures` offers every enclosure to every url resolver, so a transcript listed as
@@ -273,7 +311,7 @@ describe('transistorResolveEmbed', () => {
   it('should return undefined for a transcript listed as an enclosure', () => {
     const value = 'https://share.transistor.fm/s/668ca5be/8a7b6c5d.vtt'
 
-    expect(transistorResolveEmbed(value)).toBeUndefined()
+    expect(transistorResolveEmbed(new URL(value))).toBeUndefined()
   })
 })
 
