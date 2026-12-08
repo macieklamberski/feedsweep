@@ -1,5 +1,5 @@
+import { composeQuery, getQueryParams } from 'trousse'
 import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
-import { pickUrlParams } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'dzen'
@@ -14,7 +14,7 @@ const embedPathRegex = /^\/embed\/([^/]+)\/?$/i
 
 // Dzen's video player, `dzen.ru/embed/{id}`. The player reads `t` as the start position.
 export const dzenResolveEmbed: ResolveUrlEmbed = (url) => {
-  const id = url.pathname.match(embedPathRegex)?.[1]
+  const id = embedPathRegex.exec(url.pathname)?.[1]
 
   if (!id) {
     return
@@ -23,7 +23,7 @@ export const dzenResolveEmbed: ResolveUrlEmbed = (url) => {
   return {
     provider,
     id,
-    src: `https://dzen.ru/embed/${id}${pickUrlParams(url, ['t'])}`,
+    src: `https://dzen.ru/embed/${id}${composeQuery(getQueryParams(url, ['t']))}`,
     ...sizes.player,
   }
 }

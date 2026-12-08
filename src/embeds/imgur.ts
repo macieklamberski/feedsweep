@@ -1,4 +1,14 @@
-import { encodePathSegment, getPathSegments, isAnyOf, isHostOf, isPlainObject } from 'trousse'
+import {
+  encodePathSegment,
+  endsWithAnyOf,
+  getPathSegments,
+  isAnyOf,
+  isHostOf,
+  isPlainObject,
+  isString,
+  parseJson,
+  startsWithAnyOf,
+} from 'trousse'
 import type {
   EmbedRenderHint,
   EmbedResolverResult,
@@ -7,11 +17,12 @@ import type {
 } from '../types.js'
 import { attr, find, text } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
-import { isFileName, parseUrlOnHosts } from '../utils/urls.js'
+import { isFileName } from '../utils/urls.js'
 import {
   createMarkupEmbedResolver,
   createS9eEmbedResolver,
   createUrlEmbedResolver,
+  readCarrierUrlOnHosts,
 } from '../utils/widgets.js'
 
 const provider = 'imgur'
@@ -81,9 +92,6 @@ const sizes = {
   album: { height: 500 },
 }
 
-// `imgur.com/{id}.gifv` redirects to the video on i.imgur.com, and no file list names `gifv`.
-const gifvFileRegex = /\.gifv$/i
-
 // The hyphen pins the id: without it a word behind any other character, such as an encoded
 // slash, reads as one.
 // A share link is `gallery/{slug}-{id}`, and the slug alone redirects to the home page.
@@ -95,7 +103,7 @@ type ImgurPost = {
 }
 
 const parsePost = (value: string): ImgurPost | undefined => {
-  const isAlbum = value.toLowerCase().startsWith(albumPrefix)
+  const isAlbum = startsWithAnyOf(value, albumPrefix)
   // The id comes out of its attribute decoded, and it goes into a path.
   const id = encodePathSegment(isAlbum ? value.slice(albumPrefix.length) : value)
 
@@ -133,7 +141,7 @@ const composeAlbumEmbed = (segment: string | undefined): EmbedResolverResult | u
     return
   }
 
-  const id = segment.match(sluggedPostIdRegex)?.[1]
+  const id = sluggedPostIdRegex.exec(segment)?.[1]
 
   if (!id) {
     return
@@ -180,7 +188,8 @@ export const imgurResolveEmbed: ResolveUrlEmbed = (url) => {
   }
 
   // imgur.com redirects a file name to the file on i.imgur.com, so it is an image or a video.
-  if (isFileName(route) || gifvFileRegex.test(route)) {
+  // `imgur.com/{id}.gifv` redirects to the video there too, and no file list names `gifv`.
+  if (isFileName(route) || endsWithAnyOf(route, '.gifv')) {
     return
   }
 
@@ -196,15 +205,15 @@ const gifvPathRegex = /^\/(?<id>[a-zA-Z0-9]+)\.gifv$/i
 // Imgur's older gifv embed, `iframe.imgur-embed` on `i.imgur.com/{id}.gifv#embed`. The same id
 // plays on the post embed.
 export const imgurGifvEmbedResolver = createMarkupEmbedResolver(
-  'iframe.imgur-embed[src*="i.imgur.com/" i]',
-  (element) => {
-    const parsed = parseUrlOnHosts(attr(element, 'src'), 'i.imgur.com', isHostOf)
+  'iframe.imgur-embed',
+  (element, context) => {
+    const parsed = readCarrierUrlOnHosts(element, 'i.imgur.com', context, isHostOf)
 
     if (!parsed) {
       return
     }
 
-    const id = parsed.pathname.match(gifvPathRegex)?.groups?.id
+    const id = gifvPathRegex.exec(parsed.pathname)?.groups?.id
 
     if (!id) {
       return
@@ -223,6 +232,7 @@ export const imgurFieldCleaners: Array<FieldCleaner> = [
 // page reads an encoded `%2F` as the slash it stands for.
 export const imgurS9eEmbedResolver = createS9eEmbedResolver('imgur', (path) => {
   const pagePath = path.replaceAll('%2F', '/')
+  // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
   const pageUrl = new URL(`https://imgur.com/${pagePath}`)
 
   return imgurResolveEmbed(pageUrl)
@@ -232,17 +242,15 @@ export const imgurS9eEmbedResolver = createS9eEmbedResolver('imgur', (path) => {
 // `message: 'resize_imgur'`. An album is served by an older template that posts nothing, and the
 // height is sent once, for the width the post loaded at, and never again.
 export const readImgurHeight = (data: unknown): number | undefined => {
-  if (typeof data !== 'string') {
+  if (!isString(data)) {
     return
   }
 
-  try {
-    const message: unknown = JSON.parse(data)
+  const message = parseJson(data)
 
-    if (isPlainObject(message) && message.message === 'resize_imgur') {
-      return readPixels(message.height)
-    }
-  } catch {}
+  if (isPlainObject(message) && message.message === 'resize_imgur') {
+    return readPixels(message.height)
+  }
 }
 
 export const imgurRenderHint: EmbedRenderHint = {

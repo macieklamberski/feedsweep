@@ -5,10 +5,7 @@ import {
   cleanUrl,
   filterUrlQuery,
   parseUrlOnHosts,
-  pickQueryParams,
-  pickUrlParams,
   prepareUrl,
-  readOrigin,
   repairCarrierUrl,
   repairUrl,
   resolveOrDropUrl,
@@ -20,20 +17,23 @@ describe('parseUrlOnHosts', () => {
 
   it('should return the parsed url when it is on one of the hosts', () => {
     const value = 'https://platform.example/watch/123?v=1'
+    const pathname = parseUrlOnHosts(value, hosts)?.pathname
 
-    expect(parseUrlOnHosts(value, hosts)?.pathname).toBe('/watch/123')
+    expect(pathname).toBe('/watch/123')
   })
 
   it('should accept a subdomain of a host', () => {
     const value = 'https://open.platform.example/track/123'
+    const hostname = parseUrlOnHosts(value, hosts)?.hostname
 
-    expect(parseUrlOnHosts(value, hosts)?.hostname).toBe('open.platform.example')
+    expect(hostname).toBe('open.platform.example')
   })
 
   it('should accept a listed host with an exact host check', () => {
     const value = 'https://platform.example/watch/123'
+    const hostname = parseUrlOnHosts(value, hosts, isHostOf)?.hostname
 
-    expect(parseUrlOnHosts(value, hosts, isHostOf)?.hostname).toBe('platform.example')
+    expect(hostname).toBe('platform.example')
   })
 
   it('should return undefined for a subdomain with an exact host check', () => {
@@ -44,39 +44,45 @@ describe('parseUrlOnHosts', () => {
 
   it('should read a scheme followed by one slash as the host, not a path on the base', () => {
     const value = 'https:/platform.example/watch/123'
+    const hostname = parseUrlOnHosts(value, hosts)?.hostname
 
-    expect(parseUrlOnHosts(value, hosts)?.hostname).toBe('platform.example')
+    expect(hostname).toBe('platform.example')
   })
 
   it('should accept a protocol-relative url on a host', () => {
     const value = '//platform.example/watch/123'
+    const hostname = parseUrlOnHosts(value, hosts)?.hostname
 
-    expect(parseUrlOnHosts(value, hosts)?.hostname).toBe('platform.example')
+    expect(hostname).toBe('platform.example')
   })
 
   it('should trim whitespace around a query value', () => {
     const value = 'https://platform.example/watch?v=123 &t=10'
+    const videoId = parseUrlOnHosts(value, hosts)?.searchParams.get('v')
 
-    expect(parseUrlOnHosts(value, hosts)?.searchParams.get('v')).toBe('123')
+    expect(videoId).toBe('123')
   })
 
   it('should trim whitespace around a path segment', () => {
     const value = 'https://platform.example/watch/123%20'
+    const pathname = parseUrlOnHosts(value, hosts)?.pathname
 
-    expect(parseUrlOnHosts(value, hosts)?.pathname).toBe('/watch/123')
+    expect(pathname).toBe('/watch/123')
   })
 
   it('should repair a query glued onto the path after the host check', () => {
     const value = 'https://platform.example/v/123&t=6s'
+    const parsed = parseUrlOnHosts(value, hosts)
 
-    expect(parseUrlOnHosts(value, hosts)?.pathname).toBe('/v/123')
-    expect(parseUrlOnHosts(value, hosts)?.searchParams.get('t')).toBe('6s')
+    expect(parsed?.pathname).toBe('/v/123')
+    expect(parsed?.searchParams.get('t')).toBe('6s')
   })
 
   it('should collapse a run of slashes in the path', () => {
     const value = 'https://platform.example//watch//123'
+    const pathname = parseUrlOnHosts(value, hosts)?.pathname
 
-    expect(parseUrlOnHosts(value, hosts)?.pathname).toBe('/watch/123')
+    expect(pathname).toBe('/watch/123')
   })
 
   it('should hand a parsed url back once its host is checked', () => {
@@ -88,20 +94,23 @@ describe('parseUrlOnHosts', () => {
 
   it('should fold a twice-escaped ampersand before the next parameter', () => {
     const value = 'https://platform.example/watch?v=123&amp;amp;key=abc'
+    const key = parseUrlOnHosts(value, hosts)?.searchParams.get('key')
 
-    expect(parseUrlOnHosts(value, hosts)?.searchParams.get('key')).toBe('abc')
+    expect(key).toBe('abc')
   })
 
   it('should fold an ampersand WordPress wrote as a percent-encoded entity', () => {
     const value = 'https://platform.example/watch?v=123&%23038;key=abc'
+    const key = parseUrlOnHosts(value, hosts)?.searchParams.get('key')
 
-    expect(parseUrlOnHosts(value, hosts)?.searchParams.get('key')).toBe('abc')
+    expect(key).toBe('abc')
   })
 
   it('should fold a percent-encoded WordPress ampersand a twice-escaped feed wrote', () => {
     const value = 'https://platform.example/watch?v=123&amp;%23038;key=abc'
+    const key = parseUrlOnHosts(value, hosts)?.searchParams.get('key')
 
-    expect(parseUrlOnHosts(value, hosts)?.searchParams.get('key')).toBe('abc')
+    expect(key).toBe('abc')
   })
 
   it('should return undefined for a url on another host', () => {
@@ -123,30 +132,6 @@ describe('parseUrlOnHosts', () => {
   it('should return undefined for an empty or undefined url', () => {
     expect(parseUrlOnHosts('', hosts)).toBeUndefined()
     expect(parseUrlOnHosts(undefined, hosts)).toBeUndefined()
-  })
-})
-
-describe('readOrigin', () => {
-  it('should return the origin of an http url', () => {
-    const value = new URL('https://social.example:8443/@alice/109876543210987654')
-
-    expect(readOrigin(value)).toBe('https://social.example:8443')
-  })
-
-  it('should return undefined for a javascript: url', () => {
-    const value = new URL('javascript:/@alice/109876543210987654')
-
-    expect(readOrigin(value)).toBeUndefined()
-  })
-
-  it('should return undefined for a data: url', () => {
-    const value = new URL('data:text/html,/w/9c9de5e8-0a1b-4f6a-8a6a-2b1f1c0e7d3a')
-
-    expect(readOrigin(value)).toBeUndefined()
-  })
-
-  it('should return undefined for a missing url', () => {
-    expect(readOrigin(undefined)).toBeUndefined()
   })
 })
 
@@ -332,55 +317,6 @@ describe('prepareUrl', () => {
   })
 })
 
-describe('pickQueryParams', () => {
-  it('should keep only the named parameters', () => {
-    const value = 'start=90&autoplay=1&list=PLabc'
-    const expected = {
-      start: '90',
-      list: 'PLabc',
-    }
-
-    expect(pickQueryParams(value, ['start', 'list'])).toEqual(expected)
-  })
-
-  it('should state nothing when none are present', () => {
-    const value = 'autoplay=1&rel=0'
-
-    expect(pickQueryParams(value, ['start'])).toEqual({})
-  })
-
-  it('should state nothing for an empty query', () => {
-    expect(pickQueryParams('', ['start'])).toEqual({})
-  })
-
-  it('should skip a parameter present but empty', () => {
-    expect(pickQueryParams('start=', ['start'])).toEqual({})
-  })
-
-  // The query arrives from an attribute, so it may carry the punctuation a url would have
-  // percent-encoded; `URLSearchParams` decodes it the same way either way.
-  it('should decode a value that arrived encoded', () => {
-    const value = 'clipt=a%2Bb%2Fc'
-    const expected = { clipt: 'a+b/c' }
-
-    expect(pickQueryParams(value, ['clipt'])).toEqual(expected)
-  })
-
-  it('should take the first of a repeated parameter', () => {
-    const value = 'start=10&start=90'
-    const expected = { start: '10' }
-
-    expect(pickQueryParams(value, ['start'])).toEqual(expected)
-  })
-
-  it('should trim whitespace around a value', () => {
-    const value = 'start=90%20&list=PLabc'
-    const expected = { start: '90' }
-
-    expect(pickQueryParams(value, ['start'])).toEqual(expected)
-  })
-})
-
 describe('repairCarrierUrl', () => {
   it('should open a query glued onto the path', () => {
     const value = 'https://platform.example/v/abc123&hl=en'
@@ -437,36 +373,5 @@ describe('filterUrlQuery', () => {
     const value = new URL('https://example.com/e')
 
     expect(filterUrlQuery(value, isKept)).toBe('')
-  })
-})
-
-describe('pickUrlParams', () => {
-  it('should keep only the named parameters, in the order given', () => {
-    const value = 'https://example.com/e/x?utm_source=feed&index=4&list=PLabc&start=90'
-    const expected = '?start=90&list=PLabc&index=4'
-
-    expect(pickUrlParams(new URL(value), ['start', 'list', 'index'])).toBe(expected)
-  })
-
-  it('should return an empty string when none are present', () => {
-    const value = 'https://example.com/e/x?utm_source=feed'
-    const expected = ''
-
-    expect(pickUrlParams(new URL(value), ['start'])).toBe(expected)
-  })
-
-  it('should return an empty string when there is no query', () => {
-    expect(pickUrlParams(new URL('https://example.com/e/x'), ['start'])).toBe('')
-  })
-
-  it('should skip a parameter present but empty', () => {
-    expect(pickUrlParams(new URL('https://example.com/e/x?start='), ['start'])).toBe('')
-  })
-
-  it('should escape a decoded plus sign and write a decoded slash back bare', () => {
-    const value = 'https://example.com/e/x?clipt=a%2Bb%2Fc'
-    const expected = '?clipt=a%2Bb/c'
-
-    expect(pickUrlParams(new URL(value), ['clipt'])).toBe(expected)
   })
 })

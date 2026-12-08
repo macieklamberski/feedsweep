@@ -2,13 +2,14 @@ import {
   composeQuery,
   decodeSegment,
   encodePathSegment,
+  endsWithAnyOf,
   getPathSegments,
   getQueryParam,
+  getQueryParams,
   isAnyOf,
 } from 'trousse'
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, flashVar, flashVars } from '../utils/dom.js'
-import { pickQueryParams } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'scribd'
@@ -26,15 +27,15 @@ const flashHosts = [...hosts, 'scribdassets.com']
 
 const documentIdMarkers = ['embeds', 'document', 'doc']
 
-const flashPlayerPathRegex = /\/scribdviewer\.swf$/i
-
 // A private document opens only with its `access_key`, and `start_page` is where reading starts.
 const playerParams = ['access_key', 'start_page']
 
 // The embeds route answers 200 with an identical body for any id, rendering "Document deleted by
 // owner" for a Flash-era id and "Document Not Found" for an invented one.
-const composeEmbed = (document: string, search = ''): EmbedResolverResult => {
-  const params = pickQueryParams(search, playerParams)
+const composeEmbed = (
+  document: string,
+  params: Record<string, string> = {},
+): EmbedResolverResult => {
   // The Flash `document_id` comes out of a query decoded, and it goes into a path.
   const segment = encodePathSegment(document)
 
@@ -73,14 +74,16 @@ export const scribdResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  return { ...composeEmbed(document, url.search), title: attr(element, 'title') }
+  const params = getQueryParams(url, playerParams)
+
+  return { ...composeEmbed(document, params), title: attr(element, 'title') }
 }
 
 // Scribd's player iframe, /embeds/{id}/content.
 export const scribdIframeEmbedResolver = createUrlEmbedResolver(hosts, scribdResolveEmbed)
 
 export const scribdFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  if (!flashPlayerPathRegex.test(url.pathname)) {
+  if (!endsWithAnyOf(url.pathname, '/scribdviewer.swf')) {
     return
   }
 
@@ -91,8 +94,16 @@ export const scribdFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  // The access key sits beside the document id, in the swf query or in the flashvars.
-  return composeEmbed(document, queryDocument ? url.search : flashVars(element))
+  // The access key sits beside the document id, in the swf query or in the flashvars. The viewer
+  // named the page it opened on `page`, which the player calls `start_page`.
+  const search = queryDocument ? url.search : (flashVars(element) ?? '')
+  const { page, ...params } = getQueryParams(search, ['access_key', 'page'])
+
+  if (page) {
+    params.start_page = page
+  }
+
+  return composeEmbed(document, params)
 }
 
 // Scribd's Flash viewer, scribdviewer.swf, dead since 2020 and naming its document in document_id.

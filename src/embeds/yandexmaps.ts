@@ -1,7 +1,7 @@
-import { composeQuery, getQueryParam, isAnyOf } from 'trousse'
+import { composeQuery, getQueryParam, getQueryParams, isAnyOf } from 'trousse'
 import type { EmbedResolverResult } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { parseUrlOnHosts, pickQueryParams } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'yandexmaps'
@@ -12,6 +12,7 @@ const scriptHosts = ['api-maps.yandex.ru']
 const hosts = ['yandex.by', 'yandex.com', 'yandex.ru']
 
 const widgetPath = '/map-widget/v1/'
+
 // A short link the map's share dialog writes, `/map-widget/v1/-/{code}`. The code names the same
 // map on every regional host.
 const shortLinkPathRegex = /^\/map-widget\/v1\/-\/(?<code>[^/]+)\/?$/i
@@ -50,7 +51,7 @@ const resolveConstructorMap = (
   position: Record<string, string>,
 ): EmbedResolverResult | undefined => {
   const constructorId =
-    getQueryParam(query, 'um')?.match(constructorIdRegex)?.[1] ?? getQueryParam(query, 'sid')
+    constructorIdRegex.exec(getQueryParam(query, 'um') ?? '')?.[1] ?? getQueryParam(query, 'sid')
 
   if (!constructorId) {
     return
@@ -81,7 +82,7 @@ const resolveCoordinateMap = (
     return
   }
 
-  const positionValues = pickQueryParams(query.toString(), positionParams)
+  const positionValues = getQueryParams(query.toString(), positionParams)
   const position = composeQuery(positionValues)
 
   return {
@@ -111,7 +112,7 @@ export const yandexMapsScriptEmbedResolver = createMarkupEmbedResolver(
 // The frame the Constructor's iframe snippet writes, which names the map by `um` alone, the frame
 // of a short link, and a coordinate map's frame.
 export const yandexMapsIframeEmbedResolver = createUrlEmbedResolver(hosts, (url, element) => {
-  const code = url.pathname.match(shortLinkPathRegex)?.groups?.code
+  const code = shortLinkPathRegex.exec(url.pathname)?.groups?.code
 
   if (code) {
     return {
@@ -127,7 +128,7 @@ export const yandexMapsIframeEmbedResolver = createUrlEmbedResolver(hosts, (url,
     return
   }
 
-  const position = pickQueryParams(url.search, positionParams)
+  const position = getQueryParams(url, positionParams)
 
   return (
     resolveConstructorMap(url.hostname, url.searchParams, position) ??

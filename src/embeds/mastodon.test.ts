@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { EmbedResolverResult } from '../types.js'
+import {
+  baseContext,
+  createProxyUnwrapFn,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../tests.js'
+import type { EmbedResolverResult, TransformContext } from '../types.js'
 import {
   type MastodonStatus,
-  mastodonEmbedResolver,
+  mastodonBlockquoteEmbedResolver,
+  mastodonEmbettyEmbedResolver,
   parseMastodonStatus,
   readMastodonHeight,
 } from './mastodon.js'
 
-describeForEachParser('mastodonEmbedResolver', (parseHtml) => {
-  const extract = resolverExtractor(parseHtml, mastodonEmbedResolver)
+describeForEachParser('mastodonBlockquoteEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, mastodonBlockquoteEmbedResolver)
 
   describe('happy paths', () => {
     it('should resolve the status the player url names', async () => {
@@ -80,6 +87,32 @@ describeForEachParser('mastodonEmbedResolver', (parseHtml) => {
       }
 
       expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('a status frame behind an embed proxy the caller unwraps', () => {
+    const context: TransformContext = {
+      ...baseContext,
+      cleanUrlFn: createProxyUnwrapFn('cdn.embedly.com', 'src'),
+    }
+    const extractCleaned = resolverExtractor(parseHtml, mastodonBlockquoteEmbedResolver, context)
+
+    it('should resolve the status the unwrapped url names', async () => {
+      const value = html`
+        <iframe
+          src="https://cdn.embedly.com/widgets/media.html?src=https%3A%2F%2Fmastodon.social%2F%40Gargron%2F116535232552529093%2Fembed"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'mastodon',
+        id: 'mastodon.social/116535232552529093',
+        src: 'https://mastodon.social/@Gargron/116535232552529093/embed',
+        url: 'https://mastodon.social/@Gargron/116535232552529093',
+        author: '@Gargron@mastodon.social',
+        publisher: 'mastodon.social',
+      }
+
+      expect(await extractCleaned(value)).toEqual(expected)
     })
   })
 
@@ -541,5 +574,39 @@ describe('readMastodonHeight', () => {
 
   it('should read nothing out of another message', () => {
     expect(readMastodonHeight({ type: 'ready' })).toBeUndefined()
+  })
+})
+
+describeForEachParser('mastodonEmbettyEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, mastodonEmbettyEmbedResolver)
+
+  it('should build the player from the status url', async () => {
+    const value = html`
+      <embetty-mastodon status="https://social.heise.de/@heiseonline/110372412617177781"></embetty-mastodon>
+    `
+    const expected: EmbedResolverResult = {
+      provider: 'mastodon',
+      id: 'social.heise.de/110372412617177781',
+      src: 'https://social.heise.de/@heiseonline/110372412617177781/embed',
+      url: 'https://social.heise.de/@heiseonline/110372412617177781',
+      author: '@heiseonline@social.heise.de',
+      publisher: 'social.heise.de',
+    }
+
+    expect(await extract(value)).toEqual(expected)
+  })
+
+  it('should not claim a status url that names no post', async () => {
+    const value = html`
+      <embetty-mastodon status="https://social.heise.de/@heiseonline"></embetty-mastodon>
+    `
+
+    expect(await extract(value)).toBeUndefined()
+  })
+
+  it('should not claim an empty status', async () => {
+    const value = '<embetty-mastodon status=""></embetty-mastodon>'
+
+    expect(await extract(value)).toBeUndefined()
   })
 })

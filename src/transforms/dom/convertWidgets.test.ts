@@ -3,11 +3,12 @@ import { defaultWidgetResolvers } from '../../defaults.js'
 import { youtubeIframeEmbedResolver } from '../../embeds/youtube.js'
 import { tumblrMediaResolver } from '../../media/tumblr.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
-import type { EmbedResolver, MediaResolver, TransformContext } from '../../types.js'
+import type { TransformContext, WidgetResolver } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { convertWidgets } from './convertWidgets.js'
 
-const stubResolver: EmbedResolver = {
+const stubResolver: WidgetResolver = {
+  step: 'block',
   kind: 'embed',
   selector: 'iframe[src*="example.com"]',
   extract: (element) => ({
@@ -39,12 +40,12 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     const expected = html`
       <p>Text</p>
       <div
+        data-embed-provider="youtube"
+        data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
-        data-embed-provider="youtube"
-        data-embed-id="dQw4w9WgXcQ"
       ></div>
     `
 
@@ -60,12 +61,12 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     `
     const expected = html`
       <div
+        data-embed-provider="youtube"
+        data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg"
         data-embed-ratio="16/9"
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
-        data-embed-provider="youtube"
-        data-embed-id="dQw4w9WgXcQ"
       ></div>
     `
 
@@ -86,10 +87,10 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-url="https://vimeo.com/76979871"
-        data-embed-src="https://player.vimeo.com/video/76979871"
         data-embed-provider="vimeo"
         data-embed-id="76979871"
+        data-embed-src="https://player.vimeo.com/video/76979871"
+        data-embed-url="https://vimeo.com/76979871"
         data-embed-ratio="16/9"
       ></div>
     `
@@ -161,7 +162,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
   })
 
   it('should carry the per-embed params onto the placeholder', async () => {
-    const paramsResolver: EmbedResolver = {
+    const paramsResolver: WidgetResolver = {
+      step: 'block',
       kind: 'embed',
       selector: 'iframe[src*="example.com"]',
       extract: (element) => ({
@@ -186,13 +188,170 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     expect(await transform(value, customContext)).toEqualHtml(expected)
   })
 
+  describe('cite results', () => {
+    const citeResolver: WidgetResolver = {
+      step: 'block',
+      kind: 'cite',
+      selector: 'iframe.card',
+      extract: (element) => ({
+        provider: 'card',
+        url: element.getAttribute('data-url') ?? '',
+        title: element.getAttribute('title') ?? '',
+      }),
+    }
+
+    it('should replace a card a cite resolver claims with a cite placeholder', async () => {
+      const context: TransformContext = { ...baseContext, widgetResolvers: [citeResolver] }
+      const value = html`
+        <iframe
+          class="card"
+          src="https://example.org/card"
+          data-url="https://example.org/post"
+          title="Post"
+        ></iframe>
+      `
+      const expected = html`
+        <div
+          data-cite-provider="card"
+          data-cite-url="https://example.org/post"
+          data-cite-title="Post"
+        ></div>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should give an element to the first resolver in the list that claims it', async () => {
+      const context: TransformContext = {
+        ...baseContext,
+        widgetResolvers: [citeResolver, stubResolver],
+      }
+      const value = html`
+        <iframe
+          class="card"
+          src="https://example.com/card"
+          data-url="https://example.org/post"
+          title="Post"
+        ></iframe>
+      `
+      const expected = html`
+        <div
+          data-cite-provider="card"
+          data-cite-url="https://example.org/post"
+          data-cite-title="Post"
+        ></div>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should write the form the result names, whatever kind the resolver is', async () => {
+      const resolver: WidgetResolver = {
+        step: 'block',
+        kind: 'embed',
+        selector: 'div[data-card]',
+        extract: () => ({ provider: 'card', url: 'https://example.org/post', title: 'Post' }),
+      }
+      const context: TransformContext = { ...baseContext, widgetResolvers: [resolver] }
+      const value = '<div data-card></div>'
+      const expected = html`
+        <div
+          data-cite-provider="card"
+          data-cite-url="https://example.org/post"
+          data-cite-title="Post"
+        ></div>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should write a result naming a src as an embed, even with a url and a title', async () => {
+      const resolver: WidgetResolver = {
+        step: 'block',
+        kind: 'cite',
+        selector: 'div[data-card]',
+        extract: () => ({
+          provider: 'card',
+          src: 'https://example.org/player',
+          url: 'https://example.org/post',
+          title: 'Post',
+        }),
+      }
+      const context: TransformContext = { ...baseContext, widgetResolvers: [resolver] }
+      const value = '<div data-card></div>'
+      const expected = html`
+        <div
+          data-embed-provider="card"
+          data-embed-src="https://example.org/player"
+          data-embed-url="https://example.org/post"
+          data-embed-title="Post"
+        ></div>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should write a result naming an id as an embed, even with a url and a title', async () => {
+      const resolver: WidgetResolver = {
+        step: 'block',
+        kind: 'cite',
+        selector: 'div[data-card]',
+        extract: () => ({
+          provider: 'card',
+          id: 'abc123',
+          url: 'https://example.org/post',
+          title: 'Post',
+        }),
+      }
+      const context: TransformContext = { ...baseContext, widgetResolvers: [resolver] }
+      const value = '<div data-card></div>'
+      const expected = html`
+        <div
+          data-embed-provider="card"
+          data-embed-id="abc123"
+          data-embed-url="https://example.org/post"
+          data-embed-title="Post"
+        ></div>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should leave a carrier whose result names a url and no title', async () => {
+      const resolver: WidgetResolver = {
+        step: 'block',
+        kind: 'cite',
+        selector: 'div[data-card]',
+        extract: () => ({ provider: 'card', url: 'https://example.org/post' }),
+      }
+      const context: TransformContext = { ...baseContext, widgetResolvers: [resolver] }
+      const value = '<div data-card></div>'
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    it('should leave a carrier whose result names a title and no url', async () => {
+      const resolver: WidgetResolver = {
+        step: 'block',
+        kind: 'cite',
+        selector: 'div[data-card]',
+        extract: () => ({ provider: 'card', title: 'Post' }),
+      }
+      const context: TransformContext = { ...baseContext, widgetResolvers: [resolver] }
+      const value = '<div data-card></div>'
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+  })
+
   describe('a result with no usable src', () => {
-    const contextFor = (resolver: EmbedResolver | MediaResolver): TransformContext => {
+    const contextFor = (resolver: WidgetResolver): TransformContext => {
       return { ...baseContext, widgetResolvers: [resolver] }
     }
 
     it('should name an embed that only enrichment can play by its provider and id', async () => {
-      const resolver: EmbedResolver = {
+      const resolver: WidgetResolver = {
+        step: 'block',
         kind: 'embed',
         selector: 'div[data-live]',
         extract: (element) => ({
@@ -201,13 +360,14 @@ describeForEachParser('convertWidgets', (parseHtml) => {
         }),
       }
       const value = '<div data-live="abc123"></div>'
-      const expected = '<div data-embed-id="abc123" data-embed-provider="example"></div>'
+      const expected = '<div data-embed-provider="example" data-embed-id="abc123"></div>'
 
       expect(await transform(value, contextFor(resolver))).toEqualHtml(expected)
     })
 
     it('should leave a carrier whose embed names neither a src nor an id', async () => {
-      const resolver: EmbedResolver = {
+      const resolver: WidgetResolver = {
+        step: 'block',
         kind: 'embed',
         selector: 'div[data-live]',
         extract: () => ({ provider: 'example' }),
@@ -218,7 +378,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     })
 
     it('should leave a carrier whose embed src resolves to nothing', async () => {
-      const resolver: EmbedResolver = {
+      const resolver: WidgetResolver = {
+        step: 'block',
         kind: 'embed',
         selector: 'div[data-live]',
         extract: () => ({ provider: 'example', id: 'abc123', src: 'about:blank' }),
@@ -229,7 +390,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     })
 
     it('should leave a carrier whose media src resolves to nothing', async () => {
-      const resolver: MediaResolver = {
+      const resolver: WidgetResolver = {
+        step: 'block',
         kind: 'media',
         selector: 'div[data-live]',
         extract: () => ({ tag: 'audio', src: 'about:blank' }),
@@ -241,7 +403,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
   })
 
   it('should fall back to resolver metadata dimensions when the iframe has none', async () => {
-    const sizedResolver: EmbedResolver = {
+    const sizedResolver: WidgetResolver = {
+      step: 'block',
       kind: 'embed',
       selector: 'iframe[src*="example.com"]',
       extract: (element) => ({
@@ -269,7 +432,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
   })
 
   it('should support a resolver with a promise-returning extract', async () => {
-    const asyncResolver: EmbedResolver = {
+    const asyncResolver: WidgetResolver = {
+      step: 'block',
       kind: 'embed',
       selector: 'iframe[src*="example.com"]',
       extract: (element) => {
@@ -301,16 +465,16 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     `
     const expected = html`
       <div
+        data-embed-provider="youtube"
+        data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
-        data-embed-provider="youtube"
-        data-embed-id="dQw4w9WgXcQ"
       ></div>
       <div
-        data-embed-src="https://example.com/player/xyz"
         data-embed-provider="example"
+        data-embed-src="https://example.com/player/xyz"
       ></div>
     `
 
@@ -326,12 +490,12 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     const expected = html`
       <p>Before</p>
       <div
+        data-embed-provider="youtube"
+        data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
-        data-embed-provider="youtube"
-        data-embed-id="dQw4w9WgXcQ"
       ></div>
       <p>After</p>
     `
@@ -340,7 +504,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
   })
 
   it('should emit data-embed-title, description, author, avatar and duration when handler returns them', async () => {
-    const customResolver: EmbedResolver = {
+    const customResolver: WidgetResolver = {
+      step: 'block',
       kind: 'embed',
       selector: 'iframe[src*="example.com"]',
       extract: (element) => ({
@@ -360,13 +525,13 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     const value = '<iframe src="https://example.com/player/xyz"></iframe>'
     const expected = html`
       <div
-        data-embed-title="Sample title"
-        data-embed-src="https://example.com/player/xyz"
         data-embed-provider="example"
-        data-embed-duration="125"
+        data-embed-src="https://example.com/player/xyz"
+        data-embed-title="Sample title"
         data-embed-description="Sample description"
-        data-embed-avatar="https://example.com/avatar.jpg"
         data-embed-author="@user"
+        data-embed-avatar="https://example.com/avatar.jpg"
+        data-embed-duration="125"
       ></div>
     `
 
@@ -376,7 +541,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
   // URL safety is neutralizeUnsafeUrls' job (see its tests); this transform only
   // emits the placeholder, so an unsafe avatar passes through here unchanged.
   it('should pass an unsafe avatar url through unchanged', async () => {
-    const customResolver: EmbedResolver = {
+    const customResolver: WidgetResolver = {
+      step: 'block',
       kind: 'embed',
       selector: 'iframe[src*="example.com"]',
       extract: (element) => ({
@@ -392,8 +558,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     const value = '<iframe src="https://example.com/player/xyz"></iframe>'
     const expected = html`
       <div
-        data-embed-src="https://example.com/player/xyz"
         data-embed-provider="example"
+        data-embed-src="https://example.com/player/xyz"
         data-embed-avatar="javascript:alert(1)"
       ></div>
     `
@@ -429,8 +595,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-width="640"
         data-embed-src="https://unknown-site.com/123"
+        data-embed-width="640"
         data-embed-height="360"
       ></div>
     `
@@ -470,8 +636,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
         data-embed-src="https://unknown-site.com/123"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -488,8 +654,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-width="540"
         data-embed-src="https://unknown-site.com/123"
+        data-embed-width="540"
         data-embed-height="300"
       ></div>
     `
@@ -551,8 +717,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     const value = '<iframe src="https://example.com/player/xyz"></iframe>'
     const expected = html`
       <div
-        data-embed-src="https://example.com/player/xyz"
         data-embed-provider="example"
+        data-embed-src="https://example.com/player/xyz"
       ></div>
     `
 
@@ -567,12 +733,12 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     const value = '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>'
     const expected = html`
       <div
+        data-embed-provider="youtube"
+        data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
-        data-embed-provider="youtube"
-        data-embed-id="dQw4w9WgXcQ"
       ></div>
     `
 
@@ -580,7 +746,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
   })
 
   it('should skip resolver-claimed iframe when metadata.src is unsafe', async () => {
-    const unsafeResolver: EmbedResolver = {
+    const unsafeResolver: WidgetResolver = {
+      step: 'block',
       kind: 'embed',
       selector: 'iframe[src]',
       extract: () => ({
@@ -605,7 +772,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
   // ends up naming a page on the reader's own origin. What the resolver read about the embed
   // itself is not in question, so the placeholder is still built, just without the url.
   it('should drop a resolver url that resolves to nothing and keep the rest of the embed', async () => {
-    const pathResolver: EmbedResolver = {
+    const pathResolver: WidgetResolver = {
+      step: 'block',
       kind: 'embed',
       selector: 'iframe[src]',
       extract: () => ({
@@ -621,8 +789,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     const value = '<iframe src="https://example.com/x"></iframe>'
     const expected = html`
       <div
-        data-embed-src="https://example.com/x"
         data-embed-provider="example"
+        data-embed-src="https://example.com/x"
       ></div>
     `
 
@@ -705,7 +873,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     // A resolver that carries its url out of the markup rather than minting it from an id
     // hands over whatever the publisher pasted, so it is cleaned like every other url here.
     it('should clean a resolver url with the provided cleanUrlFn', async () => {
-      const urlResolver: EmbedResolver = {
+      const urlResolver: WidgetResolver = {
+        step: 'block',
         kind: 'embed',
         selector: 'iframe[src*="example.com"]',
         extract: () => ({
@@ -722,9 +891,9 @@ describeForEachParser('convertWidgets', (parseHtml) => {
       const value = '<iframe src="https://example.com/e/x"></iframe>'
       const expected = html`
         <div
-          data-embed-url="https://example.com/watch/x"
-          data-embed-src="https://example.com/e/x"
           data-embed-provider="example"
+          data-embed-src="https://example.com/e/x"
+          data-embed-url="https://example.com/watch/x"
         ></div>
       `
 
@@ -734,7 +903,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     // Reading an empty answer as the cleaned url would leave the placeholder with no url to
     // honour, and the whole embed is dropped over that. The url handed to the cleaner stands.
     it('should keep the resolver url when the cleanUrlFn answers with nothing', async () => {
-      const urlResolver: EmbedResolver = {
+      const urlResolver: WidgetResolver = {
+        step: 'block',
         kind: 'embed',
         selector: 'iframe[src*="example.com"]',
         extract: () => ({
@@ -751,9 +921,9 @@ describeForEachParser('convertWidgets', (parseHtml) => {
       const value = '<iframe src="https://example.com/e/x"></iframe>'
       const expected = html`
         <div
-          data-embed-url="https://example.com/watch/x"
-          data-embed-src="https://example.com/e/x"
           data-embed-provider="example"
+          data-embed-src="https://example.com/e/x"
+          data-embed-url="https://example.com/watch/x"
         ></div>
       `
 
@@ -846,11 +1016,11 @@ describeForEachParser('convertWidgets', (parseHtml) => {
       const value = '<embed src="http://vimeo.com/moogaloop.swf?clip_id=76979871">'
       const expected = html`
         <div
-          data-embed-url="https://vimeo.com/76979871"
-          data-embed-src="https://player.vimeo.com/video/76979871"
-          data-embed-ratio="16/9"
           data-embed-provider="vimeo"
           data-embed-id="76979871"
+          data-embed-src="https://player.vimeo.com/video/76979871"
+          data-embed-url="https://vimeo.com/76979871"
+          data-embed-ratio="16/9"
         ></div>
       `
 
@@ -907,9 +1077,9 @@ describeForEachParser('convertWidgets', (parseHtml) => {
       const expected = html`
         <div id="__ss_6435157">
           <div
-            data-embed-src="https://www.slideshare.net/slideshow/embed_code/6435157"
             data-embed-provider="slideshare"
             data-embed-id="6435157"
+            data-embed-src="https://www.slideshare.net/slideshow/embed_code/6435157"
             data-embed-ratio="595/485"
           ></div>
         </div>
@@ -940,12 +1110,12 @@ describeForEachParser('convertWidgets', (parseHtml) => {
       `
       const expected = html`
         <div
-                    data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+                    data-embed-provider="youtube"
+          data-embed-id="dQw4w9WgXcQ"
+          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+          data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
           data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
           data-embed-ratio="16/9"
-          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
-          data-embed-provider="youtube"
-          data-embed-id="dQw4w9WgXcQ"
         ></div>
       `
 
@@ -956,12 +1126,12 @@ describeForEachParser('convertWidgets', (parseHtml) => {
       const value = '<object data="https://www.youtube.com/v/dQw4w9WgXcQ"></object>'
       const expected = html`
         <div
+          data-embed-provider="youtube"
+          data-embed-id="dQw4w9WgXcQ"
+          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
           data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
           data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
           data-embed-ratio="16/9"
-          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
-          data-embed-provider="youtube"
-          data-embed-id="dQw4w9WgXcQ"
         ></div>
       `
 
@@ -976,12 +1146,12 @@ describeForEachParser('convertWidgets', (parseHtml) => {
       `
       const expected = html`
         <div
+          data-embed-provider="youtube"
+          data-embed-id="dQw4w9WgXcQ"
+          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
           data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
           data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
           data-embed-ratio="16/9"
-          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
-          data-embed-provider="youtube"
-          data-embed-id="dQw4w9WgXcQ"
         ></div>
       `
 
@@ -992,12 +1162,12 @@ describeForEachParser('convertWidgets', (parseHtml) => {
       const value = '<embed src="https://www.youtube.com/v/dQw4w9WgXcQ&hl=en_US&fs=1">'
       const expected = html`
         <div
+          data-embed-provider="youtube"
+          data-embed-id="dQw4w9WgXcQ"
+          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
           data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
           data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
           data-embed-ratio="16/9"
-          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
-          data-embed-provider="youtube"
-          data-embed-id="dQw4w9WgXcQ"
         ></div>
       `
 
@@ -1014,12 +1184,12 @@ describeForEachParser('convertWidgets', (parseHtml) => {
       `
       const expected = html`
         <div
-                    data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+                    data-embed-provider="youtube"
+          data-embed-id="dQw4w9WgXcQ"
+          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+          data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
           data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
           data-embed-ratio="16/9"
-          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
-          data-embed-provider="youtube"
-          data-embed-id="dQw4w9WgXcQ"
         ></div>
       `
 
@@ -1044,12 +1214,12 @@ describeForEachParser('convertWidgets', (parseHtml) => {
             name="src"
           ></param>
           <div
+            data-embed-provider="youtube"
+            data-embed-id="dQw4w9WgXcQ"
+            data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
             data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
             data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
             data-embed-ratio="16/9"
-            data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
-            data-embed-provider="youtube"
-            data-embed-id="dQw4w9WgXcQ"
           ></div>
           <p>Your browser cannot play this video.</p>
         </object>
@@ -1070,12 +1240,12 @@ describeForEachParser('convertWidgets', (parseHtml) => {
       `
       const expected = html`
         <div
+          data-embed-provider="youtube"
+          data-embed-id="uM6HzFWFHoI"
+          data-embed-src="https://www.youtube.com/embed/uM6HzFWFHoI"
           data-embed-url="https://www.youtube.com/watch?v=uM6HzFWFHoI"
           data-embed-thumbnail="https://i.ytimg.com/vi/uM6HzFWFHoI/hqdefault.jpg"
           data-embed-ratio="16/9"
-          data-embed-src="https://www.youtube.com/embed/uM6HzFWFHoI"
-          data-embed-provider="youtube"
-          data-embed-id="uM6HzFWFHoI"
         ></div>
       `
 
@@ -1096,12 +1266,12 @@ describeForEachParser('convertWidgets', (parseHtml) => {
       `
       const expected = html`
         <div
+          data-embed-provider="youtube"
+          data-embed-id="GFUa7bjNsZk"
+          data-embed-src="https://www.youtube.com/embed/GFUa7bjNsZk"
           data-embed-url="https://www.youtube.com/watch?v=GFUa7bjNsZk"
           data-embed-thumbnail="https://i.ytimg.com/vi/GFUa7bjNsZk/hqdefault.jpg"
           data-embed-ratio="16/9"
-          data-embed-src="https://www.youtube.com/embed/GFUa7bjNsZk"
-          data-embed-provider="youtube"
-          data-embed-id="GFUa7bjNsZk"
         ></div>
       `
 
@@ -1130,12 +1300,12 @@ describeForEachParser('convertWidgets', (parseHtml) => {
           <div>
             Watch the video:
             <div
+              data-embed-provider="youtube"
+              data-embed-id="uM6HzFWFHoI"
+              data-embed-src="https://www.youtube.com/embed/uM6HzFWFHoI"
               data-embed-url="https://www.youtube.com/watch?v=uM6HzFWFHoI"
               data-embed-thumbnail="https://i.ytimg.com/vi/uM6HzFWFHoI/hqdefault.jpg"
               data-embed-ratio="16/9"
-              data-embed-src="https://www.youtube.com/embed/uM6HzFWFHoI"
-              data-embed-provider="youtube"
-              data-embed-id="uM6HzFWFHoI"
             ></div>
           </div>
         </object>
@@ -1161,12 +1331,12 @@ describeForEachParser('convertWidgets', (parseHtml) => {
       `
       const expected = html`
         <div
+          data-embed-provider="youtube"
+          data-embed-id="v7Ist21lPLU"
+          data-embed-src="https://www.youtube.com/embed/v7Ist21lPLU"
           data-embed-url="https://www.youtube.com/watch?v=v7Ist21lPLU"
           data-embed-thumbnail="https://i.ytimg.com/vi/v7Ist21lPLU/hqdefault.jpg"
           data-embed-ratio="16/9"
-          data-embed-src="https://www.youtube.com/embed/v7Ist21lPLU"
-          data-embed-provider="youtube"
-          data-embed-id="v7Ist21lPLU"
         ></div>
       `
 
@@ -1193,12 +1363,12 @@ describeForEachParser('convertWidgets', (parseHtml) => {
           ></param>
           <a href="http://www.youtube.com/watch?v=LLcTGKByzno">
             <div
+              data-embed-provider="youtube"
+              data-embed-id="LLcTGKByzno"
+              data-embed-src="https://www.youtube.com/embed/LLcTGKByzno"
               data-embed-url="https://www.youtube.com/watch?v=LLcTGKByzno"
               data-embed-thumbnail="https://i.ytimg.com/vi/LLcTGKByzno/hqdefault.jpg"
               data-embed-ratio="16/9"
-              data-embed-src="https://www.youtube.com/embed/LLcTGKByzno"
-              data-embed-provider="youtube"
-              data-embed-id="LLcTGKByzno"
             ></div>
           </a>
         </object>
@@ -1217,20 +1387,20 @@ describeForEachParser('convertWidgets', (parseHtml) => {
       const expected = html`
         <object class="zb-embed">
           <div
+            data-embed-provider="youtube"
+            data-embed-id="l2_AaJUj-bs"
+            data-embed-src="https://www.youtube.com/embed/l2_AaJUj-bs"
             data-embed-url="https://www.youtube.com/watch?v=l2_AaJUj-bs"
             data-embed-thumbnail="https://i.ytimg.com/vi/l2_AaJUj-bs/hqdefault.jpg"
             data-embed-ratio="16/9"
-            data-embed-src="https://www.youtube.com/embed/l2_AaJUj-bs"
-            data-embed-provider="youtube"
-            data-embed-id="l2_AaJUj-bs"
           ></div>
           <div
+            data-embed-provider="youtube"
+            data-embed-id="ZGacBF1zTGI"
+            data-embed-src="https://www.youtube.com/embed/ZGacBF1zTGI"
             data-embed-url="https://www.youtube.com/watch?v=ZGacBF1zTGI"
             data-embed-thumbnail="https://i.ytimg.com/vi/ZGacBF1zTGI/hqdefault.jpg"
             data-embed-ratio="16/9"
-            data-embed-src="https://www.youtube.com/embed/ZGacBF1zTGI"
-            data-embed-provider="youtube"
-            data-embed-id="ZGacBF1zTGI"
           ></div>
         </object>
       `
@@ -1269,7 +1439,7 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
     return applyDomTransforms(parseHtml(value), [convertWidgets(context)])
   }
 
-  const withResolver = (resolver: MediaResolver): TransformContext => {
+  const withResolver = (resolver: WidgetResolver): TransformContext => {
     return { ...baseContext, widgetResolvers: [resolver] }
   }
 
@@ -1306,12 +1476,12 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
         controls=""
       ></video>
       <div
+        data-embed-provider="youtube"
+        data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
-        data-embed-provider="youtube"
-        data-embed-id="dQw4w9WgXcQ"
       ></div>
     `
 
@@ -1361,7 +1531,8 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
   })
 
   it('should write a poster onto a video', async () => {
-    const posterResolver: MediaResolver = {
+    const posterResolver: WidgetResolver = {
+      step: 'block',
       kind: 'media',
       selector: '.poster-embed',
       extract: () => ({
@@ -1383,7 +1554,8 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
   })
 
   it('should clean a poster with the provided cleanUrlFn', async () => {
-    const posterResolver: MediaResolver = {
+    const posterResolver: WidgetResolver = {
+      step: 'block',
       kind: 'media',
       selector: '.poster-embed',
       extract: () => ({
@@ -1409,7 +1581,8 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
   })
 
   it('should not write a poster onto an audio element', async () => {
-    const posterResolver: MediaResolver = {
+    const posterResolver: WidgetResolver = {
+      step: 'block',
       kind: 'media',
       selector: '.poster-embed',
       extract: () => ({
@@ -1427,7 +1600,8 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
   // `width` and `height` are not valid on <audio>, so a resolver stating them describes a box
   // the element cannot have.
   it('should not write dimensions onto an audio element', async () => {
-    const sizedResolver: MediaResolver = {
+    const sizedResolver: WidgetResolver = {
+      step: 'block',
       kind: 'media',
       selector: '.poster-embed',
       extract: () => ({
@@ -1445,7 +1619,8 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
 
   // A native element has nowhere to put a name, so a title travels in a figcaption beside it.
   it('should hang a stated title off the media in a figcaption', async () => {
-    const titledResolver: MediaResolver = {
+    const titledResolver: WidgetResolver = {
+      step: 'block',
       kind: 'media',
       selector: '.titled-embed',
       extract: () => ({
@@ -1469,7 +1644,8 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
   })
 
   it('should mint the bare element when the title is nothing but whitespace', async () => {
-    const blankTitleResolver: MediaResolver = {
+    const blankTitleResolver: WidgetResolver = {
+      step: 'block',
       kind: 'media',
       selector: '.titled-embed',
       extract: () => ({ tag: 'audio', src: 'https://example.com/track.mp3', title: '   ' }),
@@ -1483,7 +1659,8 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
   // The markup already gives the player a figure to sit in, which is where a caption of the
   // author's own hangs, so a second one around it would nest two figures for one player.
   it('should add no figure around media landing inside one already', async () => {
-    const titledResolver: MediaResolver = {
+    const titledResolver: WidgetResolver = {
+      step: 'block',
       kind: 'media',
       selector: '.titled-embed',
       extract: () => ({
@@ -1512,7 +1689,8 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
   })
 
   it('should await an async media resolver', async () => {
-    const asyncResolver: MediaResolver = {
+    const asyncResolver: WidgetResolver = {
+      step: 'block',
       kind: 'media',
       selector: '.async-embed',
       extract: async () => ({ tag: 'video', src: 'https://example.com/clip.mp4' }),
@@ -1574,13 +1752,13 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
       `
       const expected = html`
         <div
-          data-embed-title="Example"
-          data-embed-thumbnail="https://commons.wikimedia.org/wiki/Special:FilePath/Example.webm?width=960"
-          data-embed-id="Example.webm"
           data-embed-provider="wikimedia"
-          data-embed-ratio="16/9"
+          data-embed-id="Example.webm"
           data-embed-src="https://commons.wikimedia.org/wiki/File:Example.webm?embedplayer=yes"
           data-embed-url="https://commons.wikimedia.org/wiki/File:Example.webm"
+          data-embed-thumbnail="https://commons.wikimedia.org/wiki/Special:FilePath/Example.webm?width=960"
+          data-embed-ratio="16/9"
+          data-embed-title="Example"
         ></div>
       `
 
@@ -1666,22 +1844,6 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(expected)
     })
 
-    // A parked url has to name a media file before the container is claimed, so an unmatched
-    // extension left the container empty and the reader got nothing at all.
-    it('should play a parked aac url as an audio element', async () => {
-      const value = '<div data-src="https://cdn.example.com/ep.aac"></div>'
-      const expected = html`
-        <div data-src="https://cdn.example.com/ep.aac">
-          <audio
-            src="https://cdn.example.com/ep.aac"
-            controls=""
-          ></audio>
-        </div>
-      `
-
-      expect(await transform(value)).toEqualHtml(expected)
-    })
-
     // A manifest plays natively only in Safari, so it stays an embed placeholder.
     it('should keep a streaming manifest as a placeholder', async () => {
       const value = '<iframe src="https://stream.example.com/live/index.m3u8"></iframe>'
@@ -1705,109 +1867,11 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
 
       expect(await transform(value)).toEqualHtml(expected)
     })
-
-    it('should convert an audio url into an audio element', async () => {
-      const value = html`
-        <div
-          class="audiofield-wordpress-player"
-          data-src="https://x.example/a.mp3"
-        ></div>
-      `
-      const expected = html`
-        <div class="audiofield-wordpress-player" data-src="https://x.example/a.mp3">
-          <audio
-            src="https://x.example/a.mp3"
-            controls
-          ></audio>
-        </div>
-      `
-
-      expect(await transform(value)).toEqualHtml(expected)
-    })
-
-    it('should keep the container and its text, adding the media in front', async () => {
-      const value = '<li data-audiopath="https://x.example/track.mp3">Track one</li>'
-      const expected = html`
-        <li
-          data-audiopath="https://x.example/track.mp3"
-        ><audio src="https://x.example/track.mp3" controls></audio>Track one</li>
-      `
-
-      expect(await transform(value)).toEqualHtml(expected)
-    })
-
-    it('should resolve a relative parked url against the base url', async () => {
-      const value = '<div data-video-src="/uploads/clip.mp4"></div>'
-      const context = {
-        ...baseContext,
-        baseUrl: 'https://forum.example/t/1',
-      }
-      const expected = html`
-        <div data-video-src="/uploads/clip.mp4">
-          <video
-            src="https://forum.example/uploads/clip.mp4"
-            controls
-          ></video>
-        </div>
-      `
-
-      expect(await transform(value, context)).toEqualHtml(expected)
-    })
-
-    it('should skip a streaming manifest', async () => {
-      const value = '<div data-video-src="https://x.example/index.m3u8"></div>'
-
-      expect(await transform(value)).toEqualHtml(value)
-    })
-
-    it('should skip a value that names an image', async () => {
-      const value = '<div data-src="https://x.example/photo.jpg"></div>'
-
-      expect(await transform(value)).toEqualHtml(value)
-    })
-
-    it('should skip a parked MediaWiki file page', async () => {
-      const value =
-        '<div data-src="https://commons.wikimedia.org/wiki/File:Example.webm?embedplayer=yes"></div>'
-
-      expect(await transform(value)).toEqualHtml(value)
-    })
-
-    it('should skip a container that already wraps a player', async () => {
-      const value = html`
-        <div data-src="https://x.example/a.mp3">
-          <audio
-            controls
-            src="https://x.example/a.mp3"
-          ></audio>
-        </div>
-      `
-
-      expect(await transform(value)).toEqualHtml(value)
-    })
-
-    it('should take the first attribute that names a media file', async () => {
-      const value = html`
-        <div
-          data-mp4="https://x.example/a.mp4"
-          data-webm="https://x.example/a.webm"
-        ></div>
-      `
-      const expected = html`
-        <div data-mp4="https://x.example/a.mp4" data-webm="https://x.example/a.webm">
-          <video
-            src="https://x.example/a.mp4"
-            controls
-          ></video>
-        </div>
-      `
-
-      expect(await transform(value)).toEqualHtml(expected)
-    })
   })
 
   describe('post fields', () => {
-    const postResolver: EmbedResolver = {
+    const postResolver: WidgetResolver = {
+      step: 'block',
       kind: 'embed',
       selector: 'iframe[src*="post.example"]',
       extract: () => ({
@@ -1826,9 +1890,9 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
     it('should write publisher and date as placeholder attributes', async () => {
       const expected = html`
         <div
+          data-embed-provider="example"
           data-embed-src="https://post.example/embed/1"
           data-embed-publisher="r/example"
-          data-embed-provider="example"
           data-embed-date="2018.10.14"
         ></div>
       `
@@ -1840,9 +1904,9 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
       const parseDateFn = (raw: string) => raw.replaceAll('.', '-')
       const expected = html`
         <div
+          data-embed-provider="example"
           data-embed-src="https://post.example/embed/1"
           data-embed-publisher="r/example"
-          data-embed-provider="example"
           data-embed-date="2018-10-14"
         ></div>
       `
@@ -1854,9 +1918,9 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
       const parseDateFn = () => undefined
       const expected = html`
         <div
+          data-embed-provider="example"
           data-embed-src="https://post.example/embed/1"
           data-embed-publisher="r/example"
-          data-embed-provider="example"
           data-embed-date="2018.10.14"
         ></div>
       `
@@ -1887,12 +1951,12 @@ describeForEachParser('convertWidgets (media elements naming a platform page)', 
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-thumbnail="https://i.ytimg.com/vi/qa-d1guhpb4/hqdefault.jpg"
-        data-embed-url="https://www.youtube.com/watch?v=qa-d1guhpb4"
-        data-embed-id="qa-d1guhpb4"
         data-embed-provider="youtube"
+        data-embed-id="qa-d1guhpb4"
         data-embed-src="https://www.youtube.com/embed/qa-d1guhpb4"
+        data-embed-url="https://www.youtube.com/watch?v=qa-d1guhpb4"
+        data-embed-thumbnail="https://i.ytimg.com/vi/qa-d1guhpb4/hqdefault.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -1903,12 +1967,12 @@ describeForEachParser('convertWidgets (media elements naming a platform page)', 
     const value = '<video src="https://youtu.be/P9cxtTYHjSQ"></video>'
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-thumbnail="https://i.ytimg.com/vi/P9cxtTYHjSQ/hqdefault.jpg"
-        data-embed-url="https://www.youtube.com/watch?v=P9cxtTYHjSQ"
-        data-embed-id="P9cxtTYHjSQ"
         data-embed-provider="youtube"
+        data-embed-id="P9cxtTYHjSQ"
         data-embed-src="https://www.youtube.com/embed/P9cxtTYHjSQ"
+        data-embed-url="https://www.youtube.com/watch?v=P9cxtTYHjSQ"
+        data-embed-thumbnail="https://i.ytimg.com/vi/P9cxtTYHjSQ/hqdefault.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -1927,11 +1991,11 @@ describeForEachParser('convertWidgets (media elements naming a platform page)', 
     `
     const expected = html`
       <div
-        data-embed-height="252"
-        data-embed-url="https://drive.google.com/file/d/1GRb_urzw2vn0JGKamTE70NIoELiXbAJA/view"
-        data-embed-id="1GRb_urzw2vn0JGKamTE70NIoELiXbAJA"
         data-embed-provider="googledrive"
+        data-embed-id="1GRb_urzw2vn0JGKamTE70NIoELiXbAJA"
         data-embed-src="https://drive.google.com/file/d/1GRb_urzw2vn0JGKamTE70NIoELiXbAJA/preview"
+        data-embed-url="https://drive.google.com/file/d/1GRb_urzw2vn0JGKamTE70NIoELiXbAJA/view"
+        data-embed-height="252"
       ></div>
     `
 
@@ -1949,12 +2013,12 @@ describeForEachParser('convertWidgets (media elements naming a platform page)', 
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-thumbnail="https://example.com/poster.jpg"
-        data-embed-url="https://vimeo.com/71168250"
-        data-embed-id="71168250"
         data-embed-provider="vimeo"
+        data-embed-id="71168250"
         data-embed-src="https://player.vimeo.com/video/71168250"
+        data-embed-url="https://vimeo.com/71168250"
+        data-embed-thumbnail="https://example.com/poster.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -2011,7 +2075,8 @@ describeForEachParser('convertWidgets (media elements naming a platform page)', 
 
   it('should leave an element to a resolver that claims it', async () => {
     // Constructed: a resolver claiming the <audio> itself, the way a platform's audio bar does.
-    const audioResolver: EmbedResolver = {
+    const audioResolver: WidgetResolver = {
+      step: 'block',
       kind: 'embed',
       selector: 'audio.podcast-player',
       extract: () => ({
@@ -2032,9 +2097,9 @@ describeForEachParser('convertWidgets (media elements naming a platform page)', 
     `
     const expected = html`
       <div
-        data-embed-height="30"
         data-embed-provider="example"
         data-embed-src="https://player.example/episode/1"
+        data-embed-height="30"
       ></div>
     `
 
@@ -2045,7 +2110,8 @@ describeForEachParser('convertWidgets (media elements naming a platform page)', 
 
   it('should leave the element and its companion markup to the resolver that claims it', async () => {
     // Constructed: a resolver that reads and removes its credit sibling, as SoundCloud's does.
-    const creditResolver: EmbedResolver = {
+    const creditResolver: WidgetResolver = {
+      step: 'block',
       kind: 'embed',
       selector: 'audio.podcast-player',
       extract: (element) => {
@@ -2074,10 +2140,10 @@ describeForEachParser('convertWidgets (media elements naming a platform page)', 
     `
     const expected = html`
       <div
-        data-embed-title="Episode 1"
-        data-embed-height="30"
         data-embed-provider="example"
         data-embed-src="https://player.example/1"
+        data-embed-height="30"
+        data-embed-title="Episode 1"
       ></div>
     `
 
@@ -2088,7 +2154,8 @@ describeForEachParser('convertWidgets (media elements naming a platform page)', 
 
   it('should frame an element whose resolver selector matches but refuses it', async () => {
     // Constructed: a resolver selecting every <audio> that reads only its own platform's urls.
-    const audioResolver: EmbedResolver = {
+    const audioResolver: WidgetResolver = {
+      step: 'block',
       kind: 'embed',
       selector: 'audio',
       extract: () => undefined,
@@ -2100,12 +2167,12 @@ describeForEachParser('convertWidgets (media elements naming a platform page)', 
     const value = '<audio src="https://youtu.be/P9cxtTYHjSQ"></audio>'
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-thumbnail="https://i.ytimg.com/vi/P9cxtTYHjSQ/hqdefault.jpg"
-        data-embed-url="https://www.youtube.com/watch?v=P9cxtTYHjSQ"
-        data-embed-id="P9cxtTYHjSQ"
         data-embed-provider="youtube"
+        data-embed-id="P9cxtTYHjSQ"
         data-embed-src="https://www.youtube.com/embed/P9cxtTYHjSQ"
+        data-embed-url="https://www.youtube.com/watch?v=P9cxtTYHjSQ"
+        data-embed-thumbnail="https://i.ytimg.com/vi/P9cxtTYHjSQ/hqdefault.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -2130,12 +2197,12 @@ describeForEachParser('convertWidgets (media elements naming a platform page)', 
     `
     const expected = html`
       <div
-        data-embed-ratio="4/3"
-        data-embed-thumbnail="https://drive.google.com/thumbnail?id=1GRb_urzw2vn0JGKamTE70NIoELiXbAJA&sz=w640"
-        data-embed-url="https://drive.google.com/file/d/1GRb_urzw2vn0JGKamTE70NIoELiXbAJA/view"
-        data-embed-id="1GRb_urzw2vn0JGKamTE70NIoELiXbAJA"
         data-embed-provider="googledrive"
+        data-embed-id="1GRb_urzw2vn0JGKamTE70NIoELiXbAJA"
         data-embed-src="https://drive.google.com/file/d/1GRb_urzw2vn0JGKamTE70NIoELiXbAJA/preview"
+        data-embed-url="https://drive.google.com/file/d/1GRb_urzw2vn0JGKamTE70NIoELiXbAJA/view"
+        data-embed-thumbnail="https://drive.google.com/thumbnail?id=1GRb_urzw2vn0JGKamTE70NIoELiXbAJA&sz=w640"
+        data-embed-ratio="4/3"
       ></div>
     `
 
@@ -2149,20 +2216,44 @@ describeForEachParser('convertWidgets (media elements naming a platform page)', 
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-thumbnail="https://i.ytimg.com/vi/qo2veCDcG_4/hqdefault.jpg"
-        data-embed-url="https://www.youtube.com/watch?v=qo2veCDcG_4"
-        data-embed-id="qo2veCDcG_4"
         data-embed-provider="youtube"
+        data-embed-id="qo2veCDcG_4"
         data-embed-src="https://www.youtube.com/embed/qo2veCDcG_4"
+        data-embed-url="https://www.youtube.com/watch?v=qo2veCDcG_4"
+        data-embed-thumbnail="https://i.ytimg.com/vi/qo2veCDcG_4/hqdefault.jpg"
+        data-embed-ratio="16/9"
       ></div>
       <div
-        data-embed-ratio="16/9"
-        data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
-        data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-        data-embed-id="dQw4w9WgXcQ"
         data-embed-provider="youtube"
+        data-embed-id="dQw4w9WgXcQ"
         data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+        data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
+        data-embed-ratio="16/9"
+      ></div>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should frame the element when the post frames another player with no id', async () => {
+    const value = html`
+      <audio
+        controls
+        src="https://on.soundcloud.com/x3NpZ7LmQaB2"
+      ></audio>
+      <iframe src="https://w.soundcloud.com/player/?url=https%3A//on.soundcloud.com/Vb8TkR2yHs41"></iframe>
+    `
+    const expected = html`
+      <div
+        data-embed-provider="soundcloud"
+        data-embed-src="https://w.soundcloud.com/player/?url=https://on.soundcloud.com/x3NpZ7LmQaB2"
+        data-embed-height="166"
+      ></div>
+      <div
+        data-embed-provider="soundcloud"
+        data-embed-src="https://w.soundcloud.com/player/?url=https://on.soundcloud.com/Vb8TkR2yHs41"
+        data-embed-height="166"
       ></div>
     `
 
@@ -2189,21 +2280,21 @@ describeForEachParser('convertWidgets (media elements naming a platform page)', 
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-thumbnail="https://i.ytimg.com/vi/qa-d1guhpb4/hqdefault.jpg"
-        data-embed-url="https://www.youtube.com/watch?v=qa-d1guhpb4"
-        data-embed-id="qa-d1guhpb4"
         data-embed-provider="youtube"
+        data-embed-id="qa-d1guhpb4"
         data-embed-src="https://www.youtube.com/embed/qa-d1guhpb4"
+        data-embed-url="https://www.youtube.com/watch?v=qa-d1guhpb4"
+        data-embed-thumbnail="https://i.ytimg.com/vi/qa-d1guhpb4/hqdefault.jpg"
+        data-embed-ratio="16/9"
       ></div>
       <div
-        data-embed-author="Forss"
-        data-embed-title="Flickermood"
-        data-embed-height="166"
-        data-embed-url="https://soundcloud.com/forss/flickermood"
-        data-embed-id="tracks/293"
         data-embed-provider="soundcloud"
+        data-embed-id="tracks/293"
         data-embed-src="https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/293"
+        data-embed-url="https://soundcloud.com/forss/flickermood"
+        data-embed-height="166"
+        data-embed-title="Flickermood"
+        data-embed-author="Forss"
       ></div>
     `
 

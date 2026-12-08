@@ -67,18 +67,19 @@ Inventory of every transform exported from the package. Most are enabled by defa
 | `wrapBareInlineInParagraphs` | Wrap loose inline content in `<p>` blocks |
 | `hoistBlocksFromParagraphs` | Hoist block elements out of enclosing paragraphs, keeping only halves that still render |
 | `wrapCargoGalleryImages` | Wrap Cargo portfolio captions and images in `<figure>` blocks so they stay apart |
+| `convertBloggerCaptionTables` | Convert a Blogger caption table (`table.tr-caption-container`) into a `<figure>` with the image and its `<figcaption>` |
 | `injectEnclosures` | Inject feed enclosures as native media or embed placeholders, collapsing a media group to one rendition and merging a player page entry with its media file; an image enclosure injects only when the content has no image of its own, captioned with its description; anything else becomes a `data-file-*` placeholder, after the content |
 | `surfaceParkedMarkup` | Dissolve a container holding an embed encoded in an attribute, a lazy loader's `div.load-later` or a Borlabs Cookie content blocker, into the markup it holds |
 | `rebuildPublicalbumGalleries` | Rebuild a Publicalbum Google Photos album widget into its photos as linked images under a captioned `<figure>` |
 | `surfaceTemplateEmbeds` | Hoist a video embed out of a lazy-load `<template>` (e.g. Better Core Video Embeds) so it renders in a reader |
-| `unwrapDrupalOembedIframes` | Point a Drupal media oEmbed proxy frame (`/media/oembed?url=`) at the page url it wraps |
 | `unwrapWpcomWidgetFrames` | Rebuild a WordPress.com `wpcomwidgets.com` frame into the Flash `<embed>` it wraps, so a Flash resolver can claim it |
 | `unwrapRebelmouseEmbedFrames` | Point a RebelMouse embed frame (`/res/scraper/embed/`, `/res/community/twitter_embed/`) at the player or tweet it wraps |
 | `surfaceNoscriptEmbeds` | Hoist a video `<iframe>` out of a `<noscript>` lazy-load fallback (e.g. WP Rocket, a3 Lazy Load); ignores non-video noscript iframes like Google Tag Manager |
 | `rebuildEmbedPlusEmbeds` | Rebuild a real `<iframe>` from an "Embed Plus for YouTube" facade (`.epyt-facade[data-facadesrc]`) |
-| `rebuildIframelyEmbeds` | Rebuild an Iframely anchor facade (an empty `a[data-iframely-url]`) into the destination's frame or a plain link, and point an Iframely frame at the player of the url it proxies |
+| `rebuildIframelyEmbeds` | Rebuild an Iframely anchor facade (an empty `a[data-iframely-url]`) into the destination's frame or a plain link, and point a short-id Iframely frame at the url its CKEditor oEmbed wrapper names |
 | `rebuildWordpressEmbeds` | Rebuild a WordPress embed block that holds only its source url into the platform's frame, when a resolver claims the url |
-| `rebuildLiteVideoEmbeds` | Rebuild a real `<iframe>` from a `lite-youtube` / `lite-vimeo` web component's `videoid`, carrying over `start` and `videotitle` |
+| `rebuildLiteVideoEmbeds` | Rebuild a real `<iframe>` from a `lite-youtube` / `lite-vimeo` web component's `videoid`, `playlistid` or `player-src`, carrying over its start, title and poster |
+| `rebuildEmbettyVideoEmbeds` | Rebuild a real `<iframe>` from an `embetty-video` web component's `type` and `video-id`, carrying over `start-at` and `poster-image` |
 | `rebuildLyteEmbeds` | Rebuild a real `<iframe>` from a WP YouTube Lyte facade (`WYL_`/`lyte_` id) or the thumbnail it writes into feeds |
 | `rebuildRocketYoutubePreviews` | Rebuild a real `<iframe>` from a WP Rocket YouTube preview facade (`.rll-youtube-player[data-id]`), carrying over `data-query` |
 | `rebuildVideoJsEmbeds` | Rebuild a native `<video>` from a Video.js `<video-js>` element, reading the source from a `<source>` child or the `data-setup` JSON |
@@ -88,7 +89,7 @@ Inventory of every transform exported from the package. Most are enabled by defa
 | `rebuildLazyYtEmbeds` | Rebuild a real `<iframe>` from a lazy YouTube facade parking the id in a data attribute (`data-youtube-id`, `data-youtube`, `.youtube-embed`, `.youtube-player`) |
 | `rebuildElementorVideoEmbeds` | Rebuild a real `<iframe>` from an Elementor video widget's deferred `data-settings` (YouTube / Vimeo / Dailymotion / VideoPress) |
 | `rebuildEmbedPrivacyLinks` | Rebuild the link an Embed Privacy feed carries in place of an embed into that url's frame, when a resolver claims the url |
-| `rebuildEmbedlyEmbeds` | Unwrap an Embedly media widget to the inner provider iframe, carrying the poster as `data-thumbnail` |
+| `rebuildEmbedlyEmbeds` | Carry an Embedly media widget's poster as `data-thumbnail`, and rebuild an Embedly oEmbed payload div into the iframe it names |
 | `rebuildDocumentcloudEmbeds` | Rebuild a real `<iframe>` from DocumentCloud's old viewer snippet onto the document's embed page, reading the document from the inline `DV.load` call |
 | `rebuildGettyImagesEmbeds` | Rebuild a real `<iframe>` from a Getty Images `gie` widget facade, composing the player URL from the inline config the loader script never runs |
 | `rebuildExternalVideoEmbeds` | Rebuild a real `<iframe>` from a Seesaa or Sakura blog's `external_video.js` block onto the YouTube or Nicovideo video it names |
@@ -109,12 +110,13 @@ Inventory of every transform exported from the package. Most are enabled by defa
 | `convertAsciinemaEmbeds` | Replace an asciinema loader script with the cast's static SVG render, linked to the recording |
 | `convertGiphyEmbeds` | Convert a Giphy gif shipped as an iframe (`giphy.com/embed/{id}`, `media.giphy.com`, `giphy.com/gifs/{id}`) into an `<img>` of the gif, linked to its Giphy page |
 | `convertSmartframeEmbeds` | Convert SmartFrame's `<smartframe-embed>` element into the picture it names as a static image |
-| `convertWidgets` | Convert recognized widgets: embeds become `data-embed-*` placeholders, platform-hosted media becomes a real `<video>`/`<audio>` (from an id template, a media-file src, or a URL parked in a lazy media attribute) |
+| `convertParkedMediaContainers` | Add a real `<video>`/`<audio>` to a container parking a media file URL in a lazy media attribute |
+| `convertWidgets` | Convert recognized widgets, cites first, then embeds, then media: link-preview cards become `data-cite-*` placeholders, embeds become `data-embed-*` placeholders, platform-hosted media becomes a real `<video>`/`<audio>` (from an id template or a media-file src) |
 | `assignVideoPosters` | _Heuristic (opt-in):_ move a redundant video-poster image (inline or an enclosure) onto the embed as its poster, then drop the standalone image |
 | `stripDuplicateEnclosures` | _Heuristic (opt-in):_ remove an injected enclosure that duplicates inline content (image size-variants, exact audio/video/embed) |
 | `stripDuplicateLeadingImages` | _Heuristic (opt-in):_ remove a leading image the body repeats as the very next image (featured-image prepends), keeping the larger copy |
 | `stripWordpressEmbedFrames` | Remove the frame of a WordPress post embed whose blockquote becomes a cite, so the post shows once |
-| `convertCiteCards` | Convert link-preview cards into `data-cite-*` placeholders |
+| `convertCiteCards` | _Deprecated:_ `convertWidgets` converts cites. Convert link-preview cards into `data-cite-*` placeholders |
 | `enrichEmbedPlaceholders` | Fill placeholder metadata via the caller's `enrichEmbedFn` (no-op unless set) |
 | `enrichCitePlaceholders` | Fill cite placeholder metadata via the caller's `enrichCiteFn` (no-op unless set) |
 | `neutralizeUnsafeUrls` | Replace dangerous-scheme URLs (and any the `isSafeUrlFn` option rejects) with an inert sentinel, keeping the element |
@@ -155,7 +157,7 @@ A placeholder may also carry `data-embed-params`: settings the publisher chose f
 ```typescript
 import { fixLazyImages, resolveRelativeUrls, stripControlChars, transformContent } from 'feedsweep'
 import { parseHtml } from 'feedsweep/linkedom'
-import { cleanUrl } from 'urlpurify'
+import { cleanUrl, defaultUnwrappers, downloadMeasurementUnwrappers, imageProxyUnwrappers } from 'urlpurify'
 
 const result = transformContent(html, {
   // Required: function that turns an HTML string into a `Document`. See "DOM library".
@@ -167,7 +169,15 @@ const result = transformContent(html, {
   // Resolve a relative URL against the base URL (defaults to standard URL resolution).
   resolveUrlFn: (url, baseUrl) => resolve(url, baseUrl),
   // Rewrite anchor hrefs: unwrap redirects and strip tracking params, also on the url and the src of embed placeholders.
+  // The resolvers read every carrier url through it too, so a cleaner that unwraps an embed proxy hands them the player.
   cleanUrlFn: cleanUrl,
+  // Clean a url only to compare it with another, as every duplicate check and the emoji
+  // recognition do. The output keeps the url cleanUrlFn gives. Defaults to cleanUrlFn. The image
+  // proxy unwrappers let a resized copy match its source and a proxied emoji be recognised.
+  matchUrlFn: (url) =>
+    cleanUrl(url, {
+      unwrappers: [...defaultUnwrappers, ...downloadMeasurementUnwrappers, ...imageProxyUnwrappers],
+    }),
   // Feed item enclosures (audio/video/image), injected into the content.
   enclosures: [{ url: 'https://example.com/audio.mp3', type: 'audio/mpeg' }],
   // Images also attached to the feed itself (logo, icon). An item enclosure that repeats one of them is not injected.
@@ -199,7 +209,7 @@ const result = transformContent(html, {
 })
 ```
 
-All caller-provided functions (`parseHtmlFn`, `resolveUrlFn`, `cleanUrlFn`, `assetProxyFn`, `isSafeUrlFn`, `enrichEmbedFn`, `enrichCiteFn`, `parseDateFn`, `highlightFn`) must not throw — an exception is not caught and rejects the `transformContent` promise.
+All caller-provided functions (`parseHtmlFn`, `resolveUrlFn`, `cleanUrlFn`, `matchUrlFn`, `assetProxyFn`, `isSafeUrlFn`, `enrichEmbedFn`, `enrichCiteFn`, `parseDateFn`, `highlightFn`) must not throw — an exception is not caught and rejects the `transformContent` promise.
 
 Code blocks are highlighted only when they declare a language (`language-*` class, `data-language`, Pandoc/Rouge/Expressive Code/etc.); unlabeled blocks are left plain rather than guessed at. The default highlighter is highlight.js (exported as `defaultHighlightFn` / `hljsHighlightFn`); replace it with `highlightFn`.
 

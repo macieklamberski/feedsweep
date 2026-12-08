@@ -187,7 +187,10 @@ export const redditIframeEmbedResolver = createUrlEmbedResolver(hosts, redditRes
 // A forum's s9e MediaEmbed helper frame, naming the post as `{subreddit}/comments/{id}` in its
 // url fragment.
 export const redditS9eEmbedResolver = createS9eEmbedResolver('reddit', (fragment) => {
-  return redditResolveEmbed(new URL(`https://www.reddit.com/r/${fragment}`))
+  // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
+  const postUrl = new URL(`https://www.reddit.com/r/${fragment}`)
+
+  return redditResolveEmbed(postUrl)
 })
 
 // The player reports its height under a `resize.embed` type, first as 0 and then as the rendered

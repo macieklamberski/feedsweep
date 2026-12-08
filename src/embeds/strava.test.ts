@@ -15,8 +15,8 @@ describeForEachParser('stravaPlaceholderEmbedResolver', (parseHtml) => {
       const value = html`
         <div
           class="strava-embed-placeholder"
-          data-embed-type="activity"
           data-embed-id="17975533403"
+          data-embed-type="activity"
           data-style="standard"
           data-from-embed="false"
         ></div>
@@ -36,8 +36,8 @@ describeForEachParser('stravaPlaceholderEmbedResolver', (parseHtml) => {
       const value = html`
         <div
           class="strava-embed-placeholder"
-          data-embed-type="route"
           data-embed-id="3498503191028593260"
+          data-embed-type="route"
         ></div>
       `
       const expected: EmbedResolverResult = {
@@ -57,8 +57,8 @@ describeForEachParser('stravaPlaceholderEmbedResolver', (parseHtml) => {
       const value = html`
         <div
           class="strava-embed-placeholder"
-          data-embed-type="segment"
           data-embed-id="229781"
+          data-embed-type="segment"
         ></div>
       `
 
@@ -69,8 +69,8 @@ describeForEachParser('stravaPlaceholderEmbedResolver', (parseHtml) => {
       const value = html`
         <div
           class="strava-embed-placeholder"
-          data-embed-type="constructor"
           data-embed-id="1"
+          data-embed-type="constructor"
         ></div>
       `
 
@@ -81,8 +81,8 @@ describeForEachParser('stravaPlaceholderEmbedResolver', (parseHtml) => {
       const value = html`
         <div
           class="strava-embed-placeholder"
-          data-embed-type="activity"
           data-embed-id="../../route/1"
+          data-embed-type="activity"
         ></div>
       `
       const expected: EmbedResolverResult = {
@@ -100,8 +100,8 @@ describeForEachParser('stravaPlaceholderEmbedResolver', (parseHtml) => {
     it('should ignore a div without the Strava class', async () => {
       const value = html`
         <div
-          data-embed-type="activity"
           data-embed-id="17975533403"
+          data-embed-type="activity"
         ></div>
       `
 
@@ -152,6 +152,19 @@ describe('stravaResolveEmbed', () => {
     })
   })
   describe('edge cases', () => {
+    it('should keep a kind written in capitals as written', () => {
+      const value = 'https://strava-embeds.com/Activity/2243948928'
+      const expected: EmbedResolverResult = {
+        provider: 'strava',
+        id: 'Activity/2243948928',
+        src: 'https://strava-embeds.com/Activity/2243948928',
+        url: 'https://www.strava.com/activities/2243948928',
+        ratio: '300/472',
+      }
+
+      expect(stravaResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
     // A player route word on the wrong host or with a trailing segment still names a live
     // player's id, so it is repaired rather than refused.
     it('should repair a player route on the apex host with a trailing segment', () => {

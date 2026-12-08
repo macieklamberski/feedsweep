@@ -57,11 +57,12 @@ const storyRoutes = ['stories', 'collections']
 // `item` opens that item of a collection.
 const collectionPositionParams = ['item']
 
-const instantPathRegex = /^\/apps\/instant\/([^/]+)\/index\.html$/i
-const dashboardPathRegex = /^\/apps\/dashboards\/([^/]+)$/i
 // The app shell names the dashboard in the fragment. The retired Operations Dashboard shell 301s
 // to the current one, which keeps the fragment.
 const dashboardShellPaths = ['/apps/dashboards/index.html', '/apps/opsdashboard/index.html']
+
+const instantPathRegex = /^\/apps\/instant\/([^/]+)\/index\.html$/i
+const dashboardPathRegex = /^\/apps\/dashboards\/([^/]+)$/i
 const dashboardFragmentRegex = /^#\/([^/?]+)/
 
 // The box Map Viewer's and StoryMaps' iframe snippets write.
@@ -76,7 +77,7 @@ const composeItem = (id: string, src: string): Item => {
 const readDashboardId = (url: URL): string | undefined => {
   // A fragment is never decoded or resolved, and the id goes into a path.
   if (isAnyOf(url.pathname, dashboardShellPaths)) {
-    const fragmentId = url.hash.match(dashboardFragmentRegex)?.[1]
+    const fragmentId = dashboardFragmentRegex.exec(url.hash)?.[1]
 
     if (!fragmentId) {
       return
@@ -85,7 +86,7 @@ const readDashboardId = (url: URL): string | undefined => {
     return encodePathSegment(fragmentId)
   }
 
-  return url.pathname.match(dashboardPathRegex)?.[1]
+  return dashboardPathRegex.exec(url.pathname)?.[1]
 }
 
 const composeClassicSource = (
@@ -117,7 +118,7 @@ const composeWebMapSource = (url: URL, path: string, webMapId: string): string =
   // latitude box OnePane wrote as `gcsextent`.
   if (path === onePanePath) {
     const extent = getQueryParam(url.searchParams, 'gcsextent')
-    const query = composeQuery(trimObject({ webmap: webMapId, extent }, Boolean))
+    const query = composeQuery(trimObject({ webmap: webMapId, extent }, { keep: Boolean }))
 
     return `https://www.arcgis.com${embedViewerPath}${query}`
   }
@@ -149,7 +150,7 @@ const readPortalItem = (url: URL): Item | undefined => {
     }
   }
 
-  const template = url.pathname.match(instantPathRegex)?.[1]
+  const template = instantPathRegex.exec(url.pathname)?.[1]
 
   if (template) {
     const appId = getQueryParam(url.searchParams, 'appid')

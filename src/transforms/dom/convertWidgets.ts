@@ -1,77 +1,35 @@
+import { trimString } from 'trousse'
+import { removeHatenaPlayerCitation } from '../../cites/hatena.js'
 import { isSoundcloudStream } from '../../embeds/soundcloud.js'
-import type {
-  DomTransform,
-  EmbedResolverResult,
-  MediaResolverResult,
-  WidgetResolver,
-} from '../../types.js'
-import { attr, isElement, isNonWhitespaceText, playableElements } from '../../utils/dom.js'
-import {
-  audioFileRegex,
-  cleanUnclaimedUrl,
-  flashFileRegex,
-  isMediaWikiFilePage,
-  prepareUrl,
-  resolveOrDropUrl,
-  videoFileRegex,
-} from '../../utils/urls.js'
+import type { DomTransform, TransformContext, WidgetResolver } from '../../types.js'
+import { attr, isElement, isNonWhitespaceText } from '../../utils/dom.js'
+import { cleanUnclaimedUrl, flashFileRegex, resolveOrDropUrl } from '../../utils/urls.js'
 import {
   createCaptionedFigure,
+  createCitePlaceholder,
   createEmbedPlaceholder,
   createIframe,
   createMediaElement,
   embedCarrierSelector,
   getEmbedSize,
+  getMediaTag,
+  isCiteResult,
   isEmbedOrMediaResolver,
   isMediaResult,
   isResolvedIframe,
+  prepareCiteMetadata,
   prepareEmbedMetadata,
   prepareMediaMetadata,
   readCarrierUrl,
+  readPlayer,
   resolveEmbedProbe,
+  toPlayerKey,
 } from '../../utils/widgets.js'
-
-const playableSelector = playableElements.join(', ')
-
-const getMediaTag = (url: string): MediaResolverResult['tag'] | undefined => {
-  if (isMediaWikiFilePage(url)) {
-    return
-  }
-
-  if (videoFileRegex.test(url)) {
-    return 'video'
-  }
-
-  if (audioFileRegex.test(url)) {
-    return 'audio'
-  }
-}
-
-// A Discourse video placeholder, a Beaver Builder row background, the Drupal audio field and
-// several WordPress audio players park the media url in an attribute for JS to build the player.
-const findParkedMedia = (
-  element: Element,
-  attributes: Array<string>,
-): MediaResolverResult | undefined => {
-  for (const attribute of attributes) {
-    const value = attr(element, attribute)
-
-    if (!value) {
-      continue
-    }
-
-    const tag = getMediaTag(value)
-
-    if (tag) {
-      return { tag, src: value }
-    }
-  }
-}
 
 type PageMedia = {
   media: Element
   frame: Element
-  embed: EmbedResolverResult
+  player: string | undefined
 }
 
 // A WordPress video shortcode or a hand-written <video> or <audio> can name a platform's page,
@@ -81,6 +39,7 @@ const readPageMedia = async (
   media: Element,
   resolvers: ReadonlyArray<WidgetResolver>,
   document: Document,
+  context: TransformContext,
 ): Promise<PageMedia | undefined> => {
   const found: Array<PageMedia> = []
 
@@ -102,13 +61,13 @@ const readPageMedia = async (
     const frame = createIframe(document, url)
     frame.setAttribute('type', `${media.localName}/*`)
 
-    const embed = await resolveEmbedProbe(frame, resolvers)
+    const embed = await resolveEmbedProbe(frame, resolvers, context)
 
     if (!embed) {
       return
     }
 
-    found.push({ media, frame, embed })
+    found.push({ media, frame, player: toPlayerKey(embed) })
   }
 
   // A resolver that claims the element itself reads it in the tiers below. The copy keeps a
@@ -116,7 +75,7 @@ const readPageMedia = async (
   const copy = media.cloneNode(true) as Element
 
   for (const element of [copy, ...copy.querySelectorAll('source')]) {
-    if (await isResolvedIframe(element, resolvers)) {
+    if (await isResolvedIframe(element, resolvers, context)) {
       return
     }
   }
@@ -169,7 +128,7 @@ const captionMedia = (
   target: Element,
   title: string | undefined,
 ): Element => {
-  const text = title?.trim()
+  const text = trimString(title)
 
   if (!text || target.parentElement?.closest('figure')) {
     return media
@@ -178,9 +137,10 @@ const captionMedia = (
   return createCaptionedFigure(document, media, text)
 }
 
-// Embed carriers as shipped: third-party iframes, dead Flash objects, media urls parked in data-*.
+// The block widget step: quote and link cards, third-party iframes and dead Flash objects as
+// shipped. Each element goes to the first resolver in registry order that claims it.
 export const convertWidgets: DomTransform = (context) => {
-  const { widgetResolvers, mediaSrcAttributes } = context
+  const { widgetResolvers } = context
   const embedOrMediaResolvers = widgetResolvers.filter(isEmbedOrMediaResolver)
 
   return async (document) => {
@@ -199,33 +159,11 @@ export const convertWidgets: DomTransform = (context) => {
       return found
     }
 
-    // Runs before the tiers below, which replace the iframes the playable guard relies on.
-    for (const element of document.querySelectorAll('div, figure, span, li')) {
-      const parked = findParkedMedia(element, mediaSrcAttributes)
-
-      if (!parked) {
-        continue
-      }
-
-      // A container that already wraps something playable is chrome around a real player,
-      // and the attribute belongs to that player, not to a missing element.
-      if (element.querySelector(playableSelector)) {
-        continue
-      }
-
-      // An unresolved url is kept, unlike the tiers below: dropping it takes the media out of the
-      // item, since no browser reads a data-* url and the container renders nothing on its own.
-      const src = prepareUrl(parked.src, context)
-
-      // The container often holds a caption or a track title beside the parked url.
-      element.prepend(createMediaElement(document, { tag: parked.tag, src }))
-    }
-
     // Runs before the tiers below, which claim the frame it leaves.
     const pageMedia: Array<PageMedia> = []
 
     for (const media of document.querySelectorAll('audio, video')) {
-      const found = await readPageMedia(media, embedOrMediaResolvers, document)
+      const found = await readPageMedia(media, embedOrMediaResolvers, document, context)
 
       if (found) {
         pageMedia.push(found)
@@ -233,20 +171,20 @@ export const convertWidgets: DomTransform = (context) => {
     }
 
     // A post that also frames the same video or file already plays it, so the dead element goes.
-    const framedKeys = new Set<string>()
+    const framedPlayers: Array<string> = []
 
     if (pageMedia.length) {
       for (const frame of document.querySelectorAll(embedCarrierSelector)) {
-        const embed = await resolveEmbedProbe(frame.cloneNode(true) as Element, widgetResolvers)
+        const player = await readPlayer(frame, widgetResolvers, context)
 
-        if (embed) {
-          framedKeys.add(`${embed.provider}/${embed.id}`)
+        if (player) {
+          framedPlayers.push(player)
         }
       }
     }
 
-    for (const { media, frame, embed } of pageMedia) {
-      if (framedKeys.has(`${embed.provider}/${embed.id}`)) {
+    for (const { media, frame, player } of pageMedia) {
+      if (player && framedPlayers.includes(player)) {
         media.remove()
         continue
       }
@@ -260,7 +198,7 @@ export const convertWidgets: DomTransform = (context) => {
       media.replaceWith(frame)
     }
 
-    for (const resolver of embedOrMediaResolvers) {
+    for (const resolver of widgetResolvers) {
       for (const element of elementsFor(resolver.selector)) {
         // Legacy Flash pairs an `<object>` with a nested `<embed>` and a url-keyed resolver
         // matches both. Replacing the outer one detaches the inner, which is still in this
@@ -269,9 +207,16 @@ export const convertWidgets: DomTransform = (context) => {
           continue
         }
 
-        const metadata = await resolver.extract(element)
+        const metadata = await resolver.extract(element, context)
 
         if (!metadata) {
+          continue
+        }
+
+        if (isCiteResult(metadata)) {
+          element.replaceWith(
+            createCitePlaceholder(document, prepareCiteMetadata(metadata, context)),
+          )
           continue
         }
 
@@ -306,8 +251,15 @@ export const convertWidgets: DomTransform = (context) => {
           ...prepared,
           src: prepared.src ?? src,
         })
+        const target = carrierOrShell(element)
 
-        carrierOrShell(element).replaceWith(placeholder)
+        await removeHatenaPlayerCitation(
+          target,
+          toPlayerKey(metadata),
+          embedOrMediaResolvers,
+          context,
+        )
+        target.replaceWith(placeholder)
       }
     }
 
@@ -356,8 +308,10 @@ export const convertWidgets: DomTransform = (context) => {
         src: cleaned,
         ...getEmbedSize(element),
       })
+      const target = carrierOrShell(element)
 
-      carrierOrShell(element).replaceWith(placeholder)
+      await removeHatenaPlayerCitation(target, undefined, embedOrMediaResolvers, context)
+      target.replaceWith(placeholder)
     }
   }
 }

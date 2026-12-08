@@ -77,7 +77,10 @@ export const telegramIframeEmbedResolver = createUrlEmbedResolver(hosts, telegra
 
 // A forum's s9e MediaEmbed helper frame, naming the post as `{channel}/{id}` in its url fragment.
 export const telegramS9eEmbedResolver = createS9eEmbedResolver('telegram', (fragment) => {
-  return telegramResolveEmbed(new URL(`https://t.me/${fragment}`))
+  // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
+  const postUrl = new URL(`https://t.me/${fragment}`)
+
+  return telegramResolveEmbed(postUrl)
 })
 
 // The player reports a `resize` event with its height, `null` for a post it could not load,

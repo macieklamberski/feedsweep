@@ -1,11 +1,10 @@
-import { composeQuery, decodeSegment, parseUrl } from 'trousse'
-import type { EmbedResolver, EmbedResolverResult } from '../types.js'
+import { composeQuery, decodeSegment, getOrigin, parseUrl } from 'trousse'
+import type { EmbedResolverResult, WidgetResolver } from '../types.js'
 import { attr } from '../utils/dom.js'
 import {
   isMediaWikiFilePage,
   parseMediaWikiFileName,
   placeholderBaseUrl,
-  readOrigin,
   videoFileRegex,
 } from '../utils/urls.js'
 import { createMarkupEmbedResolver, readRepairedCarrierUrl } from '../utils/widgets.js'
@@ -40,7 +39,7 @@ export const composeFilePathUrl = (
 ): string | undefined => {
   const parsed = parseUrl(url, placeholderBaseUrl)
 
-  if (!parsed || !readOrigin(parsed)) {
+  if (!parsed || !getOrigin(parsed)) {
     return
   }
 
@@ -54,7 +53,7 @@ export const composeFilePathUrl = (
 const composeFilePageUrl = (url: string, fileName: string): string | undefined => {
   const parsed = parseUrl(url, placeholderBaseUrl)
 
-  if (!parsed || !readOrigin(parsed)) {
+  if (!parsed || !getOrigin(parsed)) {
     return
   }
 
@@ -71,10 +70,10 @@ const composePlayerUrl = (url: string, fileName: string): string | undefined => 
 
 // MediaWiki's TimedMediaHandler frames its own player for a freely licensed file, and that player
 // carries the subtitles and the attribution the raw file does not.
-export const wikimediaEmbedResolver: EmbedResolver = createMarkupEmbedResolver(
+export const wikimediaEmbedResolver: WidgetResolver = createMarkupEmbedResolver(
   'iframe',
-  (element): EmbedResolverResult | undefined => {
-    const source = readRepairedCarrierUrl(element)
+  (element, context): EmbedResolverResult | undefined => {
+    const source = readRepairedCarrierUrl(element, context)
 
     if (!source || !isMediaWikiFilePage(source) || !videoFileRegex.test(source)) {
       return

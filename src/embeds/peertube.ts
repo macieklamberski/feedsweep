@@ -1,7 +1,14 @@
-import { getPathSegments, isAnyOf, parseUrl } from 'trousse'
+import {
+  composeQuery,
+  getOrigin,
+  getPathSegments,
+  getQueryParams,
+  isAnyOf,
+  parseUrl,
+} from 'trousse'
 import type { EmbedRenderHint } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { pickUrlParams, readOrigin, uuidRegex } from '../utils/urls.js'
+import { uuidRegex } from '../utils/urls.js'
 import { createMarkupEmbedResolver, readRepairedCarrierUrl } from '../utils/widgets.js'
 
 const provider = 'peertube'
@@ -57,7 +64,7 @@ const readPathId = (segments: Array<string>): string | undefined => {
 }
 
 const parseVideo = (url: URL): PeertubeVideo | undefined => {
-  const origin = readOrigin(url)
+  const origin = getOrigin(url)
 
   if (!origin) {
     return
@@ -89,9 +96,9 @@ const peertubePlaylistParams = ['playlistPosition']
 // page loads the instance's whole page, header and comments around the player, so the src is
 // rebuilt either way.
 export const peertubeEmbedResolver = createMarkupEmbedResolver(
-  'iframe[src*="/videos/embed/" i], iframe[src*="/videos/watch/" i], iframe[src*="/w/" i], iframe[src*="/video-playlists/embed/" i]',
-  (element) => {
-    const url = parseUrl(readRepairedCarrierUrl(element))
+  'iframe[src]',
+  (element, context) => {
+    const url = parseUrl(readRepairedCarrierUrl(element, context))
 
     if (!url) {
       return
@@ -107,7 +114,7 @@ export const peertubeEmbedResolver = createMarkupEmbedResolver(
       return {
         provider,
         id: `playlist/${video.id}`,
-        src: `${video.origin}/video-playlists/embed/${video.id}${pickUrlParams(url, peertubePlaylistParams)}`,
+        src: `${video.origin}/video-playlists/embed/${video.id}${composeQuery(getQueryParams(url, peertubePlaylistParams))}`,
         url: `${video.origin}/w/p/${video.id}`,
         ...sizes.player,
         title: attr(element, 'title'),
@@ -120,7 +127,7 @@ export const peertubeEmbedResolver = createMarkupEmbedResolver(
     return {
       provider,
       id: video.id,
-      src: `${video.origin}/videos/embed/${video.id}${pickUrlParams(url, peertubeEmbedParams)}`,
+      src: `${video.origin}/videos/embed/${video.id}${composeQuery(getQueryParams(url, peertubeEmbedParams))}`,
       url: `${video.origin}/w/${video.id}`,
       ...sizes.player,
       title: attr(element, 'title'),

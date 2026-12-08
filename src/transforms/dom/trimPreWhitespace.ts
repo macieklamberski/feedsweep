@@ -17,7 +17,7 @@ const splitIndent = (line: string): LineIndent => {
   const units: Array<string> = []
 
   for (;;) {
-    const unit = rest.match(indentUnitRegex)?.[0]
+    const unit = indentUnitRegex.exec(rest)?.[0]
 
     if (!unit) {
       break

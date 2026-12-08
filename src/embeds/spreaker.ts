@@ -1,4 +1,12 @@
-import { composeQuery, encodePathSegment, getPathSegments, getQueryParam, isAnyOf } from 'trousse'
+import {
+  composeQuery,
+  encodePathSegment,
+  getPathSegments,
+  getQueryParam,
+  getQueryParams,
+  isAnyOf,
+  parseUrl,
+} from 'trousse'
 import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { isPlayerJsReady, playerJsPlayRequest } from '../utils/hints.js'
@@ -11,6 +19,9 @@ const hosts = ['spreaker.com']
 
 // An episode player, or a show player that plays the latest episode.
 const embedKinds = { episode_id: 'episode', show_id: 'show' } as const
+
+// Whether the player goes on to the next episode of its list when one ends.
+const playerParams = ['playlist-continuous']
 
 const sizes = {
   // The height Spreaker documents in its own embed snippet, `height="200px"`.
@@ -53,13 +64,17 @@ export const spreakerResolveEmbed: ResolveUrlEmbed = (url, element) => {
   }
 
   const title = attr(element, 'title')
+  const query = composeQuery({
+    [embed.param]: embed.id,
+    ...getQueryParams(url, playerParams),
+  })
 
   // Both kinds name a page that takes the bare id and redirects to its canonical slugged form,
   // `/episode/{id}` and `/show/{id}`, so the click target is the resource the player plays.
   return {
     provider,
     id: `${embed.kind}/${embed.id}`,
-    src: `https://widget.spreaker.com/player${composeQuery({ [embed.param]: embed.id })}`,
+    src: `https://widget.spreaker.com/player${query}`,
     // The query id comes out decoded, and it goes into the page path.
     url: `https://www.spreaker.com/${embed.kind}/${encodePathSegment(embed.id)}`,
     ...sizes.player,
@@ -80,9 +95,10 @@ export const spreakerAnchorEmbedResolver = createMarkupEmbedResolver(
     // The resource is spelled as a query fragment, `data-resource="episode_id=42"`. The anchor's
     // own href can name the show while the resource names an episode.
     const resource = attr(element, 'data-resource')
-    const result = resource
-      ? spreakerResolveEmbed(new URL(`https://widget.spreaker.com/player?${resource}`))
+    const playerUrl = resource
+      ? parseUrl(`https://widget.spreaker.com/player?${resource}`)
       : undefined
+    const result = playerUrl ? spreakerResolveEmbed(playerUrl) : undefined
 
     if (!result) {
       return

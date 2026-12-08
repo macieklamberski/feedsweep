@@ -1,16 +1,26 @@
-import { composeQuery, encodePathSegment, getPathSegments, getQueryParam, isAnyOf } from 'trousse'
+import {
+  composeQuery,
+  encodePathSegment,
+  getPathSegments,
+  getQueryParam,
+  getQueryParams,
+  isAnyOf,
+  startsWithAnyOf,
+} from 'trousse'
 import type {
   EmbedRenderHint,
   EmbedResolverResult,
   FieldCleaner,
   ResolveUrlEmbed,
+  TransformContext,
 } from '../types.js'
 import { attr, flashVar, flashVars } from '../utils/dom.js'
-import { audioFileRegex, parseUrlOnHosts, pickQueryParams } from '../utils/urls.js'
+import { audioFileRegex, parseUrlOnHosts } from '../utils/urls.js'
 import {
   createMarkupEmbedResolver,
   createUrlEmbedResolver,
   getEmbedSize,
+  matchUrl,
 } from '../utils/widgets.js'
 
 const provider = 'archive'
@@ -78,7 +88,7 @@ const sizes = {
 const audioCarrierHeightLimit = 200
 
 const declaresAudioPlayer = (element: Element): boolean => {
-  if (attr(element, 'type')?.toLowerCase().startsWith('audio/')) {
+  if (startsWithAnyOf(attr(element, 'type'), 'audio/')) {
     return true
   }
 
@@ -95,7 +105,7 @@ const readItemEmbed = (url: URL | undefined): EmbedResolverResult | undefined =>
   }
 
   // The parameters that say what plays are carried over; the rest is dropped.
-  const query = composeQuery(pickQueryParams(url?.search ?? '', archiveEmbedParams))
+  const query = composeQuery(getQueryParams(url, archiveEmbedParams))
 
   return composeEmbedResult(identifier, query, file)
 }
@@ -160,10 +170,10 @@ export const archiveAudioEmbedResolver = createMarkupEmbedResolver('audio', (ele
 })
 
 const flowPlayerPathRegex = /^\/(?:flow|flv)\//i
-const xspfPlayerPathRegex = /^\/audio\/xspf_player\.swf$/i
 // The WordPress audio player swf, uploaded into an item of its own or beside the files it plays.
 const itemPlayerPathRegex = /^\/download\/.+\/player\.swf$/i
-// `archive.org/download/{identifier}/{file}`, or `/{n}/items/{identifier}/{file}` on a storage host.
+// `archive.org/download/{identifier}/{file}`, or
+// `/{n}/items/{identifier}/{file}` on a storage host.
 const itemFilePathRegex = /^\/+(?:download|\d+\/items)\/([^/]+)\/(.+)/i
 // The segment after `archive.org/download/` on any subdomain.
 // Both dialects write the file as `archive.org/download/{identifier}/{file}`, on the playlist
@@ -196,9 +206,12 @@ const readXspfPlayer = (player: URL): EmbedResolverResult | undefined => {
 }
 
 // The `soundFile` flashvar names one file of an item that can hold hundreds, so the file is kept.
-const readItemPlayer = (element: Element | undefined): EmbedResolverResult | undefined => {
-  const soundFile = parseUrlOnHosts(flashVar(element, 'soundFile'), hosts)
-  const [, identifier, file] = soundFile?.pathname.match(itemFilePathRegex) ?? []
+const readItemPlayer = (
+  element: Element | undefined,
+  context: TransformContext | undefined,
+): EmbedResolverResult | undefined => {
+  const soundFile = parseUrlOnHosts(matchUrl(flashVar(element, 'soundFile'), context), hosts)
+  const [, identifier, file] = itemFilePathRegex.exec(soundFile?.pathname ?? '') ?? []
 
   if (!identifier) {
     return
@@ -207,13 +220,13 @@ const readItemPlayer = (element: Element | undefined): EmbedResolverResult | und
   return { ...composeEmbedResult(identifier, '', file), ...sizes.audio }
 }
 
-const archiveFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  if (xspfPlayerPathRegex.test(url.pathname)) {
+const archiveFlashResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
+  if (isAnyOf(url.pathname, '/audio/xspf_player.swf')) {
     return readXspfPlayer(url)
   }
 
   if (itemPlayerPathRegex.test(url.pathname)) {
-    return readItemPlayer(element)
+    return readItemPlayer(element, context)
   }
 
   if (!flowPlayerPathRegex.test(url.pathname)) {
@@ -222,7 +235,7 @@ const archiveFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
 
   // The config arrives as the `flashVars` attribute or, on the older player, as a `config` query.
   const config = flashVars(element) ?? getQueryParam(url.searchParams, 'config')
-  const identifier = config?.match(downloadIdentifierRegex)?.[1]
+  const identifier = downloadIdentifierRegex.exec(config ?? '')?.[1]
 
   if (!identifier || !config) {
     return
