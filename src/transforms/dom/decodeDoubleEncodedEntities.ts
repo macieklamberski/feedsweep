@@ -1,5 +1,11 @@
 import type { DomTransform } from '../../types.js'
-import { hasAncestorWithTagName, isText, NodeFilter, opaqueElements } from '../../utils/dom.js'
+import {
+  hasAncestorWithTagName,
+  isText,
+  NodeFilter,
+  opaqueElements,
+  setInnerHtml,
+} from '../../utils/dom.js'
 
 // Only these entities are decoded, one match at a time, so `&unknownEntity;` and a url's
 // `&param=` or `&copy=` beside them stay as the author typed them.
@@ -25,7 +31,7 @@ export const decodeDoubleEncodedEntities: DomTransform = () => {
 
       // A match holds no `<`, so parsing it decodes the entity and never materializes elements.
       const decoded = node.data.replace(doubleEncodedEntityRegex, (entity) => {
-        decoder.innerHTML = entity
+        setInnerHtml(decoder, entity)
 
         return decoder.textContent ?? entity
       })

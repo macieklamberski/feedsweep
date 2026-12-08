@@ -6,8 +6,8 @@ import { decodeDoubleEncodedEntities } from './decodeDoubleEncodedEntities.js'
 import { decodeDoubleEncodedTags } from './decodeDoubleEncodedTags.js'
 
 describeForEachParser('decodeDoubleEncodedEntities', (parseHtml) => {
-  const transform = (html: string, context: TransformContext = baseContext) => {
-    return applyDomTransforms(parseHtml(html), [decodeDoubleEncodedEntities(context)])
+  const transform = (value: string, context: TransformContext = baseContext) => {
+    return applyDomTransforms(parseHtml(value), [decodeDoubleEncodedEntities(context)])
   }
 
   describe('decodes doubled entities', () => {
@@ -167,8 +167,8 @@ describeForEachParser('decodeDoubleEncodedEntities', (parseHtml) => {
   })
 
   describe('composes with decodeDoubleEncodedTags', () => {
-    const pipeline = (html: string) => {
-      return applyDomTransforms(parseHtml(html), [
+    const pipeline = (value: string) => {
+      return applyDomTransforms(parseHtml(value), [
         decodeDoubleEncodedEntities(baseContext),
         decodeDoubleEncodedTags(baseContext),
       ])
