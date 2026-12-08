@@ -1,8 +1,10 @@
 import {
   composeQuery,
+  decodeBase64UrlBinary,
   encodePathSegment,
   getPathSegments,
   getQueryParam,
+  includesAnyOf,
   type Nullish,
 } from 'trousse'
 import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
@@ -15,7 +17,13 @@ import {
   parseFlashVars,
   text,
 } from '../utils/dom.js'
+import { digitsRegex } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+
+type PlayerItem = {
+  key: string
+  query: Record<string, string>
+}
 
 const provider = 'brightcove'
 
@@ -23,12 +31,13 @@ const sizes = {
   player: { ratio: '16/9' },
 }
 
+const accountScriptSelector = 'script[src*="players.brightcove.net" i]'
+
 // The minimum length is the only check on the id: `AQ~~` decodes to the number 1.
 // A real Brightcove id runs to ten digits and more.
 const brightcoveIdRegex = /^\d{5,}$/
 // A reference id is free text the publisher chose, named by Brightcove's own `ref:` prefix.
 const brightcoveVideoIdRegex = /^(?:\d+|ref:.+)$/
-const accountScriptSelector = 'script[src*="players.brightcove.net" i]'
 const accountScriptRegex = /players\.brightcove\.net\/(\d+)\//i
 
 // Some plugins leave the account out of `data-account` and only in the loader script's url.
@@ -41,7 +50,7 @@ const readPlayerAccount = (element: Element): string | undefined => {
 
   const loader = element.ownerDocument.querySelector(accountScriptSelector)
 
-  return attr(loader, 'src')?.match(accountScriptRegex)?.[1]
+  return accountScriptRegex.exec(attr(loader, 'src') ?? '')?.[1]
 }
 
 // The account is in the `playerKey`: its middle comma-separated segment is the id as big-endian
@@ -53,14 +62,10 @@ const readPlayerKeyAccount = (key: Nullish<string>): string | undefined => {
     return
   }
 
-  let bytes: string
+  // The key's base64 pads with either `~` or `.`.
+  const bytes = decodeBase64UrlBinary(encoded.replaceAll('~', '=').replaceAll('.', '='))
 
-  try {
-    // The key's base64 pads with either `~` or `.`.
-    bytes = atob(
-      encoded.replaceAll('-', '+').replaceAll('_', '/').replaceAll('~', '=').replaceAll('.', '='),
-    )
-  } catch {
+  if (bytes === undefined) {
     return
   }
 
@@ -75,15 +80,45 @@ const readPlayerKeyAccount = (key: Nullish<string>): string | undefined => {
   return keepIfMatches(String(account), brightcoveIdRegex)
 }
 
+// A player loads one video or one playlist, and both ids share one grammar, so a playlist's key
+// names its kind.
+const readPlayerItem = (
+  videoId: Nullish<string>,
+  playlistId: Nullish<string>,
+  playlistVideoId?: Nullish<string>,
+): PlayerItem | undefined => {
+  if (videoId) {
+    return {
+      key: videoId,
+      query: { videoId },
+    }
+  }
+
+  if (!playlistId) {
+    return
+  }
+
+  const query: PlayerItem['query'] = { playlistId }
+
+  if (playlistVideoId) {
+    query.playlistVideoId = playlistVideoId
+  }
+
+  return {
+    key: `playlist/${playlistId}`,
+    query,
+  }
+}
+
 // The playback API is `/playback/v1/accounts/{account}/videos/{video}`, so a video id alone names
 // nothing. A fabricated account 404s on the player host, and a wrong video id still serves a shell.
 const composePlayerUrl = (
   account: string,
-  videoId: string,
+  params: PlayerItem['query'],
   player = 'default',
   embed = 'default',
 ): string => {
-  const query = composeQuery({ videoId })
+  const query = composeQuery(params)
   // Each part stays in its own segment: unescaped, `data-player="../../999999/stolen"` names
   // another account's player, and the Flash `publisherID` comes out of a query decoded.
   const segment = `${encodePathSegment(player)}_${encodePathSegment(embed)}`
@@ -94,7 +129,7 @@ const composePlayerUrl = (
 // Brightcove's in-page embed: a bare <video-js> or video element only its loader script fills.
 // Brightcove has no public watch page.
 export const brightcoveVideoJsEmbedResolver = createMarkupEmbedResolver(
-  'video-js[data-video-id], video[data-video-id]',
+  'video-js[data-video-id], video[data-video-id], video-js[data-playlist-id], video[data-playlist-id]',
   (element) => {
     // The older syntax puts the same attributes on a `<video class="video-js">`. Empty, it
     // renders as a blank video element, so the episode is lost the same way. One carrying a
@@ -103,22 +138,25 @@ export const brightcoveVideoJsEmbedResolver = createMarkupEmbedResolver(
       return
     }
 
-    // Video.js is a library anyone can use, and `data-video-id` is not a name only Brightcove
-    // could have chosen, so the id shape is all this carrier has to go on. The inference is safe
-    // in practice too: nearly every feed carrying the element also ships the loader script.
-    const videoId = keepIfMatches(attr(element, 'data-video-id'), brightcoveVideoIdRegex)
-    const account = videoId ? readPlayerAccount(element) : undefined
+    // Video.js is a library anyone can use, and `data-video-id` and `data-playlist-id` are not
+    // names only Brightcove could have chosen, so the id shape is all this carrier has to go on.
+    // Nearly every feed carrying the element also ships the loader script.
+    const item = readPlayerItem(
+      keepIfMatches(attr(element, 'data-video-id'), brightcoveVideoIdRegex),
+      keepIfMatches(attr(element, 'data-playlist-id'), digitsRegex),
+    )
+    const account = item ? readPlayerAccount(element) : undefined
 
-    if (!videoId || !account) {
+    if (!item || !account) {
       return
     }
 
     return {
       provider,
-      id: `${account}/${videoId}`,
+      id: `${account}/${item.key}`,
       src: composePlayerUrl(
         account,
-        videoId,
+        item.query,
         attr(element, 'data-player'),
         attr(element, 'data-embed'),
       ),
@@ -155,7 +193,7 @@ export const brightcoveSkyEmbedResolver = createMarkupEmbedResolver(
     return {
       provider,
       id: `${account}/${videoId}`,
-      src: composePlayerUrl(account, videoId, attr(element, 'data-player-id')),
+      src: composePlayerUrl(account, { videoId }, attr(element, 'data-player-id')),
       thumbnail: attr(poster, 'src'),
       ...sizes.player,
       title:
@@ -166,12 +204,10 @@ export const brightcoveSkyEmbedResolver = createMarkupEmbedResolver(
   },
 )
 
-const federatedPathRegex = /\/services\/viewer\/federated_/i
-
 // The account sits in the url as `publisherID` and the video id in `flashVars`. The federated
 // player id in the path is not a modern player id.
 const brightcoveFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  if (!federatedPathRegex.test(url.pathname)) {
+  if (!includesAnyOf(url.pathname, '/services/viewer/federated_')) {
     return
   }
 
@@ -195,7 +231,7 @@ const brightcoveFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
   return {
     provider,
     id: `${account}/${videoId}`,
-    src: composePlayerUrl(account, videoId),
+    src: composePlayerUrl(account, { videoId }),
     ...sizes.player,
   }
 }
@@ -208,7 +244,8 @@ export const brightcoveFlashEmbedResolver = createUrlEmbedResolver(
 )
 
 // The BrightcoveExperience object, configured by <param>s, whose loader host no longer resolves.
-// A snippet carrying a player but no `@videoPlayer` is a channel or playlist player.
+// A snippet with no `@videoPlayer` is a channel, or a Flash playlist in `@videoList` or
+// `@playlistCombo`.
 export const brightcoveExperienceEmbedResolver = createMarkupEmbedResolver(
   'object.BrightcoveExperience',
   (element) => {
@@ -222,7 +259,7 @@ export const brightcoveExperienceEmbedResolver = createMarkupEmbedResolver(
     return {
       provider,
       id: `${account}/${videoId}`,
-      src: composePlayerUrl(account, videoId),
+      src: composePlayerUrl(account, { videoId }),
       ...sizes.player,
     }
   },
@@ -238,9 +275,13 @@ export const brightcoveResolveEmbed: ResolveUrlEmbed = (url, element) => {
   }
 
   const [account, player] = getPathSegments(url)
-  const videoId = getQueryParam(url.searchParams, 'videoId')
+  const item = readPlayerItem(
+    getQueryParam(url.searchParams, 'videoId'),
+    getQueryParam(url.searchParams, 'playlistId'),
+    getQueryParam(url.searchParams, 'playlistVideoId'),
+  )
 
-  if (!account || !player || !videoId) {
+  if (!account || !player || !item) {
     return
   }
 
@@ -252,8 +293,8 @@ export const brightcoveResolveEmbed: ResolveUrlEmbed = (url, element) => {
 
   return {
     provider,
-    id: `${account}/${videoId}`,
-    src: `https://players.brightcove.net/${account}/${player}/index.html${composeQuery({ videoId })}`,
+    id: `${account}/${item.key}`,
+    src: `https://players.brightcove.net/${account}/${player}/index.html${composeQuery(item.query)}`,
     ...sizes.player,
     title: attr(element, 'title'),
   }

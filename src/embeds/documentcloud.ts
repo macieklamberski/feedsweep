@@ -31,7 +31,7 @@ const composeViewerUrl = (id: string, slug: string): string => {
 // The loader.js still served on s3.documentcloud.org frames that id and slug, read from the last
 // two path segments with the slug cut at its first dot.
 // See: https://s3.documentcloud.org/viewer/loader.js.
-export const composeLoaderViewerUrl = (url: string | undefined): string | undefined => {
+export const composeEmbedUrl = (url: string | undefined): string | undefined => {
   const parsed = parseUrlOnHosts(url, legacyHosts)
   const [route, document = ''] = parsed ? getPathSegments(parsed).slice(-2) : []
   const hyphen = document.indexOf('-')
@@ -63,7 +63,7 @@ export const documentcloudEmbedResolver = createUrlEmbedResolver(hosts, (url) =>
   // host answers with a 404.
   if (partSegment) {
     const partRegex = isLegacyHost ? legacyNotePathRegex : partPathRegex
-    const partMatch = url.pathname.match(partRegex)
+    const partMatch = partRegex.exec(url.pathname)
 
     if (!partMatch) {
       return
@@ -78,7 +78,7 @@ export const documentcloudEmbedResolver = createUrlEmbedResolver(hosts, (url) =>
     }
   }
 
-  const match = documentSegment?.match(documentSegmentRegex)
+  const match = documentSegmentRegex.exec(documentSegment ?? '')
 
   if (!match) {
     return

@@ -32,13 +32,13 @@ export type IvooxSubject = {
 }
 
 export const extractIvooxSubject = (url: URL): IvooxSubject | undefined => {
-  const show = url.pathname.match(showPlayerRegex)
+  const show = showPlayerRegex.exec(url.pathname)
 
   if (show?.[1]) {
     return { kind: 'show', id: show[1], page: show[2] }
   }
 
-  const episode = url.pathname.match(episodePlayerRegex)
+  const episode = episodePlayerRegex.exec(url.pathname)
 
   if (episode?.[1]) {
     return { kind: 'episode', id: episode[1], page: episode[2] }
@@ -46,7 +46,7 @@ export const extractIvooxSubject = (url: URL): IvooxSubject | undefined => {
 
   // The three generations share one id space: `ivoox.com/x_rf_{id}_1.html` redirects to the
   // episode's own page for a legacy id and 404s for a fabricated one.
-  const legacy = url.pathname.match(legacyPlayerRegex)
+  const legacy = legacyPlayerRegex.exec(url.pathname)
 
   if (!legacy?.[1]) {
     return

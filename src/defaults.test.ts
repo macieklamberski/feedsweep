@@ -16,7 +16,7 @@ import {
 } from './utils/widgets.js'
 
 describe('defaults', () => {
-  // convertCiteCards hands every resolver the same document, in registration order, with
+  // convertWidgets hands every resolver the same document, in registration order, with
   // the earlier replacements already applied, so a resolver has to stay off the others'
   // toes. The next two tests pin the two ways one could tread on another.
 
@@ -47,7 +47,7 @@ describe('defaults', () => {
       .filter((resolver) => document.querySelectorAll(resolver.selector).length > 0)
       .map((resolver) => resolver.selector)
 
-    expect(matched).toEqual([])
+    expect(matched).toHaveLength(0)
   })
 
   // The same for what convertWidgets itself writes: a later resolver claiming an embed
@@ -88,7 +88,7 @@ describe('defaults', () => {
       .filter((resolver) => document.querySelectorAll(resolver.selector).length > 0)
       .map((resolver) => resolver.selector)
 
-    expect(matched).toEqual([])
+    expect(matched).toHaveLength(0)
   })
 
   // Claiming a selector another resolver already owns: the later one only ever sees the
@@ -102,7 +102,7 @@ describe('defaults', () => {
       return selectors.indexOf(selector) !== index
     })
 
-    expect(duplicates).toEqual([])
+    expect(duplicates).toHaveLength(0)
   })
 
   // stripNonContentElements runs before the embed and cite transforms, so a selector
@@ -115,7 +115,7 @@ describe('defaults', () => {
       return defaultNonContentSelectors.includes(selector)
     })
 
-    expect(overlap).toEqual([])
+    expect(overlap).toHaveLength(0)
   })
 })
 
@@ -130,7 +130,8 @@ describe('defaultEmbedRenderHints', () => {
   it.each(defaultEmbedRenderHints)(
     'should give $provider something a reader can act on',
     (hint) => {
-      const action = hint.params ?? hint.autoplayParams ?? hint.requestPlay ?? hint.readHeight
+      const action =
+        hint.params ?? hint.autoplayParams ?? hint.sizeParams ?? hint.requestPlay ?? hint.readHeight
 
       expect(action).toBeDefined()
     },

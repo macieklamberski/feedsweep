@@ -3,6 +3,7 @@ import {
   encodePathSegment,
   getPathSegments,
   getQueryParam,
+  getQueryParams,
   isAnyOf,
   isHostOf,
   type Nullish,
@@ -10,7 +11,7 @@ import {
 } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { flashVars, parseFlashVars } from '../utils/dom.js'
-import { absoluteUrlRegex, pickQueryParams, pickUrlParams } from '../utils/urls.js'
+import { absoluteUrlRegex } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'pbs'
@@ -68,12 +69,11 @@ const viralTopBarHeight = 40
 // The route qualifies the id, since a numeric id also fits the slug alphabet and an id alone
 // addresses neither space.
 const composeEmbed = (
-  rawRoute: string,
+  route: string,
   videoId: Nullish<string>,
   query = '',
 ): EmbedResolverResult | undefined => {
-  const route = rawRoute.toLowerCase()
-  const idSpace = idSpaces.get(route)
+  const idSpace = idSpaces.get(route.toLowerCase())
 
   if (!videoId || !idSpace) {
     return
@@ -84,7 +84,7 @@ const composeEmbed = (
     id: `${idSpace}/${videoId}`,
     src: `https://player.pbs.org/${route}/${videoId}/${query}`,
     ...sizes.player,
-    ratioHeightOffset: route === 'viralplayer' ? viralTopBarHeight : undefined,
+    ratioHeightOffset: isAnyOf(route, 'viralplayer') ? viralTopBarHeight : undefined,
   }
 }
 
@@ -105,7 +105,7 @@ const readFlashCarrier = (url: URL, element?: Element): EmbedResolverResult | un
   const video = getQueryParam(params, 'video')
   // The viral player ignores a zero `start` or `end`, which every real Flash carrier writes.
   const flashQuery = flashVars(element) ?? ''
-  const playback = pickQueryParams(flashQuery, playbackParams)
+  const playback = getQueryParams(flashQuery, playbackParams)
   const picked = Object.entries(playback).filter(([, value]) => Number(value) !== 0)
   const query = composeQuery(Object.fromEntries(picked))
 
@@ -139,7 +139,7 @@ export const pbsResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  return composeEmbed(route, segments.at(-1), pickUrlParams(url, playbackParams))
+  return composeEmbed(route, segments.at(-1), composeQuery(getQueryParams(url, playbackParams)))
 }
 
 export const pbsIframeEmbedResolver = createUrlEmbedResolver(playerHosts, pbsResolveEmbed)

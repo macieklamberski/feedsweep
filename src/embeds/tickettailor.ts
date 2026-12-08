@@ -1,9 +1,9 @@
-import { getPathSegments, isAnyOf } from 'trousse'
+import { getPathSegments, includesAnyOf, isAnyOf } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
 import { attr, find } from '../utils/dom.js'
 import { iframeResizerHeightRequest, readIframeResizerHeight } from '../utils/hints.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'tickettailor'
 
@@ -58,7 +58,7 @@ const composeEmbed = (page: URL): EmbedResolverResult | undefined => {
 // frames one whose own `type` is `inline`, or whose parent's class is exactly `tt-widget`, so a
 // script that WordPress wrapped in a paragraph inside the snippet's div stays a link.
 const isInlineLoader = (element: Element): boolean => {
-  if (attr(element, 'src')?.toLowerCase().includes('tt-widget.js')) {
+  if (includesAnyOf(attr(element, 'src'), 'tt-widget.js')) {
     return isAnyOf(attr(element, 'data-type'), 'inline')
   }
 
@@ -71,12 +71,12 @@ const isInlineLoader = (element: Element): boolean => {
 // frames it in place, and the pipeline drops the script.
 export const tickettailorScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="tickettailor" i][data-url], script[src*="tt-widget.js" i][data-url]',
-  (element) => {
+  (element, context) => {
     if (!isInlineLoader(element)) {
       return
     }
 
-    const page = parseUrlOnHosts(attr(element, 'data-url'), hosts)
+    const page = parseUrlOnHosts(matchUrl(attr(element, 'data-url'), context), hosts)
 
     if (!page) {
       return

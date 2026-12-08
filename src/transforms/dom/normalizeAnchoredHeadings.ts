@@ -1,11 +1,13 @@
-import { isAnyOf } from 'trousse'
+import { includesAnyOf, isAnyOf } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import {
   hasAncestorWithTagName,
   headingSelector,
   isElement,
   isMediaElement,
+  isPlaceholder,
   mediaSelector,
+  placeholderSelector,
   text,
 } from '../../utils/dom.js'
 import { isSamePage } from '../../utils/urls.js'
@@ -32,7 +34,6 @@ const permalinkClasses = [
 
 // Hash, pilcrow, section sign, fleuron, link emoji or zero-width space.
 const permalinkLabelRegex = /^[#¶§❡\u{1f517}​]+$/u
-const footnoteClassRegex = /footnote/i
 const bracketedNumberRegex = /^\[\d+\]$/
 const whitespaceRegex = /\s+/
 const slugSeparatorRegex = /[^\p{L}\p{N}]+/gu
@@ -48,7 +49,11 @@ const interactiveAttrRegex = /toggle|accordion|collapse/i
 // render (e.g. `<span class="anchor">#intro</span>`).
 const isGlyphMarker = (node: Node, fragment: string): boolean => {
   // An image or player has no text but is content, never a marker.
-  if (isMediaElement(node) || (isElement(node) && node.querySelector(mediaSelector))) {
+  if (isMediaElement(node) || isPlaceholder(node)) {
+    return false
+  }
+
+  if (isElement(node) && node.querySelector(`${mediaSelector}, ${placeholderSelector}`)) {
     return false
   }
 
@@ -105,7 +110,7 @@ export const normalizeAnchoredHeadings: DomTransform = ({ baseUrl, resolveUrlFn 
         // Footnote references inside headings (sup-wrapped, footnote-classed, or a
         // bracketed numeral) are citations, not permalinks: leave them alone.
         const isFootnote =
-          footnoteClassRegex.test(className) ||
+          includesAnyOf(className, 'footnote') ||
           bracketedNumberRegex.test(visible) ||
           hasAncestorWithTagName(anchor, supTags, heading)
 

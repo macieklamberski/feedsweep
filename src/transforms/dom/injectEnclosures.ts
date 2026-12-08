@@ -2,8 +2,10 @@ import {
   decodeSegment,
   getPathSegments,
   isHostOrSubdomainOf,
+  isString,
   type Nullish,
   parseUrl,
+  trimString,
 } from 'trousse'
 import type {
   DomTransform,
@@ -12,7 +14,13 @@ import type {
   TransformContext,
   WidgetResolver,
 } from '../../types.js'
-import { enclosureMarker, isEnclosureKind, prepareEnclosures } from '../../utils/enclosures.js'
+import {
+  buildUrlFingerprint,
+  enclosureMarker,
+  isEnclosureKind,
+  isFileElement,
+  prepareEnclosures,
+} from '../../utils/enclosures.js'
 import { findPosterEvidence, getImageFingerprint } from '../../utils/images.js'
 import { cleanUrl, flashFileRegex, imageFileRegex, resolveOrDropUrl } from '../../utils/urls.js'
 import {
@@ -46,6 +54,7 @@ const resolveEnclosure = (
   enclosure: Enclosure,
   resolvers: ReadonlyArray<WidgetResolver>,
   document: Document,
+  context: TransformContext,
 ): Promise<EmbedResolverResult | undefined> => {
   const probe = document.createElement('iframe')
   probe.setAttribute('src', url)
@@ -57,7 +66,7 @@ const resolveEnclosure = (
     probe.setAttribute('type', enclosure.type)
   }
 
-  return resolveEmbedProbe(probe, resolvers)
+  return resolveEmbedProbe(probe, resolvers, context)
 }
 
 // TODO: render the enclosure title and description, <audio> and <video> have no caption slot.
@@ -113,7 +122,7 @@ const readImageCaption = (
     return (value ?? '').trim().toLowerCase().replace(whitespaceRunRegex, ' ')
   }
 
-  const caption = enclosure.description?.trim()
+  const caption = trimString(enclosure.description)
   const normalized = normalize(caption)
 
   if (!caption || placeholderCaptions.includes(normalized)) {
@@ -203,7 +212,7 @@ export const injectEnclosures: DomTransform = (context) => {
       // doesn't honor the required-`url` type, so guard before any URL handling.
       const embedSource = enclosure.playerUrl ?? enclosure.url
 
-      if (typeof embedSource !== 'string' || !embedSource) {
+      if (!isString(embedSource) || !embedSource) {
         continue
       }
 
@@ -220,6 +229,7 @@ export const injectEnclosures: DomTransform = (context) => {
         enclosure,
         context.widgetResolvers,
         document,
+        context,
       )
 
       // Only an enclosure no resolver claimed reaches the Flash checks, and a resolver rebuilds
@@ -311,15 +321,15 @@ export const injectEnclosures: DomTransform = (context) => {
 
     // A source already on the page, put there by a previous run or by an earlier entry in this
     // one, would show up twice. A feed naming one file twice does it, and so does an item whose
-    // enclosures all inherit the same media:embed. Sources compare cleaned, so a tracking
-    // parameter does not make two copies of one file look like two files.
+    // enclosures all inherit the same media:embed. Sources compare by fingerprint, so a tracking
+    // parameter or a second spelling does not make two copies of one file look like two files.
     const injectedSources = new Set<string>()
 
     for (const element of document.querySelectorAll(`[${enclosureMarker}]`)) {
       const source = getInjectedSource(element)
 
       if (source) {
-        injectedSources.add(cleanUrl(source, context))
+        injectedSources.add(buildUrlFingerprint(source, isFileElement(element), context))
       }
     }
 
@@ -330,13 +340,13 @@ export const injectEnclosures: DomTransform = (context) => {
         return true
       }
 
-      const key = cleanUrl(source, context)
+      const fingerprint = buildUrlFingerprint(source, isFileElement(element), context)
 
-      if (injectedSources.has(key)) {
+      if (injectedSources.has(fingerprint)) {
         return false
       }
 
-      injectedSources.add(key)
+      injectedSources.add(fingerprint)
 
       return true
     }

@@ -1,6 +1,5 @@
-import { parseUrl } from 'trousse'
+import { composeQuery, getOrigin, getQueryParams, parseUrl } from 'trousse'
 import { attr } from '../utils/dom.js'
-import { pickUrlParams, readOrigin } from '../utils/urls.js'
 import { createMarkupEmbedResolver, readRepairedCarrierUrl } from '../utils/widgets.js'
 
 const provider = 'umap'
@@ -20,11 +19,11 @@ const umapEmbedParams = ['datalayers', 'feature']
 
 // A uMap map framed from any instance. The hash, `#{zoom}/{lat}/{lng}`, is the view the map opens
 // on, so it travels with the src.
-export const umapEmbedResolver = createMarkupEmbedResolver('iframe[src*="/map/"]', (element) => {
-  const link = readRepairedCarrierUrl(element)
+export const umapEmbedResolver = createMarkupEmbedResolver('iframe[src]', (element, context) => {
+  const link = readRepairedCarrierUrl(element, context)
   const url = parseUrl(link)
 
-  if (!url || !readOrigin(url)) {
+  if (!url || !getOrigin(url)) {
     return
   }
 
@@ -42,7 +41,7 @@ export const umapEmbedResolver = createMarkupEmbedResolver('iframe[src*="/map/"]
     provider,
     // A map id is unique only within its instance, so the host travels in the id.
     id: `${url.hostname}/${mapId}`,
-    src: `${page}${pickUrlParams(url, umapEmbedParams)}${url.hash}`,
+    src: `${page}${composeQuery(getQueryParams(url, umapEmbedParams))}${url.hash}`,
     url: page,
     ...sizes.map,
     title: attr(element, 'title'),

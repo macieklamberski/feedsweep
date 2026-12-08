@@ -1,8 +1,8 @@
-import { encodePathSegment, type Nullish } from 'trousse'
+import { encodePathSegment, includesAnyOf, type Nullish } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { attr } from '../../utils/dom.js'
 import { parseUrlOnHosts } from '../../utils/urls.js'
-import { createLinkedImage } from '../../utils/widgets.js'
+import { createLinkedImage, matchUrl, readCarrierUrl } from '../../utils/widgets.js'
 
 const hosts = ['datawrapper.dwcdn.net']
 
@@ -19,7 +19,7 @@ const getChartId = (url: Nullish<string>): string | undefined => {
     return
   }
 
-  return encodePathSegment(url?.match(chartIdRegex)?.[1] ?? '')
+  return encodePathSegment(chartIdRegex.exec(url ?? '')?.[1] ?? '')
 }
 
 // Datawrapper publishes a static PNG of every chart at dwcdn.net/<id>/full.png and names that
@@ -34,16 +34,16 @@ const buildChartImage = (document: Document, chartId: string, alt?: string): HTM
 
 // A Datawrapper chart as a script loader, an iframe or a bare link: the script needs JS, the
 // iframe a third-party frame a reader may block, and the link shows no chart at all.
-export const convertDatawrapperEmbeds: DomTransform = () => (document) => {
+export const convertDatawrapperEmbeds: DomTransform = (context) => (document) => {
   // Responsive iframe (the dominant form): `<iframe src="dwcdn.net/<id>/<ver>/">`. The alt
   // comes from the iframe's title. Skip `#?secret=` preview URLs: the chart is unpublished,
   // so full.png 404s. Leave those for the generic iframe placeholder, which keeps the secret.
-  for (const iframe of document.querySelectorAll('iframe[src*="datawrapper.dwcdn.net/" i]')) {
-    const src = iframe.getAttribute('src')
+  for (const iframe of document.querySelectorAll('iframe[src]')) {
+    const src = matchUrl(readCarrierUrl(iframe), context)
     const chartId = getChartId(src)
 
     // A secret= preview url is an unpublished chart whose full.png 404s.
-    if (!chartId || src?.toLowerCase().includes('secret=')) {
+    if (!chartId || includesAnyOf(src, 'secret=')) {
       continue
     }
 
@@ -55,7 +55,7 @@ export const convertDatawrapperEmbeds: DomTransform = () => (document) => {
   // <noscript><img full.png> fallback.
   for (const wrapper of document.querySelectorAll('[id^="datawrapper-vis-"]')) {
     // The id comes out of its attribute decoded, and the chart id in it goes into a path.
-    const chartId = encodePathSegment(wrapper.id.match(visWrapperIdRegex)?.[1] ?? '')
+    const chartId = encodePathSegment(visWrapperIdRegex.exec(wrapper.id)?.[1] ?? '')
 
     if (!chartId) {
       continue

@@ -1,9 +1,9 @@
-import { t, toMap } from 'trousse'
+import { coerceArray, type Nullish, t, toMap, trimString } from 'trousse'
 import locales from '../locales.json' with { type: 'json' }
-import type { EmojiResolverResult } from '../types.js'
-import { attr } from './dom.js'
-import { unwrapProxiedImage } from './images.js'
+import type { EmojiResolverResult, TransformContext } from '../types.js'
+import { attr, isElement, isText } from './dom.js'
 import { emojiShortcodes } from './shortcodes.js'
+import { cleanMatchUrl } from './urls.js'
 
 // A glyph, or false for a known name whose picture differs per engine, which is only marked.
 export type EmojiGlyph = string | false
@@ -37,6 +37,7 @@ const emojiSequenceParts = [
   '[\\u200d\\ufe0f\\u20e3#*0-9\\s]', // Joiner, variation selector, keycap mark and its bases
   '[\\u{e0020}-\\u{e007f}]', // Tag characters, which spell out a subdivision flag
 ]
+
 const emojiSequenceRegex = new RegExp(`^(?:${emojiSequenceParts.join('|')})+$`, 'u')
 
 const emojiPictureParts = [
@@ -44,6 +45,7 @@ const emojiPictureParts = [
   '\\p{Regional_Indicator}', // The pair of letters that makes a flag
   '[0-9#*]\\ufe0f?\\u20e3', // A keycap: base, optional selector, enclosing mark
 ]
+
 const emojiPictureRegex = new RegExp(emojiPictureParts.join('|'), 'u')
 
 export const isEmojiShaped = (text: string): boolean => {
@@ -130,15 +132,16 @@ export const getNameStem = (src: string): string => {
   return getFileStem(src).toLowerCase().replace(namePrefixRegex, '').replace(nameVariantRegex, '')
 }
 
-// The image as the resolvers read it: a proxied one as a copy carrying the original url.
-export const unwrapProxiedEmoji = (element: Element): Element => {
+// The image as the resolvers read it: a proxied one as a copy carrying the url the caller's
+// matchUrlFn unwraps it to. Recognising an emoji only reads the url, so the src stays as written.
+export const unwrapProxiedEmoji = (element: Element, context: TransformContext): Element => {
   const src = attr(element, 'src')
 
   if (element.localName !== 'img' || !src) {
     return element
   }
 
-  const source = unwrapProxiedImage(src)
+  const source = cleanMatchUrl(src, context)
 
   if (source === src) {
     return element
@@ -187,6 +190,7 @@ export const glyphFromCodepoints = (stem: string): string | undefined => {
 }
 
 const bytePairRegex = /../g
+
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true })
 
 // A filename spelling its glyph's UTF-8 bytes in hex, as VK and Telegram name theirs.
@@ -221,6 +225,7 @@ const getCodepointText = (stem: string): string | undefined => {
 
 const toneModifierRegex = /[\u{1f3fb}-\u{1f3ff}]/gu
 const modifierBaseRegex = /^\p{Emoji_Modifier_Base}/u
+
 const zeroWidthJoiner = '\u200d'
 const variationSelector = '\ufe0f'
 // 🤝 joins the two people of `people holding hands`, and only they take a tone.
@@ -403,11 +408,16 @@ export const resolveEmojiImage = (
   }
 }
 
+export type EmojiElementFields = {
+  glyph?: EmojiGlyph
+  shortcode?: string
+}
+
 // An element wrapping the glyph, named by a gemoji shortcode. A sanitizer dropping unknown
 // elements would take the glyph with it, so one that resolves to nothing still leaves text.
 export const resolveEmojiElement = (
   element: Element,
-  { glyph, shortcode }: { glyph?: EmojiGlyph; shortcode?: string },
+  { glyph, shortcode }: EmojiElementFields,
 ): EmojiResolverResult | undefined => {
   const text = element.textContent ?? ''
 
@@ -425,4 +435,38 @@ export const resolveEmojiElement = (
   if (fallback) {
     return { text: fallback }
   }
+}
+
+const appendEmojiText = (node: Node, parts: Array<string>): void => {
+  if (isText(node)) {
+    parts.push(node.data)
+    return
+  }
+
+  if (!isElement(node)) {
+    return
+  }
+
+  const alt = node.localName === 'img' ? attr(node, 'alt') : undefined
+
+  if (alt && isEmojiShaped(alt)) {
+    parts.push(withEmojiPresentation(alt))
+    return
+  }
+
+  for (const child of node.childNodes) {
+    appendEmojiText(child, parts)
+  }
+}
+
+// The trimmed text of the nodes, with an emoji image read as the glyph its alt names, the same
+// text convertEmojis leaves once it has replaced the image.
+export const readEmojiText = (nodes: Nullish<Node | Array<Node>>): string | undefined => {
+  const parts: Array<string> = []
+
+  for (const node of coerceArray(nodes)) {
+    appendEmojiText(node, parts)
+  }
+
+  return trimString(parts.join(''))
 }

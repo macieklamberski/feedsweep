@@ -1,7 +1,14 @@
-import { encodePathSegment, getPathSegments, getQueryParam, isAnyOf } from 'trousse'
+import {
+  composeQuery,
+  encodePathSegment,
+  getPathSegments,
+  getQueryParam,
+  getQueryParams,
+  isAnyOf,
+} from 'trousse'
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, find, text } from '../utils/dom.js'
-import { parseUrlOnHosts, pickUrlParams } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'cognitoforms'
@@ -9,7 +16,6 @@ const provider = 'cognitoforms'
 // `services.cognitoforms.com` is the older embed host, and still serves the same forms.
 const hosts = ['www.cognitoforms.com', 'services.cognitoforms.com']
 
-const seamlessPathRegex = /^\/f\/seamless\.js$/i
 // The loader's `Cognito.load` refuses any kind but `"forms"`, and mounts the form named by `id`.
 const loadCallRegex = /Cognito\.load\(\s*"forms"\s*,\s*\{\s*id\s*:\s*"([^"]+)"/
 
@@ -41,7 +47,7 @@ export const cognitoformsResolveEmbed: ResolveUrlEmbed = (url) => {
   }
 
   // `entry` prefills the form.
-  return composeEmbed(orgKey, formNumber, pickUrlParams(url, ['entry']))
+  return composeEmbed(orgKey, formNumber, composeQuery(getQueryParams(url, ['entry'])))
 }
 
 // Cognito Forms' seamless embed, a script that renders the form into the page itself and that
@@ -54,7 +60,7 @@ export const cognitoformsScriptEmbedResolver = createMarkupEmbedResolver(
     const orgKey = encodePathSegment(attr(element, 'data-key') ?? '')
     const formNumber = encodePathSegment(attr(element, 'data-form') ?? '')
 
-    if (!loader || !seamlessPathRegex.test(loader.pathname) || !orgKey || !formNumber) {
+    if (!loader || !isAnyOf(loader.pathname, '/f/seamless.js') || !orgKey || !formNumber) {
       return
     }
 
@@ -80,7 +86,7 @@ export const cognitoformsWidgetEmbedResolver = createMarkupEmbedResolver(
     }
 
     const [route, orgKey, ...rest] = getPathSegments(loader)
-    const loadedNumber = text(element, 'script:not([src])')?.match(loadCallRegex)?.[1]
+    const loadedNumber = loadCallRegex.exec(text(element, 'script:not([src])') ?? '')?.[1]
     // The script's string goes into a path.
     const formNumber = loadedNumber ? encodePathSegment(loadedNumber) : undefined
 

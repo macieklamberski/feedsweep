@@ -28,7 +28,7 @@ const composeEmbed = (formKey: string): EmbedResolverResult => {
 
 // The form page, `secure.lglforms.com/form_engine/s/{key}`.
 export const lglformsResolveEmbed: ResolveUrlEmbed = (url) => {
-  const formKey = url.pathname.match(formPathRegex)?.[1]
+  const formKey = formPathRegex.exec(url.pathname)?.[1]
 
   if (!formKey) {
     return
@@ -43,7 +43,7 @@ export const lglformsScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="lglforms.com/form_engine/s/" i]',
   (element) => {
     const loader = parseUrlOnHosts(attr(element, 'src'), hosts)
-    const formKey = loader?.pathname.match(loaderPathRegex)?.[1]
+    const formKey = loaderPathRegex.exec(loader?.pathname ?? '')?.[1]
 
     if (!formKey) {
       return

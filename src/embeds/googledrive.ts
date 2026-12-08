@@ -4,11 +4,13 @@ import {
   encodePathSegment,
   getPathSegments,
   getQueryParam,
+  getQueryParams,
   isAnyOf,
+  startsWithAnyOf,
 } from 'trousse'
 import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { parseUrlOnHosts, pickUrlParams } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'googledrive'
@@ -50,8 +52,9 @@ const hosts = [
 // only picks the sign-in and serves the same item.
 export const getPathSegmentsWithoutWorkspace = (url: URL): Array<string> => {
   const pathSegments = getPathSegments(url)
+  const [workspacePrefix] = pathSegments
 
-  return isAnyOf(pathSegments[0], 'a') ? pathSegments.slice(2) : pathSegments
+  return isAnyOf(workspacePrefix, 'a') ? pathSegments.slice(2) : pathSegments
 }
 
 // The thumbnail of a link-shared Drive file, by its file id.
@@ -63,7 +66,7 @@ export const composeDriveThumbnail = (fileId: string): string => {
 // `/drive/folders` or `/embeddedfolderview` is a listing, not a file, and stays unclaimed.
 export const googledriveResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const segments = getPathSegmentsWithoutWorkspace(url)
-  const isAudio = attr(element, 'type')?.toLowerCase().startsWith('audio/')
+  const isAudio = startsWithAnyOf(attr(element, 'type'), 'audio/')
   const fileId = readFileId(segments, url, isAudio)
 
   if (!fileId) {
@@ -71,7 +74,7 @@ export const googledriveResolveEmbed: ResolveUrlEmbed = (url, element) => {
   }
 
   const src = `https://drive.google.com/file/d/${fileId}/preview`
-  const accessQuery = pickUrlParams(url, accessParams)
+  const accessQuery = composeQuery(getQueryParams(url, accessParams))
 
   // The page and the thumbnail refuse a keyed file without its key, which stays in `src` alone.
   if (accessQuery) {

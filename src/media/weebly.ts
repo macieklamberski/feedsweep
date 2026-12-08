@@ -1,8 +1,8 @@
 import { getQueryParam, isAnyOf } from 'trousse'
-import type { MediaResolver } from '../types.js'
+import type { WidgetResolver } from '../types.js'
 import { flashVars, parseFlashVars } from '../utils/dom.js'
-import { audioFileRegex, imageFileRegex, parseUrlOnHosts } from '../utils/urls.js'
-import { readCarrierUrl } from '../utils/widgets.js'
+import { audioFileRegex, imageFileRegex } from '../utils/urls.js'
+import { matchUrl, pluginCarrierSelector, readCarrierUrlOnHosts } from '../utils/widgets.js'
 
 const hosts = ['weebly.com']
 const audioPlayerPath = '/weebly/apps/audioPlayer2.swf'
@@ -22,7 +22,8 @@ const liveIframeSelector = 'iframe[src]:not([src="about:blank"])'
 // Weebly ships an uploaded video as a wrapper around an about:blank iframe its player JS fills.
 // Weebly stores the upload and its poster under one name, so the poster url also names the mp4.
 // The file url is not written anywhere in the markup.
-export const weeblyMediaResolver: MediaResolver = {
+export const weeblyVideoMediaResolver: WidgetResolver = {
+  step: 'block',
   kind: 'media',
   selector: '.wsite-video-wrapper',
   extract: (element) => {
@@ -34,7 +35,7 @@ export const weeblyMediaResolver: MediaResolver = {
     // The wrapper's numeric id is the element id, not the upload name, and 404s as a file name.
     // Real wrappers carry no title="Video: …" to take the name from.
     const styleText = element.querySelector('style')?.textContent ?? ''
-    const posterUrl = styleText.match(posterUrlRegex)?.[1]?.replace(mangledPosterPrefixRegex, '')
+    const posterUrl = posterUrlRegex.exec(styleText)?.[1]?.replace(mangledPosterPrefixRegex, '')
 
     if (!posterUrl || !imageFileRegex.test(posterUrl)) {
       return
@@ -53,18 +54,12 @@ export const weeblyMediaResolver: MediaResolver = {
 }
 
 // The Flash audio block: Flash no longer runs, and the mp3 url and its label sit in flashvars.
-export const weeblyFlashMediaResolver: MediaResolver = {
+export const weeblyFlashMediaResolver: WidgetResolver = {
+  step: 'block',
   kind: 'media',
-  selector: hosts
-    .flatMap((host) => {
-      return [
-        `object[data*="${host}${audioPlayerPath}" i]`,
-        `embed[src*="${host}${audioPlayerPath}" i]`,
-      ]
-    })
-    .join(', '),
-  extract: (element) => {
-    const player = parseUrlOnHosts(readCarrierUrl(element), hosts)
+  selector: pluginCarrierSelector,
+  extract: (element, context) => {
+    const player = readCarrierUrlOnHosts(element, hosts, context)
 
     if (!player || !isAnyOf(player.pathname, audioPlayerPath)) {
       return
@@ -73,7 +68,7 @@ export const weeblyFlashMediaResolver: MediaResolver = {
     const config = parseFlashVars(flashVars(element))
     const src = getQueryParam(config, 'soundFile')
 
-    if (!src || !audioFileRegex.test(src)) {
+    if (!src || !audioFileRegex.test(matchUrl(src, context))) {
       return
     }
 

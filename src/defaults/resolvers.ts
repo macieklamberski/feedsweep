@@ -161,7 +161,7 @@ import { figmaEmbedResolver } from '../embeds/figma.js'
 import { figshareEmbedResolver } from '../embeds/figshare.js'
 import { firesideEmbedResolver } from '../embeds/fireside.js'
 import { firstoryEmbedResolver } from '../embeds/firstory.js'
-import { flickrEmbedResolver } from '../embeds/flickr.js'
+import { flickrAnchorEmbedResolver, flickrIframeEmbedResolver } from '../embeds/flickr.js'
 import {
   fliphtml5IframeEmbedResolver,
   fliphtml5LightBoxEmbedResolver,
@@ -192,6 +192,7 @@ import { heyzineEmbedResolver } from '../embeds/heyzine.js'
 import { hudlIframeEmbedResolver, hudlWidgetEmbedResolver } from '../embeds/hudl.js'
 import { iheartEmbedResolver } from '../embeds/iheart.js'
 import { imdbEmbedResolver } from '../embeds/imdb.js'
+import { imgflipEmbedResolver } from '../embeds/imgflip.js'
 import {
   imgurBlockquoteEmbedResolver,
   imgurGifvEmbedResolver,
@@ -235,7 +236,10 @@ import { linkedinEmbedResolver } from '../embeds/linkedin.js'
 import { listennotesEmbedResolver } from '../embeds/listennotes.js'
 import { lividIframeEmbedResolver, lividMetasliderEmbedResolver } from '../embeds/livid.js'
 import { mailruIframeEmbedResolver, mailruWidgetEmbedResolver } from '../embeds/mailru.js'
-import { mastodonEmbedResolver } from '../embeds/mastodon.js'
+import {
+  mastodonBlockquoteEmbedResolver,
+  mastodonEmbettyEmbedResolver,
+} from '../embeds/mastodon.js'
 import { matterportEmbedResolver } from '../embeds/matterport.js'
 import { mediacccEmbedResolver } from '../embeds/mediaccc.js'
 import { mediavineScriptEmbedResolver, mediavineWidgetEmbedResolver } from '../embeds/mediavine.js'
@@ -356,6 +360,7 @@ import { tuneinEmbedResolver } from '../embeds/tunein.js'
 import {
   twitterAmpEmbedResolver,
   twitterBlockquoteEmbedResolver,
+  twitterEmbettyEmbedResolver,
   twitterIframeEmbedResolver,
   twitterS9eEmbedResolver,
   twitterSubstackEmbedResolver,
@@ -390,7 +395,9 @@ import { youkuEmbedResolver } from '../embeds/youku.js'
 import {
   youtubeAmpEmbedResolver,
   youtubeFc2EmbedResolver,
+  youtubeFrontendEmbedResolver,
   youtubeIframeEmbedResolver,
+  youtubeLiteEmbedResolver,
   youtubeMetasliderEmbedResolver,
 } from '../embeds/youtube.js'
 import { yumpuEmbedResolver } from '../embeds/yumpu.js'
@@ -514,20 +521,14 @@ import { podomaticFlashMediaResolver } from '../media/podomatic.js'
 import { substackMediaResolver } from '../media/substack.js'
 import { tumblrMediaResolver } from '../media/tumblr.js'
 import { wechatMediaResolver } from '../media/wechat.js'
-import { weeblyFlashMediaResolver, weeblyMediaResolver } from '../media/weebly.js'
+import { weeblyFlashMediaResolver, weeblyVideoMediaResolver } from '../media/weebly.js'
 import { wikimediaMediaResolver } from '../media/wikimedia.js'
-import type {
-  CiteResolver,
-  EmbedResolver,
-  EmojiResolver,
-  MediaResolver,
-  WidgetResolver,
-} from '../types.js'
+import type { EmojiResolver, WidgetResolver } from '../types.js'
 
 // Alphabetical by platform, so a new resolver lands on its own line instead of at the tail.
 // Order still matters when selectors overlap: each resolver runs in array order and a claimed
 // element can't be re-matched, so a broader selector leaves the alphabet and moves below.
-const embedResolvers: Array<EmbedResolver> = [
+const embedResolvers: Array<WidgetResolver> = [
   oneTwoThreeFormBuilderScriptEmbedResolver,
   oneTwoThreeFormBuilderIframeEmbedResolver,
   channelOneEmbedResolver,
@@ -635,7 +636,8 @@ const embedResolvers: Array<EmbedResolver> = [
   figshareEmbedResolver,
   firesideEmbedResolver,
   firstoryEmbedResolver,
-  flickrEmbedResolver,
+  flickrAnchorEmbedResolver,
+  flickrIframeEmbedResolver,
   fliphtml5IframeEmbedResolver,
   fliphtml5LightBoxEmbedResolver,
   flipsnackEmbedResolver,
@@ -667,6 +669,7 @@ const embedResolvers: Array<EmbedResolver> = [
   hudlWidgetEmbedResolver,
   iheartEmbedResolver,
   imdbEmbedResolver,
+  imgflipEmbedResolver,
   imgurBlockquoteEmbedResolver,
   imgurGifvEmbedResolver,
   imgurIframeEmbedResolver,
@@ -828,6 +831,7 @@ const embedResolvers: Array<EmbedResolver> = [
   tuneinEmbedResolver,
   twitterBlockquoteEmbedResolver,
   twitterAmpEmbedResolver,
+  twitterEmbettyEmbedResolver,
   twitterSubstackEmbedResolver,
   twitterIframeEmbedResolver,
   twitterS9eEmbedResolver,
@@ -857,7 +861,9 @@ const embedResolvers: Array<EmbedResolver> = [
   youtubeIframeEmbedResolver,
   youtubeAmpEmbedResolver,
   youtubeFc2EmbedResolver,
+  youtubeLiteEmbedResolver,
   youtubeMetasliderEmbedResolver,
+  youtubeFrontendEmbedResolver,
   yumpuEmbedResolver,
   zencastrBlockquoteEmbedResolver,
   zencastrIframeEmbedResolver,
@@ -866,7 +872,8 @@ const embedResolvers: Array<EmbedResolver> = [
 
   // Last, outside the alphabet: keyed on a path shape rather than a host, so every resolver
   // naming a host gets the carrier first.
-  mastodonEmbedResolver,
+  mastodonBlockquoteEmbedResolver,
+  mastodonEmbettyEmbedResolver,
   wikimediaEmbedResolver,
   peertubeEmbedResolver,
   umapEmbedResolver,
@@ -874,7 +881,7 @@ const embedResolvers: Array<EmbedResolver> = [
 
 // Alphabetical by platform. Wikimedia's bare `iframe` selector sits last so a host-keyed
 // resolver gets the carrier first.
-const mediaResolvers: Array<MediaResolver> = [
+const mediaResolvers: Array<WidgetResolver> = [
   onePixelOutFlashMediaResolver,
   onePixelOutWidgetMediaResolver,
   discourseMediaResolver,
@@ -890,14 +897,14 @@ const mediaResolvers: Array<MediaResolver> = [
   substackMediaResolver,
   tumblrMediaResolver,
   wechatMediaResolver,
-  weeblyMediaResolver,
+  weeblyVideoMediaResolver,
   weeblyFlashMediaResolver,
   wikimediaMediaResolver,
 ]
 
 // Alphabetical by platform. A resolver replaces the element it matches, so a later one never
 // sees it, and a broader selector leaves the alphabet and moves below.
-const citeResolvers: Array<CiteResolver> = [
+const citeResolvers: Array<WidgetResolver> = [
   affingerCiteResolver,
   amebaCiteResolver,
   blogCardCiteResolver,
@@ -932,10 +939,11 @@ const citeResolvers: Array<CiteResolver> = [
   microformatsCiteResolver,
 ]
 
+// One block step runs them in this order, so a card claims its element before a player does.
 export const defaultWidgetResolvers: Array<WidgetResolver> = [
+  ...citeResolvers,
   ...embedResolvers,
   ...mediaResolvers,
-  ...citeResolvers,
 ]
 
 // First claim wins, so every resolver that reads a filename sits ahead of the ones that only
