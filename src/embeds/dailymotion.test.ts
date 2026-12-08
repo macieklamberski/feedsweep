@@ -31,8 +31,11 @@ const videoUrls = [
   'https://geo.dailymotion.com/player.html?video=x7tgad0',
   // Share urls append a title slug to the id.
   'https://www.dailymotion.com/video/x7tgad0_some-title',
-  // The locale Dailymotion writes into the path, on the embed route and on the watch page.
+  // The locale Dailymotion writes into the path, on the embed route and on the watch page. It is a
+  // country such as `fr` or a language such as `en` and `he`.
   'https://www.dailymotion.com/embed/fr/video/x7tgad0',
+  'https://www.dailymotion.com/embed/en/video/x7tgad0',
+  'https://www.dailymotion.com/embed/he/video/x7tgad0',
   'https://www.dailymotion.com/es/video/x7tgad0',
 ]
 
@@ -123,10 +126,11 @@ describe('extractDailymotionId', () => {
     expect(extractDailymotionId(carrierUrl(value, hosts))).toEqual(expected)
   })
 
-  it('should extract no id behind a three-letter segment where the locale sits', () => {
+  it('should step over a three-letter language where the locale sits', () => {
     const value = 'https://www.dailymotion.com/fra/video/x7tgad0'
+    const expected = 'x7tgad0'
 
-    expect(extractDailymotionId(carrierUrl(value, hosts))).toBeUndefined()
+    expect(extractDailymotionId(carrierUrl(value, hosts))).toBe(expected)
   })
 })
 
@@ -531,6 +535,20 @@ describe('readDailymotionEmbedSrc', () => {
   it('should drop a slash closing the video parameter', () => {
     const value = 'https://geo.dailymotion.com/player.html?video=x7tgad0/'
     const expected = 'https://geo.dailymotion.com/player/xpiw2.html?video=x7tgad0'
+
+    expect(readDailymotionEmbedSrc(value)).toBe(expected)
+  })
+
+  it('should build the playlist player from a playlist page, as the resolver does', () => {
+    const value = 'http://www.dailymotion.com/playlist/x1cubo_jpchevenement_congres-mrc-2010'
+    const expected = 'https://geo.dailymotion.com/player/xpiw2.html?playlist=x1cubo'
+
+    expect(readDailymotionEmbedSrc(value)).toBe(expected)
+  })
+
+  it('should carry the start time of the url into the player, as the resolver does', () => {
+    const value = 'http://www.dailymotion.com/embed/video/x28favj?autoplay=0&start=0'
+    const expected = 'https://geo.dailymotion.com/player/xpiw2.html?video=x28favj&startTime=0'
 
     expect(readDailymotionEmbedSrc(value)).toBe(expected)
   })

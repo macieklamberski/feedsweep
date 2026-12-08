@@ -1,7 +1,7 @@
-import { getPathSegments, isAnyOf, isHostOf } from 'trousse'
+import { composeQuery, getPathSegments, getQueryParams, isAnyOf, isHostOf } from 'trousse'
 import type { EmbedRenderHint, FieldCleaner, ResolveUrlEmbed } from '../types.js'
 import { attr, find } from '../utils/dom.js'
-import { parseUrlOnHosts, pickUrlParams } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'streamable'
@@ -65,7 +65,7 @@ export const streamableResolveEmbed: ResolveUrlEmbed = (url, element) => {
   return {
     provider,
     id,
-    src: `https://streamable.com/e/${id}${pickUrlParams(url, streamableEmbedParams)}`,
+    src: `https://streamable.com/e/${id}${composeQuery(getQueryParams(url, streamableEmbedParams))}`,
     url: `https://streamable.com/${id}`,
     ...sizes.player,
     title,
@@ -76,9 +76,9 @@ export const streamableIframeEmbedResolver = createUrlEmbedResolver(hosts, strea
   isOnHost: isHostOf,
 })
 
-// The SB Nation MLB snippet: a div holding a "View Link" anchor to the clip's page on mlb.com, which
-// the site's own page frames as `streamable.com/m/{slug}`. A legacy `/c-{id}` page is left: the
-// slug in the frame is not the one in the link.
+// The SB Nation MLB snippet: a div holding a "View Link" anchor to the clip's page
+// on mlb.com, which the site's own page frames as `streamable.com/m/{slug}`. A
+// legacy `/c-{id}` page is left: the slug in the frame is not the one in the link.
 export const streamableMlbEmbedResolver = createMarkupEmbedResolver(
   'div.mlb\\.com-embed, div.mlb-com-embed',
   (element) => {
@@ -99,7 +99,10 @@ export const streamableMlbEmbedResolver = createMarkupEmbedResolver(
       return
     }
 
-    return streamableResolveEmbed(new URL(`https://streamable.com/m/${slug}`))
+    // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
+    const clipUrl = new URL(`https://streamable.com/m/${slug}`)
+
+    return streamableResolveEmbed(clipUrl)
   },
 )
 

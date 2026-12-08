@@ -1,7 +1,7 @@
 import {
   audioExtensions,
-  composeQuery,
   documentExtensions,
+  endsWithAnyOf,
   fixMalformedQuery,
   flashExtensions,
   getQueryParam,
@@ -10,13 +10,35 @@ import {
   type Nullish,
   normalizeUrl,
   parseUrl,
+  trimString,
   trimUrlValues,
   videoExtensions,
+  webAudioExtensions,
+  webImageExtensions,
+  webVideoExtensions,
 } from 'trousse'
-import type { AssetType, ResolveUrlFn, TransformContext, UrlRole } from '../types.js'
+import type { AssetType, ResolveUrlFn, TransformContext, UrlPattern, UrlRole } from '../types.js'
 
 // A url read out of a query value or a JSON attribute often names no host of its own.
 export const placeholderBaseUrl = 'https://example.com'
+
+// Whether a url sits on one of the patterns' hosts, on a path its pattern allows. The host is
+// parsed, so a host named in another url's query or path never matches.
+export const matchesUrlPattern = (src: string, patterns: ReadonlyArray<UrlPattern>): boolean => {
+  const url = parseUrl(src, placeholderBaseUrl)
+
+  if (!url) {
+    return false
+  }
+
+  return patterns.some((pattern) => {
+    // search ignores lastIndex, so a global or sticky path regex matches every url alike.
+    return (
+      isHostOrSubdomainOf(url, pattern.host) &&
+      (!pattern.path || url.pathname.search(pattern.path) !== -1)
+    )
+  })
+}
 
 const urlShapeRegex = /[:/.]/
 const queryOrHashRegex = /[?#]/
@@ -32,13 +54,13 @@ export const alphanumericRegex = /^[A-Za-z0-9]+$/
 export const hexRegex = /^[0-9a-f]+$/i
 export const wordOrHyphenRegex = /^[\w-]+$/
 export const lettersRegex = /^[a-z]+$/i
-export const twoLettersRegex = /^[a-z]{2}$/i
 export const hyphenatedLettersRegex = /^[a-z]+-[a-z]+$/i
 
 // A browser trims C0 controls and spaces from both ends, so \x01javascript: runs. Inside the
 // url it drops only tabs and newlines: java\tscript: runs, java script: is a relative path.
 // See: https://url.spec.whatwg.org/#concept-basic-url-parser.
 const c0ControlOrSpaceClass = '[\\x00-\\x20]+' // C0 controls and space
+
 const urlEdgeCharsRegex = new RegExp(`^${c0ControlOrSpaceClass}|${c0ControlOrSpaceClass}$`, 'g')
 const urlTabOrNewlineRegex = /[\t\n\r]/g
 
@@ -47,10 +69,20 @@ export const stripUrlIgnorableChars = (url: string): string => {
   return url.replace(urlEdgeCharsRegex, '').replace(urlTabOrNewlineRegex, '')
 }
 
+const javascriptSchemeRegex = /^javascript:/i
+
+const deadHrefs = ['', '#']
+
+// An empty, bare # or javascript: href looks clickable and goes nowhere. A javascript: href is
+// left over from an interactive widget whose script context is gone.
+export const isDeadHref = (href: string): boolean => {
+  return deadHrefs.includes(href.trim()) || javascriptSchemeRegex.test(stripUrlIgnorableChars(href))
+}
+
 // No m3u8 or mpd: only Safari plays them natively, so promoting one breaks the player elsewhere.
-export const imageFileRegex = /\.(avif|gif|jpe?g|png|svg|webp)(\?|#|$)/i
-export const videoFileRegex = /\.(mp4|m4v|webm|mov|ogv)(\?|#|$)/i
-export const audioFileRegex = /\.(aac|mp3|m4a|ogg|oga|wav|flac|opus)(\?|#|$)/i
+export const imageFileRegex = new RegExp(`\\.(${webImageExtensions.join('|')})(\\?|#|$)`, 'i')
+export const videoFileRegex = new RegExp(`\\.(${webVideoExtensions.join('|')})(\\?|#|$)`, 'i')
+export const audioFileRegex = new RegExp(`\\.(${webAudioExtensions.join('|')})(\\?|#|$)`, 'i')
 
 // A file no browser can play. Flash was blocked everywhere in January 2021, and hosts still
 // serve the `.swf` bytes, so a URL that reaches this is one that answers 200 and renders
@@ -63,6 +95,7 @@ const fileExtensions = [
   ...imageExtensions,
   ...documentExtensions,
 ]
+
 const fileRegex = new RegExp(`\\.(${fileExtensions.join('|')})(\\?|#|$)`, 'i')
 
 // Whether a url names audio or video the reader can play as it stands. A podcast host serves the
@@ -83,20 +116,28 @@ export const isFileName = (value: string): boolean => {
 // extension while the response is HTML. Feeds carry the colon percent-encoded too, and the
 // `/w/index.php?title=File:Clip.webm` spelling moves the namespace into the query.
 const filePagePathRegex = /\/wiki\/[^/?#]*(?::|%3A)[^/?#]*$/i
-const scriptPathRegex = /\/index\.php$/i
-const titleParamRegex = /[?&]title=[^&#]*(?::|%3A)/i
 const filePageNameRegex = /\/wiki\/[^/?#]*?(?::|%3A)([^/?#]+)$/i
 
 export const isMediaWikiFilePage = (value: string): boolean => {
   const path = value.split(queryOrHashRegex)[0]
 
-  return filePagePathRegex.test(path) || (scriptPathRegex.test(path) && titleParamRegex.test(value))
+  if (filePagePathRegex.test(path)) {
+    return true
+  }
+
+  if (!endsWithAnyOf(path, '/index.php')) {
+    return false
+  }
+
+  const title = getQueryParam(parseUrl(value, placeholderBaseUrl), 'title')
+
+  return title?.includes(':') ?? false
 }
 
 // The name as the wiki spells it, percent-encoding intact, which is the form `Special:FilePath`
 // and the API both take. Only the `/wiki/` spelling, since no feed carries the other on a frame.
 export const parseMediaWikiFileName = (value: string): string | undefined => {
-  return value.split(queryOrHashRegex)[0].match(filePageNameRegex)?.[1]
+  return filePageNameRegex.exec(value.split(queryOrHashRegex)[0])?.[1]
 }
 
 // Exact on purpose: Simplecast tells a current id from a legacy eight-hex one by this shape.
@@ -265,37 +306,6 @@ export const parseRepairedUrl = (url: Nullish<string>): URL | undefined => {
   return parseCarrierUrl(repairUrl(url))
 }
 
-// The origin a url can be rebuilt on. A url with no host, such as `javascript:/@user/123`, has an
-// opaque origin, which serializes as the string `null` and builds a relative path.
-export const readOrigin = (url: URL | undefined): string | undefined => {
-  if (!url || url.origin === 'null') {
-    return
-  }
-
-  return url.origin
-}
-
-// The same pick as `pickUrlParams`, for a query that arrives on its own, not on a url, which is
-// how a facade states its player options (`lite-youtube`'s `params`). Returns the pairs instead
-// of a string, so a caller can override one from a dedicated attribute before building.
-export const pickQueryParams = (
-  query: string,
-  names: ReadonlyArray<string>,
-): Record<string, string> => {
-  const parsed = new URLSearchParams(query)
-  const picked: Record<string, string> = {}
-
-  for (const name of names) {
-    const value = getQueryParam(parsed, name)?.trim()
-
-    if (value) {
-      picked[name] = value
-    }
-  }
-
-  return picked
-}
-
 // The publisher's query with only the parameters a player reads left in it. Each pair stays as
 // written, so a repeated name and a bracketed one such as `pwc[size]` reach the player unchanged.
 export const filterUrlQuery = (url: URL, isKept: (name: string) => boolean): string => {
@@ -309,13 +319,6 @@ export const filterUrlQuery = (url: URL, isKept: (name: string) => boolean): str
     })
 
   return pairs.length > 0 ? `?${pairs.join('&')}` : ''
-}
-
-// The query string an embed resolver carries over when it rebuilds a src from the video id:
-// only the parameters that change what plays. Returns it ready to append, so a src with
-// nothing worth keeping stays bare.
-export const pickUrlParams = (url: URL, names: ReadonlyArray<string>): string => {
-  return composeQuery(pickQueryParams(url.search, names))
 }
 
 // Overloaded so a definite URL returns a string, with no undefined fallback needed at the call
@@ -338,7 +341,7 @@ export const resolveOrDropUrl = (
   url: string | undefined,
   context: TransformContext,
 ): string | undefined => {
-  const trimmed = url?.trim()
+  const trimmed = trimString(url)
 
   if (!trimmed) {
     return
@@ -377,6 +380,31 @@ export const cleanUrl: CleanUrl = ((url, context?: TransformContext) => {
   }
 
   return applyCleaner(url, true, context)
+}) as CleanUrl
+
+// A url that is only compared, never written, is repaired with no cleaner too, then goes through
+// the caller's matchUrlFn, or its cleanUrlFn. A measurement prefix such as
+// `media.blubrry.com/{show}/{file}` names the bare file.
+export const cleanMatchUrl: CleanUrl = ((url, context?: TransformContext) => {
+  if (!url) {
+    return
+  }
+
+  const repaired = repairUrl(url)
+  const matchUrlFn = context?.matchUrlFn ?? context?.cleanUrlFn
+
+  if (!matchUrlFn) {
+    return repaired
+  }
+
+  const cleaned = matchUrlFn(repaired)
+
+  // An empty cleaned url keeps the repaired url.
+  if (!cleaned) {
+    return repaired
+  }
+
+  return cleaned
 }) as CleanUrl
 
 // The src of a frame no resolver claims reaches the cleaner as written. The repairs read a url's

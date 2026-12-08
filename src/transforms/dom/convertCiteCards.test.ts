@@ -1,24 +1,25 @@
 import { describe, expect, it } from 'bun:test'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
-import type { CiteResolver, TransformContext } from '../../types.js'
+import type { TransformContext, WidgetResolver } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { convertCiteCards } from './convertCiteCards.js'
 
 // Reads cite fields off a `.card` element's data-* attributes.
-const cardResolver: CiteResolver = {
+const cardResolver: WidgetResolver = {
+  step: 'block',
   kind: 'cite',
   selector: '.card',
   extract: (element) => {
-    const url = element.getAttribute('data-url')
+    const dataUrl = element.getAttribute('data-url')
     const title = element.getAttribute('data-title')
 
-    if (!url || !title) {
+    if (!dataUrl || !title) {
       return
     }
 
     return {
       provider: 'stub',
-      url,
+      url: dataUrl,
       title,
       icon: element.getAttribute('data-icon') ?? undefined,
       thumbnail: element.getAttribute('data-thumbnail') ?? undefined,
@@ -30,7 +31,7 @@ const cardResolver: CiteResolver = {
 describeForEachParser('convertCiteCards', (parseHtml) => {
   const transform = (
     value: string,
-    citeResolvers: Array<CiteResolver>,
+    citeResolvers: Array<WidgetResolver>,
     context: TransformContext = baseContext,
   ) => {
     return applyDomTransforms(parseHtml(value), [
@@ -80,36 +81,38 @@ describeForEachParser('convertCiteCards', (parseHtml) => {
     })
 
     it('should run each resolver in the registry', async () => {
-      const resolverA: CiteResolver = {
+      const resolverA: WidgetResolver = {
+        step: 'block',
         kind: 'cite',
         selector: '.a',
         extract: (element) => {
-          const url = element.getAttribute('data-url')
+          const dataUrl = element.getAttribute('data-url')
 
-          if (!url) {
+          if (!dataUrl) {
             return
           }
 
           return {
             provider: 'a',
-            url,
+            url: dataUrl,
             title: 'A',
           }
         },
       }
-      const resolverB: CiteResolver = {
+      const resolverB: WidgetResolver = {
+        step: 'block',
         kind: 'cite',
         selector: '.b',
         extract: (element) => {
-          const url = element.getAttribute('data-url')
+          const dataUrl = element.getAttribute('data-url')
 
-          if (!url) {
+          if (!dataUrl) {
             return
           }
 
           return {
             provider: 'b',
-            url,
+            url: dataUrl,
             title: 'B',
           }
         },
@@ -135,12 +138,15 @@ describeForEachParser('convertCiteCards', (parseHtml) => {
     })
 
     it('should support a resolver with a promise-returning extract', async () => {
-      const asyncResolver: CiteResolver = {
+      const asyncResolver: WidgetResolver = {
+        step: 'block',
         kind: 'cite',
         selector: '.card',
         extract: (element) => {
-          const url = element.getAttribute('data-url')
-          return Promise.resolve(url ? { provider: 'async', url, title: 'Async title' } : undefined)
+          const dataUrl = element.getAttribute('data-url')
+          return Promise.resolve(
+            dataUrl ? { provider: 'async', url: dataUrl, title: 'Async title' } : undefined,
+          )
         },
       }
       const value = '<div class="card" data-url="https://example.com/post"></div>'
@@ -344,7 +350,7 @@ describeForEachParser('convertCiteCards', (parseHtml) => {
       `
 
       expect(await transform(noDate, [cardResolver], context)).toEqualHtml(expected)
-      expect(calls).toEqual([])
+      expect(calls).toHaveLength(0)
     })
   })
 

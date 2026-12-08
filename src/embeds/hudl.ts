@@ -21,7 +21,7 @@ const athletePathRegex = /^\/embed\/athlete\/([^/]+)\/highlights\/([^/]+)\/?$/i
 // `/video/{video}`, refuses framing and names the same video as the embed route. The athlete
 // route names a reel id that does not map onto the video route offline, so it keeps its own.
 export const hudlResolveEmbed: ResolveUrlEmbed = (url) => {
-  const video = url.pathname.match(videoPathRegex)?.[1]
+  const video = videoPathRegex.exec(url.pathname)?.[1]
 
   if (video) {
     return {
@@ -33,7 +33,7 @@ export const hudlResolveEmbed: ResolveUrlEmbed = (url) => {
     }
   }
 
-  const athlete = url.pathname.match(athletePathRegex)
+  const athlete = athletePathRegex.exec(url.pathname)
 
   if (athlete) {
     const [, athleteId, reel] = athlete

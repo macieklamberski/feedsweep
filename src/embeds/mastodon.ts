@@ -1,9 +1,8 @@
-import { isPlainObject, parseUrl } from 'trousse'
+import { getOrigin, isPlainObject, parseUrl } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
 import { attr, find } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
-import { readOrigin } from '../utils/urls.js'
-import { createMarkupEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, matchUrl, readCarrierUrl } from '../utils/widgets.js'
 
 const provider = 'mastodon'
 
@@ -14,6 +13,7 @@ export type MastodonStatus = {
   id: string
 }
 
+const embedRouteEndRegex = /\/embed\/?$/i
 // A full handle, /@user@origin/{id}, 302s to a page served x-frame-options: DENY.
 // Six or more digits keep brunch.co.kr/@{user}/{n} posts out of the Discourse cite path.
 const statusPathRegex = /^\/@(?<user>[\w.-]+)\/(?<id>\d{6,})(?:\/embed)?\/?$/i
@@ -23,7 +23,7 @@ const usersStatusPathRegex = /^\/users\/(?<user>[\w.-]+)\/statuses\/(?<id>\d{6,}
 // Any host filing posts under an author and a number takes this shape, brunch.co.kr among them.
 export const parseMastodonStatus = (link: string): MastodonStatus | undefined => {
   const parsed = parseUrl(link)
-  const origin = readOrigin(parsed)
+  const origin = getOrigin(parsed)
 
   if (!parsed || !origin) {
     return
@@ -57,20 +57,42 @@ const composeEmbedResult = (status: MastodonStatus): EmbedResolverResult => {
 // A Mastodon status: an iframe before 4.3, and from 4.3 a blockquote only embed.js hydrates.
 // WordPress strips embed.js, and the blockquote holds no post text, only a logo, a caption and a
 // link.
-export const mastodonEmbedResolver = createMarkupEmbedResolver(
-  // The status iframe is matched by its src, with or without the mastodon-embed class.
+export const mastodonBlockquoteEmbedResolver = createMarkupEmbedResolver(
   // aside.mastodon-embed is a hand-typed quote carrying the post's body text, and
   // div.mastodon-embed only wraps the iframe.
-  'iframe[src$="/embed" i], iframe[src$="/embed/" i], blockquote.mastodon-embed, x-mastodon-embed[url]',
-  (element) => {
+  'iframe[src], blockquote.mastodon-embed, x-mastodon-embed[url]',
+  (element, context) => {
+    const src = matchUrl(readCarrierUrl(element), context)
+
+    // The status iframe is matched by its src, with or without the mastodon-embed class.
+    if (element.localName === 'iframe' && !embedRouteEndRegex.test(src)) {
+      return
+    }
+
     const status = [
-      attr(element, 'src'),
-      attr(element, 'data-embed-url'),
-      attr(element, 'url'),
+      src,
+      matchUrl(attr(element, 'data-embed-url'), context),
+      matchUrl(attr(element, 'url'), context),
       attr(find(element, 'a[href]'), 'href'),
     ]
       .map((link) => (link ? parseMastodonStatus(link) : undefined))
       .find(Boolean)
+
+    if (!status) {
+      return
+    }
+
+    return composeEmbedResult(status)
+  },
+)
+
+// Embetty's embetty-mastodon names the status url in `status` and renders nothing until its
+// script fetches the post from embetty's own server.
+// See: https://github.com/heiseonline/embetty/blob/master/embetty/src/embed/mastodon.ts.
+export const mastodonEmbettyEmbedResolver = createMarkupEmbedResolver(
+  'embetty-mastodon[status]',
+  (element) => {
+    const status = parseMastodonStatus(attr(element, 'status') ?? '')
 
     if (!status) {
       return

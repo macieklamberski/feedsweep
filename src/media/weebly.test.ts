@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { MediaResolverResult } from '../types.js'
-import { weeblyFlashMediaResolver, weeblyMediaResolver } from './weebly.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import type { CleanUrlFn, MediaResolverResult } from '../types.js'
+import { weeblyFlashMediaResolver, weeblyVideoMediaResolver } from './weebly.js'
 
-describeForEachParser('weeblyMediaResolver', (parseHtml) => {
-  const extract = resolverExtractor(parseHtml, weeblyMediaResolver)
+describeForEachParser('weeblyVideoMediaResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, weeblyVideoMediaResolver)
 
   describe('happy paths', () => {
     // Weebly stores the video and its poster under the same name, so the poster carries both
@@ -210,6 +210,33 @@ describeForEachParser('weeblyMediaResolver', (parseHtml) => {
 describeForEachParser('weeblyFlashMediaResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, weeblyFlashMediaResolver)
 
+  // A measurement prefix, `measure.example.com/{host}/{path}`, the caller's matchUrlFn unwraps.
+  const unwrapMeasurementFn: CleanUrlFn = (url) => {
+    return url.replace('https://measure.example.com/', 'https://')
+  }
+
+  describe('a file behind a prefix matchUrlFn unwraps', () => {
+    const extractMatched = resolverExtractor(parseHtml, weeblyFlashMediaResolver, {
+      ...baseContext,
+      matchUrlFn: unwrapMeasurementFn,
+    })
+
+    it('should play the file as written, not the url matchUrlFn unwraps', async () => {
+      const value = html`
+        <embed
+          src="http://www.weebly.com/weebly/apps/audioPlayer2.swf?user_id=4427146"
+          flashvars="soundFile=https://measure.example.com/www.example.com/uploads/knowing_yourself.mp3"
+        />
+      `
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'https://measure.example.com/www.example.com/uploads/knowing_yourself.mp3',
+      }
+
+      expect(await extractMatched(value)).toEqual(expected)
+    })
+  })
+
   describe('happy paths', () => {
     it('should read the file and its label out of the object params', async () => {
       const value = html`
@@ -358,8 +385,8 @@ describeForEachParser('weebly blocks through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="480"
         data-embed-src="http://www.weebly.com/weebly/apps/generateVideo.php?source=weebly&elementid=241484370837111095&ineditor=0&align=center&height=480&video=1/3/0/7/13078488/clip_706.mp4&image=1/3/0/7/13078488/clip_706.jpg"
+        data-embed-height="480"
       ></div>
     `
 

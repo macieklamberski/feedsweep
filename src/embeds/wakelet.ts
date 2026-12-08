@@ -17,7 +17,7 @@ const wakePathRegex = /^\/wakes\/([^/]+)(?:\/[^/]+)?$/i
 // The collection frame Wakelet's embed dialog writes, embed.wakelet.com/wakes/{id}/list.
 // The layout and `border` are display, so every carrier is rebuilt onto the dialog's list.
 const wakeletResolveEmbed: ResolveUrlEmbed = (url) => {
-  const id = url.pathname.match(wakePathRegex)?.[1]
+  const id = wakePathRegex.exec(url.pathname)?.[1]
 
   if (!id) {
     return

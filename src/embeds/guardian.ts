@@ -2,7 +2,7 @@ import { toMap } from 'trousse'
 import type { ResolveUrlEmbed } from '../types.js'
 import { flashVar } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'guardian'
 
@@ -17,6 +17,7 @@ const playerPathRegex = /^\/embed\/video\/([^/]+\/video\/[^/]+\/[^/]+\/[^/]+\/[^
 // edition. A path states a day and not a moment, so `date` carries the calendar day alone, and
 // a name outside the twelve months leaves it unstated.
 const pathDateRegex = /^[a-z0-9-]+\/video\/(\d{4})\/([a-z]+)\/(0[1-9]|[12]\d|3[01])\//
+
 const monthNumbers = toMap({
   jan: '01',
   feb: '02',
@@ -55,7 +56,7 @@ const sizes = {
 }
 
 export const guardianResolveEmbed: ResolveUrlEmbed = (url) => {
-  const path = url.pathname.match(playerPathRegex)?.[1]
+  const path = playerPathRegex.exec(url.pathname)?.[1]
 
   if (!path) {
     return
@@ -76,22 +77,29 @@ export const guardianResolveEmbed: ResolveUrlEmbed = (url) => {
 export const guardianIframeEmbedResolver = createUrlEmbedResolver(hosts, guardianResolveEmbed)
 
 const flashHosts = ['guardian.co.uk', 'theguardian.com']
+
 const flashPlayerPathRegex = /^\/video\/embed\/?$/i
 const endpointPathRegex = /^(?<path>\/.+)\/json$/i
 
 // The retired Flash player, `guardian.co.uk/video/embed`, names the video in its `endpoint`
 // flashvar, `{page}/json`, and the page's path plays on today's player.
-export const guardianFlashEmbedResolver = createUrlEmbedResolver(flashHosts, (url, element) => {
-  if (!flashPlayerPathRegex.test(url.pathname)) {
-    return
-  }
+export const guardianFlashEmbedResolver = createUrlEmbedResolver(
+  flashHosts,
+  (url, element, context) => {
+    if (!flashPlayerPathRegex.test(url.pathname)) {
+      return
+    }
 
-  const endpoint = parseUrlOnHosts(flashVar(element, 'endpoint'), flashHosts)
-  const path = endpoint?.pathname.match(endpointPathRegex)?.groups?.path
+    const endpoint = parseUrlOnHosts(matchUrl(flashVar(element, 'endpoint'), context), flashHosts)
+    const path = endpointPathRegex.exec(endpoint?.pathname ?? '')?.groups?.path
 
-  if (!path) {
-    return
-  }
+    if (!path) {
+      return
+    }
 
-  return guardianResolveEmbed(new URL(`https://embed.theguardian.com/embed/video${path}`))
-})
+    // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
+    const playerUrl = new URL(`https://embed.theguardian.com/embed/video${path}`)
+
+    return guardianResolveEmbed(playerUrl)
+  },
+)

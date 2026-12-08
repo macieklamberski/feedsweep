@@ -25,7 +25,9 @@ const resolveLibrary = (url: URL): EmbedResolverResult | undefined => {
 
   const rows = getQueryParam(url.searchParams, 'rows')
   const rowCount = Number.parseInt(rows ?? '', 10)
-  const query = composeQuery(trimObject({ type: 'account', id: accountId, rows }, Boolean))
+  const query = composeQuery(
+    trimObject({ type: 'account', id: accountId, rows }, { keep: Boolean }),
+  )
 
   return {
     provider,
@@ -55,18 +57,11 @@ export const calameoResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  // The viewer reads every name in any case, and the Flash players wrote a private publication's
-  // token as `AuthID`.
-  const namedParams = new URLSearchParams()
-
-  for (const [name, value] of params) {
-    namedParams.append(name.toLowerCase(), value)
-  }
-
-  const authId = getQueryParam(namedParams, 'authid')
+  // The Flash players wrote a private publication's token as `AuthID`.
+  const authId = getQueryParam(params, 'authid')
   // The page the viewer opens on.
-  const page = getQueryParam(namedParams, 'page')
-  const query = composeQuery(trimObject({ bkcode: code, page, authid: authId }, Boolean))
+  const page = getQueryParam(params, 'page')
+  const query = composeQuery(trimObject({ bkcode: code, page, authid: authId }, { keep: Boolean }))
   const src = `https://v.calameo.com/${query}`
 
   // The book page answers 404 without the token, and the token stays in the player url alone.

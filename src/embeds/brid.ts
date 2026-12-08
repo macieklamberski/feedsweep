@@ -1,4 +1,4 @@
-import { decodeSegment, encodePathSegment } from 'trousse'
+import { decodeSegment, encodePathSegment, isString } from 'trousse'
 import type { EmbedRenderHint } from '../types.js'
 import { attr, findConfigScript } from '../utils/dom.js'
 import { createMarkupEmbedResolver } from '../utils/widgets.js'
@@ -26,8 +26,8 @@ export const bridEmbedResolver = createMarkupEmbedResolver('div.brid[id^="Brid_"
   const containerId = attr(element, 'id') ?? ''
   const config = text.slice(text.indexOf(containerId))
   // Both go from the script into a path.
-  const playerId = encodePathSegment(config.match(playerIdRegex)?.[1] ?? '')
-  const videoId = encodePathSegment(config.match(videoIdRegex)?.[1] ?? '')
+  const playerId = encodePathSegment(playerIdRegex.exec(config)?.[1] ?? '')
+  const videoId = encodePathSegment(videoIdRegex.exec(config)?.[1] ?? '')
 
   if (!playerId || !videoId) {
     return
@@ -38,7 +38,7 @@ export const bridEmbedResolver = createMarkupEmbedResolver('div.brid[id^="Brid_"
     script?.remove()
   }
 
-  const title = config.match(titleRegex)?.[1]
+  const title = titleRegex.exec(config)?.[1]
 
   return {
     provider,
@@ -57,7 +57,7 @@ export const bridEmbedResolver = createMarkupEmbedResolver('div.brid[id^="Brid_"
 
 // The player posts `Brid|{player uid}|trigger|ready` once it has loaded.
 export const isBridReady = (data: unknown): boolean => {
-  return typeof data === 'string' && data.startsWith('Brid|') && data.endsWith('|trigger|ready')
+  return isString(data) && data.startsWith('Brid|') && data.endsWith('|trigger|ready')
 }
 
 // The player runs a string command `Brid|{method}`, and ignores it while an ad plays.

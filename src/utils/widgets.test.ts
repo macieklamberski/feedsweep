@@ -1,14 +1,20 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, mock } from 'bun:test'
 import { isHostOf } from 'trousse'
 import { transformContent } from '../index.js'
-import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import {
+  baseContext,
+  createProxyUnwrapFn,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../tests.js'
 import type {
   CiteResolverResult,
-  EmbedResolver,
+  CleanUrlFn,
   EmbedResolverResult,
-  MediaResolver,
   MediaResolverResult,
   TransformContext,
+  WidgetResolver,
 } from '../types.js'
 import {
   atUsername,
@@ -26,13 +32,17 @@ import {
   embedCarrierSelector,
   findBareHandle,
   getEmbedSize,
+  matchUrl,
   normalizeEmbedFields,
   prepareCiteMetadata,
   prepareEmbedMetadata,
   readCarrierUrl,
+  readPlayer,
   readS9eFragment,
+  readWrittenCarrierUrl,
   resolveEmbedProbe,
   setDimensions,
+  toPlayerKey,
   updateCitePlaceholder,
   updateEmbedPlaceholder,
 } from './widgets.js'
@@ -41,6 +51,7 @@ import {
 const playerLabelRegex = /^example player$/
 const typeLabelRegex = /^video$/
 const utmParamRegex = /[?&]utm_\w+=\w+/g
+const utmSourceRegex = /[?&]utm_source=[^&]*/
 
 describeForEachParser('createEmbedPlaceholder', (parseHtml) => {
   it('should leave the placeholder empty', () => {
@@ -237,6 +248,27 @@ describeForEachParser('updateEmbedPlaceholder', (parseHtml) => {
     expect(element.outerHTML).toEqualHtml(expected)
   })
 
+  // toEqualHtml sorts attributes, so the order is read off the element. linkedom puts a new
+  // attribute first and jsdom last, and an enrichment pass writes after the resolver.
+  it('should lay the attributes out in field order across writes', () => {
+    const document = parseHtml('')
+    const element = document.createElement('div')
+    element.setAttribute('data-embed-custom', 'kept')
+
+    updateEmbedPlaceholder(element, { src: 'https://embed.example/abc', title: 'Title' })
+    updateEmbedPlaceholder(element, { provider: 'example', thumbnail: 'https://example.com/t.jpg' })
+
+    const expected = [
+      'data-embed-provider',
+      'data-embed-src',
+      'data-embed-thumbnail',
+      'data-embed-title',
+      'data-embed-custom',
+    ]
+
+    expect(element.getAttributeNames()).toEqual(expected)
+  })
+
   it('should leave an attribute alone when the write does not set it', () => {
     const document = parseHtml('')
     const element = document.createElement('div')
@@ -431,6 +463,23 @@ describeForEachParser('updateCitePlaceholder', (parseHtml) => {
     `
 
     expect(element.outerHTML).toEqualHtml(expected)
+  })
+
+  it('should lay the attributes out in field order across writes', () => {
+    const document = parseHtml('')
+    const element = document.createElement('div')
+
+    updateCitePlaceholder(element, { title: 'Title', publisher: 'example.com' })
+    updateCitePlaceholder(element, { provider: 'example', url: 'https://example.com/post' })
+
+    const expected = [
+      'data-cite-provider',
+      'data-cite-url',
+      'data-cite-title',
+      'data-cite-publisher',
+    ]
+
+    expect(element.getAttributeNames()).toEqual(expected)
   })
 
   // An enricher passing a whole API payload through would otherwise turn every key of it
@@ -782,10 +831,10 @@ describe('normalizeEmbedFields', () => {
       })
 
       expect(Object.keys(fields)).toEqual([
-        'src',
-        'params',
         'provider',
         'id',
+        'src',
+        'params',
         'url',
         'thumbnail',
         'width',
@@ -947,11 +996,11 @@ describeForEachParser('createCitePlaceholder', (parseHtml) => {
     const expected = html`
       <div
         data-cite-provider="ghost"
+        data-cite-url="https://example.com/post"
+        data-cite-title="Post title"
         data-cite-description="Preview text"
         data-cite-author="Author name"
         data-cite-publisher="Publisher name"
-        data-cite-url="https://example.com/post"
-        data-cite-title="Post title"
         data-cite-icon="https://example.com/favicon.ico"
         data-cite-thumbnail="https://example.com/og-image.jpg"
       ></div>
@@ -973,9 +1022,9 @@ describeForEachParser('createCitePlaceholder', (parseHtml) => {
     const expected = html`
       <div
         data-cite-provider="ghost"
-        data-cite-description="Preview text"
         data-cite-url="https://example.com/post"
         data-cite-title="Post title"
+        data-cite-description="Preview text"
       ></div>
     `
 
@@ -1034,17 +1083,14 @@ describeForEachParser('createCitePlaceholder', (parseHtml) => {
 describeForEachParser('readCarrierSize', (parseHtml) => {
   const base: EmbedResolverResult = { provider: 'example', id: 'abc', src: 'https://x.test/abc' }
 
-  const extractResult = (
-    resolver: { selector: string; extract: (element: Element) => unknown },
-    value: string,
-  ) => {
+  const extractResult = (resolver: WidgetResolver, value: string) => {
     const element = parseHtml(value).querySelector(resolver.selector)
 
     if (!element) {
       return
     }
 
-    return resolver.extract(element)
+    return resolver.extract(element, baseContext)
   }
 
   describe('a resolver that leaves the option off', () => {
@@ -1746,6 +1792,143 @@ describeForEachParser('readCarrierUrl', (parseHtml) => {
   })
 })
 
+describe('matchUrl', () => {
+  const embedlyUrl =
+    'https://cdn.embedly.com/widgets/media.html?src=https%3A%2F%2Fwww.youtube.com%2Fembed%2FdQw4w9WgXcQ'
+  const unwrapEmbedlyFn = createProxyUnwrapFn('cdn.embedly.com', 'src')
+  const unwrapDrupalFn = createProxyUnwrapFn('example.com', 'url')
+
+  const stripUtmSourceFn: CleanUrlFn = (url) => {
+    return url.replace(utmSourceRegex, '')
+  }
+
+  const clean = (url: string, cleanUrlFn?: CleanUrlFn) => {
+    const context: TransformContext = {
+      ...baseContext,
+      baseUrl: 'https://example.com/post',
+      cleanUrlFn,
+    }
+
+    return matchUrl(url, context)
+  }
+
+  describe('happy paths', () => {
+    it('should give the url cleanUrlFn unwraps an embed proxy to, with no matchUrlFn', () => {
+      expect(clean(embedlyUrl, unwrapEmbedlyFn)).toBe('https://www.youtube.com/embed/dQw4w9WgXcQ')
+    })
+
+    it('should give the url matchUrlFn unwraps an embed proxy to, ahead of cleanUrlFn', () => {
+      const context: TransformContext = {
+        ...baseContext,
+        cleanUrlFn: stripUtmSourceFn,
+        matchUrlFn: unwrapEmbedlyFn,
+      }
+
+      expect(matchUrl(embedlyUrl, context)).toBe('https://www.youtube.com/embed/dQw4w9WgXcQ')
+    })
+
+    it('should resolve a protocol-relative url before the cleaner reads its host', () => {
+      const value =
+        '//cdn.embedly.com/widgets/media.html?src=https%3A%2F%2Fwww.youtube.com%2Fembed%2FdQw4w9WgXcQ'
+
+      expect(clean(value, unwrapEmbedlyFn)).toBe('https://www.youtube.com/embed/dQw4w9WgXcQ')
+    })
+
+    it('should resolve a site-relative url before the cleaner reads its host', () => {
+      const value = '/media/oembed?url=https%3A//www.youtube.com/watch%3Fv%3DdQw4w9WgXcQ'
+
+      expect(clean(value, unwrapDrupalFn)).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+    })
+  })
+
+  describe('sad paths', () => {
+    it('should give the url as written without a cleanUrlFn', () => {
+      expect(clean(embedlyUrl)).toBe(embedlyUrl)
+    })
+
+    it('should give the url as written without a context', () => {
+      expect(matchUrl(embedlyUrl, undefined)).toBe(embedlyUrl)
+    })
+
+    it('should give the url as written when the cleaner keeps it, its repairs included', () => {
+      const value = 'https://example.org/embed/123&amp;autoplay=1'
+
+      expect(clean(value, stripUtmSourceFn)).toBe(value)
+    })
+
+    it('should give the url as written when a run of slashes only shows once resolved', () => {
+      const value = '"//example.org/player?id=1"'
+
+      expect(clean(value, stripUtmSourceFn)).toBe(value)
+    })
+  })
+
+  describe('edge cases', () => {
+    it('should call the cleaner once for a url read twice', () => {
+      const context: TransformContext = { ...baseContext, cleanUrlFn: mock(unwrapEmbedlyFn) }
+
+      matchUrl(embedlyUrl, context)
+      matchUrl(embedlyUrl, context)
+
+      expect(context.cleanUrlFn).toHaveBeenCalledTimes(1)
+    })
+
+    it('should clean a second url apart from the first', () => {
+      const context: TransformContext = { ...baseContext, cleanUrlFn: unwrapEmbedlyFn }
+      const rewritten =
+        'https://cdn.embedly.com/widgets/media.html?src=https%3A%2F%2Fwww.youtube.com%2Fembed%2FM7lc1UVf-VE'
+
+      matchUrl(embedlyUrl, context)
+
+      expect(matchUrl(rewritten, context)).toBe('https://www.youtube.com/embed/M7lc1UVf-VE')
+    })
+  })
+})
+
+describeForEachParser('carrier urls matched at read time', (parseHtml) => {
+  const unwrapEmbedlyFn = createProxyUnwrapFn('cdn.embedly.com', 'src')
+
+  const stripUtmSourceFn: CleanUrlFn = (url) => {
+    return url.replace(utmSourceRegex, '')
+  }
+
+  const convert = (value: string, cleanUrlFn: CleanUrlFn): Promise<string> => {
+    return transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      cleanUrlFn,
+    })
+  }
+
+  it('should hand the resolvers the player the cleaner unwraps, with the wrapper poster', async () => {
+    const value = html`
+      <iframe
+        src="https://cdn.embedly.com/widgets/media.html?src=https%3A%2F%2Fwww.youtube.com%2Fembed%2FdQw4w9WgXcQ&image=https%3A%2F%2Fi.ytimg.com%2Fvi%2FdQw4w9WgXcQ%2Fhqdefault.jpg"
+      ></iframe>
+    `
+    const expected = html`
+      <div
+        data-embed-provider="youtube"
+        data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+        data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
+        data-embed-ratio="16/9"
+      ></div>
+    `
+
+    expect(await convert(value, unwrapEmbedlyFn)).toEqualHtml(expected)
+  })
+
+  it('should give a frame no resolver claims the src its publisher wrote', async () => {
+    const value =
+      '<iframe src="https://example.org/embed/123&amp;autoplay=1&amp;utm_source=feed"></iframe>'
+    const expected = '<div data-embed-src="https://example.org/embed/123&amp;autoplay=1"></div>'
+
+    expect(await convert(value, stripUtmSourceFn)).toEqualHtml(expected)
+  })
+})
+
 describeForEachParser('embedCarrierSelector', (parseHtml) => {
   const match = (value: string) => {
     return Array.from(parseHtml(value).querySelectorAll(embedCarrierSelector), (element) => {
@@ -1790,11 +1973,10 @@ describeForEachParser('embedCarrierSelector', (parseHtml) => {
         </object>
       </object>
     `
+    const movie = parseHtml(value).querySelector(embedCarrierSelector)?.getAttribute('data')
 
     expect(match(value)).toEqual(['object'])
-    expect(parseHtml(value).querySelector(embedCarrierSelector)?.getAttribute('data')).toBe(
-      'myContent.swf',
-    )
+    expect(movie).toBe('myContent.swf')
   })
 
   it('should leave an object without data that holds an iframe to the iframe', () => {
@@ -1818,7 +2000,7 @@ describeForEachParser('embedCarrierSelector', (parseHtml) => {
       </object>
     `
 
-    expect(match(value)).toEqual([])
+    expect(match(value)).toHaveLength(0)
   })
 })
 
@@ -1837,12 +2019,12 @@ describeForEachParser('objects naming their player in a movie param', (parseHtml
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-thumbnail="https://i.ytimg.com/vi/oq4-7rK3dUM/hqdefault.jpg"
-        data-embed-url="https://www.youtube.com/watch?v=oq4-7rK3dUM"
-        data-embed-id="oq4-7rK3dUM"
         data-embed-provider="youtube"
+        data-embed-id="oq4-7rK3dUM"
         data-embed-src="https://www.youtube.com/embed/oq4-7rK3dUM"
+        data-embed-url="https://www.youtube.com/watch?v=oq4-7rK3dUM"
+        data-embed-thumbnail="https://i.ytimg.com/vi/oq4-7rK3dUM/hqdefault.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -1895,7 +2077,7 @@ describeForEachParser('createUrlEmbedResolver', (parseHtml) => {
   })
 
   const extract = (value: string) => {
-    return resolver.extract(parseHtml(value).body.firstElementChild as Element)
+    return resolver.extract(parseHtml(value).body.firstElementChild as Element, baseContext)
   }
 
   it('should hand the resolver a query glued onto the path as a query', () => {
@@ -1975,7 +2157,7 @@ describeForEachParser('createUrlEmbedResolver', (parseHtml) => {
     )
 
     const extractExact = (value: string) => {
-      return exactResolver.extract(parseHtml(value).body.firstElementChild as Element)
+      return exactResolver.extract(parseHtml(value).body.firstElementChild as Element, baseContext)
     }
 
     it('should read a carrier on one of its hosts', () => {
@@ -1998,7 +2180,8 @@ describeForEachParser('createUrlEmbedResolver', (parseHtml) => {
 })
 
 describeForEachParser('resolveEmbedProbe', (parseHtml) => {
-  const embedResolver: EmbedResolver = {
+  const embedResolver: WidgetResolver = {
+    step: 'block',
     kind: 'embed',
     selector: 'iframe[src*="player.example"]',
     extract: () => ({ provider: 'example', id: 'abc' }),
@@ -2011,11 +2194,12 @@ describeForEachParser('resolveEmbedProbe', (parseHtml) => {
       id: 'abc',
     }
 
-    expect(await resolveEmbedProbe(value, [embedResolver])).toEqual(expected)
+    expect(await resolveEmbedProbe(value, [embedResolver], baseContext)).toEqual(expected)
   })
 
   it('should skip a resolver whose selector the probe does not match', async () => {
-    const scriptResolver: EmbedResolver = {
+    const scriptResolver: WidgetResolver = {
+      step: 'block',
       kind: 'embed',
       selector: 'script[src]',
       extract: () => ({ provider: 'script' }),
@@ -2026,11 +2210,14 @@ describeForEachParser('resolveEmbedProbe', (parseHtml) => {
       id: 'abc',
     }
 
-    expect(await resolveEmbedProbe(value, [scriptResolver, embedResolver])).toEqual(expected)
+    expect(await resolveEmbedProbe(value, [scriptResolver, embedResolver], baseContext)).toEqual(
+      expected,
+    )
   })
 
   it('should skip a media result for a later embed', async () => {
-    const mediaResolver: MediaResolver = {
+    const mediaResolver: WidgetResolver = {
+      step: 'block',
       kind: 'media',
       selector: 'iframe',
       extract: () => ({ tag: 'video', src: 'https://player.example/abc.mp4' }),
@@ -2041,7 +2228,85 @@ describeForEachParser('resolveEmbedProbe', (parseHtml) => {
       id: 'abc',
     }
 
-    expect(await resolveEmbedProbe(value, [mediaResolver, embedResolver])).toEqual(expected)
+    expect(await resolveEmbedProbe(value, [mediaResolver, embedResolver], baseContext)).toEqual(
+      expected,
+    )
+  })
+})
+
+describeForEachParser('readWrittenCarrierUrl', (parseHtml) => {
+  it('should give the carrier as written over the matched url', () => {
+    const value =
+      '<iframe src="https://proxy.example.org/?url=https://player.example.com/v/1"></iframe>'
+    const element = parseHtml(value).body.firstElementChild as Element
+    const matched = new URL('https://player.example.com/v/1')
+
+    expect(readWrittenCarrierUrl(matched, element)).toBe(
+      'https://proxy.example.org/?url=https://player.example.com/v/1',
+    )
+  })
+
+  it('should give the url as given without a carrier', () => {
+    const composed = new URL('https://player.example.com/v/1')
+
+    expect(readWrittenCarrierUrl(composed, undefined)).toBe('https://player.example.com/v/1')
+  })
+})
+
+describe('toPlayerKey', () => {
+  it('should key an embed by its provider and id', () => {
+    expect(toPlayerKey({ provider: 'example', id: 'abc' })).toBe('example/abc')
+  })
+
+  it('should answer nothing for an embed without an id', () => {
+    expect(toPlayerKey({ provider: 'example' })).toBeUndefined()
+  })
+
+  it('should answer nothing without an embed', () => {
+    expect(toPlayerKey(undefined)).toBeUndefined()
+  })
+})
+
+describeForEachParser('readPlayer', (parseHtml) => {
+  const embedResolver: WidgetResolver = {
+    step: 'block',
+    kind: 'embed',
+    selector: 'iframe[src*="player.example"]',
+    extract: () => ({ provider: 'example', id: 'abc' }),
+  }
+
+  it('should key the player a resolver reads off the frame', async () => {
+    const value = createIframe(parseHtml(''), 'https://player.example/abc')
+
+    expect(await readPlayer(value, [embedResolver], baseContext)).toBe('example/abc')
+  })
+
+  it('should answer nothing for a frame no resolver claims', async () => {
+    const value = createIframe(parseHtml(''), 'https://other.example/abc')
+
+    expect(await readPlayer(value, [embedResolver], baseContext)).toBeUndefined()
+  })
+
+  it('should leave the frame and its companion markup in place', async () => {
+    const document = parseHtml(
+      '<div><iframe src="https://player.example/abc"></iframe><p>Caption</p></div>',
+    )
+    const removingResolver: WidgetResolver = {
+      step: 'block',
+      kind: 'embed',
+      selector: 'iframe[src*="player.example"]',
+      extract: (element) => {
+        element.nextElementSibling?.remove()
+        element.remove()
+
+        return { provider: 'example', id: 'abc' }
+      },
+    }
+    const frame = document.querySelector('iframe') as Element
+    const expected = '<div><iframe src="https://player.example/abc"></iframe><p>Caption</p></div>'
+
+    expect(await readPlayer(frame, [removingResolver], baseContext)).toBe('example/abc')
+    expect(document.body.innerHTML).toEqualHtml(expected)
   })
 })
 
@@ -2209,6 +2474,22 @@ describeForEachParser('createCaptionedFigure', (parseHtml) => {
     `
 
     expect(figure.outerHTML).toEqualHtml(expected)
+  })
+
+  it('should move caption nodes into the figcaption with their markup', () => {
+    const document = parseHtml('<p>Shot by <a href="https://example.com/">Ana</a></p>')
+    const cell = document.querySelector('p')
+    const image = createImage(document, { src: 'https://cdn.example.com/photo.jpg' })
+    const figure = createCaptionedFigure(document, image, [...(cell?.childNodes ?? [])])
+    const expected = html`
+      <figure>
+        <img src="https://cdn.example.com/photo.jpg" />
+        <figcaption>Shot by <a href="https://example.com/">Ana</a></figcaption>
+      </figure>
+    `
+
+    expect(figure.outerHTML).toEqualHtml(expected)
+    expect(cell?.childNodes.length).toBe(0)
   })
 })
 

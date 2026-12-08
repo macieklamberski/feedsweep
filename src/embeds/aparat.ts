@@ -1,4 +1,4 @@
-import type { EmbedResolver, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import type { EmbedResolverResult, ResolveUrlEmbed, WidgetResolver } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
@@ -11,6 +11,7 @@ const sizes = {
 }
 
 const hosts = ['aparat.com']
+
 const scriptPathRegex = /^\/embed\/([^/]+)$/i
 const framePathRegex = /^\/video\/video\/embed\/videohash\/([^/]+)(?:\/vt\/frame)?\/?$/i
 
@@ -27,7 +28,7 @@ const composeEmbed = (videoHash: string): EmbedResolverResult => {
 }
 
 const readVideoHash = (url: URL | undefined, pathRegex: RegExp): string | undefined => {
-  return url?.pathname.match(pathRegex)?.[1]
+  return pathRegex.exec(url?.pathname ?? '')?.[1]
 }
 
 const aparatResolveEmbed: ResolveUrlEmbed = (url, element) => {
@@ -44,7 +45,7 @@ const aparatResolveEmbed: ResolveUrlEmbed = (url, element) => {
 }
 
 // Aparat's player iframe.
-export const aparatIframeEmbedResolver: EmbedResolver = createUrlEmbedResolver(
+export const aparatIframeEmbedResolver: WidgetResolver = createUrlEmbedResolver(
   hosts,
   aparatResolveEmbed,
 )

@@ -1,7 +1,14 @@
-import { encodePathSegment, getAnyOf, getPathSegments, getQueryParam, isAnyOf } from 'trousse'
+import {
+  encodePathSegment,
+  endsWithAnyOf,
+  getAnyOf,
+  getPathSegments,
+  getQueryParam,
+  isAnyOf,
+} from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, flashVar, text } from '../utils/dom.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'rtve'
 
@@ -19,10 +26,8 @@ const flashAssetRegex = /^(?<id>[^_]+)_[^_]+_(?<kind>audios|videos)$/i
 
 const flashPlayerPathRegex = /^\/swf\/.*\.swf$/i
 const flashEmbedPathRegex = /^\/swf\/v2\/embed\/([^/]+)\/RTVEPlayer\.swf$/i
-const flvPlayerPathRegex = /^\/swf\/FLVPlayer\.swf$/i
 const nielsenAssetRegex = /(?:^|,)assetID::([^,]+)/i
 const nielsenTitleRegex = /(?:^|,)title::(.+)$/i
-const audioConfigRegex = /\/rtve_config_audio_embed\.xml$/i
 
 const sizes = {
   // The player fills whatever box it gets, and the Flash video carriers state 425 by 239, 16:9.
@@ -66,31 +71,32 @@ export const rtveResolveEmbed: ResolveUrlEmbed = (url, element) => {
 // RTVE's player iframe, rtve.es/drmn/embed/{audio|video}/{id}/.
 export const rtveIframeEmbedResolver = createUrlEmbedResolver(hosts, rtveResolveEmbed)
 
-const rtveFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
+const rtveFlashResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   if (!flashPlayerPathRegex.test(url.pathname)) {
     return
   }
 
   // The FLVPlayer names its asset only in the nielsen beacon, assetID::{id},title::{title}, and
   // says the asset is audio only through its config file.
-  if (flvPlayerPathRegex.test(url.pathname)) {
-    const config = getQueryParam(url.searchParams, 'config') ?? flashVar(element, 'config')
+  if (isAnyOf(url.pathname, '/swf/FLVPlayer.swf')) {
+    const config =
+      getQueryParam(url.searchParams, 'config') ?? matchUrl(flashVar(element, 'config'), context)
     const nielsen = getQueryParam(url.searchParams, 'nielsen') ?? flashVar(element, 'nielsen')
     // The asset goes from a decoded query or flashvar into a path.
-    const id = encodePathSegment(nielsen?.match(nielsenAssetRegex)?.[1] ?? '')
+    const id = encodePathSegment(nielsenAssetRegex.exec(nielsen ?? '')?.[1] ?? '')
 
-    if (!config || !audioConfigRegex.test(config) || !id) {
+    if (!config || !endsWithAnyOf(config, '/rtve_config_audio_embed.xml') || !id) {
       return
     }
 
-    return { ...composeEmbed('audio', id), title: nielsen?.match(nielsenTitleRegex)?.[1] }
+    return { ...composeEmbed('audio', id), title: nielsenTitleRegex.exec(nielsen ?? '')?.[1] }
   }
 
   const asset =
     getQueryParam(url.searchParams, 'assetID') ??
     flashVar(element, 'assetID') ??
-    url.pathname.match(flashEmbedPathRegex)?.[1]
-  const parts = asset?.match(flashAssetRegex)?.groups
+    flashEmbedPathRegex.exec(url.pathname)?.[1]
+  const parts = flashAssetRegex.exec(asset ?? '')?.groups
 
   if (!parts) {
     return

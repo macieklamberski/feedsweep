@@ -18,12 +18,12 @@ describe('komootResolveEmbed', () => {
       expect(komootResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should drop the locale from the map and the page', () => {
+    it('should keep the locale in the map and drop it from the page', () => {
       const value = 'https://www.komoot.com/de-de/tour/2011745032/embed'
       const expected: EmbedResolverResult = {
         provider: 'komoot',
         id: '2011745032',
-        src: 'https://www.komoot.com/tour/2011745032/embed',
+        src: 'https://www.komoot.com/de-de/tour/2011745032/embed',
         url: 'https://www.komoot.com/tour/2011745032',
         height: 440,
       }
@@ -31,14 +31,13 @@ describe('komootResolveEmbed', () => {
       expect(komootResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    // The route 404s on the uppercase locale, and the map minted without the locale serves the
-    // tour.
-    it('should drop an uppercase locale, which the route does not serve', () => {
+    // The route 404s on the uppercase locale, as the feed's own frame does.
+    it('should keep an uppercase locale as written, even if the route does not serve it', () => {
       const value = 'https://www.komoot.com/DE-DE/tour/727321743/embed'
       const expected: EmbedResolverResult = {
         provider: 'komoot',
         id: '727321743',
-        src: 'https://www.komoot.com/tour/727321743/embed',
+        src: 'https://www.komoot.com/DE-DE/tour/727321743/embed',
         url: 'https://www.komoot.com/tour/727321743',
         height: 440,
       }
@@ -180,30 +179,10 @@ describe('komootResolveEmbed', () => {
   })
 
   describe('edge cases', () => {
-    it('should drop a locale with a three-letter language', () => {
-      const value = 'https://www.komoot.com/xde-de/tour/727321743/embed'
-      const expected: EmbedResolverResult = {
-        provider: 'komoot',
-        id: '727321743',
-        src: 'https://www.komoot.com/tour/727321743/embed',
-        url: 'https://www.komoot.com/tour/727321743',
-        height: 440,
-      }
+    it('should ignore a prefix naming no language or country', () => {
+      const value = 'https://www.komoot.com/xx-yy/tour/727321743/embed'
 
-      expect(komootResolveEmbed(new URL(value))).toEqual(expected)
-    })
-
-    it('should drop a locale with a three-letter region', () => {
-      const value = 'https://www.komoot.com/de-dex/tour/727321743/embed'
-      const expected: EmbedResolverResult = {
-        provider: 'komoot',
-        id: '727321743',
-        src: 'https://www.komoot.com/tour/727321743/embed',
-        url: 'https://www.komoot.com/tour/727321743',
-        height: 440,
-      }
-
-      expect(komootResolveEmbed(new URL(value))).toEqual(expected)
+      expect(komootResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should keep the share token and name no page for a private tour', () => {
@@ -212,7 +191,7 @@ describe('komootResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'komoot',
         id: '2011745032',
-        src: 'https://www.komoot.com/tour/2011745032/embed?share_token=aBTJUZkJPE0Q0fxRFmoCr1AfWEChEEtXO4Bm57ZbsAKrVDvgb8',
+        src: 'https://www.komoot.com/de-de/tour/2011745032/embed?share_token=aBTJUZkJPE0Q0fxRFmoCr1AfWEChEEtXO4Bm57ZbsAKrVDvgb8',
         height: 440,
       }
 

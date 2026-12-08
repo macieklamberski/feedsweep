@@ -1,4 +1,4 @@
-import { encodePathSegment, getQueryParam } from 'trousse'
+import { encodePathSegment, hasQueryParam } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, keepIfMatches } from '../utils/dom.js'
 import { readIframeResizeHeight } from '../utils/hints.js'
@@ -27,7 +27,7 @@ const composeInfogramEmbed = (
   query: string,
   title: string | undefined,
 ): EmbedResolverResult => {
-  const live = getQueryParam(new URLSearchParams(query), 'live') !== undefined ? '&live' : ''
+  const live = hasQueryParam(query, 'live') ? '&live' : ''
 
   return {
     provider,
@@ -51,7 +51,7 @@ const encodeChartId = (chartId: string): string => {
 export const infogramWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.infogram-embed[data-id]:not(:has(iframe, [data-embed-src]))',
   (element) => {
-    const match = attr(element, 'data-id')?.match(mountIdRegex)
+    const match = mountIdRegex.exec(attr(element, 'data-id') ?? '')
 
     if (!match) {
       return
@@ -72,7 +72,7 @@ export const infogramScriptEmbedResolver = createMarkupEmbedResolver(
       return
     }
 
-    const chartId = attr(element, 'id')?.match(scriptIdRegex)?.[1]
+    const chartId = scriptIdRegex.exec(attr(element, 'id') ?? '')?.[1]
 
     if (!chartId) {
       return

@@ -20,7 +20,7 @@ const sizes = {
 
 // Scratch's project player.
 export const scratchResolveEmbed: ResolveUrlEmbed = (url) => {
-  const match = url.pathname.match(projectEmbedRegex)
+  const match = projectEmbedRegex.exec(url.pathname)
   const projectId = match?.[1] ?? match?.[2]
 
   if (!projectId) {

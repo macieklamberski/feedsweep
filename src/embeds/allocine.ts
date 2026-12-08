@@ -1,4 +1,4 @@
-import { encodePathSegment, getQueryParam, isHostOf, type Nullish } from 'trousse'
+import { encodePathSegment, getQueryParam, isAnyOf, isHostOf, type Nullish } from 'trousse'
 import type { ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
@@ -11,21 +11,20 @@ const sizes = {
 const hosts = ['allocine.fr']
 
 // The server answers every route in lowercase only, so `src` mints the route words that way.
-const blogPlayerPathRegex = /^\/_video\/iblogvision\.aspx$/i
 const flashPlayerPathRegex = /^\/blogvision\/([^/]+)$/i
 const playerPathRegex = /^\/([^/]+)\.html$/i
 
 // Every route names the trailer by the same `cmedia` id, in the path or in the query.
 const readCmedia = (parsed: URL): Nullish<string> => {
   if (isHostOf(parsed, 'player.allocine.fr')) {
-    return parsed.pathname.match(playerPathRegex)?.[1]
+    return playerPathRegex.exec(parsed.pathname)?.[1]
   }
 
-  if (blogPlayerPathRegex.test(parsed.pathname)) {
+  if (isAnyOf(parsed.pathname, '/_video/iblogvision.aspx')) {
     return getQueryParam(parsed.searchParams, 'cmedia')
   }
 
-  return parsed.pathname.match(flashPlayerPathRegex)?.[1]
+  return flashPlayerPathRegex.exec(parsed.pathname)?.[1]
 }
 
 // AlloCiné's trailer player, `player.allocine.fr/{cmedia}.html`, the embed the video page names.

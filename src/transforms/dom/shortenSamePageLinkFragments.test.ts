@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { parseUrl } from 'trousse'
 import { transformContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { CleanUrlFn, TransformContext } from '../../types.js'
@@ -8,7 +9,7 @@ import { shortenSamePageLinkFragments } from './shortenSamePageLinkFragments.js'
 const pageContext: TransformContext = { ...baseContext, baseUrl: 'https://example.com/blog/post' }
 
 const unwrapRedirect: CleanUrlFn = (url) => {
-  const parsed = URL.parse(url)
+  const parsed = parseUrl(url)
 
   if (parsed?.hostname !== 'redirect.example.org') {
     return url

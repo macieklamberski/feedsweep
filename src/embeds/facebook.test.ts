@@ -355,6 +355,51 @@ describeForEachParser('facebookWidgetEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
   })
+
+  describe('the fallback as the feed ships it, before the paragraph passes', () => {
+    it('should read the caption from the loose link ahead of an empty paragraph', async () => {
+      const value = html`
+        <div
+          class="fb-post"
+          data-href="https://www.facebook.com/123456789/posts/987654321"
+          data-width="500"
+          data-show-text="true"
+        >
+          <blockquote
+            cite="https://www.facebook.com/123456789/posts/987654321"
+            class="fb-xfbml-parse-ignore"
+          >
+            <a
+              href="https://www.facebook.com/123456789/posts/987654321"
+              target="_blank"
+              >On our way to the coast in the morning!</a
+            >
+            <p></p>
+            Posted by
+            <a
+              href="https://www.facebook.com/app_scoped_user_id/123456789/"
+              target="_blank"
+              >Example Person</a
+            >
+            on&nbsp;<a
+              href="https://www.facebook.com/123456789/posts/987654321"
+              target="_blank"
+              >12 Mar 2019, 05:29</a
+            >
+          </blockquote>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/123456789/posts/987654321',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/123456789/posts/987654321',
+        url: 'https://www.facebook.com/123456789/posts/987654321',
+        description: 'On our way to the coast in the morning!',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
 })
 
 describeForEachParser('facebookXfbmlEmbedResolver', (parseHtml) => {
@@ -1378,17 +1423,10 @@ describe('facebookResolveEmbed', () => {
     expect(facebookResolveEmbed(new URL(value))).toEqual(expected)
   })
 
-  it('should use a malformed watch id of one space as written, even if the player answers an error', () => {
+  it('should return undefined for a watch id of one space', () => {
     const value = 'https://www.facebook.com/watch/?v=%20'
-    const expected: EmbedResolverResult = {
-      provider: 'facebook',
-      id: 'https://www.facebook.com/watch/?v=%20',
-      src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=%2520',
-      url: 'https://www.facebook.com/watch/?v=%20',
-      ratio: '16/9',
-    }
 
-    expect(facebookResolveEmbed(new URL(value))).toEqual(expected)
+    expect(facebookResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for the legacy video path under another segment', () => {
@@ -1587,9 +1625,9 @@ describeForEachParser('facebook through the pipeline', (parseHtml) => {
     const value = '<fb:post href="https://www.facebook.com/PageName/posts/123"></fb:post>'
     const expected = html`
       <div
-        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123"
         data-embed-provider="facebook"
         data-embed-id="https://www.facebook.com/PageName/posts/123"
+        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123"
         data-embed-url="https://www.facebook.com/PageName/posts/123"
       ></div>
     `
@@ -1604,9 +1642,9 @@ describeForEachParser('facebook through the pipeline', (parseHtml) => {
       '&lt;iframe src="https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123"&gt;&lt;/iframe&gt;'
     const expected = html`
       <div
-        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123"
         data-embed-provider="facebook"
         data-embed-id="https://www.facebook.com/PageName/posts/123"
+        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123"
         data-embed-url="https://www.facebook.com/PageName/posts/123"
       ></div>
     `

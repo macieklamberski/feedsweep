@@ -53,7 +53,7 @@ export const inaIframeEmbedResolver = createUrlEmbedResolver(hosts, inaResolveEm
 export const inaScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/player/embed/" i]`).join(', '),
   (element) => {
-    const match = parseUrlOnHosts(attr(element, 'src'), hosts)?.pathname.match(scriptPathRegex)
+    const match = scriptPathRegex.exec(parseUrlOnHosts(attr(element, 'src'), hosts)?.pathname ?? '')
 
     if (!match) {
       return
