@@ -17,6 +17,7 @@ import { convertSmartframeEmbeds } from '../transforms/dom/convertSmartframeEmbe
 import { convertTradingEconomicsEmbeds } from '../transforms/dom/convertTradingEconomicsEmbeds.js'
 import { convertUcozSpoilerButtons } from '../transforms/dom/convertUcozSpoilerButtons.js'
 import { convertWidgets } from '../transforms/dom/convertWidgets.js'
+import { decodeDoubleEncodedEntities } from '../transforms/dom/decodeDoubleEncodedEntities.js'
 import { decodeDoubleEncodedTags } from '../transforms/dom/decodeDoubleEncodedTags.js'
 import { demoteHeadings } from '../transforms/dom/demoteHeadings.js'
 import { enrichCitePlaceholders } from '../transforms/dom/enrichCitePlaceholders.js'
@@ -118,6 +119,9 @@ export const defaultStringTransforms: Array<StringTransform> = [
 ]
 
 export const defaultStandardDomTransforms: Array<DomTransform> = [
+  // Runs before decodeDoubleEncodedTags: a both-doubled fragment (`&amp;lt;b&amp;gt;`) parses to
+  // text with no literal `<`, which the tag pass skips until this pass peels it to `<b>` text.
+  decodeDoubleEncodedEntities,
   decodeDoubleEncodedTags,
 
   // Dissolves a lazy-loader or Borlabs Cookie container into the original embed markup it holds

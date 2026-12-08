@@ -328,6 +328,17 @@ export const isMediaElement = (node: Node): boolean => {
 // No img or picture here: a poster beside a parked media url would otherwise count as a player.
 export const playableElements = ['audio', 'embed', 'iframe', 'object', 'source', 'video']
 
+// Elements whose entity-escaped contents are intentional text, such as a tutorial showing `<img>`,
+// and raw-text elements a browser never reads as markup.
+export const opaqueElements = new Set([
+  'code',
+  'kbd',
+  'noscript',
+  'pre',
+  'samp',
+  ...rawTextElements,
+])
+
 export const collectTextNodes = (
   root: Node,
   shouldPruneElement: (element: Element) => boolean,
