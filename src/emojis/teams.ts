@@ -12,7 +12,7 @@ export const teamsEmojiResolver: EmojiResolver = {
   kind: 'emoji',
   selector: 'img[src*="statics.teams.cdn.office.net/evergreen-assets/personal-expressions/" i]',
   extract: (element) => {
-    const folder = element.getAttribute('src')?.match(codepointFolderRegex)?.[1] ?? ''
+    const folder = codepointFolderRegex.exec(element.getAttribute('src') ?? '')?.[1] ?? ''
     const glyph = glyphFromCodepoints(folder.toLowerCase())
 
     // A name-only folder maps to no codepoint, so the set keeps its pictures, whatever the alt.

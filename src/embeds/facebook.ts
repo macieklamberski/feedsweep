@@ -12,13 +12,16 @@ import {
   trimObject,
 } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
-import { attr, find, flashVar, text } from '../utils/dom.js'
+import { attr, collectParagraphs, find, flashVar } from '../utils/dom.js'
+import { readEmojiText } from '../utils/emojis.js'
 import { readPixels } from '../utils/hints.js'
 import { digitsRegex, parseUrlOnHosts } from '../utils/urls.js'
 import {
   createMarkupEmbedResolver,
   createS9eEmbedResolver,
   createUrlEmbedResolver,
+  matchUrl,
+  readWrittenCarrierUrl,
 } from '../utils/widgets.js'
 
 const provider = 'facebook'
@@ -54,7 +57,8 @@ const readFallback = (blockquote: Nullish<Element>): Partial<EmbedResolverResult
     return {}
   }
 
-  const description = text(find(blockquote, 'p'))
+  const [caption] = collectParagraphs(blockquote)
+  const description = readEmojiText(caption)
   const anchors = Array.from(blockquote.querySelectorAll('a'))
 
   if (anchors.length !== 2) {
@@ -189,8 +193,6 @@ export const facebookAmpEmbedResolver = createMarkupEmbedResolver(
 // `/plugins/post.php` or `/plugins/video.php`, with or without a Graph API version in front.
 // Older SDKs prefixed their Graph API version, and those urls still serve the same plugin.
 const pluginPathRegex = /^(?:\/v\d+(?:\.\d+)?)?\/plugins\/(?:post|video)\.php$/i
-// The pre-plugins video frame from old posts, naming its video in `video_id`.
-const legacyVideoPathRegex = /^\/video\/embed$/i
 // The Flash player from older posts, naming its video in the path. Facebook answers it with 400.
 const flashVideoPathRegex = /^\/v\/([^/]+)$/i
 
@@ -225,8 +227,9 @@ const composeWatchEmbed = (videoId: string): EmbedResolverResult => {
 
 // A post has no name: its words go to `description`, and the frame titles itself
 // `fb:post Facebook Social Plugin`.
-export const facebookResolveEmbed: ResolveUrlEmbed = (url) => {
-  if (legacyVideoPathRegex.test(url.pathname)) {
+export const facebookResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  // The pre-plugins video frame from old posts, naming its video in `video_id`.
+  if (isAnyOf(url.pathname, '/video/embed')) {
     const videoId = getQueryParam(url.searchParams, 'video_id')
 
     if (!videoId) {
@@ -246,7 +249,9 @@ export const facebookResolveEmbed: ResolveUrlEmbed = (url) => {
   }
 
   if (contentPathRegex.test(url.pathname) || isWatchPage(url)) {
-    return composePluginEmbed(readPlugin(url, 'post'), url.href, {})
+    return composePluginEmbed(readPlugin(url, 'post'), url.href, {
+      url: readWrittenCarrierUrl(url, element),
+    })
   }
 
   if (!pluginPathRegex.test(url.pathname)) {
@@ -272,12 +277,10 @@ export const facebookIframeEmbedResolver = createUrlEmbedResolver(hosts, faceboo
 
 // The Flash player before `/v/`, `/swf/mvp.swf` on Facebook's static hosts, naming its video in
 // flashvars `video_id`. The share player names only a file and stays unresolved.
-const mvpPathRegex = /^\/swf\/mvp\.swf$/i
-
 const facebookFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const videoId = flashVar(element, 'video_id')
 
-  if (!mvpPathRegex.test(url.pathname) || !videoId) {
+  if (!isAnyOf(url.pathname, '/swf/mvp.swf') || !videoId) {
     return
   }
 
@@ -324,14 +327,15 @@ export const facebookS9eEmbedResolver = createS9eEmbedResolver('facebook', (frag
     ? `https://www.facebook.com/watch/${composeQuery({ v: id })}`
     : `https://www.facebook.com/${page || s9ePlaceholderPage}/posts/${id}`
 
+  // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
   return facebookResolveEmbed(new URL(href))
 })
 
 // The embed dialog's fallback blockquote, kept by the publisher without its widget div.
 export const facebookBlockquoteEmbedResolver = createMarkupEmbedResolver(
   fallbackSelector,
-  (element) => {
-    const cite = attr(element, 'cite')
+  (element, context) => {
+    const cite = matchUrl(attr(element, 'cite'), context)
     const parsed = parseUrlOnHosts(cite, hosts)
 
     if (!cite || !parsed) {

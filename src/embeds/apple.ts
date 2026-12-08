@@ -66,7 +66,7 @@ export const appleResolveEmbed: ResolveUrlEmbed = (url) => {
 
   return {
     provider: isPodcast ? podcastsProvider : musicProvider,
-    id: `${kind}/${id}`,
+    id: `${rawKind}/${id}`,
     src: `https://embed.${host}${url.pathname}${query}`,
     url: `https://${host}${url.pathname}${query}`,
     height: appleHeights.get(trackId ? 'song' : kind),
@@ -153,7 +153,7 @@ const toolsPathRegex = /^\/embed\/v1\/([a-z]+)\/([^/]+)$/i
 // The tool wrote the storefront as `country`. A missing `country` drops the segment, and Apple
 // serves a storefront-less url from the US store.
 export const appleToolsEmbedResolver = createUrlEmbedResolver(toolsHosts, (url) => {
-  const match = url.pathname.match(toolsPathRegex)
+  const match = toolsPathRegex.exec(url.pathname)
 
   if (!match) {
     return
@@ -161,11 +161,14 @@ export const appleToolsEmbedResolver = createUrlEmbedResolver(toolsHosts, (url) 
 
   const [, kind, pathId] = match
 
-  const country = getQueryParam(url.searchParams, 'country')?.toLowerCase()
+  const country = getQueryParam(url.searchParams, 'country')
   const storefront = country ? encodePathSegment(country) : undefined
-  const modernUrl = `https://music.apple.com/${storefront ? `${storefront}/` : ''}${kind}/${pathId}`
+  // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
+  const modernUrl = new URL(
+    `https://music.apple.com/${storefront ? `${storefront}/` : ''}${kind}/${pathId}`,
+  )
 
-  return appleResolveEmbed(new URL(modernUrl))
+  return appleResolveEmbed(modernUrl)
 })
 
 export const appleFieldCleaners: Array<FieldCleaner> = [

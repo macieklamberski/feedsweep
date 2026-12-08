@@ -2,6 +2,8 @@ import {
   coerceNumber,
   getQueryParam,
   isAnyOf,
+  isLooseMatch,
+  isNonEmptyString,
   isPresent,
   type Nullish,
   parseJson,
@@ -98,10 +100,21 @@ export const find = (
   }
 }
 
+// The trimmed value, or undefined when only Unicode whitespace or a byte-order mark is left.
+const trimText = (value: Nullish<string>): string | undefined => {
+  const trimmed = value?.trim()
+
+  if (!isNonEmptyString(trimmed)) {
+    return
+  }
+
+  return trimmed
+}
+
 export const text = (node: Nullish<Node>, selector?: string): string | undefined => {
   const target = selector ? find(isElement(node) ? node : undefined, selector) : node
 
-  return target?.textContent?.trim() || undefined
+  return trimText(target?.textContent)
 }
 
 // Text of the element's direct text-node children only, ignoring text inside nested elements.
@@ -118,7 +131,7 @@ export const textNode = (element: Nullish<Element>): string | undefined => {
     }
   }
 
-  return result.trim() || undefined
+  return trimText(result)
 }
 
 // Several platforms configure a player from an inline <script> beside it, with no iframe.
@@ -149,7 +162,7 @@ export const findConfigScript = (element: Element): Element | undefined => {
 }
 
 export const attr = (element: Nullish<Element>, name: string): string | undefined => {
-  return element?.getAttribute(name)?.trim() || undefined
+  return trimText(element?.getAttribute(name))
 }
 
 // Whether a scoped attribute entry reads this element: any element when it names no selector.
@@ -204,10 +217,10 @@ export const flashVar = (element: Nullish<Element>, name: string): string | unde
   return getQueryParam(params, name)
 }
 
-// Publishers spell a `<param>` name in every case, so `name` arrives lowercased.
+// Publishers spell a `<param>` name in every case, so it is matched in any case.
 export const paramValue = (root: Nullish<Element>, name: string): string | undefined => {
   const params = Array.from(root?.querySelectorAll('param') ?? [])
-  const named = params.find((param) => attr(param, 'name')?.toLowerCase() === name)
+  const named = params.find((param) => isLooseMatch(attr(param, 'name'), name))
 
   return attr(named, 'value')
 }
@@ -235,9 +248,9 @@ export const isComment = (node: Nullish<Node>): node is Comment => {
   return node?.nodeType === Node.COMMENT_NODE
 }
 
-// The same trim as `text`, so a node holding only a byte-order mark is empty to both.
+// The same test as `text`, so a node holding only a byte-order mark is empty to both.
 export const hasText = (node: Nullish<Node>): boolean => {
-  return Boolean(node?.textContent?.trim())
+  return isNonEmptyString(node?.textContent)
 }
 
 export const isWhitespaceText = (node: Node): boolean => {
@@ -357,6 +370,211 @@ export const hasAncestorWithTagName = (node: Node, tagSet: Set<string>, stopAt?:
   return false
 }
 
+// The first sibling after the node that is not whitespace or a `<br>`.
+export const findNextContentSibling = (node: Node): ChildNode | undefined => {
+  let sibling = node.nextSibling
+
+  while (sibling && (isWhitespaceText(sibling) || isBr(sibling))) {
+    sibling = sibling.nextSibling
+  }
+
+  return sibling ?? undefined
+}
+
+// Contexts where inline content sits directly, so wrapping it in a <p> would be
+// wrong (captions, anchors, headings, raw-text blocks).
+export const inlineHostTags = new Set([
+  'pre',
+  'code',
+  'figcaption',
+  'a',
+  'picture',
+  'caption',
+  'summary',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+])
+
+// Figure is here so a bare caption gets a <p>. A <br> run inside one needs no paragraph, so
+// convertBreaksToParagraphs leaves it out.
+export const paragraphContainersSelector = `${processContainersSelector}, figure`
+
+// Wrappers unwrapWrappers later dissolves into a flow root. Their inline content
+// would otherwise become bare text, so even a single full-container run is wrapped.
+export const dissolvingTags = ['div', 'article', 'section', 'main', 'header', 'footer']
+
+// Persistent containers whose single-run inline content still needs paragraphs:
+// body as the root flow, figure so its bare text (often a caption div dissolved
+// by unwrapWrappers) gets an element to carry caption spacing and styling.
+export const alwaysWrapTags = ['body', 'figure']
+
+// Standalone media or a placeholder at a run's edge (bare or wrapped in a textless anchor/span)
+// renders as a block of its own. Pulling it into the text's paragraph would glue
+// the text to it and hide it from media-specific styling.
+export const isMediaBoundary = (node: Node): boolean => {
+  if (isText(node)) {
+    return !hasText(node)
+  }
+
+  if (!isElement(node)) {
+    return true
+  }
+
+  if (hasText(node)) {
+    return false
+  }
+
+  return (
+    node.matches(mediaSelector) ||
+    node.querySelector(mediaSelector) !== null ||
+    node.querySelector(placeholderSelector) !== null
+  )
+}
+
+// The index past a run of two or more <br> starting at `index`, whitespace between them
+// allowed, or `index` itself when no such run starts there.
+const skipBreakRun = (children: Array<ChildNode>, index: number): number => {
+  if (!isBr(children[index])) {
+    return index
+  }
+
+  let count = 0
+  let next = index
+
+  while (next < children.length && (isBr(children[next]) || isWhitespaceText(children[next]))) {
+    if (isBr(children[next])) {
+      count++
+    }
+
+    next++
+  }
+
+  return count >= 2 ? next : index
+}
+
+const trimMediaBoundaries = (run: Array<ChildNode>): Array<ChildNode> => {
+  let start = 0
+  let end = run.length
+
+  while (start < end && isMediaBoundary(run[start])) {
+    start++
+  }
+
+  while (end > start && isMediaBoundary(run[end - 1])) {
+    end--
+  }
+
+  return run.slice(start, end)
+}
+
+const pushParagraphsOf = (element: Element, paragraphs: Array<Array<ChildNode>>): void => {
+  for (const paragraph of element.querySelectorAll('p')) {
+    paragraphs.push(Array.from(paragraph.childNodes))
+  }
+}
+
+// A container's runs, split where a block or a run of <br> stands, and the paragraphs inside
+// its children. A run becomes a paragraph only where the paragraph passes would wrap it.
+const collectContainerParagraphs = (
+  container: Element,
+  paragraphs: Array<Array<ChildNode>>,
+): void => {
+  const children = Array.from(container.childNodes)
+  const runs: Array<Array<ChildNode>> = []
+  let run: Array<ChildNode> = []
+  let isSplit =
+    dissolvingTags.includes(container.localName) || alwaysWrapTags.includes(container.localName)
+  let index = 0
+
+  while (index < children.length) {
+    const next = skipBreakRun(children, index)
+
+    if (next > index) {
+      runs.push(run)
+      run = []
+      isSplit = true
+      index = next
+      continue
+    }
+
+    const child = children[index]
+    index++
+
+    if (isBlockElement(child)) {
+      runs.push(run, [child])
+      run = []
+      isSplit = true
+      continue
+    }
+
+    run.push(child)
+  }
+
+  runs.push(run)
+
+  for (const nodes of runs) {
+    const [first] = nodes
+
+    if (nodes.length === 1 && isElement(first) && isBlockElement(first)) {
+      collectElementParagraphs(first, paragraphs)
+      continue
+    }
+
+    if (isSplit && nodes.some((node) => !isComment(node) && hasText(node))) {
+      paragraphs.push(trimMediaBoundaries(nodes))
+    }
+
+    for (const node of nodes) {
+      if (isElement(node)) {
+        collectElementParagraphs(node, paragraphs)
+      }
+    }
+  }
+}
+
+const collectElementParagraphs = (element: Element, paragraphs: Array<Array<ChildNode>>): void => {
+  // A <p> holds a nested one only where the paragraph passes wrapped a run around a block.
+  if (element.localName === 'p') {
+    paragraphs.push(Array.from(element.childNodes))
+    pushParagraphsOf(element, paragraphs)
+    return
+  }
+
+  if (inlineHostTags.has(element.localName)) {
+    pushParagraphsOf(element, paragraphs)
+    return
+  }
+
+  if (element.matches(paragraphContainersSelector)) {
+    collectContainerParagraphs(element, paragraphs)
+    return
+  }
+
+  for (const child of element.children) {
+    collectElementParagraphs(child, paragraphs)
+  }
+}
+
+// The element's paragraphs in document order, each as its nodes: every <p>, and every inline
+// run of text that convertBreaksToParagraphs and wrapBareInlineInParagraphs would wrap in one.
+export const collectParagraphs = (element: Element): Array<Array<ChildNode>> => {
+  const paragraphs: Array<Array<ChildNode>> = []
+
+  if (hasAncestorWithTagName(element, inlineHostTags)) {
+    pushParagraphsOf(element, paragraphs)
+
+    return paragraphs
+  }
+
+  collectElementParagraphs(element, paragraphs)
+
+  return paragraphs
+}
+
 // The selector engine jsdom uses refuses anything over 2048 characters, and the default
 // non-content list is longer than that, so a caller queries one batch at a time.
 const maxSelectorLength = 2000
@@ -396,11 +614,20 @@ export const isGeneratedWrapper = (element: Element): boolean => {
   return element.getAttributeNames().some((name) => startsWithAnyOf(name, generatedWrapperPrefixes))
 }
 
+// A frame no resolver claims keeps its src as an embed placeholder with no provider.
 export const placeholderSelectors = [
   '[data-embed-provider]',
+  '[data-embed-src]',
   '[data-cite-provider]',
   '[data-file-url]',
 ]
+
+export const placeholderSelector = placeholderSelectors.join(', ')
+
+// The reader renders a placeholder as a player or a card on its own line, as it does media.
+export const isPlaceholder = (node: Node): boolean => {
+  return isElement(node) && node.matches(placeholderSelector)
+}
 
 // A player url or embed attribute states `200`, or `200px` where the publisher wrote the unit.
 // Not shared with dimensionAttribute: removeTrackingPixels needs 0, 1 and 2 to parse there.
@@ -411,7 +638,7 @@ const minimumPixelSize = 10
 const maximumPixelSize = 9999
 
 export const parsePixelSize = (value: Nullish<string>): number | undefined => {
-  const digits = value?.trim().match(pixelSizeRegex)?.[1]
+  const digits = pixelSizeRegex.exec(value?.trim() ?? '')?.[1]
 
   if (!digits) {
     return
@@ -490,7 +717,9 @@ const isFluidWidth = (element: Element): boolean => {
   return dimensionAttribute(element, 'height') !== undefined
 }
 
-export const getElementDimensions = (element: Element): { width?: number; height?: number } => {
+export type ElementDimensions = { width?: number; height?: number }
+
+export const getElementDimensions = (element: Element): ElementDimensions => {
   // `width: 1px; min-width: 100%` fills the container as well, and names no size either.
   const isContainerWide =
     isFluidWidth(element) || styles.declarations(element)['min-width'] === '100%'
@@ -513,6 +742,7 @@ export const getElementDimensions = (element: Element): { width?: number; height
 
 // How many ancestors above the element to also check for a responsive wrapper.
 const maxWrapperAncestorDepth = 3
+
 const paddingPercentRegex = /^([\d.]+)%$/
 const whitespaceRegex = /\s+/
 const wpEmbedAspectRegex = /wp-embed-aspect-(?<width>\d+)-(?<height>\d+)/
@@ -576,7 +806,7 @@ const elementRatioSources: Array<(element: Element) => string | undefined> = [
       padding = top
     }
 
-    const percent = Number(padding?.match(paddingPercentRegex)?.[1])
+    const percent = Number(paddingPercentRegex.exec(padding ?? '')?.[1])
 
     if (percent > 0 && percent < 1000) {
       return formatRatio(100, percent)
@@ -653,7 +883,7 @@ export const getPairRatio = (
 const styleLengthRegex = /^(\d+)(?:px)?$/
 
 const readStyleLength = (value: string | undefined): number | undefined => {
-  const digits = value?.match(styleLengthRegex)?.[1]
+  const digits = styleLengthRegex.exec(value ?? '')?.[1]
 
   return digits === undefined ? undefined : Number(digits)
 }

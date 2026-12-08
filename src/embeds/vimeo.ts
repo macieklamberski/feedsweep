@@ -294,7 +294,7 @@ const vimeoEmbedParams = ['loop']
 // The player seeks to `t` in the fragment, `#t=30s`, and ignores a `t` in the query, which a page
 // url shared with a start carries.
 const readStart = (url: URL): string | undefined => {
-  return getFragmentParams(url, ['t']).t ?? getQueryParams(url.search, ['t']).t
+  return getFragmentParams(url, ['t']).t ?? getQueryParams(url, ['t']).t
 }
 
 // The `title` a share snippet writes is usually the video's own title, but sometimes a player
@@ -313,8 +313,8 @@ export const vimeoResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const title = element ? attr(element, 'title') : undefined
   const params = {
     // The player takes the hash only as h=: the /video/{id}/{hash} path spelling is a 404.
-    ...trimObject({ h: hash }, Boolean),
-    ...getQueryParams(url.search, vimeoEmbedParams),
+    ...trimObject({ h: hash }, { keep: Boolean }),
+    ...getQueryParams(url, vimeoEmbedParams),
   }
 
   return {
@@ -355,6 +355,7 @@ export const vimeoMetasliderEmbedResolver = createMarkupEmbedResolver(
       return
     }
 
+    // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
     const pageUrl = new URL(`https://vimeo.com/${encodePathSegment(videoId)}`)
 
     return vimeoResolveEmbed(pageUrl)

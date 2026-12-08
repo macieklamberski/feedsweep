@@ -4,6 +4,7 @@ import { createIframe, isEmbedOrMediaResolver, isResolvedIframe } from '../../ut
 
 const wrapperSelector = '.wp-block-embed__wrapper'
 const contentSelector = 'img, video, audio, iframe, object, embed[src]'
+
 const whitespaceRegex = /\s/
 
 // A WordPress embed block whose oEmbed call never rendered: the wrapper holds only the source url,
@@ -42,7 +43,7 @@ export const rebuildWordpressEmbeds: DomTransform = (context) => {
       // url stays as the text or link it is.
       const probe = createIframe(document, url)
 
-      if (!(await isResolvedIframe(probe, resolvers))) {
+      if (!(await isResolvedIframe(probe, resolvers, context))) {
         continue
       }
 

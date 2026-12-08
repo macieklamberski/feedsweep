@@ -6,6 +6,7 @@ import {
   isAnyOf,
   isPlainObject,
   toMap,
+  trimString,
 } from 'trousse'
 import type {
   EmbedRenderHint,
@@ -64,16 +65,17 @@ const readSubstackItem = (element: Element, type: string): Partial<EmbedResolver
     return {}
   }
 
-  const isPublisherType = publisherTypes.includes(type)
-  const act =
-    type === 'playlist' ? attributes.subtitle?.replace(ownerPrefixRegex, '') : attributes.subtitle
+  const isPublisherType = isAnyOf(type, publisherTypes)
+  const act = isAnyOf(type, 'playlist')
+    ? attributes.subtitle?.replace(ownerPrefixRegex, '')
+    : attributes.subtitle
 
   return {
     title: attributes.title,
     author: isPublisherType ? undefined : act,
     publisher: isPublisherType ? attributes.subtitle : undefined,
     // Some payloads carry an empty description string.
-    description: attributes.description?.trim() || undefined,
+    description: trimString(attributes.description),
     thumbnail: parseUrlOnHosts(attributes.image, imageHosts) ? attributes.image : undefined,
   }
 }
@@ -109,17 +111,16 @@ export const spotifyResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // path has: the `intl-{lang}` prefix, an `/embed/` prefix and the `user/{handle}/playlist/{id}`
   // ownership form.
   const uri = getQueryParam(url.searchParams, 'uri')
-  const legacy = uri?.match(legacyUriRegex)
+  const legacy = legacyUriRegex.exec(uri ?? '')
   // The type and id are taken as a pair from whichever source names both, never one from each:
   // a path stating a type and no id would otherwise take its id from the parameter and mint one
   // resource's id under another's type.
   const pair =
     readPathPair(url) ??
     (legacy ? [legacy[1], legacy[2]] : readPathPair(parseUrlOnHosts(uri, hosts)))
-  const [rawType, id] = pair ?? []
-  const type = rawType?.toLowerCase()
+  const [type, id] = pair ?? []
 
-  if (!type || !id || !spotifyHeights.has(type)) {
+  if (!type || !id || !spotifyHeights.has(type.toLowerCase())) {
     return
   }
 
@@ -131,7 +132,7 @@ export const spotifyResolveEmbed: ResolveUrlEmbed = (url, element) => {
     src: `https://open.spotify.com/embed/${type}/${id}${composeQuery(getQueryParams(url, spotifyEmbedParams))}`,
     url: `https://open.spotify.com/${type}/${id}`,
     thumbnail: card.thumbnail,
-    height: spotifyHeights.get(type),
+    height: spotifyHeights.get(type.toLowerCase()),
     // Some payloads carry an empty title string, and ?? would let it shadow the stated one.
     title: card.title?.trim() || attr(element, 'title'),
     description: card.description,

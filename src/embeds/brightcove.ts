@@ -1,8 +1,10 @@
 import {
   composeQuery,
+  decodeBase64UrlBinary,
   encodePathSegment,
   getPathSegments,
   getQueryParam,
+  includesAnyOf,
   type Nullish,
 } from 'trousse'
 import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
@@ -29,12 +31,13 @@ const sizes = {
   player: { ratio: '16/9' },
 }
 
+const accountScriptSelector = 'script[src*="players.brightcove.net" i]'
+
 // The minimum length is the only check on the id: `AQ~~` decodes to the number 1.
 // A real Brightcove id runs to ten digits and more.
 const brightcoveIdRegex = /^\d{5,}$/
 // A reference id is free text the publisher chose, named by Brightcove's own `ref:` prefix.
 const brightcoveVideoIdRegex = /^(?:\d+|ref:.+)$/
-const accountScriptSelector = 'script[src*="players.brightcove.net" i]'
 const accountScriptRegex = /players\.brightcove\.net\/(\d+)\//i
 
 // Some plugins leave the account out of `data-account` and only in the loader script's url.
@@ -47,7 +50,7 @@ const readPlayerAccount = (element: Element): string | undefined => {
 
   const loader = element.ownerDocument.querySelector(accountScriptSelector)
 
-  return attr(loader, 'src')?.match(accountScriptRegex)?.[1]
+  return accountScriptRegex.exec(attr(loader, 'src') ?? '')?.[1]
 }
 
 // The account is in the `playerKey`: its middle comma-separated segment is the id as big-endian
@@ -59,14 +62,10 @@ const readPlayerKeyAccount = (key: Nullish<string>): string | undefined => {
     return
   }
 
-  let bytes: string
+  // The key's base64 pads with either `~` or `.`.
+  const bytes = decodeBase64UrlBinary(encoded.replaceAll('~', '=').replaceAll('.', '='))
 
-  try {
-    // The key's base64 pads with either `~` or `.`.
-    bytes = atob(
-      encoded.replaceAll('-', '+').replaceAll('_', '/').replaceAll('~', '=').replaceAll('.', '='),
-    )
-  } catch {
+  if (bytes === undefined) {
     return
   }
 
@@ -205,12 +204,10 @@ export const brightcoveSkyEmbedResolver = createMarkupEmbedResolver(
   },
 )
 
-const federatedPathRegex = /\/services\/viewer\/federated_/i
-
 // The account sits in the url as `publisherID` and the video id in `flashVars`. The federated
 // player id in the path is not a modern player id.
 const brightcoveFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  if (!federatedPathRegex.test(url.pathname)) {
+  if (!includesAnyOf(url.pathname, '/services/viewer/federated_')) {
     return
   }
 

@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { EmbedResolverResult } from '../types.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import type { CleanUrlFn, EmbedResolverResult } from '../types.js'
 import { flickrAnchorEmbedResolver, flickrIframeEmbedResolver } from './flickr.js'
+
+const photonHostRegex = /^i\d\.wp\.com$/
+
+// WordPress's Photon serves a copy of an image at `i{n}.wp.com/{host}/{path}`, which the caller's
+// matchUrlFn unwraps to the original.
+const unwrapPhoton: CleanUrlFn = (url) => {
+  const parsed = new URL(url)
+
+  if (!photonHostRegex.test(parsed.hostname)) {
+    return url
+  }
+
+  return `https:/${parsed.pathname}`
+}
 
 describeForEachParser('flickrIframeEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, flickrIframeEmbedResolver)
@@ -512,9 +526,13 @@ describeForEachParser('flickrIframeEmbedResolver', (parseHtml) => {
       const ownedResult = await extract(owned)
       const ownerlessResult = await extract(ownerless)
 
-      expect(ownedResult?.id).toBe('photosets/72157637855752606')
-      expect(ownerlessResult?.id).toBe('photosets/72157637855752606')
-      expect(ownerlessResult?.url).toBe('https://flic.kr/s/aHsjMK6fgG')
+      expect(ownedResult).toEqual(expect.objectContaining({ id: 'photosets/72157637855752606' }))
+      expect(ownerlessResult).toEqual(
+        expect.objectContaining({
+          id: 'photosets/72157637855752606',
+          url: 'https://flic.kr/s/aHsjMK6fgG',
+        }),
+      )
     })
 
     it('should use a malformed set id as written, even if the player answers an error', async () => {
@@ -819,7 +837,8 @@ describeForEachParser('flickrIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    // The file url needs the secret beside the photo id. The player serves the same page without it.
+    // The file url needs the secret beside the photo
+    // id. The player serves the same page without it.
     it('should compose the photo file from the secret and leave it out of the player', async () => {
       const value = html`
         <iframe
@@ -1046,7 +1065,7 @@ describeForEachParser('flickrIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'flickr',
         id: 'p/8NKp7f',
-        src: 'https://embedr.flickr.com/photos/5123523742?secret=9f9359f01e&width=640&height=360',
+        src: 'https://embedr.flickr.com/photos/5123523742?secret=9f9359f01e',
         url: 'https://flic.kr/p/8NKp7f',
         thumbnail: 'https://live.staticflickr.com/0/5123523742_9f9359f01e_b.jpg',
         ratio: '16/9',
@@ -1068,7 +1087,7 @@ describeForEachParser('flickrIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'flickr',
         id: 'p/8NKp7f',
-        src: 'https://embedr.flickr.com/photos/5123523742?secret=9f9359f01e&width=640&height=360',
+        src: 'https://embedr.flickr.com/photos/5123523742?secret=9f9359f01e',
         url: 'https://flic.kr/p/8NKp7f',
         thumbnail: 'https://live.staticflickr.com/0/5123523742_9f9359f01e_b.jpg',
         ratio: '16/9',
@@ -1090,7 +1109,7 @@ describeForEachParser('flickrIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'flickr',
         id: 'p/4Jm8J9',
-        src: 'https://embedr.flickr.com/photos/2448291368?width=640&height=360',
+        src: 'https://embedr.flickr.com/photos/2448291368',
         url: 'https://flic.kr/p/4Jm8J9',
         ratio: '16/9',
       }
@@ -1098,25 +1117,43 @@ describeForEachParser('flickrIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should ask the video player for its 16:9 box when the carrier states none', async () => {
+    // embedr answers 404 for this private video without its secret.
+    it('should keep the secret a private video plays only with', async () => {
       const value = html`
-        <embed
-          src="https://www.flickr.com/apps/video/stewart.swf"
-          flashvars="photo_secret=3dfa305404&amp;photo_id=2448291368"
-        />
+        <object
+          classid="clsid:D27CDB6E-AE6D-11cf-96B8-444553540000"
+          data="http://www.flickr.com/apps/video/stewart.swf?v=71377"
+          height="300"
+          type="application/x-shockwave-flash"
+          width="400"
+        >
+          <param
+            name="flashvars"
+            value="intl_lang=en-us&amp;photo_secret=3f2ab9f9f7&amp;photo_id=5182022462"
+          />
+          <param name="movie" value="http://www.flickr.com/apps/video/stewart.swf?v=71377" />
+          <embed
+            type="application/x-shockwave-flash"
+            src="http://www.flickr.com/apps/video/stewart.swf?v=71377"
+            flashvars="intl_lang=en-us&amp;photo_secret=3f2ab9f9f7&amp;photo_id=5182022462"
+            height="300"
+            width="400"
+          />
+        </object>
       `
       const expected: EmbedResolverResult = {
         provider: 'flickr',
-        id: 'p/4Jm8J9',
-        src: 'https://embedr.flickr.com/photos/2448291368?secret=3dfa305404&width=640&height=360',
-        url: 'https://flic.kr/p/4Jm8J9',
-        thumbnail: 'https://live.staticflickr.com/0/2448291368_3dfa305404_b.jpg',
+        id: 'p/8TVdJS',
+        src: 'https://embedr.flickr.com/photos/5182022462?secret=3f2ab9f9f7',
+        url: 'https://flic.kr/p/8TVdJS',
+        thumbnail: 'https://live.staticflickr.com/0/5182022462_3f2ab9f9f7_b.jpg',
         ratio: '16/9',
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
+    // Constructed: no real flashvar holds a url separator in its secret.
     it('should keep a decoded secret carrying a separator in one thumbnail path segment', async () => {
       const value = html`
         <embed
@@ -1127,7 +1164,7 @@ describeForEachParser('flickrIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'flickr',
         id: 'p/4Jm8J9',
-        src: 'https://embedr.flickr.com/photos/2448291368?secret=3dfa305404/../x&width=640&height=360',
+        src: 'https://embedr.flickr.com/photos/2448291368?secret=3dfa305404/../x',
         url: 'https://flic.kr/p/4Jm8J9',
         thumbnail: 'https://live.staticflickr.com/0/2448291368_3dfa305404%2F..%2Fx_b.jpg',
         ratio: '16/9',
@@ -1136,6 +1173,7 @@ describeForEachParser('flickrIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    // Constructed: no real flashvar holds a url separator in its secret.
     it('should keep a decoded secret carrying an ampersand in one query value', async () => {
       const value = html`
         <embed
@@ -1146,7 +1184,7 @@ describeForEachParser('flickrIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'flickr',
         id: 'p/4Jm8J9',
-        src: 'https://embedr.flickr.com/photos/2448291368?secret=3dfa305404%26gp=x&width=640&height=360',
+        src: 'https://embedr.flickr.com/photos/2448291368?secret=3dfa305404%26gp=x',
         url: 'https://flic.kr/p/4Jm8J9',
         thumbnail: 'https://live.staticflickr.com/0/2448291368_3dfa305404&gp=x_b.jpg',
         ratio: '16/9',
@@ -1485,6 +1523,10 @@ describeForEachParser('flickrIframeEmbedResolver carrier title', (parseHtml) => 
 
 describeForEachParser('flickrAnchorEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, flickrAnchorEmbedResolver)
+  const extractPhoton = resolverExtractor(parseHtml, flickrAnchorEmbedResolver, {
+    ...baseContext,
+    matchUrlFn: unwrapPhoton,
+  })
 
   describe('the photo anchor', () => {
     it('should map the photo page onto the embedr photo player, sized as the image', async () => {
@@ -1744,7 +1786,65 @@ describeForEachParser('flickrAnchorEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should send no secret for an image behind a resizing proxy', async () => {
+    // Constructed: an image with no src, as a lazy loader leaves it.
+    it('should send no secret when the image has no src', async () => {
+      const value = html`
+        <a
+          title="Velocity 2021"
+          href="https://www.flickr.com/photos/romanista/51444344145/in/album-72157719814802262/"
+          data-flickr-embed="true"
+        >
+          <img
+            width="449"
+            height="337"
+          />
+        </a>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'flickr',
+        id: 'p/2mnXHdM',
+        src: 'https://embedr.flickr.com/photos/51444344145',
+        url: 'https://www.flickr.com/photos/romanista/51444344145/',
+        width: 449,
+        height: 337,
+        title: 'Velocity 2021',
+        author: 'romanista',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should send the secret of a Photon copy that matchUrlFn unwraps', async () => {
+      const value = html`
+        <a
+          title="31st anniversary of the foundation of the House of Mercy San Martin de Tours"
+          href="https://www.flickr.com/photos/verboencarnado/54396892126/in/dateposted-public/"
+          data-flickr-embed="true"
+        >
+          <img
+            src="https://i0.wp.com/live.staticflickr.com/65535/54396892126_caa73b7c88_b.jpg?resize=1024%2C683&amp;ssl=1"
+            width="1024"
+            height="683"
+          />
+        </a>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'flickr',
+        id: 'p/2qSShSs',
+        src: 'https://embedr.flickr.com/photos/54396892126?secret=caa73b7c88',
+        url: 'https://www.flickr.com/photos/verboencarnado/54396892126/',
+        thumbnail:
+          'https://i0.wp.com/live.staticflickr.com/65535/54396892126_caa73b7c88_b.jpg?resize=1024%2C683&ssl=1',
+        width: 1024,
+        height: 683,
+        title: '31st anniversary of the foundation of the House of Mercy San Martin de Tours',
+        author: 'verboencarnado',
+      }
+
+      expect(await extractPhoton(value)).toEqual(expected)
+    })
+
+    it('should send no secret for a Photon copy with no matchUrlFn to unwrap it', async () => {
       const value = html`
         <a
           title="31st anniversary of the foundation of the House of Mercy San Martin de Tours"
@@ -1765,6 +1865,36 @@ describeForEachParser('flickrAnchorEmbedResolver', (parseHtml) => {
         url: 'https://www.flickr.com/photos/verboencarnado/54396892126/',
         thumbnail:
           'https://i0.wp.com/live.staticflickr.com/65535/54396892126_caa73b7c88_b.jpg?resize=1024%2C683&ssl=1',
+        width: 1024,
+        height: 683,
+        title: '31st anniversary of the foundation of the House of Mercy San Martin de Tours',
+        author: 'verboencarnado',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should send no secret for a copy behind a resizing proxy on another host', async () => {
+      const value = html`
+        <a
+          title="31st anniversary of the foundation of the House of Mercy San Martin de Tours"
+          href="https://www.flickr.com/photos/verboencarnado/54396892126/in/dateposted-public/"
+          data-flickr-embed="true"
+        >
+          <img
+            src="https://evil.test/live.staticflickr.com/65535/54396892126_caa73b7c88_b.jpg?resize=1024%2C683&amp;ssl=1"
+            width="1024"
+            height="683"
+          />
+        </a>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'flickr',
+        id: 'p/2qSShSs',
+        src: 'https://embedr.flickr.com/photos/54396892126',
+        url: 'https://www.flickr.com/photos/verboencarnado/54396892126/',
+        thumbnail:
+          'https://evil.test/live.staticflickr.com/65535/54396892126_caa73b7c88_b.jpg?resize=1024%2C683&ssl=1',
         width: 1024,
         height: 683,
         title: '31st anniversary of the foundation of the House of Mercy San Martin de Tours',
@@ -1803,7 +1933,7 @@ describeForEachParser('flickrAnchorEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should take the anchor title over the image alt', async () => {
+    it('should leave an anchor title ending in the on Flickr label unread, over the image alt', async () => {
       const value = html`
         <a
           data-flickr-embed="true"
@@ -1826,8 +1956,6 @@ describeForEachParser('flickrAnchorEmbedResolver', (parseHtml) => {
         thumbnail: 'https://live.staticflickr.com/65535/55314222738_99e28970f0_z.jpg',
         width: 800,
         height: 600,
-        title:
-          '33rd Annual Celebration of Mundelein - 2026 - Photographer Photos by University of Saint Mary of the Lake, on Flickr',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -1855,6 +1983,40 @@ describeForEachParser('flickrAnchorEmbedResolver', (parseHtml) => {
         width: 800,
         height: 600,
         author: 'dublx',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should leave the labelled title of a sets anchor unread', async () => {
+      const value = html`
+        <a
+          data-flickr-embed="true"
+          href="https://www.flickr.com/photos/pamelahall/sets/72157689396363115"
+          title="United Against a Nuclear Iran Summit- NYC by The Pamela Hall, on Flickr"
+        >
+          <img
+            src="https://farm5.staticflickr.com/4373/36522495034_edab2e5a05.jpg"
+            width="500"
+            height="325"
+            alt="EA8_1531-2jpg copy"
+          />
+        </a>
+        <script
+          async
+          src="https://embedr.flickr.com/assets/client-code.js"
+          charset="utf-8"
+        ></script>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'flickr',
+        id: 'photosets/72157689396363115',
+        src: 'https://embedr.flickr.com/photosets/72157689396363115',
+        url: 'https://www.flickr.com/photos/pamelahall/sets/72157689396363115',
+        thumbnail: 'https://farm5.staticflickr.com/4373/36522495034_edab2e5a05.jpg',
+        width: 500,
+        height: 325,
+        author: 'pamelahall',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -2467,7 +2629,7 @@ describeForEachParser('flickrAnchorEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should leave a guest pass whose image file name is followed by a query alone', async () => {
+    it('should read the photo and its secret from a Photon copy that matchUrlFn unwraps', async () => {
       const value = html`
         <a
           data-flickr-embed="true"
@@ -2482,8 +2644,18 @@ describeForEachParser('flickrAnchorEmbedResolver', (parseHtml) => {
           />
         </a>
       `
+      const expected: EmbedResolverResult = {
+        provider: 'flickr',
+        id: 'p/2hpXxSZ',
+        src: 'https://embedr.flickr.com/photos/48841518641?secret=c9321d3ab9&gp=2A91iY',
+        thumbnail:
+          'https://i0.wp.com/live.staticflickr.com/65535/48841518641_c9321d3ab9_z.jpg?resize=411%2C308&ssl=1',
+        width: 411,
+        height: 308,
+        title: '2019-06 CAVALAIRE',
+      }
 
-      expect(await extract(value)).toBeUndefined()
+      expect(await extractPhoton(value)).toEqual(expected)
     })
 
     it('should leave a guest pass whose image file name has a prefix before the photo id alone', async () => {

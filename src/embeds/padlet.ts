@@ -5,6 +5,7 @@ import { createUrlEmbedResolver } from '../utils/widgets.js'
 const provider = 'padlet'
 
 const hosts = ['padlet.com']
+
 const embedPathRegex = /^\/embed\/([^/]+)\/?$/i
 const previewPathRegex = /^\/padlets\/([^/]+)\/embeds\/preview_embed\/?$/i
 // The board page, `/{user}/{slug}-{id}`, refuses framing. Its id follows the slug's last hyphen.
@@ -18,9 +19,9 @@ const sizes = {
 
 const padletResolveEmbed: ResolveUrlEmbed = (url) => {
   const boardId =
-    url.pathname.match(embedPathRegex)?.[1] ??
-    url.pathname.match(previewPathRegex)?.[1] ??
-    url.pathname.match(boardPathRegex)?.[1]
+    embedPathRegex.exec(url.pathname)?.[1] ??
+    previewPathRegex.exec(url.pathname)?.[1] ??
+    boardPathRegex.exec(url.pathname)?.[1]
 
   if (!boardId) {
     return

@@ -22,14 +22,14 @@ const sizes = {
 }
 
 export const bunnystreamResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const match = url.pathname.match(playerPathRegex)
+  const match = playerPathRegex.exec(url.pathname)
 
   if (!match) {
     return
   }
 
   const [, libraryId, videoId] = match
-  const picked = getQueryParams(url.search, playbackParams)
+  const picked = getQueryParams(url, playbackParams)
   // The player autoplays unless the library turns it off, so a frame loaded without a click
   // would play unasked.
   const query = composeQuery({ autoplay: 'false', ...picked })

@@ -48,6 +48,19 @@ describe('deezerResolveEmbed', () => {
   })
 
   describe('edge cases', () => {
+    it('should keep a type written in capitals as written', () => {
+      const value = 'https://widget.deezer.com/widget/dark/Playlist/57888101'
+      const expected: EmbedResolverResult = {
+        provider: 'deezer',
+        id: 'Playlist/57888101',
+        src: 'https://widget.deezer.com/widget/dark/Playlist/57888101',
+        url: 'https://www.deezer.com/Playlist/57888101',
+        height: 300,
+      }
+
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
     it('should fall back to the share dialog theme when the stated one is unknown', () => {
       const value = 'https://widget.deezer.com/widget/purple/playlist/57888101'
       const expected: EmbedResolverResult = {
@@ -241,8 +254,14 @@ describe('deezerResolveEmbed', () => {
       expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should step over the locale the site puts in front of the route', () => {
-      const value = 'https://www.deezer.com/fr/plugins/player?type=playlist&id=57888101&app_id=1'
+    // The site prefixes the route with a language or a country.
+    const localeUrls: Array<string> = [
+      'https://www.deezer.com/fr/plugins/player?type=playlist&id=57888101&app_id=1',
+      'https://www.deezer.com/en/plugins/player?type=playlist&id=57888101&app_id=1',
+      'https://www.deezer.com/us/plugins/player?type=playlist&id=57888101&app_id=1',
+    ]
+
+    it.each(localeUrls)('should step over the locale in front of the route in %s', (value) => {
       const expected: EmbedResolverResult = {
         provider: 'deezer',
         id: 'playlist/57888101',

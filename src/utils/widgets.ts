@@ -4,16 +4,16 @@ import {
   isAnyOf,
   isString,
   type MaybePromise,
+  type Nullish,
   startsWithAnyOf,
   trimObject,
+  trimString,
 } from 'trousse'
 import type {
   CiteResolverResult,
   DomTransform,
-  EmbedResolver,
   EmbedResolverResult,
   FieldCleaner,
-  MediaResolver,
   MediaResolverResult,
   ParseDateFn,
   ResolveUrlEmbed,
@@ -35,6 +35,7 @@ import {
 } from './dom.js'
 import {
   audioFileRegex,
+  cleanMatchUrl,
   cleanUrl,
   collapseSlashRuns,
   foldEscapedAmpersands,
@@ -73,7 +74,7 @@ export const bareHandleRegex = /@([A-Za-z0-9_.]{1,30})/
 // embed dialog joins "Post by @handle" and "View on Threads" with no space between them.
 export const findBareHandle = (element: Element): string | undefined => {
   for (const node of [element, ...element.querySelectorAll('*')]) {
-    const handle = textNode(node)?.match(bareHandleRegex)?.[1]
+    const handle = bareHandleRegex.exec(textNode(node) ?? '')?.[1]
 
     if (handle) {
       return handle
@@ -109,6 +110,9 @@ export const embedCarrierSelector = [
   paramObjectSelector,
 ].join(', ')
 
+// The elements a browser plugin such as Flash ran in.
+export const pluginCarrierSelector = 'embed[src], object[data]'
+
 // Internet Explorer's Flash snippet names the player only in `<param name="movie">`. An object
 // holding text shows it as the fallback today, often the rest of the post an unclosed tag took
 // in, so it keeps its markup.
@@ -132,10 +136,82 @@ export const readCarrierUrl = (element: Element): string => {
   return collapseSlashRuns(foldEscapedAmpersands(url ?? ''))
 }
 
-// The carrier url a resolver reads, with the class repairs applied. A frame no resolver claims
-// keeps the url `readCarrierUrl` gives.
-export const readRepairedCarrierUrl = (element: Element): string => {
-  return repairUrl(readCarrierUrl(element))
+type MatchUrl = {
+  (url: string, context: Nullish<TransformContext>): string
+  (url: Nullish<string>, context: Nullish<TransformContext>): string | undefined
+}
+
+// Held off the document, so a carrier no resolver claims keeps the url its publisher wrote. Keyed
+// by the context, whose hooks and base url decide the result, then by the url read.
+const matchedUrls = new WeakMap<TransformContext, Map<string, string>>()
+
+const applyMatcher = (url: string, context: TransformContext): string => {
+  if (!context.matchUrlFn && !context.cleanUrlFn) {
+    return url
+  }
+
+  // A matcher reads the host, which a protocol-relative or site-relative url names only once
+  // resolved.
+  const resolved = resolveOrKeepUrl(repairUrl(url), context)
+  const matched = cleanMatchUrl(resolved, context)
+
+  // A matcher that changes nothing past the repairs leaves the url as written, which is what a
+  // resolver reads with no matcher.
+  if (matched === repairUrl(resolved)) {
+    return url
+  }
+
+  return matched
+}
+
+// A url a resolver reads to recognise it, through the caller's matchUrlFn, so a resolver reads the
+// url an embed or image proxy wraps once the matcher unwraps it. The resolver reads the value from
+// whatever source holds it. Only for recognition: a url the resolver hands on is read as written,
+// and prepareUrl cleans it.
+export const matchUrl: MatchUrl = ((url: Nullish<string>, context: Nullish<TransformContext>) => {
+  // A helper a resolver shares with a context-free caller reads the url as written.
+  if (!url || !context) {
+    return url ?? undefined
+  }
+
+  let urls = matchedUrls.get(context)
+
+  if (!urls) {
+    urls = new Map()
+    matchedUrls.set(context, urls)
+  }
+
+  let matched = urls.get(url)
+
+  if (matched === undefined) {
+    matched = applyMatcher(url, context)
+    urls.set(url, matched)
+  }
+
+  return matched
+}) as MatchUrl
+
+// The carrier url a resolver recognises, matched, with the class repairs applied. A frame no
+// resolver claims keeps the url `readCarrierUrl` gives.
+export const readRepairedCarrierUrl = (element: Element, context: TransformContext): string => {
+  return repairUrl(matchUrl(readCarrierUrl(element), context))
+}
+
+// The url a resolver hands back whole, read from the carrier as written: the matcher may unwrap a
+// proxy or drop a prefix the output keeps, and the output step cleans it through `cleanUrlFn`. A
+// url the resolver built itself, with no carrier, stands as given.
+export const readWrittenCarrierUrl = (url: URL, element: Nullish<Element>): string => {
+  return element ? repairUrl(readCarrierUrl(element)) : url.href
+}
+
+// The matched carrier url, parsed, when it sits on one of the hosts.
+export const readCarrierUrlOnHosts = (
+  element: Element,
+  hosts: string | ReadonlyArray<string>,
+  context: TransformContext,
+  isOnHost?: (url: URL, hosts: string | ReadonlyArray<string>) => boolean,
+): URL | undefined => {
+  return parseUrlOnHosts(matchUrl(readCarrierUrl(element), context), hosts, isOnHost)
 }
 
 type ResolverOptions = {
@@ -151,14 +227,15 @@ type ResolverOptions = {
 // A resolver whose selector names the platform's own markup.
 export const createMarkupEmbedResolver = (
   selector: string,
-  extract: (element: Element) => EmbedResolverResult | undefined,
+  extract: (element: Element, context: TransformContext) => EmbedResolverResult | undefined,
   options: ResolverOptions = {},
-): EmbedResolver => {
+): WidgetResolver => {
   return {
+    step: 'block',
     kind: 'embed',
     selector,
-    extract: (element) => {
-      return decideSize(element, extract(element), options.readCarrierSize)
+    extract: (element, context) => {
+      return decideSize(element, extract(element, context), options.readCarrierSize)
     },
   }
 }
@@ -167,7 +244,7 @@ export const createMarkupEmbedResolver = (
 export const createS9eEmbedResolver = (
   platform: string,
   compose: (fragment: string) => EmbedResolverResult | undefined,
-): EmbedResolver => {
+): WidgetResolver => {
   return createMarkupEmbedResolver(`iframe[data-s9e-mediaembed="${platform}"]`, (element) => {
     const fragment = readS9eFragment(element)
 
@@ -243,7 +320,7 @@ export const getEmbedSize = (element: Element, wrapperDepth?: number): EmbedSize
   }
 
   // `width="0" height="360"` claims a height only, and Flickr renders nothing for a zero width.
-  const size = trimObject(dimensions, Boolean)
+  const size = trimObject(dimensions, { keep: Boolean })
 
   if (size) {
     return size
@@ -276,12 +353,13 @@ export const createUrlEmbedResolver = (
   hosts: Array<string>,
   extract: ResolveUrlEmbed,
   options: ResolverOptions = {},
-): EmbedResolver => {
+): WidgetResolver => {
   return {
+    step: 'block',
     kind: 'embed',
     selector: embedCarrierSelector,
-    extract: (element) => {
-      const src = readCarrierUrl(element)
+    extract: (element, context) => {
+      const src = matchUrl(readCarrierUrl(element), context)
       const url = parseUrlOnHosts(src, hosts, options.isOnHost)
 
       // A script that never filled its template, `embed/$1`, names no item, and its frame stays
@@ -290,16 +368,14 @@ export const createUrlEmbedResolver = (
         return
       }
 
-      return decideSize(element, extract(url, element), options.readCarrierSize)
+      return decideSize(element, extract(url, element, context), options.readCarrierSize)
     },
   }
 }
 
 const playerResolverKinds: Array<WidgetResolver['kind']> = ['embed', 'media']
 
-export const isEmbedOrMediaResolver = (
-  resolver: WidgetResolver,
-): resolver is EmbedResolver | MediaResolver => {
+export const isEmbedOrMediaResolver = (resolver: WidgetResolver): boolean => {
   return playerResolverKinds.includes(resolver.kind)
 }
 
@@ -308,9 +384,10 @@ export const isEmbedOrMediaResolver = (
 export const isResolvedIframe = async (
   iframe: Element,
   resolvers: ReadonlyArray<WidgetResolver>,
+  context: TransformContext,
 ): Promise<boolean> => {
   for (const resolver of resolvers) {
-    if (iframe.matches(resolver.selector) && (await resolver.extract(iframe))) {
+    if (iframe.matches(resolver.selector) && (await resolver.extract(iframe, context))) {
       return true
     }
   }
@@ -320,6 +397,11 @@ export const isResolvedIframe = async (
 
 export const isMediaResult = (result: WidgetResolverResult): result is MediaResolverResult => {
   return 'tag' in result
+}
+
+// A card about another page carries its url and title, and names no player and no file.
+export const isCiteResult = (result: WidgetResolverResult): result is CiteResolverResult => {
+  return 'url' in result && 'title' in result && !('src' in result) && !('id' in result)
 }
 
 export const getMediaTag = (url: string): MediaResolverResult['tag'] | undefined => {
@@ -341,13 +423,14 @@ export const getMediaTag = (url: string): MediaResolverResult['tag'] | undefined
 export const resolveEmbedProbe = async (
   probe: Element,
   resolvers: ReadonlyArray<WidgetResolver>,
+  context: TransformContext,
 ): Promise<EmbedResolverResult | undefined> => {
-  for (const resolver of resolvers.filter(isEmbedOrMediaResolver)) {
-    if (!probe.matches(resolver.selector)) {
+  for (const resolver of resolvers) {
+    if (!isEmbedOrMediaResolver(resolver) || !probe.matches(resolver.selector)) {
       continue
     }
 
-    const metadata = await resolver.extract(probe)
+    const metadata = await resolver.extract(probe, context)
 
     if (metadata && !isMediaResult(metadata)) {
       return metadata
@@ -369,8 +452,11 @@ export const toPlayerKey = (embed: EmbedResolverResult | undefined): string | un
 export const readPlayer = async (
   frame: Element,
   resolvers: ReadonlyArray<WidgetResolver>,
+  context: TransformContext,
 ): Promise<string | undefined> => {
-  return toPlayerKey(await resolveEmbedProbe(frame.cloneNode(true) as Element, resolvers))
+  const probe = frame.cloneNode(true) as Element
+
+  return toPlayerKey(await resolveEmbedProbe(probe, resolvers, context))
 }
 
 // Not used by the injectEnclosures probe: anything set here would change what every resolver sees.
@@ -615,7 +701,7 @@ const cleanField = (
     }
 
     if (cleaner.strip) {
-      value = stripPrefix(value, cleaner.strip).trim() || undefined
+      value = trimString(stripPrefix(value, cleaner.strip))
     }
   }
 

@@ -154,7 +154,6 @@ export { surfaceParkedMarkup } from './transforms/dom/surfaceParkedMarkup.js'
 export { surfaceTemplateEmbeds } from './transforms/dom/surfaceTemplateEmbeds.js'
 export { trimPreWhitespace } from './transforms/dom/trimPreWhitespace.js'
 export { unwrapDoublyNestedLists } from './transforms/dom/unwrapDoublyNestedLists.js'
-export { unwrapDrupalOembedIframes } from './transforms/dom/unwrapDrupalOembedIframes.js'
 export { unwrapHeadingBold } from './transforms/dom/unwrapHeadingBold.js'
 export { unwrapNestedCodeWrappers } from './transforms/dom/unwrapNestedCodeWrappers.js'
 export { unwrapWpcomWidgetFrames } from './transforms/dom/unwrapWpcomWidgetFrames.js'
@@ -205,11 +204,8 @@ export type {
   WidgetResolver,
   WidgetResolverResult,
 } from './types.js'
-export {
-  type GeneratedWrapperType,
-  generatedWrapperTypes,
-  parsePixelSize,
-} from './utils/dom.js'
+export type { GeneratedWrapperType } from './utils/dom.js'
+export { generatedWrapperTypes, parsePixelSize } from './utils/dom.js'
 export { applyDomTransforms, applyStringTransforms } from './utils/transforms.js'
 export {
   createCitePlaceholder,

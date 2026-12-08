@@ -2,13 +2,24 @@ import {
   composeQuery,
   getQueryParam,
   isAnyOf,
+  isHostOf,
   isHostOrSubdomainOf,
   isPlainObject,
-  type Nullish,
   parseUrl,
+  trimString,
 } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
-import { attr, find, jsonAttr, keepIfMatches, setInnerHtml, text } from '../utils/dom.js'
+import {
+  attr,
+  collectParagraphs,
+  find,
+  isBr,
+  jsonAttr,
+  keepIfMatches,
+  setInnerHtml,
+  text,
+} from '../utils/dom.js'
+import { readEmojiText } from '../utils/emojis.js'
 import { readPixels } from '../utils/hints.js'
 import { digitsRegex, parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
 import {
@@ -43,7 +54,7 @@ const frameHosts = ['twitter.com', 'x.com']
 const nitterHostRegex = /(^|\.)nitter\./
 
 const isTweetUrl = (url: URL, hosts: string | ReadonlyArray<string>): boolean => {
-  return isHostOrSubdomainOf(url, hosts) || nitterHostRegex.test(url.hostname)
+  return isHostOrSubdomainOf(url, hosts) || isHostOf(url, nitterHostRegex)
 }
 
 // `/{handle}/status/{id}`, with the plural `statuses` form from the earliest era. The id is its
@@ -67,13 +78,13 @@ const readStatusUrl = (parsed: URL | undefined): Status | undefined => {
     return
   }
 
-  const match = parsed.pathname.match(statusPathRegex)
+  const match = statusPathRegex.exec(parsed.pathname)
 
   if (match) {
     return { handle: match[1], id: match[2] }
   }
 
-  const handleless = parsed.pathname.match(handlelessPathRegex)
+  const handleless = handlelessPathRegex.exec(parsed.pathname)
 
   if (!handleless) {
     return
@@ -133,31 +144,32 @@ const readAuthor = (status: Status): string | undefined => {
 
 // A blockquote with no paragraph of its own keeps the tweet text in the byline's paragraph,
 // ahead of the line break before the byline.
-const readLeadText = (byline: Nullish<Element>): string | undefined => {
-  const parts: Array<string> = []
+const readLeadText = (byline: ReadonlyArray<Node>): string | undefined => {
+  const parts: Array<Node> = []
 
-  for (const node of Array.from(byline?.childNodes ?? [])) {
-    if (node.nodeName === 'BR') {
-      return parts.join('').trim() || undefined
+  for (const node of byline) {
+    if (isBr(node)) {
+      return readEmojiText(parts)
     }
 
-    parts.push(node.textContent ?? '')
+    parts.push(node)
   }
 }
 
-// The tweet text: every paragraph but the one holding the dated anchor, which is the byline once
-// the pipeline has wrapped it. A long tweet spans several paragraphs.
+// The tweet text: every paragraph but the one holding the dated anchor, which is the byline.
+// A long tweet spans several paragraphs, and a paragraph is a loose text run as well as a <p>.
 const readContent = (element: Element, status: Status, anchor: Element | undefined) => {
-  const byline = anchor?.parentElement
-  const paragraphs = Array.from(element.querySelectorAll('p'))
+  const paragraphs = collectParagraphs(element)
+  const byline = anchor ? paragraphs.find((paragraph) => paragraph.includes(anchor)) : undefined
   const body = paragraphs
     .filter((paragraph) => paragraph !== byline)
-    .map((paragraph) => text(paragraph))
+    .map((paragraph) => readEmojiText(paragraph))
     .filter((value) => !!value)
     .join('\n')
 
   return {
-    description: body || readLeadText(byline),
+    description:
+      body || readLeadText(byline ?? Array.from(anchor?.parentElement?.childNodes ?? [])),
     author: readAuthor(status),
   }
 }
@@ -276,7 +288,7 @@ const readSubstackAuthor = (attrs: SubstackTweetAttrs): string | undefined => {
     return name
   }
 
-  const username = attrs.username?.trim()
+  const username = trimString(attrs.username)
 
   if (!username) {
     return
@@ -301,8 +313,8 @@ const extractSubstackTweet = (element: Element): EmbedResolverResult | undefined
   return composeEmbed(status, {
     description: readTweetText(element, attrs.full_text ?? attrs.html),
     author: readSubstackAuthor(attrs),
-    avatar: attrs.profile_image_url?.trim() || undefined,
-    date: attrs.date?.trim() || undefined,
+    avatar: trimString(attrs.profile_image_url),
+    date: trimString(attrs.date),
     thumbnail: readPhotoUrl(attrs.photos),
   })
 }
@@ -348,6 +360,7 @@ export const twitterIframeEmbedResolver = createUrlEmbedResolver(frameHosts, twi
 
 // A forum's s9e MediaEmbed helper frame, naming the status id in its url fragment.
 export const twitterS9eEmbedResolver = createS9eEmbedResolver('twitter', (id) => {
+  // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
   const playerUrl = new URL(`https://platform.twitter.com/embed/Tweet.html${composeQuery({ id })}`)
 
   return twitterResolveEmbed(playerUrl)

@@ -52,8 +52,9 @@ const hosts = [
 // only picks the sign-in and serves the same item.
 export const getPathSegmentsWithoutWorkspace = (url: URL): Array<string> => {
   const pathSegments = getPathSegments(url)
+  const [workspacePrefix] = pathSegments
 
-  return isAnyOf(pathSegments[0], 'a') ? pathSegments.slice(2) : pathSegments
+  return isAnyOf(workspacePrefix, 'a') ? pathSegments.slice(2) : pathSegments
 }
 
 // The thumbnail of a link-shared Drive file, by its file id.

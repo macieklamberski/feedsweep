@@ -6,6 +6,7 @@ import {
   getPathSegments,
   getQueryParam,
   getQueryParams,
+  includesAnyOf,
   isAnyOf,
   isHostOrSubdomainOf,
   type Nullish,
@@ -144,8 +145,8 @@ export const extractVideoId = (url: URL | undefined): string | undefined => {
   const candidates = [
     readPathId(url),
     ...queryIdParams.map((param) => getQueryParam(url.searchParams, param)),
-    url.hash.match(hashbangIdRegex)?.[1],
-    url.hash.match(gridFragmentIdRegex)?.[1],
+    hashbangIdRegex.exec(url.hash)?.[1],
+    gridFragmentIdRegex.exec(url.hash)?.[1],
   ]
 
   return candidates
@@ -187,13 +188,13 @@ const parseWatchOffset = (value: string): string | undefined => {
 // The player ignores `t`, so an offset moves over as `start` unless one is stated. Besides the
 // query, publishers write it in the fragment as `#t=220`.
 const readEmbedParams = (url: URL): Record<string, string> => {
-  const params = getQueryParams(url.search, youtubeEmbedParams)
+  const params = getQueryParams(url, youtubeEmbedParams)
 
   if (params.start) {
     return params
   }
 
-  const offsets = [getQueryParams(url.search, ['t']).t, getFragmentParams(url, ['t']).t]
+  const offsets = [getQueryParams(url, ['t']).t, getFragmentParams(url, ['t']).t]
   const start = offsets.map((offset) => parseWatchOffset(offset ?? '')).find(Boolean)
 
   if (start) {
@@ -420,15 +421,16 @@ const isFrontendFrame = (url: URL, element: Element): boolean => {
 // An Invidious or Piped frame: the instance's player for a YouTube id, mostly on instances that
 // are gone.
 export const youtubeFrontendEmbedResolver = createMarkupEmbedResolver(
-  'iframe[src*="/embed/" i]',
-  (element) => {
-    const url = parseUrl(readRepairedCarrierUrl(element))
+  'iframe[src]',
+  (element, context) => {
+    const link = readRepairedCarrierUrl(element, context)
+    const url = parseUrl(link)
 
-    if (!url || !isFrontendFrame(url, element)) {
+    if (!url || !includesAnyOf(link, '/embed/') || !isFrontendFrame(url, element)) {
       return
     }
 
-    const params = getQueryParams(url.search, youtubeEmbedParams)
+    const params = getQueryParams(url, youtubeEmbedParams)
     const offset = frontendOffsetParams
       .map((name) => getQueryParam(url.searchParams, name))
       .find(Boolean)
@@ -438,9 +440,12 @@ export const youtubeFrontendEmbedResolver = createMarkupEmbedResolver(
       params.start = start
     }
 
-    const youtubeUrl = new URL(`${url.pathname}${composeQuery(params)}`, 'https://www.youtube.com')
+    // The YouTube resolver reads only the path and the query, so the instance url carries them as
+    // they are. Rebuilding it on youtube.com would read a path opening on `//`, which a backslash
+    // after the instance host becomes, as a new host.
+    url.search = composeQuery(params)
 
-    return youtubeResolveEmbed(youtubeUrl, element)
+    return youtubeResolveEmbed(url, element)
   },
 )
 

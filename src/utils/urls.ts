@@ -1,6 +1,7 @@
 import {
   audioExtensions,
   documentExtensions,
+  endsWithAnyOf,
   fixMalformedQuery,
   flashExtensions,
   getQueryParam,
@@ -9,6 +10,7 @@ import {
   type Nullish,
   normalizeUrl,
   parseUrl,
+  trimString,
   trimUrlValues,
   videoExtensions,
   webAudioExtensions,
@@ -52,19 +54,29 @@ export const alphanumericRegex = /^[A-Za-z0-9]+$/
 export const hexRegex = /^[0-9a-f]+$/i
 export const wordOrHyphenRegex = /^[\w-]+$/
 export const lettersRegex = /^[a-z]+$/i
-export const twoLettersRegex = /^[a-z]{2}$/i
 export const hyphenatedLettersRegex = /^[a-z]+-[a-z]+$/i
 
 // A browser trims C0 controls and spaces from both ends, so \x01javascript: runs. Inside the
 // url it drops only tabs and newlines: java\tscript: runs, java script: is a relative path.
 // See: https://url.spec.whatwg.org/#concept-basic-url-parser.
 const c0ControlOrSpaceClass = '[\\x00-\\x20]+' // C0 controls and space
+
 const urlEdgeCharsRegex = new RegExp(`^${c0ControlOrSpaceClass}|${c0ControlOrSpaceClass}$`, 'g')
 const urlTabOrNewlineRegex = /[\t\n\r]/g
 
 // The url as a browser reads its scheme, for testing it against a scheme regex.
 export const stripUrlIgnorableChars = (url: string): string => {
   return url.replace(urlEdgeCharsRegex, '').replace(urlTabOrNewlineRegex, '')
+}
+
+const javascriptSchemeRegex = /^javascript:/i
+
+const deadHrefs = ['', '#']
+
+// An empty, bare # or javascript: href looks clickable and goes nowhere. A javascript: href is
+// left over from an interactive widget whose script context is gone.
+export const isDeadHref = (href: string): boolean => {
+  return deadHrefs.includes(href.trim()) || javascriptSchemeRegex.test(stripUrlIgnorableChars(href))
 }
 
 // No m3u8 or mpd: only Safari plays them natively, so promoting one breaks the player elsewhere.
@@ -83,6 +95,7 @@ const fileExtensions = [
   ...imageExtensions,
   ...documentExtensions,
 ]
+
 const fileRegex = new RegExp(`\\.(${fileExtensions.join('|')})(\\?|#|$)`, 'i')
 
 // Whether a url names audio or video the reader can play as it stands. A podcast host serves the
@@ -103,7 +116,6 @@ export const isFileName = (value: string): boolean => {
 // extension while the response is HTML. Feeds carry the colon percent-encoded too, and the
 // `/w/index.php?title=File:Clip.webm` spelling moves the namespace into the query.
 const filePagePathRegex = /\/wiki\/[^/?#]*(?::|%3A)[^/?#]*$/i
-const scriptPathRegex = /\/index\.php$/i
 const filePageNameRegex = /\/wiki\/[^/?#]*?(?::|%3A)([^/?#]+)$/i
 
 export const isMediaWikiFilePage = (value: string): boolean => {
@@ -113,7 +125,7 @@ export const isMediaWikiFilePage = (value: string): boolean => {
     return true
   }
 
-  if (!scriptPathRegex.test(path)) {
+  if (!endsWithAnyOf(path, '/index.php')) {
     return false
   }
 
@@ -125,7 +137,7 @@ export const isMediaWikiFilePage = (value: string): boolean => {
 // The name as the wiki spells it, percent-encoding intact, which is the form `Special:FilePath`
 // and the API both take. Only the `/wiki/` spelling, since no feed carries the other on a frame.
 export const parseMediaWikiFileName = (value: string): string | undefined => {
-  return value.split(queryOrHashRegex)[0].match(filePageNameRegex)?.[1]
+  return filePageNameRegex.exec(value.split(queryOrHashRegex)[0])?.[1]
 }
 
 // Exact on purpose: Simplecast tells a current id from a legacy eight-hex one by this shape.
@@ -329,7 +341,7 @@ export const resolveOrDropUrl = (
   url: string | undefined,
   context: TransformContext,
 ): string | undefined => {
-  const trimmed = url?.trim()
+  const trimmed = trimString(url)
 
   if (!trimmed) {
     return

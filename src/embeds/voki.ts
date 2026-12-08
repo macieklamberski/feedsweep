@@ -7,7 +7,6 @@ const provider = 'voki'
 const flashHosts = ['vhss-a.oddcast.com', 'vhss-d.oddcast.com']
 const hosts = ['www.voki.com']
 
-const flashPlayerPathRegex = /^\/vhss_editors\/voki_player\.swf$/i
 const pickupPathRegex = /^\/site\/pickup\/?$/i
 
 // The pickup page sizes the player to its window less 280 pixels of site chrome, so this frame
@@ -34,15 +33,14 @@ const composeEmbed = (sc: string, chsm: string): EmbedResolverResult => {
 }
 
 const vokiFlashResolveEmbed: ResolveUrlEmbed = (url) => {
-  if (!flashPlayerPathRegex.test(url.pathname)) {
+  if (!isAnyOf(url.pathname, '/vhss_editors/voki_player.swf')) {
     return
   }
 
   // The scene url ends in `getvoki/chsm={chsm}&sc={sc}`, its `&` kept as `%26` inside `doc`.
   const [route, scene] = getQueryParam(url.searchParams, 'doc')?.split('/').slice(-2) ?? []
-  const params = new URLSearchParams(scene)
-  const sc = getQueryParam(params, 'sc')
-  const chsm = getQueryParam(params, 'chsm')
+  const sc = getQueryParam(scene, 'sc')
+  const chsm = getQueryParam(scene, 'chsm')
 
   if (!isAnyOf(route, 'getvoki') || !sc || !chsm) {
     return

@@ -17,7 +17,7 @@ export const isFlashPlayerUrl = (url: string | undefined): boolean => {
 // The modern player answers 200 with the article's video, and an empty 2,295-byte shell for an id
 // that does not exist. A WMaker carrier always points at the publisher's own domain.
 export const composeEmbedUrl = (permalink: string | undefined): string | undefined => {
-  const id = permalink?.match(articleIdRegex)?.[1]
+  const id = articleIdRegex.exec(permalink ?? '')?.[1]
   const origin = getOrigin(permalink ? parseUrl(permalink) : undefined)
 
   if (!id || !origin) {
