@@ -46,7 +46,9 @@
     "build": "tsdown src/index.ts src/defaults.ts src/parsers/linkedom.ts --format esm --dts --clean --unbundle",
     "test": "bun test",
     "test:linkedom": "DOM_LIBRARY=linkedom bun test",
-    "test:jsdom": "DOM_LIBRARY=jsdom bun test"
+    "test:jsdom": "DOM_LIBRARY=jsdom bun test",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs"
   },
   "dependencies": {
     "entities": "^9.0.0",
@@ -73,6 +75,7 @@
     "kvalita": "^1.47.2",
     "linkedom": "^0.18.15",
     "trousse": "^3.19.1",
-    "tsdown": "0.23.7"
+    "tsdown": "0.23.7",
+    "vitepress": "^2.0.0-alpha.18"
   }
 }
