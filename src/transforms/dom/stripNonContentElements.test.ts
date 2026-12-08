@@ -1317,8 +1317,7 @@ describeForEachParser('Embed Any Document loading block through the pipeline', (
         </div>
       `
       const expected = html`
-        <img loading="lazy" decoding="async" src="https://example.com/wp-content/plugins/embed-any-document/images/open.svg" alt="Open" width="12" height="12">
-        <p> Open in new tab </p>
+        <p><img loading="lazy" decoding="async" src="https://example.com/wp-content/plugins/embed-any-document/images/open.svg" alt="Open" width="12" height="12"> Open in new tab </p>
       `
 
       expect(await convert(value)).toEqualHtml(expected)
