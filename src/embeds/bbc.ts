@@ -1,61 +1,134 @@
-import { getPathSegments } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
-import { parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { getPathSegments, isAnyOf } from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed, TransformContext } from '../types.js'
+import { flashVar } from '../utils/dom.js'
+import { digitsRegex, flashFileRegex, parseUrlOnHosts } from '../utils/urls.js'
+import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
+
+const provider = 'bbc'
+
+const sizes = {
+  // The news and World Service players render at 16:9 of their width. BBC's own embed code
+  // states a 400 by 500 box, which pads them with blank below.
+  news: { ratio: '16/9' },
+  // The programmes player is a 16:9 video above a panel of its title and links, which the box
+  // clips.
+  programmes: { ratio: '16/9' },
+}
 
 // `bbc.co.uk` 301s every player route onto `bbc.com`.
-const bbcHosts = ['bbc.com', 'bbc.co.uk']
+const hosts = ['bbc.com', 'bbc.co.uk']
 
-// A programme id: eight letters and digits with at least one digit, which keeps `articles` out.
+// A programme id: eight letters and digits with at least one digit. Where no route fixes its slot,
+// the shape keeps `articles` and the playlist route word `index` out.
 const pidRegex = /^[a-z](?=[0-9a-z]*\d)[0-9a-z]{7}$/
-// No width: BBC has grown the article number a digit at a time.
-const articleIdRegex = /^\d+$/
-
-// The news and World Service players render at 16:9 of their width. BBC's own embed code states
-// a 400 by 500 box, which pads them with blank below.
-const newsPlayerRatio = '16/9'
+const pidCharactersRegex = /^[0-9a-z]+$/
+const playlistPathRegex = /\/playlist\/([^/.]+)/i
+const newsPagePathRegex = /^\/news\/[^/]*-(?<article>\d+)\/?$/i
 
 const isPid = (segment: string | undefined): segment is string => {
   return segment !== undefined && pidRegex.test(segment)
 }
 
+const isPidSlot = (segment: string | undefined): segment is string => {
+  return segment !== undefined && pidCharactersRegex.test(segment)
+}
+
 const isArticleId = (segment: string | undefined): segment is string => {
-  return segment !== undefined && articleIdRegex.test(segment)
+  return segment !== undefined && digitsRegex.test(segment)
 }
 
 const composeNewsEmbed = (article: string, pid: string): EmbedResolverResult => {
   return {
-    provider: 'bbc',
+    provider,
     id: pid,
     src: `https://www.bbc.com/news/av-embeds/${article}/vpid/${pid}`,
-    ratio: newsPlayerRatio,
+    ...sizes.news,
   }
 }
 
-// BBC's news, World Service and programmes clip players, pasted in a portrait box that pads them.
-// No page url is derivable: a news page needs its section slug, which the embed does not carry.
-export const bbcResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, bbcHosts)
+const composeProgrammesEmbed = (pid: string, url?: string): EmbedResolverResult => {
+  return {
+    provider,
+    id: pid,
+    src: `https://www.bbc.co.uk/programmes/${pid}/player`,
+    url,
+    ...sizes.programmes,
+  }
+}
 
-  if (!parsed) {
+// The retired news player names its clip in `externalIdentifier` and its article in
+// `embedPageUrl`, `/news/{slug}-{article}`, and states its poster in `holdingImage`.
+const readNewsFlash = (
+  element: Element | undefined,
+  context: TransformContext | undefined,
+): EmbedResolverResult | undefined => {
+  const pid = flashVar(element, 'externalIdentifier')
+  const page = parseUrlOnHosts(matchUrl(flashVar(element, 'embedPageUrl'), context), hosts)
+  const article = newsPagePathRegex.exec(page?.pathname ?? '')?.groups?.article
+
+  if (!isPidSlot(pid) || !article) {
     return
   }
 
-  const segments = getPathSegments(parsed)
-  const [first, second, third, fourth, fifth] = segments
+  return {
+    ...composeNewsEmbed(article, pid),
+    thumbnail: flashVar(element, 'holdingImage'),
+  }
+}
+
+// BBC's news, World Service and programmes clip players, pasted in a portrait box that pads them,
+// and the retired Flash player. A news page needs its section slug, which the embed does not
+// carry, and a current programmes clip such as `p08s3bnj` has no page of its own.
+export const bbcResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
+  // The retired Flash player names its clip in the `playlist` flashvar, as
+  // `/iplayer/playlist/{pid}` or `/comedy/forge-assets/extra/playlist/{pid}.xml`. News and World
+  // Service playlists carry no pid, and the news player names it in other flashvars.
+  if (flashFileRegex.test(url.pathname)) {
+    const playlist = parseUrlOnHosts(matchUrl(flashVar(element, 'playlist'), context), hosts)
+    const pid = playlistPathRegex.exec(playlist?.pathname ?? '')?.[1]
+
+    if (isPid(pid)) {
+      return composeProgrammesEmbed(pid, `https://www.bbc.co.uk/programmes/${pid}`)
+    }
+
+    return readNewsFlash(element, context)
+  }
+
+  const segments = getPathSegments(url)
+  const [section, player] = segments
 
   // `/news/av/embed/{pid}/{article}` 301s to `/news/av-embeds/{article}/vpid/{pid}`, and the
   // player answers 404 when either the pid or the article is fabricated.
-  if (first === 'news' && second === 'av' && third === 'embed' && isPid(fourth)) {
-    return isArticleId(fifth) ? composeNewsEmbed(fifth, fourth) : undefined
+  if (isAnyOf(section, 'news') && isAnyOf(player, 'av')) {
+    const [, , route, pid, article] = segments
+
+    if (!isAnyOf(route, 'embed') || !isPidSlot(pid)) {
+      return
+    }
+
+    if (!isArticleId(article)) {
+      return
+    }
+
+    return composeNewsEmbed(article, pid)
   }
 
-  if (first === 'news' && second === 'av-embeds' && isArticleId(third) && fourth === 'vpid') {
-    return isPid(fifth) ? composeNewsEmbed(third, fifth) : undefined
+  if (isAnyOf(section, 'news') && isAnyOf(player, 'av-embeds')) {
+    const [, , article, route, pid] = segments
+
+    if (!isArticleId(article) || !isAnyOf(route, 'vpid')) {
+      return
+    }
+
+    if (!isPidSlot(pid)) {
+      return
+    }
+
+    return composeNewsEmbed(article, pid)
   }
 
   // `/ws/av-embeds/articles/{article}/{pid}/{lang}/` is the same player app as the news one.
-  if (first === 'ws' && second === 'av-embeds') {
+  if (isAnyOf(section, 'ws') && isAnyOf(player, 'av-embeds')) {
     const pid = segments.find(isPid)
 
     if (!pid) {
@@ -63,22 +136,20 @@ export const bbcResolveEmbed: ResolveEmbed = (url) => {
     }
 
     return {
-      provider: 'bbc',
+      provider,
       id: pid,
-      src: `https://www.bbc.com${parsed.pathname}`,
-      ratio: newsPlayerRatio,
+      src: `https://www.bbc.com${url.pathname}`,
+      ...sizes.news,
     }
   }
 
-  if (first === 'programmes' && isPid(second) && third === 'player') {
-    return {
-      provider: 'bbc',
-      id: second,
-      src: `https://www.bbc.co.uk/programmes/${second}/player`,
+  if (isAnyOf(section, 'programmes')) {
+    const [, pid, route] = segments
+
+    if (isPidSlot(pid) && isAnyOf(route, 'player')) {
+      return composeProgrammesEmbed(pid)
     }
   }
 }
 
-export const bbcIframeEmbedResolver = createUrlEmbedResolver(bbcHosts, bbcResolveEmbed, {
-  preferResolverSize: true,
-})
+export const bbcIframeEmbedResolver = createUrlEmbedResolver(hosts, bbcResolveEmbed)

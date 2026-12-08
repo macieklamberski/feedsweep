@@ -1,36 +1,71 @@
-import { isHostOf, type Nullish, parseUrl } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
-import { attr, flashVars, keepIfMatches } from '../utils/dom.js'
-import { placeholderBaseUrl } from '../utils/urls.js'
-import { createUrlEmbedResolver, getEmbedSize } from '../utils/widgets.js'
+import {
+  composeQuery,
+  decodeSegment,
+  encodePathSegment,
+  getQueryParam,
+  isAnyOf,
+  isHostOf,
+  type Nullish,
+  startsWithAnyOf,
+  trimObject,
+} from 'trousse'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  FieldCleaner,
+  ResolveUrlEmbed,
+} from '../types.js'
+import {
+  attr,
+  find,
+  flashVar,
+  flashVars,
+  keepIfMatches,
+  parseFlashVars,
+  parsePixelSize,
+} from '../utils/dom.js'
+import { isPlayerJsReady, playerJsPlayRequest } from '../utils/hints.js'
+import { digitsRegex, parseUrlOnHosts } from '../utils/urls.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
-const flickrHosts = ['flickr.com']
-const embedrHost = 'embedr.flickr.com'
+const provider = 'flickr'
 
-// The swf url names only the player, with a `?v=` cache-buster identical on every slideshow.
-const flashPlayerPathRegex = /^\/apps\/slideshow\//i
-const legacyPlayerPathRegex = /^\/slideshow\/index\.gne$/i
+const sizes = {
+  // The player fills its frame, and photos come in every shape.
+  photo: { ratio: '4/3' },
+  // The size Flickr's own dialog wrote for years. The slideshow fills whatever frame it gets, so
+  // there is no rendered height to measure against.
+  slideshow: { width: 400, height: 300 },
+  video: { ratio: '16/9' },
+}
 
-const setPathRegex = /^\/photos\/([\w.@-]+)\/sets\/(\d+)/
-const streamPathRegex = /^\/photos\/([\w.@-]+)\/show\/?$/
-const groupPathRegex = /^\/groups\/(\d+@N\d\d)\/pool\/show\/?$/
-const photoPathRegex = /^\/photos\/([\w.@-]+)\/(\d+)(?:\/in\/[^/]+)?\/player(?:\/([^/]+))?\/?$/
-const embedrPhotoPathRegex = /^\/photos\/(\d+)\/?$/
+const hosts = ['flickr.com']
+const embedrHosts = ['embedr.flickr.com']
 
-const safeSetIdRegex = /^\d+$/
+const flashVideoPath = '/apps/video/stewart.swf'
 
-// The secret lands in the photo file's name, so a dot or a separator in it would name
-// another path.
-const safePhotoSecretRegex = /^[\w-]+$/
-
-// The first class admits no dot, so `..` never reaches a minted path.
-// An owner is a numeric NSID with its `@N0…` suffix, or the path alias the owner chose.
-const safeOwnerRegex = /^[\w-][\w.-]*(?:@N\d\d)?$/
+// The set id is its digit run, so a link a feed cut into still names the set.
+const setPathRegex = /^\/photos\/([^/]+)\/(?:sets|albums)\/(\d+)/i
+const streamPathRegex = /^\/photos\/([^/]+)\/show\/?$/i
+const groupPathRegex = /^\/groups\/([^/]+)\/pool\/show\/?$/i
+const groupAliasPoolPathRegex = /^\/groups\/[^/]+\/pool\/show(?:\/with\/[^/]+)?\/?$/i
+// An owner of `_` names nobody: the player ignores it, and `/photos/_/{photoId}/` answers 404.
+const photoPathRegex = /^\/photos\/(?:_|([^/]+))\/(\d+)(?:\/in\/[^/]+)?\/player(?:\/([^/]+))?\/?$/i
+const embedrPhotoPathRegex = /^\/photos\/(\d+)\/?$/i
+// The page hrefs Flickr's embed script turns into a player. A photo page keeps whatever follows
+// its id, such as the `in/{context}` it was opened from, and a pool filtered by a tag has none.
+const anchorPhotoPathRegex = /^\/photos\/([^/]+)\/(\d+)(?:\/|$)/i
+const anchorGroupPathRegex = /^\/groups\/([^/]+)\/pool\/?$/i
+const anchorStreamPathRegex = /^\/photos\/([^/]+)\/?$/i
+const anchorGalleryPathRegex = /^\/photos\/([^/]+)\/galleries\/(\d+)(?:\/|$)/i
+// A guest pass names no photo, so the script reads the photo and its secret from the image file.
+const anchorGuestPassPathRegex = /^\/gp\/([^/]+)\/([a-z0-9]+)(?:\/|$)/i
+const photoFileRegex = /(?:^|\/)(\d+)_([a-z0-9]+)(?:_[a-z0-9]+)?\.jpg(?:\?zz=1)?$/i
 
 // A group and a photostream each resolve by NSID and only by NSID: the player answers 200 for
 // `groups/{nsid}` and for `photostreams/{nsid}`, and 404 for a path alias in either position.
-// Feeds spell `group_id` as an NSID in every non-mangled occurrence.
-const safeNsidRegex = /^\d+@N\d\d$/
+// An NSID carries `@N` and an alias never does.
+const nsidRegex = /^\d+@N\d+$/
 
 // What a carrier names, whichever carrier and whichever spelling: an album needs its set, a
 // group pool its NSID, a photostream only its owner.
@@ -39,24 +74,44 @@ type FlickrSubject = { setId?: string; owner?: string; groupId?: string }
 // A single photo, whose owner and secret are each in the path on one of the two carriers only.
 type FlickrPhoto = { photoId: string; owner?: string; secret?: string }
 
+type PhotoQuery = { secret?: string; gp?: string }
+
 // Flickr's own embed script writes these embedr endpoints into a frameless iframe. A real id
 // answers 200 with the whole slideshow and an invented one 404.
 const composeAlbumPlayer = (setId: string): string => {
-  return `https://embedr.flickr.com/photosets/${setId}`
+  return `https://embedr.flickr.com/photosets/${encodePathSegment(setId)}`
 }
 
 const composeStreamPlayer = (owner: string): string => {
-  return `https://embedr.flickr.com/photostreams/${owner}`
+  return `https://embedr.flickr.com/photostreams/${encodePathSegment(owner)}`
 }
 
-// The page player takes either owner spelling, serves no frame-blocking header and takes the
-// same width and height query as embedr.
+// The page player takes either owner spelling and serves no frame-blocking header.
 const composeAliasStreamPlayer = (owner: string): string => {
-  return `https://www.flickr.com/photos/${owner}/player`
+  return `https://www.flickr.com/photos/${encodePathSegment(owner)}/player`
 }
 
 const composeGroupPlayer = (groupId: string): string => {
   return `https://embedr.flickr.com/groups/${groupId}`
+}
+
+// embedr answers 404 for a private photo without its secret, and serves a public one whatever
+// secret it is sent.
+const composePhotoPlayer = (photoId: string, query: PhotoQuery = {}): string => {
+  return `https://embedr.flickr.com/photos/${photoId}${composeQuery(trimObject(query))}`
+}
+
+// The owner before the gallery id is the script's spelling. embedr serves the gallery by its id
+// under any existing account.
+const composeGalleryPlayer = (owner: string, galleryId: string): string => {
+  return `https://embedr.flickr.com/galleries/${encodePathSegment(owner)}-${galleryId}`
+}
+
+// The page player ignores the owner segment and the secret after `player/`, and serves the same
+// page for a wrong secret. An `in/{context}` segment only picks the set its arrows walk through.
+const composePagePhotoPlayer = (photo: FlickrPhoto): string => {
+  const owner = photo.owner ? encodePathSegment(photo.owner) : '_'
+  return `https://www.flickr.com/photos/${owner}/${photo.photoId}/player/`
 }
 
 // Flickr's base58 alphabet for flic.kr short urls.
@@ -89,126 +144,179 @@ const composeShortPhotoUrl = (photoId: string): string => {
 // The server segment in a photo file path is a don't-care: `/0/` serves the same bytes as the
 // photo's own server.
 const composePhotoThumbnail = (photoId: string, secret: string): string => {
-  return `https://live.staticflickr.com/0/${photoId}_${secret}_b.jpg`
+  return `https://live.staticflickr.com/0/${photoId}_${encodePathSegment(secret)}_b.jpg`
 }
 
-// The size Flickr's own dialog wrote for years. The slideshow renders at whatever box the query
-// names, so there is no rendered height to measure against.
-const dialogSize = { width: 400, height: 300 }
-
 // What a page path names, whether it arrived in the flashvars or as the framed page itself.
+// A value read out of a path is decoded, so each is held in one form and only the urls encode it.
+const decodePathValue = (owner: string): string => {
+  return decodeSegment(owner) ?? owner
+}
+
 const readPageSubject = (page: string): FlickrSubject | undefined => {
-  const set = page.match(setPathRegex)
+  const set = setPathRegex.exec(page)
 
   if (set) {
-    return { owner: set[1], setId: set[2] }
+    return { owner: decodePathValue(set[1]), setId: decodePathValue(set[2]) }
   }
 
-  const group = page.match(groupPathRegex)
+  const group = groupPathRegex.exec(page)
 
-  if (group) {
+  if (group && nsidRegex.test(group[1])) {
     return { groupId: group[1] }
   }
 
-  const stream = page.match(streamPathRegex)
+  const stream = streamPathRegex.exec(page)
 
   if (stream) {
-    return { owner: stream[1] }
+    return { owner: decodePathValue(stream[1]) }
   }
 }
 
 // The swf carrier names its subject in the flashvars beside it: the page path first, and the
 // bare `user_id` for the few snippets that carry nothing else.
 const readFlashSubject = (element: Nullish<Element>): FlickrSubject => {
-  const config = new URLSearchParams(flashVars(element) ?? '')
-  const page = config.get('page_show_url') ?? ''
+  const config = parseFlashVars(flashVars(element))
+  const page = getQueryParam(config, 'page_show_url') ?? ''
+  const subject = readPageSubject(page)
 
-  return readPageSubject(page) ?? { owner: config.get('user_id') ?? undefined }
+  if (subject) {
+    return subject
+  }
+
+  // Flickr's dialog names a group with a path alias in the pool path and by its NSID in
+  // `group_id`, the spelling the group player takes. The player reads no start photo, so a
+  // `with/{photoId}` start is dropped.
+  if (groupAliasPoolPathRegex.test(page)) {
+    return { groupId: getQueryParam(config, 'group_id') }
+  }
+
+  // A page path under a group names a pool, and a `user_id` beside it names a member's
+  // photostream, which is another item.
+  if (startsWithAnyOf(page, '/groups/')) {
+    return {}
+  }
+
+  return { owner: getQueryParam(config, 'user_id') }
+}
+
+// The video swf names its photo in the flashvars and nothing else: no page path and no owner,
+// so the photo id is all there is to address the player with.
+const readFlashPhoto = (element: Nullish<Element>): FlickrPhoto | undefined => {
+  const photoId = keepIfMatches(flashVar(element, 'photo_id'), digitsRegex)
+
+  if (!photoId) {
+    return
+  }
+
+  return { photoId, secret: flashVar(element, 'photo_secret') }
 }
 
 // The iframe carrier names its subject in its own query. A set is preferred where several
 // appear, being the narrowest of the three.
 const readLegacySubject = (parsed: URL): FlickrSubject => {
   return {
-    setId: parsed.searchParams.get('set_id') ?? undefined,
-    owner: parsed.searchParams.get('user_id') ?? undefined,
-    groupId: parsed.searchParams.get('group_id') ?? undefined,
+    setId: getQueryParam(parsed.searchParams, 'set_id'),
+    owner: getQueryParam(parsed.searchParams, 'user_id'),
+    groupId: getQueryParam(parsed.searchParams, 'group_id'),
   }
 }
 
 // Only the path alias is a name. The NSID spelling of the same owner names nobody a reader
 // could read.
 const readOwnerAlias = (owner: string | undefined): string | undefined => {
-  return owner && !safeNsidRegex.test(owner) ? owner : undefined
+  if (!owner || owner.includes('@N')) {
+    return
+  }
+
+  return owner
 }
 
 // Flickr's own page player, `/photos/{owner}/{photoId}/player/`, optionally with the browsing
 // context it was opened from and the photo secret. embedr's endpoint names the photo alone, and
 // a bare numeric segment is a photo only there: on `www` it is an owner's photostream.
-const readPhotoSubject = (parsed: URL): FlickrPhoto | undefined => {
-  const player = parsed.pathname.match(photoPathRegex)
+const readPhotoPlayer = (parsed: URL): { src: string; photo: FlickrPhoto } | undefined => {
+  const player = photoPathRegex.exec(parsed.pathname)
 
   if (player) {
-    return { owner: player[1], photoId: player[2], secret: player[3] }
+    const photo = {
+      owner: player[1] ? decodePathValue(player[1]) : undefined,
+      photoId: player[2],
+      secret: player[3] ? decodePathValue(player[3]) : undefined,
+    }
+
+    return { src: composePagePhotoPlayer(photo), photo }
   }
 
-  const embedr = isHostOf(parsed, embedrHost) && parsed.pathname.match(embedrPhotoPathRegex)
+  const embedr = isHostOf(parsed, embedrHosts) && embedrPhotoPathRegex.exec(parsed.pathname)
 
   if (embedr) {
-    return { photoId: embedr[1] }
+    return { src: composePhotoPlayer(embedr[1]), photo: { photoId: embedr[1] } }
   }
 }
 
 // Both carriers frame the photo. At the box publishers declare, embedr's chrome takes most of
 // the frame.
-const composePhotoEmbed = (link: string, photo: FlickrPhoto): EmbedResolverResult => {
-  const { photoId, owner } = photo
-  const secret = keepIfMatches(photo.secret, safePhotoSecretRegex)
+const composePhotoEmbed = (src: string, photo: FlickrPhoto): EmbedResolverResult => {
+  const { photoId, owner, secret } = photo
 
   return {
-    provider: 'flickr',
-    // The photo's key-free oEmbed answers on the page url and on the short url alike.
-    id: owner ? `photos/${owner}/${photoId}` : `p/${encodeBase58(photoId)}`,
-    src: link,
+    provider,
+    // The photo's key-free oEmbed answers on the short
+    // url, which names the photo without its owner.
+    id: `p/${encodeBase58(photoId)}`,
+    src,
     url: owner
-      ? `https://www.flickr.com/photos/${owner}/${photoId}/`
+      ? `https://www.flickr.com/photos/${encodePathSegment(owner)}/${photoId}/`
       : composeShortPhotoUrl(photoId),
     thumbnail: secret ? composePhotoThumbnail(photoId, secret) : undefined,
     author: readOwnerAlias(owner),
+    ...sizes.photo,
   }
 }
 
 const composeEmbed = (subject: FlickrSubject): EmbedResolverResult | undefined => {
-  const owner = keepIfMatches(subject.owner, safeOwnerRegex)
+  const owner = subject.owner
   const author = readOwnerAlias(owner)
 
-  if (subject.setId && safeSetIdRegex.test(subject.setId)) {
-    // The album page path starts with the owner, and `/sets/{id}` is kept as the markup spells
-    // it: the path is still served and does not redirect to `/albums/` (both 200, 2026-08-14).
-    return owner
-      ? {
-          provider: 'flickr',
-          // The album's key-free oEmbed needs `{owner}/{setId}`: a title, an author, a thumbnail.
-          id: `${owner}/${subject.setId}`,
-          src: composeAlbumPlayer(subject.setId),
-          url: `https://www.flickr.com/photos/${owner}/sets/${subject.setId}`,
-          author,
-        }
-      : {
-          provider: 'flickr',
-          // Addresses the player but not oEmbed.
-          id: `photosets/${subject.setId}`,
-          src: composeAlbumPlayer(subject.setId),
-          url: composeShortAlbumUrl(subject.setId),
-        }
+  // The album page path starts with the owner. `/sets/{id}` is still served and does not
+  // redirect to `/albums/`, while the `/albums/` player redirects to `/sets/` (2026-09-29).
+  if (subject.setId && owner) {
+    return {
+      provider,
+      // Flickr serves the album without its owner, on the short url too, so the owner stays out
+      // of the key and an ownerless carrier of the same album gets the same one.
+      id: `photosets/${subject.setId}`,
+      src: composeAlbumPlayer(subject.setId),
+      url: `https://www.flickr.com/photos/${encodePathSegment(owner)}/sets/${encodePathSegment(subject.setId)}`,
+      author,
+    }
   }
 
-  if (subject.groupId && safeNsidRegex.test(subject.groupId)) {
+  // The short url spells the set id in base58, which only a numeric id has.
+  if (subject.setId && digitsRegex.test(subject.setId)) {
     return {
-      provider: 'flickr',
+      provider,
+      id: `photosets/${subject.setId}`,
+      src: composeAlbumPlayer(subject.setId),
+      url: composeShortAlbumUrl(subject.setId),
+    }
+  }
+
+  // A group named by its alias has no player, and the owner beside it names another item.
+  if (subject.groupId) {
+    if (!nsidRegex.test(subject.groupId)) {
+      return
+    }
+
+    // A query or flashvars group id comes out decoded, and it goes into a path.
+    const groupSegment = encodePathSegment(subject.groupId)
+
+    return {
+      provider,
       id: `groups/${subject.groupId}`,
-      src: composeGroupPlayer(subject.groupId),
-      url: `https://www.flickr.com/groups/${subject.groupId}/`,
+      src: composeGroupPlayer(groupSegment),
+      url: `https://www.flickr.com/groups/${groupSegment}/`,
     }
   }
 
@@ -216,69 +324,278 @@ const composeEmbed = (subject: FlickrSubject): EmbedResolverResult | undefined =
   // other. An alias resolves through the page player instead, which serves both spellings.
   if (owner) {
     return {
-      provider: 'flickr',
+      provider,
       id: `photostreams/${owner}`,
       // embedr 404s on an alias, so only an NSID goes there.
-      src: safeNsidRegex.test(owner) ? composeStreamPlayer(owner) : composeAliasStreamPlayer(owner),
-      url: `https://www.flickr.com/photos/${owner}/`,
+      src: nsidRegex.test(owner) ? composeStreamPlayer(owner) : composeAliasStreamPlayer(owner),
+      url: `https://www.flickr.com/photos/${encodePathSegment(owner)}/`,
       author,
     }
   }
 }
 
-const resolveTarget = (
-  link: string,
+// Both swf urls name only the player. Their `?v=` cache-buster names no item.
+const composePlayerEmbed = (
+  parsed: URL,
   element: Nullish<Element>,
 ): EmbedResolverResult | undefined => {
-  const parsed = parseUrl(link, placeholderBaseUrl)
+  if (isAnyOf(parsed.pathname, flashVideoPath)) {
+    const photo = readFlashPhoto(element)
 
-  if (!parsed) {
+    if (!photo) {
+      return
+    }
+
+    const src = composePhotoPlayer(photo.photoId, { secret: photo.secret })
+
+    return composePhotoEmbed(src, photo)
+  }
+
+  if (startsWithAnyOf(parsed.pathname, '/apps/slideshow/')) {
+    return composeEmbed(readFlashSubject(element))
+  }
+
+  if (isAnyOf(parsed.pathname, '/slideshow/index.gne')) {
+    return composeEmbed(readLegacySubject(parsed))
+  }
+
+  const subject = readPageSubject(parsed.pathname)
+
+  return subject && composeEmbed(subject)
+}
+
+const resolveTarget = (url: URL, element: Nullish<Element>): EmbedResolverResult | undefined => {
+  const player = readPhotoPlayer(url)
+
+  if (player) {
+    return composePhotoEmbed(player.src, player.photo)
+  }
+
+  const result = composePlayerEmbed(url, element)
+
+  if (!result) {
     return
   }
 
-  const photo = readPhotoSubject(parsed)
+  if (isAnyOf(url.pathname, flashVideoPath)) {
+    return { ...result, ...sizes.video }
+  }
+
+  return { ...result, ...sizes.slideshow }
+}
+
+export const flickrResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const target = resolveTarget(url, element)
+
+  if (!target) {
+    return
+  }
+
+  return {
+    ...target,
+    title: target.title ?? attr(element, 'title'),
+  }
+}
+
+// Flickr's slideshow swf, its video swf, the legacy iframe, a framed album or stream page, and
+// the two players for a single photo. Only `/player/` and `embedr.flickr.com` are served without
+// `x-frame-options: SAMEORIGIN`, so the rest name a frame that renders empty.
+export const flickrIframeEmbedResolver = createUrlEmbedResolver(hosts, flickrResolveEmbed)
+
+// What an anchor href names other than a photo: the album, the group pool or the photostream.
+const readAnchorSubject = (url: URL): FlickrSubject | undefined => {
+  const set = setPathRegex.exec(url.pathname)
+
+  if (set) {
+    return { owner: decodePathValue(set[1]), setId: decodePathValue(set[2]) }
+  }
+
+  const group = anchorGroupPathRegex.exec(url.pathname)
+
+  if (group) {
+    return { groupId: group[1] }
+  }
+
+  // The script maps an owner page to the photostream by NSID only, and leaves an alias as a link.
+  const stream = anchorStreamPathRegex.exec(url.pathname)
+
+  if (stream && nsidRegex.test(stream[1])) {
+    return { owner: stream[1] }
+  }
+}
+
+type AnchorSize = { width: number; height: number }
+
+// The image's size goes on the placeholder only. embedr lays out at the size a query names and
+// ignores its frame, so a query crops the player in a frame narrower than the image, while a bare
+// src fills whatever frame it gets.
+const sizeAnchorPlayer = (result: EmbedResolverResult, size: AnchorSize): EmbedResolverResult => {
+  const { ratio, ...rest } = result
+
+  return {
+    ...rest,
+    ...size,
+  }
+}
+
+// A gallery id is global: embedr serves it under any existing account and with no owner at all,
+// while its page answers 404 under an owner who did not curate it.
+const composeGalleryEmbed = (owner: string, galleryId: string): EmbedResolverResult => {
+  const ownerSegment = encodePathSegment(owner)
+
+  return {
+    provider,
+    id: `galleries/${galleryId}`,
+    src: composeGalleryPlayer(owner, galleryId),
+    url: `https://www.flickr.com/photos/${ownerSegment}/galleries/${galleryId}`,
+    author: readOwnerAlias(owner),
+  }
+}
+
+const readPhotoFile = (imageSrc: string | undefined): RegExpExecArray | undefined => {
+  if (!imageSrc) {
+    return
+  }
+
+  return photoFileRegex.exec(imageSrc) ?? undefined
+}
+
+// A guest pass shows a photo its owner keeps from the public. embedr answers 404 for it without
+// the secret, and plays it with any guest pass code. The code is an access token, so it stays in
+// the src and no page url is minted.
+const composeGuestPassEmbed = (
+  owner: string,
+  code: string,
+  imageSrc: string | undefined,
+): EmbedResolverResult | undefined => {
+  const file = readPhotoFile(imageSrc)
+
+  if (!file) {
+    return
+  }
+
+  const photoId = file[1]
+
+  return {
+    provider,
+    id: `p/${encodeBase58(photoId)}`,
+    src: composePhotoPlayer(photoId, { secret: file[2], gp: code }),
+    ...sizes.photo,
+    author: readOwnerAlias(owner),
+  }
+}
+
+const readAnchorPhoto = (
+  url: URL,
+  imageSrc: string | undefined,
+): EmbedResolverResult | undefined => {
+  const photo = anchorPhotoPathRegex.exec(url.pathname)
 
   if (photo) {
-    return composePhotoEmbed(link, photo)
+    const photoId = photo[2]
+    // Flickr's script sends the secret the image file names, whatever photo or size the file is.
+    const file = readPhotoFile(imageSrc)
+
+    return composePhotoEmbed(composePhotoPlayer(photoId, { secret: file?.[2] }), {
+      owner: decodePathValue(photo[1]),
+      photoId,
+    })
   }
 
-  let subject: FlickrSubject | undefined
+  const guestPass = anchorGuestPassPathRegex.exec(url.pathname)
 
-  if (flashPlayerPathRegex.test(parsed.pathname)) {
-    subject = readFlashSubject(element)
-  } else if (legacyPlayerPathRegex.test(parsed.pathname)) {
-    subject = readLegacySubject(parsed)
-  } else {
-    subject = readPageSubject(parsed.pathname)
+  if (guestPass) {
+    return composeGuestPassEmbed(decodePathValue(guestPass[1]), guestPass[2], imageSrc)
+  }
+}
+
+const readAnchorTarget = (
+  url: URL,
+  imageSrc: string | undefined,
+  size: AnchorSize | undefined,
+): EmbedResolverResult | undefined => {
+  const photo = readAnchorPhoto(url, imageSrc)
+
+  if (photo) {
+    if (!size) {
+      return photo
+    }
+
+    return sizeAnchorPlayer(photo, size)
   }
 
+  const gallery = anchorGalleryPathRegex.exec(url.pathname)
+
+  if (gallery) {
+    const result = composeGalleryEmbed(decodePathValue(gallery[1]), gallery[2])
+
+    return sizeAnchorPlayer(result, size ?? sizes.slideshow)
+  }
+
+  const subject = readAnchorSubject(url)
   const result = subject && composeEmbed(subject)
 
   if (!result) {
     return
   }
 
-  const declared = element ? getEmbedSize(element, 0) : undefined
-  // Both halves or neither: given one half, the endpoint uses its default for the other as is.
-  const { width, height } =
-    declared?.width && declared?.height
-      ? { width: declared.width, height: declared.height }
-      : dialogSize
-
-  // The size always travels in the src: with no query every image renders at NaN.
-  return { ...result, src: `${result.src}?width=${width}&height=${height}`, width, height }
+  return sizeAnchorPlayer(result, size ?? sizes.slideshow)
 }
 
-export const flickrResolveEmbed: ResolveEmbed = (url, element) => {
-  const target = resolveTarget(url, element)
+// The script leaves an image this narrow as a linked thumbnail.
+const maximumThumbnailWidth = 150
 
-  return target && { ...target, title: target.title ?? attr(element, 'title') }
+// Flickr's embed code, an anchor around an image that its embedr script replaces with a player
+// asked for the image's own size. Without the script the anchor is a linked image.
+// See: https://widgets.flickr.com/embedr/embedr-47ad26da5deade67d472950b12c94b6c.js.
+export const flickrAnchorEmbedResolver = createMarkupEmbedResolver(
+  'a[data-flickr-embed="true"][href]',
+  (element, context) => {
+    const image = find(element, 'img')
+    const url = parseUrlOnHosts(attr(element, 'href'), hosts)
+
+    if (!image || !url) {
+      return
+    }
+
+    const width = parsePixelSize(attr(image, 'width'))
+    const height = parsePixelSize(attr(image, 'height'))
+
+    if (width && width <= maximumThumbnailWidth) {
+      return
+    }
+
+    const imageSrc = attr(image, 'src')
+    const matchedSrc = matchUrl(attr(image, 'src'), context)
+    const result = readAnchorTarget(
+      url,
+      matchedSrc,
+      width && height ? { width, height } : undefined,
+    )
+
+    if (!result) {
+      return
+    }
+
+    return {
+      ...result,
+      thumbnail: imageSrc,
+      title: attr(element, 'title') ?? attr(image, 'alt'),
+    }
+  },
+)
+
+// Flickr's embed code can title its anchor "{title} by {owner}, on Flickr". Cutting the label off
+// would mean matching chrome, so the whole title goes and enrichment fills it.
+export const flickrFieldCleaners: Array<FieldCleaner> = [
+  { provider, field: 'title', drop: /^.*, on flickr$/ },
+]
+
+// Only embedr's video player answers player.js. A photo and the page player post no ready message.
+export const flickrRenderHint: EmbedRenderHint = {
+  provider,
+  // With no size in its query, embedr serves every slide at 2048 px and loads them all at once.
+  sizeParams: { width: 'width', height: 'height' },
+  isReady: isPlayerJsReady,
+  requestPlay: playerJsPlayRequest,
 }
-
-// Flickr's slideshow swf, its legacy iframe, a framed album or stream page, and the two players
-// for a single photo. Only `/player/` and `embedr.flickr.com` are served without
-// `x-frame-options: SAMEORIGIN`, so the rest name a frame that renders empty.
-export const flickrEmbedResolver = createUrlEmbedResolver(flickrHosts, flickrResolveEmbed, {
-  // The carrier's size is already folded into the src, and it is what the endpoint renders at.
-  preferResolverSize: true,
-})

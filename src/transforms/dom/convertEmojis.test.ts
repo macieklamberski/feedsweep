@@ -73,49 +73,53 @@ describeForEachParser('convertEmojis', (parseHtml) => {
 
       expect(await transformWith(value, resolvers)).toEqualHtml(expected)
     })
+
+    it('should claim an element a selector matches only after an earlier replacement', async () => {
+      const resolvers: Array<EmojiResolver> = [
+        { ...winkResolver, selector: 'span' },
+        { ...smileResolver, selector: 'img:first-child' },
+      ]
+      const value = '<p><span>;)</span><img src="/a.png"></p>'
+      const expected = '<p>😉🙂</p>'
+
+      expect(await transformWith(value, resolvers)).toEqualHtml(expected)
+    })
   })
 
   describe('data-emoji marker', () => {
     // Custom sets have no glyph to become, so the marker is the only thing a reader can act on.
-    const markedCases: Array<[string, string, string]> = [
+    const markedCases: Array<[string, string]> = [
       [
-        'Mastodon custom emoji',
         '<img class="emojione" alt=":catjam:" src="https://files.mastodon.social/custom_emojis/images/000/224/097/d9c.gif">',
         '<img data-emoji="" class="emojione" alt=":catjam:" src="https://files.mastodon.social/custom_emojis/images/000/224/097/d9c.gif">',
-      ],
+      ], // Mastodon custom emoji
       [
-        'Weibo emoticon',
         '<img alt="[微笑]" src="https://h5.sinaimg.cn/m/emoticon/icon/default/d_weixiao.png">',
         '<img data-emoji="" alt="[微笑]" src="https://h5.sinaimg.cn/m/emoticon/icon/default/d_weixiao.png">',
-      ],
+      ], // Weibo emoticon
       [
-        'phpBB smilie with no mapping',
         '<img class="smilies" src="/images/smilies/x.gif" alt=":mrgreen:">',
         '<img data-emoji="" class="smilies" src="/images/smilies/x.gif" alt=":mrgreen:">',
-      ],
+      ], // phpBB smilie with no mapping
       [
-        'IPS emoticon with no mapping',
         '<img data-emoticon="" src="/uploads/emoticons/yahoo.png" alt=":yahoo:">',
         '<img data-emoji="" data-emoticon="" src="/uploads/emoticons/yahoo.png" alt=":yahoo:">',
-      ],
+      ], // IPS emoticon with no mapping
       [
-        'GitHub custom emoji with no Unicode counterpart',
         '<img src="https://github.githubassets.com/images/icons/emoji/octocat.png" alt=":octocat:">',
         '<img data-emoji="" src="https://github.githubassets.com/images/icons/emoji/octocat.png" alt=":octocat:">',
-      ],
+      ], // GitHub custom emoji with no Unicode counterpart
       [
-        'Ameba built-in char image',
         '<img src="https://stat100.ameba.jp/blog/ucs/img/char/char3/004.png" alt="ウインク" width="24" height="24">',
         '<img data-emoji="" src="https://stat100.ameba.jp/blog/ucs/img/char/char3/004.png" alt="ウインク" width="24" height="24">',
-      ],
+      ], // Ameba built-in char image
       [
-        'Ameba author-uploaded emoji',
         '<img src="https://emoji.ameba.jp/img/user/sa/sayu74/118238.gif" alt="カナダ" border="0">',
         '<img data-emoji="" src="https://emoji.ameba.jp/img/user/sa/sayu74/118238.gif" alt="カナダ" border="0">',
-      ],
+      ], // Ameba author-uploaded emoji
     ]
 
-    it.each(markedCases)('should mark a %s', async (_label, tag, marked) => {
+    it.each(markedCases)('should mark %s', async (tag, marked) => {
       const value = `<p>${tag}</p>`
       const expected = `<p>${marked}</p>`
 
@@ -124,18 +128,12 @@ describeForEachParser('convertEmojis', (parseHtml) => {
 
     // A smilie directory is matched loosely, so evidence that rests only on the path is not
     // enough to call something an emoji once it fails to resolve.
-    const unmarkedCases: Array<[string, string]> = [
-      [
-        'banner in a smilies folder',
-        '<img src="https://example.com/images/smilies/banner.png" alt="Banner">',
-      ],
-      [
-        'ordinary photograph',
-        '<img src="https://cdn.example.com/photo-1920.jpg" alt="A photograph">',
-      ],
+    const unmarkedCases: Array<string> = [
+      '<img src="https://example.com/images/smilies/banner.png" alt="Banner">', // banner in a smilies folder
+      '<img src="https://cdn.example.com/photo-1920.jpg" alt="A photograph">', // ordinary photograph
     ]
 
-    it.each(unmarkedCases)('should not mark a %s', async (_label, tag) => {
+    it.each(unmarkedCases)('should not mark %s', async (tag) => {
       const value = `<p>${tag}</p>`
 
       expect(await transform(value)).toEqualHtml(value)
@@ -218,6 +216,13 @@ describeForEachParser('convertEmojis', (parseHtml) => {
       expect(await applyDomTransforms(parseHtml(value), [convertEmojis(context)])).toEqualHtml(
         expected,
       )
+    })
+
+    it('should keep a relative url as written when there is no base url', async () => {
+      const value = '<p><gl-emoji data-fallback-src="/uploads/p.gif"></gl-emoji></p>'
+      const expected = '<p><img src="/uploads/p.gif" alt=":partyparrot:" data-emoji=""></p>'
+
+      expect(await transformWith(value, [imageResolver])).toEqualHtml(expected)
     })
   })
 
@@ -332,6 +337,94 @@ describeForEachParser('convertEmojis', (parseHtml) => {
       const expected = '<p><strong>wow 🎉</strong></p>'
 
       expect(await transform(value)).toEqualHtml(expected)
+    })
+  })
+
+  describe('image proxies', () => {
+    const transformMatching = (value: string, matchUrlFn: (url: string) => string) => {
+      return applyDomTransforms(parseHtml(value), [convertEmojis({ ...baseContext, matchUrlFn })])
+    }
+
+    it('should keep an emoji behind a proxy as written when there is no matchUrlFn', async () => {
+      const value = html`
+        <p>
+          <img
+            class="yiv0680057325img"
+            src="https://ecp.yusercontent.com/mail?url=https%3A%2F%2Fstatic.xx.fbcdn.net%2Fimages%2Femoji.php%2Fv9%2Ft6c%2F1%2F16%2F2764.png&amp;t=1554239749"
+            alt=""
+          >
+        </p>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should convert an emoji whose src matchUrlFn maps to an emoji url', async () => {
+      const value = html`
+        <p>
+          <img
+            class="yiv0680057325img"
+            src="https://ecp.yusercontent.com/mail?url=https%3A%2F%2Fstatic.xx.fbcdn.net%2Fimages%2Femoji.php%2Fv9%2Ft6c%2F1%2F16%2F2764.png&amp;t=1554239749"
+            alt=""
+          >
+        </p>
+      `
+      const matchUrlFn = (url: string) => {
+        return url ===
+          'https://ecp.yusercontent.com/mail?url=https%3A%2F%2Fstatic.xx.fbcdn.net%2Fimages%2Femoji.php%2Fv9%2Ft6c%2F1%2F16%2F2764.png&t=1554239749'
+          ? 'https://static.xx.fbcdn.net/images/emoji.php/v9/t6c/1/16/2764.png'
+          : url
+      }
+      const expected = '<p>❤️</p>'
+
+      expect(await transformMatching(value, matchUrlFn)).toEqualHtml(expected)
+    })
+
+    it('should mark a kept picture and keep the src matchUrlFn maps as written', async () => {
+      const value = html`
+        <p>
+          <img
+            src="https://ecp.yusercontent.com/mail?url=https%3A%2F%2Fexample.com%2Fsmiles%2Fstatic%2Fbiggrin.gif&amp;t=1603243412"
+            alt=":biggrin:"
+          >
+        </p>
+      `
+      const matchUrlFn = (url: string) => {
+        return url ===
+          'https://ecp.yusercontent.com/mail?url=https%3A%2F%2Fexample.com%2Fsmiles%2Fstatic%2Fbiggrin.gif&t=1603243412'
+          ? 'https://example.com/smiles/static/biggrin.gif'
+          : url
+      }
+      const expected = html`
+        <p>
+          <img
+            src="https://ecp.yusercontent.com/mail?url=https%3A%2F%2Fexample.com%2Fsmiles%2Fstatic%2Fbiggrin.gif&amp;t=1603243412"
+            alt=":biggrin:"
+            data-emoji=""
+          >
+        </p>
+      `
+
+      expect(await transformMatching(value, matchUrlFn)).toEqualHtml(expected)
+    })
+
+    it('should leave a photo whose src matchUrlFn maps untouched', async () => {
+      const value = html`
+        <p>
+          <img
+            src="https://ecp.yusercontent.com/mail?url=https%3A%2F%2Fexample.com%2Fpng%2Fdetail%2F15-153766_thumbs-up-emoticon.png&amp;t=1651750169"
+            alt="Thumbs Up Emoticon"
+          >
+        </p>
+      `
+      const matchUrlFn = (url: string) => {
+        return url ===
+          'https://ecp.yusercontent.com/mail?url=https%3A%2F%2Fexample.com%2Fpng%2Fdetail%2F15-153766_thumbs-up-emoticon.png&t=1651750169'
+          ? 'https://example.com/png/detail/15-153766_thumbs-up-emoticon.png'
+          : url
+      }
+
+      expect(await transformMatching(value, matchUrlFn)).toEqualHtml(value)
     })
   })
 

@@ -1,13 +1,17 @@
-import type { CiteResolver } from '../types.js'
+import type { WidgetResolver } from '../types.js'
 import { buildCite } from '../utils/cites.js'
 import { attr, find, text } from '../utils/dom.js'
 
-export const ghostCiteResolver: CiteResolver = {
+const provider = 'ghost'
+
+// Ghost's bookmark card: a figure of nested divs that only Ghost's card stylesheet lays out.
+export const ghostCiteResolver: WidgetResolver = {
+  step: 'block',
   kind: 'cite',
   selector: '.kg-bookmark-card',
   extract: (element) => {
     return buildCite({
-      provider: 'ghost',
+      provider,
       url: attr(find(element, 'a.kg-bookmark-container'), 'href'),
       title: text(element, '.kg-bookmark-title'),
       description: text(element, '.kg-bookmark-description'),

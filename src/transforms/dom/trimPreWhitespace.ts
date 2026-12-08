@@ -1,5 +1,5 @@
 import type { DomTransform } from '../../types.js'
-import { isText } from '../../utils/dom.js'
+import { isText, setInnerHtml } from '../../utils/dom.js'
 
 const trailingWhitespaceRegex = /\s+$/
 const leadingBlankLinesRegex = /^(\s*\n)+/
@@ -12,12 +12,12 @@ const indentUnitRegex = /^(?:[^\S\n]|&nbsp;|&#160;|&#xa0;)/i
 type LineIndent = { tags: string; units: Array<string>; rest: string }
 
 const splitIndent = (line: string): LineIndent => {
-  const tags = line.match(leadingTagsRegex)?.[0] ?? ''
+  const tags = leadingTagsRegex.exec(line)?.[0] ?? ''
   let rest = line.slice(tags.length)
   const units: Array<string> = []
 
   for (;;) {
-    const unit = rest.match(indentUnitRegex)?.[0]
+    const unit = indentUnitRegex.exec(rest)?.[0]
 
     if (!unit) {
       break
@@ -71,7 +71,7 @@ export const trimPreWhitespace: DomTransform = () => {
           .join('\n')
 
         if (result !== original) {
-          target.innerHTML = result
+          setInnerHtml(target, result)
         }
 
         continue

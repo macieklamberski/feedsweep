@@ -50,6 +50,28 @@ describeForEachParser('convertDatawrapperEmbeds', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should use a malformed chart id as written, even if the url answers an error', async () => {
+    const value = '<iframe src="https://datawrapper.dwcdn.net/ab_cd/1/"></iframe>'
+    const expected = html`
+      <a href="https://datawrapper.dwcdn.net/ab_cd/">
+        <img src="https://datawrapper.dwcdn.net/ab_cd/full.png">
+      </a>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep an iframe chart id holding a backslash inside one path segment', async () => {
+    const value = '<iframe src="https://datawrapper.dwcdn.net/ab\\cd/1/"></iframe>'
+    const expected = html`
+      <a href="https://datawrapper.dwcdn.net/ab%5Ccd/">
+        <img src="https://datawrapper.dwcdn.net/ab%5Ccd/full.png">
+      </a>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
   it('should remove the sibling resize listener script', async () => {
     const value = html`
       <iframe src="https://datawrapper.dwcdn.net/bdqZJ/2/" title="Egg prices"></iframe>
@@ -100,6 +122,32 @@ describeForEachParser('convertDatawrapperEmbeds', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should use a malformed wrapper chart id as written, even if the image answers an error', async () => {
+    const value = html`
+      <div id="datawrapper-vis-ab_cd">
+        <script src="https://datawrapper.dwcdn.net/ab_cd/embed.js"></script>
+      </div>
+    `
+    const expected = html`
+      <a href="https://datawrapper.dwcdn.net/ab_cd/">
+        <img src="https://datawrapper.dwcdn.net/ab_cd/full.png">
+      </a>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep a wrapper chart id holding a slash inside one path segment', async () => {
+    const value = '<div id="datawrapper-vis-ab/cd"></div>'
+    const expected = html`
+      <a href="https://datawrapper.dwcdn.net/ab%2Fcd/">
+        <img src="https://datawrapper.dwcdn.net/ab%2Fcd/full.png">
+      </a>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
   it('should recover the script form even when the noscript fallback is absent', async () => {
     const value = html`
       <div id="datawrapper-vis-CmrER" style="min-height:441px">
@@ -109,6 +157,21 @@ describeForEachParser('convertDatawrapperEmbeds', (parseHtml) => {
     const expected = html`
       <a href="https://datawrapper.dwcdn.net/CmrER/">
         <img src="https://datawrapper.dwcdn.net/CmrER/full.png">
+      </a>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should recover the script form of a chart whose id carries a digit', async () => {
+    const value = html`
+      <div id="datawrapper-vis-5AYa4">
+        <script type="text/javascript" defer src="https://datawrapper.dwcdn.net/5AYa4/embed.js" data-target="#datawrapper-vis-5AYa4"></script>
+      </div>
+    `
+    const expected = html`
+      <a href="https://datawrapper.dwcdn.net/5AYa4/">
+        <img src="https://datawrapper.dwcdn.net/5AYa4/full.png">
       </a>
     `
 
@@ -137,6 +200,26 @@ describeForEachParser('convertDatawrapperEmbeds', (parseHtml) => {
     expect(result).toEqualHtml(expected)
   })
 
+  it('should convert a chart url parked in a lazy attribute end to end', async () => {
+    const value = html`
+      <iframe
+        class="perfmatters-lazy"
+        data-src="https://datawrapper.dwcdn.net/dSLe7/9/"
+      ></iframe>
+    `
+    const expected = html`
+      <a href="https://datawrapper.dwcdn.net/dSLe7/">
+        <img src="https://datawrapper.dwcdn.net/dSLe7/full.png">
+      </a>
+    `
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com',
+    })
+
+    expect(result).toEqualHtml(expected)
+  })
+
   it('should convert the plain-link form', async () => {
     const value = html`
       <div class="datawrapper-embed">
@@ -147,6 +230,26 @@ describeForEachParser('convertDatawrapperEmbeds', (parseHtml) => {
       <a href="https://datawrapper.dwcdn.net/8sk4Y/">
         <img src="https://datawrapper.dwcdn.net/8sk4Y/full.png">
       </a>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep the alt of an iframe inside the link wrapper', async () => {
+    const value = html`
+      <div class="datawrapper-embed">
+        <iframe
+          src="https://datawrapper.dwcdn.net/bdqZJ/2/"
+          title="Egg prices"
+        ></iframe>
+      </div>
+    `
+    const expected = html`
+      <div class="datawrapper-embed">
+        <a href="https://datawrapper.dwcdn.net/bdqZJ/">
+          <img src="https://datawrapper.dwcdn.net/bdqZJ/full.png" alt="Egg prices">
+        </a>
+      </div>
     `
 
     expect(await transform(value)).toEqualHtml(expected)
@@ -170,6 +273,13 @@ describeForEachParser('convertDatawrapperEmbeds', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
+  it('should leave a foreign iframe naming a chart url in its query untouched', async () => {
+    const value =
+      '<iframe src="https://evil.test/frame?url=https://datawrapper.dwcdn.net/bdqZJ/2/"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
   it('should convert every iframe when a post packs several', async () => {
     const value = html`
       <iframe src="https://datawrapper.dwcdn.net/AAAAA/1/"></iframe>
@@ -185,17 +295,6 @@ describeForEachParser('convertDatawrapperEmbeds', (parseHtml) => {
     `
 
     expect(await transform(value)).toEqualHtml(expected)
-  })
-
-  it('should be idempotent', async () => {
-    const value = html`
-      <iframe src="https://datawrapper.dwcdn.net/bdqZJ/2/" title="Egg prices"></iframe>
-      <script>window.addEventListener("message",function(a){a.data["datawrapper-height"]})</script>
-    `
-    const once = await transform(value)
-    const twice = await applyDomTransforms(parseHtml(once), [convertDatawrapperEmbeds(baseContext)])
-
-    expect(twice).toEqualHtml(once)
   })
 
   it('should survive into the output end to end', async () => {
@@ -217,5 +316,16 @@ describeForEachParser('convertDatawrapperEmbeds', (parseHtml) => {
     })
 
     expect(result).toEqualHtml(expected)
+  })
+
+  it('should be idempotent', async () => {
+    const value = html`
+      <iframe src="https://datawrapper.dwcdn.net/bdqZJ/2/" title="Egg prices"></iframe>
+      <script>window.addEventListener("message",function(a){a.data["datawrapper-height"]})</script>
+    `
+    const once = await transform(value)
+    const twice = await applyDomTransforms(parseHtml(once), [convertDatawrapperEmbeds(baseContext)])
+
+    expect(twice).toEqualHtml(once)
   })
 })

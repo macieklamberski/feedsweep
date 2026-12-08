@@ -22,6 +22,17 @@ describeForEachParser('hoistBlocksFromParagraphs', (parseHtml) => {
     return applyDomTransforms(document, [hoistBlocksFromParagraphs(baseContext)])
   }
 
+  // Moves parsed children into the paragraph through the DOM API, for blocks a marker
+  // cannot stand in for, such as an empty embed placeholder.
+  const transformParagraph = (children: string) => {
+    const document = parseHtml('<p></p>')
+    const holder = document.createElement('div')
+    holder.innerHTML = children
+    document.querySelector('p')?.append(...holder.childNodes)
+
+    return applyDomTransforms(document, [hoistBlocksFromParagraphs(baseContext)])
+  }
+
   describe('happy paths', () => {
     it('should hoist a block out of an otherwise empty paragraph', async () => {
       const value = '<p><i class="marker">Block</i></p>'
@@ -123,6 +134,364 @@ describeForEachParser('hoistBlocksFromParagraphs', (parseHtml) => {
     })
   })
 
+  describe('media players', () => {
+    it('should lift a video whose fallback holds a block out whole', async () => {
+      const value = html`
+        <video controls>
+          <source src="https://example.com/clip.mp4">
+          <p>No video</p>
+        </video>
+      `
+      const expected = html`
+        <video controls>
+          <source src="https://example.com/clip.mp4">
+          <p>No video</p>
+        </video>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should keep the rest of the fallback in the video', async () => {
+      const value = html`
+        <video controls>
+          <source src="https://example.com/clip.mp4">
+          <p>No video</p>
+          <a href="https://example.com/clip.mp4">Download</a>
+        </video>
+      `
+      const expected = html`
+        <video controls>
+          <source src="https://example.com/clip.mp4">
+          <p>No video</p>
+          <a href="https://example.com/clip.mp4">Download</a>
+        </video>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should lift an audio whose fallback holds a link and a block', async () => {
+      const value = html`
+        <audio controls>
+          <source src="https://example.com/track.mp3">
+          <a href="https://example.com/track.mp3">Download</a>
+          <p>Your browser does not support audio.</p>
+        </audio>
+      `
+      const expected = html`
+        <audio controls>
+          <source src="https://example.com/track.mp3">
+          <a href="https://example.com/track.mp3">Download</a>
+          <p>Your browser does not support audio.</p>
+        </audio>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should split the paragraph around a player mid-sentence', async () => {
+      const value = html`
+        Watch this <video controls>
+          <source src="https://example.com/clip.mp4">
+          <p>No video</p>
+        </video> before reading on.
+      `
+      const expected = html`
+        <p>Watch this </p>
+        <video controls>
+          <source src="https://example.com/clip.mp4">
+          <p>No video</p>
+        </video>
+        <p> before reading on.</p>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should keep the sources that follow the fallback in the video', async () => {
+      const value = html`
+        <video controls>
+          <p>Fallback first</p>
+          <source src="https://example.com/clip.mp4">
+        </video>
+      `
+      const expected = html`
+        <video controls>
+          <p>Fallback first</p>
+          <source src="https://example.com/clip.mp4">
+        </video>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    // Linkedom nests what follows an unclosed <audio> in a source paragraph inside the player.
+    it('should lift an unclosed audio with what it holds', async () => {
+      const value = html`
+        <audio controls>
+          <source src="https://example.com/track.mp3">
+          <p>Subscribe here</p>
+      `
+      const expected = html`
+        <audio controls>
+          <source src="https://example.com/track.mp3">
+          <p>Subscribe here</p>
+        </audio>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should lift an object whose fallback holds a block out whole', async () => {
+      const value = html`
+        <object data="https://example.com/movie.swf">
+          <param name="movie" value="https://example.com/movie.swf">
+          <p>Flash is missing</p>
+          <param name="quality" value="high">
+        </object>
+      `
+      const expected = html`
+        <object data="https://example.com/movie.swf">
+          <param name="movie" value="https://example.com/movie.swf">
+          <p>Flash is missing</p>
+          <param name="quality" value="high">
+        </object>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should lift the outer object of a nested pair', async () => {
+      const value = html`
+        <object classid="clsid:d27cdb6e-ae6d-11cf-96b8-444553540000">
+          <param name="movie" value="https://example.com/movie.swf">
+          <object data="https://example.com/movie.swf">
+            <p>Flash is missing</p>
+          </object>
+        </object>
+      `
+      const expected = html`
+        <object classid="clsid:d27cdb6e-ae6d-11cf-96b8-444553540000">
+          <param name="movie" value="https://example.com/movie.swf">
+          <object data="https://example.com/movie.swf">
+            <p>Flash is missing</p>
+          </object>
+        </object>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should lift the link around a player along with it', async () => {
+      const value =
+        '<a href="https://example.com/clip"> <video controls><source src="https://example.com/clip.mp4"><p>No video</p></video> </a>'
+      const expected =
+        '<a href="https://example.com/clip"> <video controls><source src="https://example.com/clip.mp4"><p>No video</p></video> </a>'
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should lift every wrapper that holds only the player', async () => {
+      const value = html`
+        <a href="https://example.com/clip">
+          <span>
+            <video controls>
+              <source src="https://example.com/clip.mp4">
+              <p>No video</p>
+            </video>
+          </span>
+        </a>
+      `
+      const expected = html`
+        <a href="https://example.com/clip">
+          <span>
+            <video controls>
+              <source src="https://example.com/clip.mp4">
+              <p>No video</p>
+            </video>
+          </span>
+        </a>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should leave a link that holds more than the player behind', async () => {
+      const value = html`
+        <a href="https://example.com/clip">Watch <video controls>
+          <source src="https://example.com/clip.mp4">
+          <p>No video</p>
+        </video></a>
+      `
+      const expected = html`
+        <p>
+          <a href="https://example.com/clip">Watch </a>
+        </p>
+        <video controls>
+          <source src="https://example.com/clip.mp4">
+          <p>No video</p>
+        </video>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should lift two players from one paragraph', async () => {
+      const value = html`
+        <video controls>
+          <source src="https://example.com/one.mp4">
+          <p>No video</p>
+        </video>
+        <video controls>
+          <source src="https://example.com/two.mp4">
+          <p>No video</p>
+        </video>
+      `
+      const expected = html`
+        <video controls>
+          <source src="https://example.com/one.mp4">
+          <p>No video</p>
+        </video>
+        <video controls>
+          <source src="https://example.com/two.mp4">
+          <p>No video</p>
+        </video>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should leave a player whose fallback holds no block in its paragraph', async () => {
+      const value = html`
+        <p>Intro <video controls>
+          <source src="https://example.com/clip.mp4">No video</video> outro</p>
+      `
+      const expected = html`
+        <p>Intro <video controls>
+          <source src="https://example.com/clip.mp4">No video</video> outro</p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+  })
+
+  describe('forms', () => {
+    it('should hoist a form holding only blocks whole', async () => {
+      const value = html`
+        Before
+        <form action="https://example.com/login">
+          <input type="hidden" name="x" value="1">
+          <p>Enter your password:</p>
+          <p><input type="password" name="pwd"> <input type="submit" value="Enter"></p>
+        </form>
+        after
+      `
+      const expected = html`
+        <p>Before </p>
+        <form action="https://example.com/login">
+          <input type="hidden" name="x" value="1">
+          <p>Enter your password:</p>
+          <p><input type="password" name="pwd"> <input type="submit" value="Enter"></p>
+        </form>
+        <p> after</p>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should hoist a form holding only inline controls', async () => {
+      const value = html`
+        Before
+        <form action="https://example.com/search">
+          <label>Search <input type="search" name="q"></label>
+          <button>Go</button>
+        </form>
+        after
+      `
+      const expected = html`
+        <p>Before </p>
+        <form action="https://example.com/search">
+          <label>Search <input type="search" name="q"></label>
+          <button>Go</button>
+        </form>
+        <p> after</p>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should hoist a form with text before and controls after its block whole', async () => {
+      const value = html`
+        Before
+        <form action="https://example.com/contact">
+          Leave a note:
+          <p><textarea name="note"></textarea></p>
+          <input type="submit" value="Send">
+        </form>
+        after
+      `
+      const expected = html`
+        <p>Before </p>
+        <form action="https://example.com/contact">
+          Leave a note:
+          <p><textarea name="note"></textarea></p>
+          <input type="submit" value="Send">
+        </form>
+        <p> after</p>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should hoist a form with text beside its divs whole', async () => {
+      const value = html`
+        Before
+        <form action="https://example.com/subscribe">
+          Get updates by email.
+          <div><input type="email" name="email"></div>
+          <div><input type="submit" value="Subscribe"></div>
+        </form>
+        after
+      `
+      const expected = html`
+        <p>Before </p>
+        <form action="https://example.com/subscribe">
+          Get updates by email.
+          <div><input type="email" name="email"></div>
+          <div><input type="submit" value="Subscribe"></div>
+        </form>
+        <p> after</p>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+  })
+
+  describe('blocks that close a paragraph', () => {
+    const paragraphClosers = ['dir', 'hgroup', 'listing', 'menu', 'plaintext', 'search', 'xmp']
+
+    it.each(paragraphClosers)('should hoist a %s out of its paragraph', async (tag) => {
+      const value = '<p>Before <i class="marker">Block</i> after</p>'
+      const expected = `<p>Before </p><${tag} data-block="">Block</${tag}><p> after</p>`
+
+      expect(await transform(value, tag)).toEqualHtml(expected)
+    })
+
+    it('should lift a figure out of a closed dialog', async () => {
+      const value = html`
+        <dialog class="modal">
+          <button autofocus>Close</button>
+          <figure><img src="https://example.com/screen.jpg" alt="Home screen"></figure>
+        </dialog>
+      `
+      const document = parseHtml(await transformParagraph(value))
+      const dialog = document.querySelector('img')?.closest('dialog')
+
+      expect(dialog).toBeNull()
+    })
+  })
+
   describe('edge cases', () => {
     it('should leave a block outside any paragraph alone', async () => {
       const value = '<div><i class="marker">Block</i></div>'
@@ -181,9 +550,74 @@ describeForEachParser('hoistBlocksFromParagraphs', (parseHtml) => {
       expect(result).toEqualHtml(expected)
     })
 
+    it('should keep an empty placeholder that follows another', async () => {
+      const value = html`
+        <div data-embed-src="https://www.youtube.com/embed/abc123"></div>
+        <div data-embed-src="https://www.youtube.com/embed/def456"></div>
+      `
+      const expected = html`
+        <div data-embed-src="https://www.youtube.com/embed/abc123"></div>
+        <div data-embed-src="https://www.youtube.com/embed/def456"></div>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should keep an empty placeholder that follows a block with text', async () => {
+      const value = html`
+        <center>Subscribe</center>
+        <div data-embed-src="https://www.youtube.com/embed/abc123"></div>
+      `
+      const expected = html`
+        <center>Subscribe</center>
+        <div data-embed-src="https://www.youtube.com/embed/abc123"></div>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
+    it('should keep a block other than a div that follows an empty placeholder', async () => {
+      const value = 'Intro <div data-embed-src="https://www.youtube.com/embed/abc123"></div><hr>'
+      const expected = html`
+        <p>Intro </p>
+        <div data-embed-src="https://www.youtube.com/embed/abc123"></div>
+        <hr>
+      `
+
+      expect(await transformParagraph(value)).toEqualHtml(expected)
+    })
+
     it('should be idempotent', async () => {
       const value = '<p>Intro <i class="marker">Block</i> outro</p>'
       const once = await transform(value)
+      const twice = await applyDomTransforms(parseHtml(once), [
+        hoistBlocksFromParagraphs(baseContext),
+      ])
+
+      expect(twice).toEqualHtml(once)
+    })
+
+    it('should be idempotent with an empty placeholder in the trailing half', async () => {
+      const value = html`
+        <div data-embed-src="https://www.youtube.com/embed/abc123"></div>
+        <div data-embed-src="https://www.youtube.com/embed/def456"></div>
+      `
+      const once = await transformParagraph(value)
+      const twice = await applyDomTransforms(parseHtml(once), [
+        hoistBlocksFromParagraphs(baseContext),
+      ])
+
+      expect(twice).toEqualHtml(once)
+    })
+
+    it('should be idempotent with a player lifted out', async () => {
+      const value = html`
+        Watch this <video controls>
+          <source src="https://example.com/clip.mp4">
+          <p>No video</p>
+        </video> before reading on.
+      `
+      const once = await transformParagraph(value)
       const twice = await applyDomTransforms(parseHtml(once), [
         hoistBlocksFromParagraphs(baseContext),
       ])

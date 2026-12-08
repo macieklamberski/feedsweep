@@ -12,7 +12,7 @@ describeForEachParser('typeformWidgetEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, typeformWidgetEmbedResolver)
 
   describe('the share panel snippet', () => {
-    it('should recover the form and its title from an empty div', async () => {
+    it('should name a live embed by its id and title, with no player', async () => {
       const value = html`
         <div
           data-tf-live="01HCZ4DNW8JM6PEGNTQWF2PW87"
@@ -27,11 +27,23 @@ describeForEachParser('typeformWidgetEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'typeform',
         id: '01HCZ4DNW8JM6PEGNTQWF2PW87',
-        src: 'https://form.typeform.com/to/01HCZ4DNW8JM6PEGNTQWF2PW87',
-        url: 'https://form.typeform.com/to/01HCZ4DNW8JM6PEGNTQWF2PW87',
-        // The snippet's inline style states the height. Its width is a percentage, not pixels.
-        height: 500,
         title: 'User Satisfaction Survey',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    // Typeform's loader reads the region to pick `api.typeform.eu`, which enrichment needs.
+    it('should lead a live id with the region the snippet names', async () => {
+      const value = html`
+        <div
+          data-tf-live="01HCZ4DNW8JM6PEGNTQWF2PW87"
+          data-tf-region="eu"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'typeform',
+        id: 'eu/01HCZ4DNW8JM6PEGNTQWF2PW87',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -49,6 +61,7 @@ describeForEachParser('typeformWidgetEmbedResolver', (parseHtml) => {
         id: 'MTt3Pw7K',
         src: 'https://form.typeform.com/to/MTt3Pw7K',
         url: 'https://form.typeform.com/to/MTt3Pw7K',
+        height: 500,
         title: 'Booking Form',
       }
 
@@ -64,25 +77,40 @@ describeForEachParser('typeformWidgetEmbedResolver', (parseHtml) => {
         id: 'MTt3Pw7K',
         src: 'https://form.typeform.com/to/MTt3Pw7K',
         url: 'https://form.typeform.com/to/MTt3Pw7K',
+        height: 500,
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
-    // A block can carry both generations, and only the later one is guaranteed intact, so each
-    // attribute is validated rather than the first one present being committed to.
-    it('should read the live id when the widget id is malformed', async () => {
+    // The first id present is used as written, so a malformed widget id gives the form url the
+    // publisher's own page loads, not the live id beside it.
+    it('should use the widget id as written when a live id sits beside it', async () => {
       const value = html`
         <div
-          data-tf-widget="../evil"
+          data-tf-widget="MTt3Pw7K?x"
           data-tf-live="01HXYZ"
         ></div>
       `
       const expected: EmbedResolverResult = {
         provider: 'typeform',
-        id: '01HXYZ',
-        src: 'https://form.typeform.com/to/01HXYZ',
-        url: 'https://form.typeform.com/to/01HXYZ',
+        id: 'MTt3Pw7K?x',
+        src: 'https://form.typeform.com/to/MTt3Pw7K%3Fx',
+        url: 'https://form.typeform.com/to/MTt3Pw7K%3Fx',
+        height: 500,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep an id holding a slash in one path segment', async () => {
+      const value = '<div data-tf-widget="../evil"></div>'
+      const expected: EmbedResolverResult = {
+        provider: 'typeform',
+        id: '../evil',
+        src: 'https://form.typeform.com/to/..%2Fevil',
+        url: 'https://form.typeform.com/to/..%2Fevil',
+        height: 500,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -96,6 +124,7 @@ describeForEachParser('typeformWidgetEmbedResolver', (parseHtml) => {
         id: 'Xk2p',
         src: 'https://form.typeform.com/to/Xk2p',
         url: 'https://form.typeform.com/to/Xk2p',
+        height: 500,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -150,12 +179,6 @@ describeForEachParser('typeformWidgetEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
-    it('should return undefined for an id outside the url-safe alphabet', async () => {
-      const value = '<div data-tf-widget="../evil"></div>'
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
     it('should return undefined for an empty id', async () => {
       const value = '<div data-tf-widget=""></div>'
 
@@ -183,9 +206,29 @@ describe('typeformResolveEmbed', () => {
       id: 'MTt3Pw7K',
       src: value,
       url: value,
+      height: 500,
     }
 
-    expect(typeformResolveEmbed(value)).toEqual(expected)
+    expect(typeformResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should resolve a form id of unusual length as written', () => {
+    const value = 'https://form.typeform.com/to/Ab'
+    const expected: EmbedResolverResult = {
+      provider: 'typeform',
+      id: 'Ab',
+      src: value,
+      url: value,
+      height: 500,
+    }
+
+    expect(typeformResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should return undefined for a form id outside the alphanumeric alphabet', () => {
+    const value = 'https://form.typeform.com/to/MTt3-Pw7K'
+
+    expect(typeformResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should resolve a per-account subdomain to the canonical form url', () => {
@@ -195,9 +238,10 @@ describe('typeformResolveEmbed', () => {
       id: 'WCfVwJTK',
       src: 'https://form.typeform.com/to/WCfVwJTK',
       url: 'https://form.typeform.com/to/WCfVwJTK',
+      height: 500,
     }
 
-    expect(typeformResolveEmbed(value)).toEqual(expected)
+    expect(typeformResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should drop the telemetry query the oembed iframe carries', () => {
@@ -208,30 +252,24 @@ describe('typeformResolveEmbed', () => {
       id: 'MTt3Pw7K',
       src: 'https://form.typeform.com/to/MTt3Pw7K',
       url: 'https://form.typeform.com/to/MTt3Pw7K',
+      height: 500,
     }
 
-    expect(typeformResolveEmbed(value)).toEqual(expected)
+    expect(typeformResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should ignore a typeform url that names no form', () => {
     const value = 'https://www.typeform.com/explore'
 
-    expect(typeformResolveEmbed(value)).toBeUndefined()
-  })
-
-  it('should ignore another host carrying the form path', () => {
-    const value = 'https://evil.test/to/MTt3Pw7K'
-
-    expect(typeformResolveEmbed(value)).toBeUndefined()
+    expect(typeformResolveEmbed(new URL(value))).toBeUndefined()
   })
 })
 
 describeForEachParser('typeformIframeEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, typeformIframeEmbedResolver)
 
-  // The snippet states its size in an inline style rather than in width/height attributes, and
-  // the resolver reads both.
-  it('should resolve the iframe the platform oembed emits, carrying its stated size', async () => {
+  // The snippet states its size in an inline style, which is not read.
+  it('should resolve the iframe the platform oembed emits at the platform size', async () => {
     const value = html`
       <iframe
         src="https://form.typeform.com/to/MTt3Pw7K?typeform-embed=oembed&amp;typeform-medium=embed-oembed"
@@ -244,8 +282,7 @@ describeForEachParser('typeformIframeEmbedResolver', (parseHtml) => {
       id: 'MTt3Pw7K',
       src: 'https://form.typeform.com/to/MTt3Pw7K',
       url: 'https://form.typeform.com/to/MTt3Pw7K',
-      width: 900,
-      height: 600,
+      height: 500,
     }
 
     expect(await extract(value)).toEqual(expected)
@@ -261,6 +298,59 @@ describeForEachParser('typeformIframeEmbedResolver', (parseHtml) => {
 // The enclosure probe offers every attachment a feed carries to this resolver, and Typeform
 // admits every subdomain of its own host, so the id alphabet is what keeps a file playable.
 describeForEachParser('typeform through the pipeline', (parseHtml) => {
+  it('should keep a live embed as a placeholder with no player', async () => {
+    const value = html`
+      <p>Before</p>
+      <div
+        data-tf-live="01HCZ4DNW8JM6PEGNTQWF2PW87"
+        data-tf-iframe-props="title=User Satisfaction Survey"
+      ></div>
+      <script src="//embed.typeform.com/next/embed.js"></script>
+      <p>After</p>
+    `
+    const expected = html`
+      <p>Before</p>
+      <div
+        data-embed-provider="typeform"
+        data-embed-id="01HCZ4DNW8JM6PEGNTQWF2PW87"
+        data-embed-title="User Satisfaction Survey"
+      ></div>
+      <p>After</p>
+    `
+
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+    })
+
+    expect(result).toEqualHtml(expected)
+  })
+
+  it('should take the player from enrichment', async () => {
+    const value = '<div data-tf-live="01HCZ4DNW8JM6PEGNTQWF2PW87" data-tf-region="eu"></div>'
+    const expected = html`
+      <div
+        data-embed-provider="typeform"
+        data-embed-id="eu/01HCZ4DNW8JM6PEGNTQWF2PW87"
+        data-embed-src="https://form.typeform.com/to/bd3tQuXe"
+        data-embed-url="https://form.typeform.com/to/bd3tQuXe"
+      ></div>
+    `
+
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      enrichEmbedFn: (embeds) => {
+        return embeds.map(() => ({
+          src: 'https://form.typeform.com/to/bd3tQuXe',
+          url: 'https://form.typeform.com/to/bd3tQuXe',
+        }))
+      },
+    })
+
+    expect(result).toEqualHtml(expected)
+  })
+
   it('should leave an audio enclosure on the typeform host playable', async () => {
     const enclosures = [{ url: 'https://api.typeform.com/to/MTt3Pw7K.mp3', type: 'audio/mpeg' }]
 
@@ -269,13 +359,13 @@ describeForEachParser('typeform through the pipeline', (parseHtml) => {
       <p>Body</p>
     `
 
-    expect(
-      await transformContent('<p>Body</p>', {
-        parseHtmlFn: parseHtml,
-        baseUrl: 'https://example.com/post',
-        enclosures,
-      }),
-    ).toEqualHtml(expected)
+    const result = await transformContent('<p>Body</p>', {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      enclosures,
+    })
+
+    expect(result).toEqualHtml(expected)
   })
 })
 
@@ -291,6 +381,7 @@ describeForEachParser('typeformIframeEmbedResolver carrier title', (parseHtml) =
       id: 'AbCdEf12',
       src: 'https://form.typeform.com/to/AbCdEf12',
       url: 'https://form.typeform.com/to/AbCdEf12',
+      height: 500,
       title: 'Reader survey 2026',
     }
 

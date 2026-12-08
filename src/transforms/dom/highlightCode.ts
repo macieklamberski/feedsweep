@@ -1,6 +1,15 @@
-import { toMap } from 'trousse'
+import { isAnyOf, isNonEmptyString, toMap } from 'trousse'
 import type { DomTransform } from '../../types.js'
-import { hasAncestorWithTagName, isElement, isText, text, walkElements } from '../../utils/dom.js'
+import {
+  attr,
+  hasAncestorWithTagName,
+  isElement,
+  isText,
+  setInnerHtml,
+  text,
+  walkElements,
+} from '../../utils/dom.js'
+import { digitsRegex } from '../../utils/urls.js'
 import labels from './highlightCode.json' with { type: 'json' }
 
 // The languages feedsweep recognizes, keyed by token (and alias). Used both to
@@ -11,20 +20,26 @@ const isSupportedLanguage = (token: string): boolean => {
   return supportedLabels.has(token.toLowerCase())
 }
 
-// Prism, highlight.js, Ghost, Hugo Chroma, Rouge and most Markdown renderers write language-X.
-const languageRegex = /(?:language|lang)-(\S+)/
 // data-language/-lang cover most editors and renderers. data-enlighter-language is
 // EnlighterJS (WordPress). EnlighterJS's "generic" value maps to no grammar, so such
 // a block stays plain, which is the intent (it means "no specific language").
-const languageAttributes = ['data-language', 'data-lang', 'data-enlighter-language']
-const brushRegex = /brush:\s*([\w#+-]+)/
-const crayonRegex = /\blang[:_]([\w#+-]+)/
-const whitespaceRegex = /\s+/
+const languageAttributes = [
+  'data-language',
+  'data-lang',
+  'data-enlighter-language',
+  'data-code-block-lang', // Medium
+]
 // Pandoc emits class="sourceCode LANG". These tokens are structural, not the language.
-const pandocStructuralClasses = new Set(['sourceCode', 'numberLines'])
+const pandocStructuralClasses = ['sourceCode', 'numberLines']
 // Jekyll/Rouge and similar wrap the block, putting the language-* class on an
 // ancestor div, not on the pre/code. Look at most this many levels up.
 const maxLanguageAncestorDepth = 3
+
+// Prism, highlight.js, Ghost, Hugo Chroma, Rouge and most Markdown renderers write language-X.
+const languageRegex = /(?:language|lang)-(\S+)/
+const brushRegex = /brush:\s*([\w#+-]+)/
+const crayonRegex = /\blang[:_]([\w#+-]+)/
+const whitespaceRegex = /\s+/
 // Expressive Code (Astro/Starlight) titles its blocks with the source filename.
 // A whitespace-free name ending in an extension yields the language token (the
 // last extension, so paths like .vscode/settings.json resolve to json).
@@ -33,7 +48,7 @@ const filenameRegex = /^\S+\.(\w+)$/
 // source-/text- prefix is signal enough to trust a one-letter LANG like -c).
 const githubLanguageRegex = /^highlight-(?:source|text)-([a-z0-9+#]+)/
 // A one-letter highlight-c or highlight-r is a CSS utility class, not a language.
-const sphinxLanguageRegex = /^highlight-([a-z][a-z0-9+#]+)$/
+const sphinxLanguageRegex = /^highlight-([a-z][a-z0-9+#-]+)$/
 
 // The language a code block declares, in whichever highlighter or platform convention.
 export const detectLanguage = (pre: Element | null, code: Element | null): string | undefined => {
@@ -53,15 +68,14 @@ export const detectLanguage = (pre: Element | null, code: Element | null): strin
   }
 
   for (const element of candidates) {
-    const match = element?.className.match(languageRegex)?.[1]
+    const match = languageRegex.exec(element?.className ?? '')?.[1]
 
     if (match) {
       return match
     }
   }
 
-  // Check data-language / data-lang (and EnlighterJS's data-enlighter-language) on
-  // <pre>, then <code>.
+  // Check the language attributes on <pre>, then <code>.
   for (const element of [pre, code]) {
     for (const attribute of languageAttributes) {
       const value = element?.getAttribute(attribute)
@@ -77,7 +91,7 @@ export const detectLanguage = (pre: Element | null, code: Element | null): strin
     const tokens = element?.className.split(whitespaceRegex) ?? []
 
     if (tokens.includes('sourceCode')) {
-      const language = tokens.find((token) => token && !pandocStructuralClasses.has(token))
+      const language = tokens.find((token) => token && !pandocStructuralClasses.includes(token))
 
       if (language) {
         return language
@@ -87,7 +101,7 @@ export const detectLanguage = (pre: Element | null, code: Element | null): strin
 
   // WordPress SyntaxHighlighter Evolved: class="brush: LANG; ...".
   for (const element of [pre, code]) {
-    const match = element?.className.match(brushRegex)?.[1]
+    const match = brushRegex.exec(element?.className ?? '')?.[1]
 
     if (match) {
       return match
@@ -96,7 +110,7 @@ export const detectLanguage = (pre: Element | null, code: Element | null): strin
 
   // Crayon: class="lang:LANG" or "lang_LANG".
   for (const element of [pre, code]) {
-    const match = element?.className.match(crayonRegex)?.[1]
+    const match = crayonRegex.exec(element?.className ?? '')?.[1]
 
     if (match) {
       return match
@@ -110,7 +124,7 @@ export const detectLanguage = (pre: Element | null, code: Element | null): strin
 
   if (isElement(figure) && figure.localName === 'figure') {
     const figcaption = figure.querySelector('figcaption')
-    const extension = text(figcaption)?.match(filenameRegex)?.[1]
+    const extension = filenameRegex.exec(text(figcaption) ?? '')?.[1]
 
     if (extension) {
       return extension
@@ -135,8 +149,7 @@ export const detectLanguage = (pre: Element | null, code: Element | null): strin
     const tokens = element?.className.split(whitespaceRegex) ?? []
 
     for (const token of tokens) {
-      const language =
-        token.match(githubLanguageRegex)?.[1] ?? token.match(sphinxLanguageRegex)?.[1]
+      const language = githubLanguageRegex.exec(token)?.[1] ?? sphinxLanguageRegex.exec(token)?.[1]
 
       if (language && isSupportedLanguage(language)) {
         return language
@@ -154,10 +167,14 @@ export const detectLanguage = (pre: Element | null, code: Element | null): strin
       return language
     }
   }
+
+  // Read after every class pass: Tistory's own page highlights by the class, and the class and
+  // data-ke-language disagree on pasted blocks.
+  return attr(pre, 'data-ke-language')
 }
 
 // highlight.js maps plaintext, text and txt to a Plain text grammar that only escapes the text.
-const plaintextLanguages = new Set(['plaintext', 'text', 'txt'])
+const plaintextLanguages = ['plaintext', 'text', 'txt']
 
 const preTag = new Set(['pre'])
 
@@ -171,7 +188,7 @@ const labelForLanguage = (language: string): string => {
 
 // Block-level elements that some highlighters and editors use to lay out one
 // code line each, with no newline character between them.
-const blockLineWrappers = new Set(['div', 'p', 'li', 'tr'])
+const blockLineWrappers = ['div', 'p', 'li', 'tr']
 
 const getCodeBlockText = (target: Element): string => {
   let text = ''
@@ -190,7 +207,18 @@ const getCodeBlockText = (target: Element): string => {
       continue
     }
 
-    if (node !== target && blockLineWrappers.has(node.localName) && text && !text.endsWith('\n')) {
+    // A standalone <code> is never reached by replacePreLineBreaks, so its <br> lines land here.
+    if (node.localName === 'br') {
+      text += '\n'
+      continue
+    }
+
+    if (
+      node !== target &&
+      blockLineWrappers.includes(node.localName) &&
+      text &&
+      !text.endsWith('\n')
+    ) {
       text += '\n'
     }
 
@@ -203,8 +231,6 @@ const getCodeBlockText = (target: Element): string => {
 
   return text
 }
-
-const integerLineRegex = /^\d+$/
 
 // A node is a line-number gutter when every non-empty line of its text is just an
 // integer. Detected structurally (not by class) so any highlighter's table is covered.
@@ -219,7 +245,7 @@ const isLineNumberText = (text: string): boolean => {
     return accumulator
   }, [])
 
-  return lines.length > 0 && lines.every((line) => integerLineRegex.test(line))
+  return lines.length > 0 && lines.every((line) => digitsRegex.test(line))
 }
 
 // Chroma writes .ln and .lnt, Prism .line-numbers-rows, Pygments .lineno under linenos=inline.
@@ -257,7 +283,7 @@ const stripCodeGutters = (document: Document): void => {
         // Keep the code column's language when the surviving block declares none, so a
         // language that lives only on the code column (not on the wrapper) is not lost.
         const languageTarget = table.closest('code') ?? wrapperPre
-        const columnLanguage = codeColumn.className.match(languageRegex)?.[0]
+        const columnLanguage = languageRegex.exec(codeColumn.className)?.[0]
         if (columnLanguage && !languageRegex.test(languageTarget.className)) {
           languageTarget.classList.add(columnLanguage)
         }
@@ -283,12 +309,14 @@ const stripCodeGutters = (document: Document): void => {
 
 // Tags whose presence means this transform has work to do. Gutter spans are only stripped
 // inside these, so a gutter class outside any code block is not a signal.
-const highlightSignalTags = new Set(['pre', 'code', 'table'])
+const highlightSignalTags = ['pre', 'code', 'table']
 
 // A code block ships unhighlighted, its language named only by a class, attribute or wrapper.
 export const highlightCode: DomTransform = ({ highlightFn }) => {
   return async (document) => {
-    const hasWork = walkElements(document, (element) => highlightSignalTags.has(element.localName))
+    const hasWork = walkElements(document, (element) =>
+      highlightSignalTags.includes(element.localName),
+    )
 
     if (!hasWork) {
       return
@@ -303,7 +331,7 @@ export const highlightCode: DomTransform = ({ highlightFn }) => {
       }
 
       const rawContentLines = getCodeBlockText(code).split('\n')
-      const nonEmptyContentLines = rawContentLines.filter((line) => line.trim())
+      const nonEmptyContentLines = rawContentLines.filter(isNonEmptyString)
 
       // A pretty-printing feed wraps inline <code>word</code> in newlines, so one line is no block.
       if (nonEmptyContentLines.length < 2) {
@@ -329,7 +357,7 @@ export const highlightCode: DomTransform = ({ highlightFn }) => {
 
       const text = getCodeBlockText(target)
 
-      if (!text.trim()) {
+      if (!isNonEmptyString(text)) {
         continue
       }
 
@@ -339,7 +367,7 @@ export const highlightCode: DomTransform = ({ highlightFn }) => {
         continue
       }
 
-      if (plaintextLanguages.has(language.toLowerCase())) {
+      if (isAnyOf(language, plaintextLanguages)) {
         continue
       }
 
@@ -351,7 +379,7 @@ export const highlightCode: DomTransform = ({ highlightFn }) => {
         continue
       }
 
-      target.innerHTML = highlighted
+      setInnerHtml(target, highlighted)
       target.classList.add('hljs')
 
       // Expose the resolved language for a frontend badge. The attributes stay on
@@ -362,9 +390,8 @@ export const highlightCode: DomTransform = ({ highlightFn }) => {
     }
 
     // Pygments writes a stray empty <span> ahead of the <code>, as <pre><span></span><code>….
-    const presToWrap = Array.from(document.querySelectorAll('pre')).filter(
-      (pre) => !pre.querySelector('code'),
-    )
+    const pres = Array.from(document.querySelectorAll('pre'))
+    const presToWrap = pres.filter((pre) => !pre.querySelector('code'))
 
     for (const pre of presToWrap) {
       const code = document.createElement('code')

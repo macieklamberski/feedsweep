@@ -1,8 +1,10 @@
 import { expect, it } from 'bun:test'
 import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { baseContext, createProxyUnwrapFn, describeForEachParser, html } from '../../tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { surfaceNoscriptEmbeds } from './surfaceNoscriptEmbeds.js'
+
+const unwrapDrupalFn = createProxyUnwrapFn('example.com', 'url')
 
 describeForEachParser('surfaceNoscriptEmbeds', (parseHtml) => {
   const transform = (value: string) => {
@@ -16,6 +18,31 @@ describeForEachParser('surfaceNoscriptEmbeds', (parseHtml) => {
       </noscript>
     `
     const expected = '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should surface a protocol-relative video iframe resolved against the base url', async () => {
+    const value = html`
+      <noscript>
+        <iframe src="//www.youtube.com/embed/dQw4w9WgXcQ"></iframe>
+      </noscript>
+    `
+    const expected = '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>'
+    const result = await applyDomTransforms(parseHtml(value), [
+      surfaceNoscriptEmbeds({ ...baseContext, baseUrl: 'https://example.com' }),
+    ])
+
+    expect(result).toEqualHtml(expected)
+  })
+
+  it('should surface a video iframe whose path opens on a double slash', async () => {
+    const value = html`
+      <noscript>
+        <iframe src="https://video.fc2.com//embed/player/20201116TN305VJr/"></iframe>
+      </noscript>
+    `
+    const expected = '<iframe src="https://video.fc2.com//embed/player/20201116TN305VJr/"></iframe>'
 
     expect(await transform(value)).toEqualHtml(expected)
   })
@@ -45,9 +72,9 @@ describeForEachParser('surfaceNoscriptEmbeds', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-provider="youtube"
         data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
@@ -56,6 +83,31 @@ describeForEachParser('surfaceNoscriptEmbeds', (parseHtml) => {
     const result = await transformContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
+    })
+
+    expect(result).toEqualHtml(expected)
+  })
+
+  it('should produce a youtube placeholder from a Drupal oEmbed route the cleaner unwraps', async () => {
+    const value = html`
+      <noscript>
+        <iframe src="/media/oembed?url=https%3A//www.youtube.com/watch%3Fv%3DdQw4w9WgXcQ&amp;hash=abc"></iframe>
+      </noscript>
+    `
+    const expected = html`
+      <div
+        data-embed-provider="youtube"
+        data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+        data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
+        data-embed-ratio="16/9"
+      ></div>
+    `
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com',
+      cleanUrlFn: unwrapDrupalFn,
     })
 
     expect(result).toEqualHtml(expected)

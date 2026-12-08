@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { parseHtml } from '../../parsers/linkedom.js'
-import { baseContext, describeForEachParser } from '../../tests.js'
+import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { markTimestamps, parseTimestampSeconds } from './markTimestamps.js'
@@ -160,6 +160,59 @@ describeForEachParser('markTimestamps', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
+  it('should not wrap a timestamp that follows an inline element mid-line', async () => {
+    const value = '<p><b>noon</b> 12:30 sharp.</p>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should not wrap a timestamp that precedes an inline element mid-line', async () => {
+    const value = '<p>Read John 3:16<b>, it matters</b></p>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should wrap a line-ending timestamp after an inline element', async () => {
+    const value = '<p><b>Intro</b> 0:00</p>'
+    const expected = '<p><b>Intro</b> <span data-timestamp="0">0:00</span></p>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should wrap timestamps inside inline elements on br-split lines', async () => {
+    const value = '<p><b>0:00</b> Intro<br><b>1:00</b> Outro</p>'
+    const expected =
+      '<p><b><span data-timestamp="0">0:00</span></b> Intro<br><b><span data-timestamp="60">1:00</span></b> Outro</p>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should wrap timestamps at the edges of list items', async () => {
+    const value = html`
+      <ul>
+        <li><a href="#intro">Intro</a> 0:00</li>
+        <li>1:21 <i>Outro</i></li>
+      </ul>
+    `
+    const expected = html`
+      <ul>
+        <li><a href="#intro">Intro</a> <span data-timestamp="0">0:00</span></li>
+        <li><span data-timestamp="81">1:21</span> <i>Outro</i></li>
+      </ul>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should wrap timestamps in table cells with no whitespace between them', async () => {
+    const value =
+      '<table><tbody><tr><td>Intro</td><td>0:00</td></tr><tr><td>Outro</td><td>1:00</td></tr></tbody></table>'
+    const expected =
+      '<table><tbody><tr><td>Intro</td><td><span data-timestamp="0">0:00</span></td></tr><tr><td>Outro</td><td><span data-timestamp="60">1:00</span></td></tr></tbody></table>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
   it('should not wrap an out-of-range seconds value', async () => {
     const value = '<p>12:99 - nope</p>'
 
@@ -172,7 +225,22 @@ describeForEachParser('markTimestamps', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
-  const unwrappableTags: Array<string> = ['a', 'pre', 'code', 'kbd', 'samp', 'var', 'script']
+  const unwrappableTags: Array<string> = [
+    'a',
+    'pre',
+    'code',
+    'kbd',
+    'samp',
+    'var',
+    'iframe',
+    'noembed',
+    'noframes',
+    'noscript',
+    'script',
+    'textarea',
+    'title',
+    'xmp',
+  ]
 
   it.each(unwrappableTags)('should not wrap a timestamp inside %s tag', async (tag) => {
     const value = `<${tag}>00:00 - Intro</${tag}>`
@@ -204,6 +272,12 @@ describeForEachParser('markTimestamps', (parseHtml) => {
     expect(result).toEqualHtml(expected)
   })
 
+  it('should stay linear on a long whitespace run after a colon', async () => {
+    const value = `<p>:${' '.repeat(80000)}</p>`
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
   it('should be idempotent', async () => {
     const value = '<p>01:21 - Intro</p>'
     const once = await transform(value)
@@ -218,12 +292,6 @@ describeForEachParser('markTimestamps', (parseHtml) => {
     const twice = await transform(once)
 
     expect(twice).toEqualHtml(once)
-  })
-
-  it('should stay linear on a long whitespace run after a colon', async () => {
-    const value = `<p>:${' '.repeat(80000)}</p>`
-
-    expect(await transform(value)).toEqualHtml(value)
   })
 })
 

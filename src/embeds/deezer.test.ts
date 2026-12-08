@@ -6,17 +6,17 @@ import { deezerEmbedResolver, deezerResolveEmbed } from './deezer.js'
 
 describe('deezerResolveEmbed', () => {
   describe('happy paths', () => {
-    it('should keep the theme the widget path already states', () => {
+    it('should mint the share dialog theme over a light one', () => {
       const value = 'https://widget.deezer.com/widget/light/album/75337'
       const expected: EmbedResolverResult = {
         provider: 'deezer',
         id: 'album/75337',
-        src: 'https://widget.deezer.com/widget/light/album/75337',
+        src: 'https://widget.deezer.com/widget/dark/album/75337',
         url: 'https://www.deezer.com/album/75337',
         height: 300,
       }
 
-      expect(deezerResolveEmbed(value)).toEqual(expected)
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should size a track shorter than a collection', () => {
@@ -29,37 +29,38 @@ describe('deezerResolveEmbed', () => {
         height: 150,
       }
 
-      expect(deezerResolveEmbed(value)).toEqual(expected)
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/widget.deezer.com/widget/dark/track/3135556'
-
-      expect(deezerResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore a deezer url naming no resource', () => {
       const value = 'https://www.deezer.com/fr/the-beatles'
 
-      expect(deezerResolveEmbed(value)).toBeUndefined()
+      expect(deezerResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a short link whose target is only known to deezer', () => {
       const value = 'https://link.deezer.com/s/33aBcDeF'
 
-      expect(deezerResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore a url that cannot be parsed', () => {
-      const value = 'https://['
-
-      expect(deezerResolveEmbed(value)).toBeUndefined()
+      expect(deezerResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
   describe('edge cases', () => {
+    it('should keep a type written in capitals as written', () => {
+      const value = 'https://widget.deezer.com/widget/dark/Playlist/57888101'
+      const expected: EmbedResolverResult = {
+        provider: 'deezer',
+        id: 'Playlist/57888101',
+        src: 'https://widget.deezer.com/widget/dark/Playlist/57888101',
+        url: 'https://www.deezer.com/Playlist/57888101',
+        height: 300,
+      }
+
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
     it('should fall back to the share dialog theme when the stated one is unknown', () => {
       const value = 'https://widget.deezer.com/widget/purple/playlist/57888101'
       const expected: EmbedResolverResult = {
@@ -70,46 +71,66 @@ describe('deezerResolveEmbed', () => {
         height: 300,
       }
 
-      expect(deezerResolveEmbed(value)).toEqual(expected)
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should refuse an id that is not a deezer id', () => {
+    it('should use a malformed id as written, even if the player answers an error', () => {
       const value = 'https://widget.deezer.com/widget/dark/track/harder-better'
+      const expected: EmbedResolverResult = {
+        provider: 'deezer',
+        id: 'track/harder-better',
+        src: 'https://widget.deezer.com/widget/dark/track/harder-better',
+        url: 'https://www.deezer.com/track/harder-better',
+        height: 150,
+      }
 
-      expect(deezerResolveEmbed(value)).toBeUndefined()
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep a decoded plugin id carrying a separator in one path segment', () => {
+      const value = 'https://www.deezer.com/plugins/player?type=album&id=75337%2F..%2F1&app_id=1'
+      const expected: EmbedResolverResult = {
+        provider: 'deezer',
+        id: 'album/75337%2F..%2F1',
+        src: 'https://widget.deezer.com/widget/dark/album/75337%2F..%2F1',
+        url: 'https://www.deezer.com/album/75337%2F..%2F1',
+        height: 300,
+      }
+
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should refuse an artist, which the widget serves as a blank page', () => {
       const value = 'https://widget.deezer.com/widget/dark/artist/27'
 
-      expect(deezerResolveEmbed(value)).toBeUndefined()
+      expect(deezerResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should refuse a type naming an inherited method', () => {
       const value = 'https://widget.deezer.com/widget/dark/toString/3135556'
 
-      expect(deezerResolveEmbed(value)).toBeUndefined()
+      expect(deezerResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should refuse a type naming the prototype itself', () => {
       const value = 'https://widget.deezer.com/widget/dark/__proto__/3135556'
 
-      expect(deezerResolveEmbed(value)).toBeUndefined()
+      expect(deezerResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
   describe('Variant #1: the current widget frame', () => {
-    it('should follow the auto theme through', () => {
+    it('should mint the share dialog theme over auto', () => {
       const value = 'https://widget.deezer.com/widget/auto/album/75337'
       const expected: EmbedResolverResult = {
         provider: 'deezer',
         id: 'album/75337',
-        src: 'https://widget.deezer.com/widget/auto/album/75337',
+        src: 'https://widget.deezer.com/widget/dark/album/75337',
         url: 'https://www.deezer.com/album/75337',
         height: 300,
       }
 
-      expect(deezerResolveEmbed(value)).toEqual(expected)
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should take a podcast episode', () => {
@@ -122,11 +143,11 @@ describe('deezerResolveEmbed', () => {
         height: 300,
       }
 
-      expect(deezerResolveEmbed(value)).toEqual(expected)
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
-  describe('Variant #2: the classic plugin player, which renders a not-found page', () => {
+  describe('Variant #2: the classic plugin player, which redirects to the widget', () => {
     it('should move an album onto the widget', () => {
       const value =
         'https://www.deezer.com/plugins/player?format=classic&autoplay=false&playlist=false&width=635&height=80&color=1990DB&layout=dark&size=medium&type=album&id=75337&app_id=1'
@@ -138,7 +159,21 @@ describe('deezerResolveEmbed', () => {
         height: 300,
       }
 
-      expect(deezerResolveEmbed(value)).toEqual(expected)
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should mint the share dialog theme over a plugin player layout', () => {
+      const value =
+        'https://www.deezer.com/plugins/player?type=tracks&id=3135556&layout=light&app_id=1'
+      const expected: EmbedResolverResult = {
+        provider: 'deezer',
+        id: 'track/3135556',
+        src: 'https://widget.deezer.com/widget/dark/track/3135556',
+        url: 'https://www.deezer.com/track/3135556',
+        height: 150,
+      }
+
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the plural spelling of a track', () => {
@@ -151,7 +186,7 @@ describe('deezerResolveEmbed', () => {
         height: 150,
       }
 
-      expect(deezerResolveEmbed(value)).toEqual(expected)
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read a podcast as the show the widget serves', () => {
@@ -164,11 +199,69 @@ describe('deezerResolveEmbed', () => {
         height: 300,
       }
 
-      expect(deezerResolveEmbed(value)).toEqual(expected)
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should step over the locale the site puts in front of the route', () => {
-      const value = 'https://www.deezer.com/fr/plugins/player?type=playlist&id=57888101&app_id=1'
+    it('should read the singular spelling of a track', () => {
+      const value = 'https://www.deezer.com/plugins/player?type=track&id=872090&app_id=1'
+      const expected: EmbedResolverResult = {
+        provider: 'deezer',
+        id: 'track/872090',
+        src: 'https://widget.deezer.com/widget/dark/track/872090',
+        url: 'https://www.deezer.com/track/872090',
+        height: 150,
+      }
+
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read the singular spelling of an episode', () => {
+      const value = 'https://www.deezer.com/plugins/player?type=episode&id=494190077&app_id=1'
+      const expected: EmbedResolverResult = {
+        provider: 'deezer',
+        id: 'episode/494190077',
+        src: 'https://widget.deezer.com/widget/dark/episode/494190077',
+        url: 'https://www.deezer.com/episode/494190077',
+        height: 300,
+      }
+
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read the plural spelling of an episode', () => {
+      const value = 'https://www.deezer.com/plugins/player?type=episodes&id=494190077&app_id=1'
+      const expected: EmbedResolverResult = {
+        provider: 'deezer',
+        id: 'episode/494190077',
+        src: 'https://widget.deezer.com/widget/dark/episode/494190077',
+        url: 'https://www.deezer.com/episode/494190077',
+        height: 300,
+      }
+
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read a show under its own name', () => {
+      const value = 'https://www.deezer.com/plugins/player?type=show&id=32049&app_id=1'
+      const expected: EmbedResolverResult = {
+        provider: 'deezer',
+        id: 'show/32049',
+        src: 'https://widget.deezer.com/widget/dark/show/32049',
+        url: 'https://www.deezer.com/show/32049',
+        height: 300,
+      }
+
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    // The site prefixes the route with a language or a country.
+    const localeUrls: Array<string> = [
+      'https://www.deezer.com/fr/plugins/player?type=playlist&id=57888101&app_id=1',
+      'https://www.deezer.com/en/plugins/player?type=playlist&id=57888101&app_id=1',
+      'https://www.deezer.com/us/plugins/player?type=playlist&id=57888101&app_id=1',
+    ]
+
+    it.each(localeUrls)('should step over the locale in front of the route in %s', (value) => {
       const expected: EmbedResolverResult = {
         provider: 'deezer',
         id: 'playlist/57888101',
@@ -177,13 +270,13 @@ describe('deezerResolveEmbed', () => {
         height: 300,
       }
 
-      expect(deezerResolveEmbed(value)).toEqual(expected)
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should refuse a plugin url naming a type the widget does not serve', () => {
       const value = 'https://www.deezer.com/plugins/player?type=artist&id=27&app_id=1'
 
-      expect(deezerResolveEmbed(value)).toBeUndefined()
+      expect(deezerResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -199,7 +292,7 @@ describe('deezerResolveEmbed', () => {
         height: 150,
       }
 
-      expect(deezerResolveEmbed(value)).toEqual(expected)
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the first small widget', () => {
@@ -212,7 +305,7 @@ describe('deezerResolveEmbed', () => {
         height: 150,
       }
 
-      expect(deezerResolveEmbed(value)).toEqual(expected)
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the single player on its own path', () => {
@@ -225,13 +318,25 @@ describe('deezerResolveEmbed', () => {
         height: 150,
       }
 
-      expect(deezerResolveEmbed(value)).toEqual(expected)
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should refuse a swf naming no song', () => {
       const value = 'https://www.deezer.com/embedded/small-widget-v2.swf?colorBackground=0x009074'
 
-      expect(deezerResolveEmbed(value)).toBeUndefined()
+      expect(deezerResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should refuse a swf whose name only ends like the player', () => {
+      const value = 'https://www.deezer.com/embedded/x-small-widget.swf?idSong=293366'
+
+      expect(deezerResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should refuse a file beside the player', () => {
+      const value = 'https://www.deezer.com/embedded/small-widget.swf.xml?idSong=293366'
+
+      expect(deezerResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -246,7 +351,7 @@ describe('deezerResolveEmbed', () => {
         height: 300,
       }
 
-      expect(deezerResolveEmbed(value)).toEqual(expected)
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the playlist named by pid', () => {
@@ -259,7 +364,7 @@ describe('deezerResolveEmbed', () => {
         height: 300,
       }
 
-      expect(deezerResolveEmbed(value)).toEqual(expected)
+      expect(deezerResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
@@ -294,8 +399,7 @@ describeForEachParser('deezerEmbedResolver', (parseHtml) => {
         id: 'track/293366',
         src: 'https://widget.deezer.com/widget/dark/track/293366',
         url: 'https://www.deezer.com/track/293366',
-        width: 220,
-        height: 55,
+        height: 150,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -304,18 +408,14 @@ describeForEachParser('deezerEmbedResolver', (parseHtml) => {
 
   describe('sad paths', () => {
     it('should ignore a foreign host carrying the same path', async () => {
-      const value =
-        '<iframe src="https://evil.test/widget.deezer.com/widget/dark/track/3135556"></iframe>'
+      const value = '<iframe src="https://evil.test/widget/dark/track/3135556"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
   })
 
   describe('the size a publisher states', () => {
-    // The box on the carrier is what the publisher chose for the player they embedded, so it
-    // outranks the corpus-typical height. Deezer's own share dialog writes a fluid width, and
-    // that is the shape the height alone describes.
-    it('should let the carrier size win over the corpus-typical height', async () => {
+    it('should keep the corpus-typical height over the carrier size', async () => {
       const value = html`
         <iframe
           src="https://widget.deezer.com/widget/dark/playlist/57888101"
@@ -328,8 +428,7 @@ describeForEachParser('deezerEmbedResolver', (parseHtml) => {
         id: 'playlist/57888101',
         src: 'https://widget.deezer.com/widget/dark/playlist/57888101',
         url: 'https://www.deezer.com/playlist/57888101',
-        width: 400,
-        height: 352,
+        height: 300,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -380,8 +479,8 @@ describeForEachParser('deezer through the pipeline', (parseHtml) => {
     const value = '<iframe src="https://widget.deezer.com/widget/dark/track/3135556"></iframe>'
     const expected = html`
       <div
-        data-embed-id="track/3135556"
         data-embed-provider="deezer"
+        data-embed-id="track/3135556"
         data-embed-src="https://widget.deezer.com/widget/dark/track/3135556"
         data-embed-url="https://www.deezer.com/track/3135556"
         data-embed-height="150"

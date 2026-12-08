@@ -1,46 +1,42 @@
-import { getPathSegments } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { parseUrlOnHosts } from '../utils/urls.js'
+import {
+  composeQuery,
+  getPathSegments,
+  getQueryParam,
+  isAnyOf,
+  isHostOf,
+  trimObject,
+} from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
+import { isPlayerJsReady, playerJsPlayRequest } from '../utils/hints.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
-const aushaHost = 'ausha.co'
+const provider = 'ausha'
 
-// No length: every id is twelve characters today, and a bound would refuse the next id space.
-const safeIdRegex = /^[A-Za-z0-9]+$/
+const hosts = ['ausha.co']
 
-// The v3 player is a fixed height on a fluid width: 220, and 501 with `display=vertical`.
-const playerHeight = 220
-const verticalHeight = 501
+// The v3 player is a fixed height on a fluid width.
+const sizes = {
+  player: { height: 220 },
+}
 
-// The v2 widget on the other host has no one height. Its 33 frames state 400 (11), 495 (8),
-// 200 (8), 250, 470 and 201, because `playlist` and `mode=latest` change what it holds. Every one
-// of them declares a height, so there is nothing here the carrier does not already say.
-const widgetHosts = ['widget.ausha.co']
-const playerHosts = ['player.ausha.co']
+// The v2 widget takes the same ids as the v3 player, so both are minted as the v3 player.
+const playerHosts = ['player.ausha.co', 'widget.ausha.co']
 
-export const aushaResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, aushaHost)
-
-  if (!parsed) {
-    return
-  }
-
-  const isPlayer = playerHosts.includes(parsed.hostname)
-  const isWidget = widgetHosts.includes(parsed.hostname)
-  const segments = getPathSegments(parsed)
+export const aushaResolveEmbed: ResolveUrlEmbed = (url) => {
+  const [page] = getPathSegments(url)
 
   // Both hosts serve their player from the root, spelled either bare or as `index.html`.
-  if ((!isPlayer && !isWidget) || (segments.length > 0 && segments[0] !== 'index.html')) {
+  if (!isHostOf(url, playerHosts) || (page && !isAnyOf(page, 'index.html'))) {
     return
   }
 
   // An episode and its show are often named together, and the episode is the finer of the two.
-  const podcast = parsed.searchParams.get('podcastId') ?? ''
-  const show = parsed.searchParams.get('showId') ?? ''
+  const podcast = getQueryParam(url.searchParams, 'podcastId') ?? ''
+  const show = getQueryParam(url.searchParams, 'showId') ?? ''
   const named = [
     ['podcast', podcast],
     ['show', show],
-  ].find(([, value]) => safeIdRegex.test(value as string))
+  ].find(([, value]) => value)
 
   if (!named) {
     return
@@ -48,18 +44,26 @@ export const aushaResolveEmbed: ResolveEmbed = (url) => {
 
   const [kind, id] = named
 
-  const vertical = parsed.searchParams.get('display') === 'vertical'
+  // The spelling Ausha's share dialog writes, with the start position the frame names.
+  const start = getQueryParam(url.searchParams, 't')
+  const query = composeQuery(trimObject({ [`${kind}Id`]: id, v: '3', t: start }, { keep: Boolean }))
 
   return {
-    provider: 'ausha',
+    provider,
     // `api.ausha.co/v1/podcasts/{id}` is key-free and answers with the episode's title, show,
     // publication date, description and audio url, and 404s on a fabricated id. There is no
     // matching route for a show, so the kind says which of the two an enricher is holding.
     id: `${kind}/${id}`,
-    src: url,
-    ...(isPlayer && { height: vertical ? verticalHeight : playerHeight }),
+    src: `https://player.ausha.co/${query}`,
+    ...sizes.player,
   }
 }
 
 // Ausha's v3 player iframe and the v2 widget, both naming the episode or show in the query.
-export const aushaEmbedResolver = createUrlEmbedResolver([aushaHost], aushaResolveEmbed)
+export const aushaEmbedResolver = createUrlEmbedResolver(hosts, aushaResolveEmbed)
+
+export const aushaRenderHint: EmbedRenderHint = {
+  provider,
+  isReady: isPlayerJsReady,
+  requestPlay: playerJsPlayRequest,
+}

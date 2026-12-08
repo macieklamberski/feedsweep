@@ -9,11 +9,13 @@ describeForEachParser('WordPress', (parseHtml) => {
   // lazy-loader attribute stashes (defaultLazyIframeAttributes, defaultLazySrcAttributes).
   // The plugin facades are rebuilt by rebuildLyteEmbeds, rebuildRocketYoutubePreviews,
   // rebuildLazyLoadForVideos, rebuildEmbedPlusEmbeds and rebuildElementorVideoEmbeds.
-  // An oEmbed block whose provider call failed ships the bare url alone. LinkifyUrls makes it a
-  // link and unwrapWrappers drops the figure shell around it.
-  // wp-embedded-content post embeds are in open PR #361; add that clause when it merges.
+  // An oEmbed block whose provider call failed ships the bare url alone. rebuildWordpressEmbeds
+  // frames a url a resolver claims. Otherwise linkifyUrls makes it a link and unwrapWrappers drops
+  // the figure shell around it.
+  // A post embed's blockquote becomes a cite through wordpressCiteResolver, and
+  // stripWordpressEmbedFrames drops the frame paired with it by their shared secret.
 
-  it('should reduce a failed oEmbed block to its linkified url', async () => {
+  it('should rebuild a failed oEmbed block into the player its url names', async () => {
     const value = html`
       <p>Look:</p>
       <figure class="wp-block-embed is-type-rich is-provider-twitter wp-block-embed-twitter">
@@ -24,7 +26,85 @@ describeForEachParser('WordPress', (parseHtml) => {
     `
     const expected = html`
       <p>Look:</p>
-      <p> <a href="https://twitter.com/someone/status/1234567890123456789">https://twitter.com/someone/status/1234567890123456789</a> </p>
+      <div
+        data-embed-provider="twitter"
+        data-embed-id="1234567890123456789"
+        data-embed-src="https://platform.twitter.com/embed/Tweet.html?id=1234567890123456789"
+        data-embed-url="https://x.com/someone/status/1234567890123456789"
+        data-embed-author="@someone"
+      ></div>
+    `
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+  })
+
+  it('should reduce a failed oEmbed block no resolver claims to its linkified url', async () => {
+    const value = html`
+      <p>Look:</p>
+      <figure class="wp-block-embed is-type-rich is-provider-embed wp-block-embed-embed">
+        <div class="wp-block-embed__wrapper">
+          https://example.com/2023/05/proposal
+        </div>
+      </figure>
+    `
+    const expected = html`
+      <p>Look:</p>
+      <p> <a href="https://example.com/2023/05/proposal">https://example.com/2023/05/proposal</a> </p>
+    `
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+  })
+
+  it('should turn a post embed into one cite and drop its paired frame', async () => {
+    const value = html`
+      <p>Read also:</p>
+      <blockquote class="wp-embedded-content" data-secret="hDl4S8YwKz">
+        <a href="https://www.e-startupindia.com/learn/gstr-1/">GSTR-1 Return Filing</a>
+      </blockquote>
+      <iframe
+        class="wp-embedded-content"
+        sandbox="allow-scripts"
+        security="restricted"
+        title="&#8220;GSTR-1 Return Filing&#8221; &#8212; E-Startup India"
+        src="https://www.e-startupindia.com/learn/gstr-1/embed/#?secret=hDl4S8YwKz"
+        data-secret="hDl4S8YwKz"
+        width="600"
+        height="338"
+        frameborder="0"
+        marginwidth="0"
+        marginheight="0"
+        scrolling="no"
+      ></iframe>
+    `
+    const expected = html`
+      <p>Read also:</p>
+      <div
+        data-cite-provider="wordpress"
+        data-cite-url="https://www.e-startupindia.com/learn/gstr-1/"
+        data-cite-title="GSTR-1 Return Filing"
+      ></div>
+    `
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+  })
+
+  it('should turn a post embed into one cite when wpautop wrapped its frame', async () => {
+    const value = html`
+      <blockquote class="wp-embedded-content" data-secret="SKmjMBV4Gw">
+        <p><a href="https://wprawo.pl/liczby-nie-klamia-mamy-lekki-sezon-grypowy-w-ubieglych-latach-liczba-infekcji-byla-o-wiele-wyzsza/">Liczby nie kłamią! Mamy lekki sezon grypowy.</a></p>
+      </blockquote>
+      <p>
+        <iframe title="&#8222;Liczby nie kłamią! Mamy lekki sezon grypowy.&#8221; &#8212; wPrawo.pl" class="wp-embedded-content" sandbox="allow-scripts" security="restricted" src="https://wprawo.pl/liczby-nie-klamia-mamy-lekki-sezon-grypowy-w-ubieglych-latach-liczba-infekcji-byla-o-wiele-wyzsza/embed/#?secret=SKmjMBV4Gw" data-secret="SKmjMBV4Gw" width="600" height="338" frameborder="0" marginwidth="0" marginheight="0" scrolling="no"></iframe>
+      </p>
+      <p>Na koniec.</p>
+    `
+    const expected = html`
+      <div
+        data-cite-provider="wordpress"
+        data-cite-url="https://wprawo.pl/liczby-nie-klamia-mamy-lekki-sezon-grypowy-w-ubieglych-latach-liczba-infekcji-byla-o-wiele-wyzsza/"
+        data-cite-title="Liczby nie kłamią! Mamy lekki sezon grypowy."
+      ></div>
+      <p>Na koniec.</p>
     `
 
     expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
@@ -40,13 +120,13 @@ describeForEachParser('WordPress', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
+        data-embed-provider="youtube"
+        data-embed-id="0OqYNLrUoes"
+        data-embed-src="https://www.youtube.com/embed/0OqYNLrUoes"
+        data-embed-url="https://www.youtube.com/watch?v=0OqYNLrUoes"
         data-embed-thumbnail="https://i.ytimg.com/vi/0OqYNLrUoes/hqdefault.jpg"
         data-embed-ratio="16/9"
-        data-embed-url="https://www.youtube.com/watch?v=0OqYNLrUoes"
-        data-embed-id="0OqYNLrUoes"
-        data-embed-provider="youtube"
-        data-embed-src="https://www.youtube.com/embed/0OqYNLrUoes"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -72,12 +152,12 @@ describeForEachParser('WordPress', (parseHtml) => {
       `
       const expected = html`
         <div
+          data-embed-provider="youtube"
+          data-embed-id="0OqYNLrUoes"
+          data-embed-src="https://www.youtube.com/embed/0OqYNLrUoes"
+          data-embed-url="https://www.youtube.com/watch?v=0OqYNLrUoes"
           data-embed-thumbnail="https://i.ytimg.com/vi/0OqYNLrUoes/hqdefault.jpg"
           data-embed-ratio="16/9"
-          data-embed-url="https://www.youtube.com/watch?v=0OqYNLrUoes"
-          data-embed-id="0OqYNLrUoes"
-          data-embed-provider="youtube"
-          data-embed-src="https://www.youtube.com/embed/0OqYNLrUoes"
         ></div>
       `
 
@@ -222,5 +302,20 @@ describeForEachParser('WordPress', (parseHtml) => {
     `
 
     expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+  })
+
+  it('should keep a password form whole around its controls', async () => {
+    const value = html`
+      <form action="https://example.com/wp-login.php?action=postpass" class="post-password-form" method="post">
+        <input type="hidden" name="x" value="1">
+        <p>This content is password protected. To view it please enter your password below:</p>
+        <p>
+          <label>Password: <input name="post_password" type="password"></label>
+          <input type="submit" name="Submit" value="Enter">
+        </p>
+      </form>
+    `
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(value)
   })
 })

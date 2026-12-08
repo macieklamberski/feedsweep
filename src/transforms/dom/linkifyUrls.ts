@@ -1,18 +1,22 @@
 import { find as linkifyFind } from 'linkifyjs'
+import { isNonEmptyString } from 'trousse'
 import type { DomTransform } from '../../types.js'
-import { collectTextNodes } from '../../utils/dom.js'
+import { collectTextNodes, rawTextElements } from '../../utils/dom.js'
+import { cleanUrl } from '../../utils/urls.js'
+import { createLink } from '../../utils/widgets.js'
 
 const urlProtocolRegex = /^https?:\/\//i
-const linkifyIgnoreTags = new Set(['a', 'pre', 'code', 'kbd', 'samp', 'var', 'script', 'style'])
+
+const linkifyIgnoreTags = ['a', 'pre', 'code', 'kbd', 'samp', 'var', 'noscript']
 
 const shouldSkipElement = (element: Element): boolean => {
-  return linkifyIgnoreTags.has(element.tagName.toLowerCase())
+  const tag = element.tagName.toLowerCase()
+
+  return linkifyIgnoreTags.includes(tag) || rawTextElements.includes(tag)
 }
 
 // A bare url in running text, which the feed never wrapped in an anchor.
 export const linkifyUrls: DomTransform = (context) => {
-  const cleanUrlFn = context.cleanUrlFn
-
   return (document) => {
     // documentElement is only the first root-level element in a linkedom fragment.
     const textNodes = collectTextNodes(document, shouldSkipElement) as Array<ChildNode>
@@ -21,7 +25,7 @@ export const linkifyUrls: DomTransform = (context) => {
       const text = node.textContent
 
       // Fast pre-check: skip nodes without "://".
-      if (!text?.trim() || !text?.includes('://')) {
+      if (!isNonEmptyString(text) || !text.includes('://')) {
         continue
       }
 
@@ -40,22 +44,21 @@ export const linkifyUrls: DomTransform = (context) => {
 
       for (const link of links) {
         if (link.start > lastIndex) {
-          parts.push(document.createTextNode(text.slice(lastIndex, link.start)))
+          const before = text.slice(lastIndex, link.start)
+          parts.push(document.createTextNode(before))
         }
 
         // cleanAnchorUrls ran before these anchors existed, so this is their only cleaning pass.
-        const cleaned = cleanUrlFn?.(link.href) ?? link.href
-        const anchor = document.createElement('a')
-        anchor.setAttribute('href', cleaned)
+        const cleaned = cleanUrl(link.href, context)
         // The text is the URL as written. Show the cleaned one instead when cleaning
         // changed it, so a visible URL never points somewhere else.
-        anchor.textContent = cleaned === link.href ? link.value : cleaned
-        parts.push(anchor)
+        parts.push(createLink(document, cleaned, cleaned === link.href ? link.value : cleaned))
         lastIndex = link.end
       }
 
       if (lastIndex < text.length) {
-        parts.push(document.createTextNode(text.slice(lastIndex)))
+        const after = text.slice(lastIndex)
+        parts.push(document.createTextNode(after))
       }
 
       node.replaceWith(...parts)

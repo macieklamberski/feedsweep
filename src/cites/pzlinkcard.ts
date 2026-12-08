@@ -1,9 +1,12 @@
-import type { CiteResolver } from '../types.js'
+import type { WidgetResolver } from '../types.js'
 import { buildCite } from '../utils/cites.js'
 import { attr, find, text } from '../utils/dom.js'
 
+const provider = 'pzlinkcard'
+
 // Pz-LinkCard's WordPress link card: the whole card sits inside one anchor to the target.
-export const pzlinkcardCiteResolver: CiteResolver = {
+export const pzlinkcardCiteResolver: WidgetResolver = {
+  step: 'block',
   kind: 'cite',
   // Matching the card inside its anchor leaves the anchor wrapping the placeholder, and anchors
   // cannot nest, so it reparses into a stray empty link.
@@ -14,9 +17,9 @@ export const pzlinkcardCiteResolver: CiteResolver = {
     const favicon = find(element, '.lkc-favicon img') ?? find(element, '.lkc-favicon')
 
     return buildCite({
-      provider: 'pzlinkcard',
+      provider,
       // A card with no wrapping anchor prints the target in .lkc-url.
-      url: attr(element.closest('a'), 'href') ?? text(element, '.lkc-url'),
+      url: attr(element, 'href') ?? text(element, '.lkc-url'),
       title: text(element, '.lkc-title-text') ?? text(element, '.lkc-title'),
       description: text(element, '.lkc-excerpt'),
       publisher: text(element, '.lkc-domain'),

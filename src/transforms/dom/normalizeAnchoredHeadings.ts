@@ -1,14 +1,24 @@
+import { includesAnyOf, isAnyOf } from 'trousse'
 import type { DomTransform } from '../../types.js'
-import { hasAncestorWithTagName } from '../../utils/dom.js'
+import {
+  hasAncestorWithTagName,
+  headingSelector,
+  isElement,
+  isMediaElement,
+  isPlaceholder,
+  mediaSelector,
+  placeholderSelector,
+  text,
+} from '../../utils/dom.js'
 import { isSamePage } from '../../utils/urls.js'
+import { createLink } from '../../utils/widgets.js'
 
-const headingSelector = 'h1, h2, h3, h4, h5, h6'
 const supTags = new Set(['sup'])
 
 // Anchor class tokens that static-site generators attach to heading permalinks
 // (Sphinx/MkDocs, markdown-it-anchor, Docusaurus, AnchorJS, Zola). Presence of
 // any of these marks the anchor as a permalink on its own.
-const permalinkClasses = new Set([
+const permalinkClasses = [
   'headerlink', // Sphinx / Python-Markdown / MkDocs
   'header-anchor', // markdown-it-anchor (VuePress / VitePress / Eleventy)
   'heading-anchor', // Various themes
@@ -20,13 +30,14 @@ const permalinkClasses = new Set([
   'o-heading-link', // Eleventy themes
   'wiki-anchor', // Redmine
   'permalink', // Generic permalink markup
-])
+]
 
 // Hash, pilcrow, section sign, fleuron, link emoji or zero-width space.
 const permalinkLabelRegex = /^[#¶§❡\u{1f517}​]+$/u
-const footnoteClassRegex = /footnote/i
 const bracketedNumberRegex = /^\[\d+\]$/
 const whitespaceRegex = /\s+/
+const slugSeparatorRegex = /[^\p{L}\p{N}]+/gu
+const edgeHyphensRegex = /^-+|-+$/g
 
 // Accordion, collapse and tab controls (WPBakery, jQuery UI, Bootstrap) wrap the heading in an
 // <a href="#panel"> whose fragment is the slugified title, so it slug-matches a permalink.
@@ -36,20 +47,26 @@ const interactiveAttrRegex = /toggle|accordion|collapse/i
 // An anchor child is a decorative permalink marker, to be dropped and never kept as heading
 // text, when its text is empty, a lone glyph, or the inline `#fragment` form some generators
 // render (e.g. `<span class="anchor">#intro</span>`).
-const isGlyphMarker = (text: string, fragment: string): boolean => {
-  const trimmed = text.trim()
+const isGlyphMarker = (node: Node, fragment: string): boolean => {
+  // An image or player has no text but is content, never a marker.
+  if (isMediaElement(node) || isPlaceholder(node)) {
+    return false
+  }
 
-  return trimmed === '' || permalinkLabelRegex.test(trimmed) || trimmed === `#${fragment}`
+  if (isElement(node) && node.querySelector(`${mediaSelector}, ${placeholderSelector}`)) {
+    return false
+  }
+
+  const trimmed = text(node) ?? ''
+
+  return !trimmed || permalinkLabelRegex.test(trimmed) || trimmed === `#${fragment}`
 }
 
 // Lowercases and collapses runs of non-alphanumerics (Unicode-aware, so CJK and
 // accented letters survive) to single hyphens, matching how generators slug a
 // heading into its fragment id.
 const slugify = (value: string): string => {
-  return value
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '')
+  return value.toLowerCase().replace(slugSeparatorRegex, '-').replace(edgeHyphensRegex, '')
 }
 
 // A heading permalink shipped as a wrapping #fragment link, a stray glyph or a bare <a name>.
@@ -66,15 +83,13 @@ export const normalizeAnchoredHeadings: DomTransform = ({ baseUrl, resolveUrlFn 
       for (const anchor of anchors) {
         const href = anchor.getAttribute('href')
         const hashIndex = href?.indexOf('#') ?? -1
-        const visible = (anchor.textContent ?? '').trim()
+        const visible = text(anchor) ?? ''
 
         // An anchor contributes a permalink in two shapes: a `#fragment` link, or a bare
         // in-page target (`<a name>` / empty `<a id>` with no href). The bare target is
         // taken only when empty, so a named anchor wrapping real heading text is untouched.
         const isBareTarget =
-          href === null &&
-          visible === '' &&
-          (anchor.hasAttribute('name') || anchor.hasAttribute('id'))
+          href === null && !visible && (anchor.hasAttribute('name') || anchor.hasAttribute('id'))
 
         let fragment: string
 
@@ -86,7 +101,7 @@ export const normalizeAnchoredHeadings: DomTransform = ({ baseUrl, resolveUrlFn 
           continue
         }
 
-        if (fragment === '') {
+        if (!fragment) {
           continue
         }
 
@@ -95,7 +110,7 @@ export const normalizeAnchoredHeadings: DomTransform = ({ baseUrl, resolveUrlFn 
         // Footnote references inside headings (sup-wrapped, footnote-classed, or a
         // bracketed numeral) are citations, not permalinks: leave them alone.
         const isFootnote =
-          footnoteClassRegex.test(className) ||
+          includesAnyOf(className, 'footnote') ||
           bracketedNumberRegex.test(visible) ||
           hasAncestorWithTagName(anchor, supTags, heading)
 
@@ -115,10 +130,10 @@ export const normalizeAnchoredHeadings: DomTransform = ({ baseUrl, resolveUrlFn 
           continue
         }
 
-        const isSymbolOnly = isGlyphMarker(visible, fragment)
+        const isSymbolOnly = isGlyphMarker(anchor, fragment)
         const hasKnownClass = className
           .split(whitespaceRegex)
-          .some((token) => permalinkClasses.has(token.toLowerCase()))
+          .some((token) => isAnyOf(token, permalinkClasses))
 
         // Symbol-only and generator-class anchors are self-evident permalinks. A
         // plain text link qualifies only when it points back at its own heading
@@ -126,7 +141,7 @@ export const normalizeAnchoredHeadings: DomTransform = ({ baseUrl, resolveUrlFn 
         const fragmentSlug = slugify(fragment)
         const slugMatch =
           (headingId !== null && slugify(headingId) === fragmentSlug) ||
-          (headingSlug !== '' && headingSlug === fragmentSlug)
+          (headingSlug && headingSlug === fragmentSlug)
         const qualifies =
           isSymbolOnly ||
           hasKnownClass ||
@@ -142,13 +157,16 @@ export const normalizeAnchoredHeadings: DomTransform = ({ baseUrl, resolveUrlFn 
           continue
         }
 
-        const wrapsHeading = (heading.textContent ?? '').trim() === visible
+        // A generator-class anchor beside the title carries a label like "link", not heading
+        // text. Any other qualifying anchor holds the title itself, so its text stays.
+        const wrapsHeading = (text(heading) ?? '') === visible
+        const isLabelledMarker = hasKnownClass && !wrapsHeading
 
-        if (!isSymbolOnly && wrapsHeading) {
+        if (!isSymbolOnly && !isLabelledMarker) {
           while (anchor.firstChild) {
             const child = anchor.firstChild
 
-            if (isGlyphMarker(child.textContent ?? '', fragment)) {
+            if (isGlyphMarker(child, fragment)) {
               child.remove()
             } else {
               parent.insertBefore(child, anchor)
@@ -183,9 +201,8 @@ export const normalizeAnchoredHeadings: DomTransform = ({ baseUrl, resolveUrlFn 
         heading.removeAttribute('id')
       }
 
-      const permalink = document.createElement('a')
+      const permalink = createLink(document, `#${permalinkFragment}`, '')
       permalink.setAttribute('id', permalinkFragment)
-      permalink.setAttribute('href', `#${permalinkFragment}`)
       heading.insertBefore(permalink, heading.firstChild)
     }
   }

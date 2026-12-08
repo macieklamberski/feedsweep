@@ -9,49 +9,44 @@ describe('extractBloggerToken', () => {
   it('should read the token from a player url', () => {
     const value = `https://www.blogger.com/video.g?token=${token}`
 
-    expect(extractBloggerToken(value)).toBe(token)
+    expect(extractBloggerToken(new URL(value))).toBe(token)
   })
 
   it('should read the token from the draft host', () => {
     const value = `https://draft.blogger.com/video.g?token=${token}`
 
-    expect(extractBloggerToken(value)).toBe(token)
+    expect(extractBloggerToken(new URL(value))).toBe(token)
   })
 
   it('should return undefined for a blogger url that is not the player', () => {
     const value = `https://www.blogger.com/share-post.g?token=${token}`
 
-    expect(extractBloggerToken(value)).toBeUndefined()
+    expect(extractBloggerToken(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a player url with no token', () => {
     const value = 'https://www.blogger.com/video.g'
 
-    expect(extractBloggerToken(value)).toBeUndefined()
+    expect(extractBloggerToken(new URL(value))).toBeUndefined()
   })
 
-  it('should return undefined for a token outside the url-safe base64 alphabet', () => {
+  it('should use a malformed token as written, even if the player answers an error', () => {
     const value = 'https://www.blogger.com/video.g?token=../../etc'
+    const expected = '../../etc'
 
-    expect(extractBloggerToken(value)).toBeUndefined()
+    expect(extractBloggerToken(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for an empty token', () => {
     const value = 'https://www.blogger.com/video.g?token='
 
-    expect(extractBloggerToken(value)).toBeUndefined()
+    expect(extractBloggerToken(new URL(value))).toBeUndefined()
   })
 
   it('should read a token shorter than the ones Blogger writes today', () => {
     const value = 'https://www.blogger.com/video.g?token=AD6v5dz1'
 
-    expect(extractBloggerToken(value)).toBe('AD6v5dz1')
-  })
-
-  it('should return undefined for a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(extractBloggerToken(value)).toBeUndefined()
+    expect(extractBloggerToken(new URL(value))).toBe('AD6v5dz1')
   })
 })
 
@@ -64,9 +59,10 @@ describe('bloggerResolveEmbed', () => {
         provider: 'blogger',
         id: token,
         src: `https://www.blogger.com/video.g?token=${token}`,
+        ratio: '16/9',
       }
 
-      expect(bloggerResolveEmbed(value)).toEqual(expected)
+      expect(bloggerResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the canonical player url from the draft host', () => {
@@ -75,9 +71,22 @@ describe('bloggerResolveEmbed', () => {
         provider: 'blogger',
         id: token,
         src: `https://www.blogger.com/video.g?token=${token}`,
+        ratio: '16/9',
       }
 
-      expect(bloggerResolveEmbed(value)).toEqual(expected)
+      expect(bloggerResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep a token holding an ampersand as one query parameter', () => {
+      const value = 'https://www.blogger.com/video.g?token=AD6v%26x'
+      const expected: EmbedResolverResult = {
+        provider: 'blogger',
+        id: 'AD6v&x',
+        src: 'https://www.blogger.com/video.g?token=AD6v%26x',
+        ratio: '16/9',
+      }
+
+      expect(bloggerResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -85,13 +94,7 @@ describe('bloggerResolveEmbed', () => {
     it('should return undefined for a blogger url that is not the player', () => {
       const value = 'https://www.blogger.com/profile/12345'
 
-      expect(bloggerResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for a url that cannot be parsed', () => {
-      const value = 'https://['
-
-      expect(bloggerResolveEmbed(value)).toBeUndefined()
+      expect(bloggerResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -110,6 +113,7 @@ describeForEachParser('bloggerEmbedResolver', (parseHtml) => {
         provider: 'blogger',
         id: token,
         src: `https://www.blogger.com/video.g?token=${token}`,
+        ratio: '16/9',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -117,9 +121,12 @@ describeForEachParser('bloggerEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
-    it('should return undefined for a host that only carries blogger.com in its path', async () => {
+    it('should return undefined for a foreign host carrying the same path', async () => {
       const value = html`
-        <iframe class="b-hbp-video" src="https://evil.test/blogger.com/video.g?token=${token}"></iframe>
+        <iframe
+          class="b-hbp-video"
+          src="https://evil.test/video.g?token=${token}"
+        ></iframe>
       `
 
       expect(await extract(value)).toBeUndefined()
@@ -144,6 +151,7 @@ describeForEachParser('bloggerEmbedResolver carrier title', (parseHtml) => {
       provider: 'blogger',
       id: 'AD6v5dz1',
       src: 'https://www.blogger.com/video.g?token=AD6v5dz1',
+      ratio: '16/9',
     }
 
     expect(await extract(value)).toEqual(expected)
@@ -157,6 +165,7 @@ describeForEachParser('bloggerEmbedResolver carrier title', (parseHtml) => {
       provider: 'blogger',
       id: 'AD6v5dz1',
       src: 'https://www.blogger.com/video.g?token=AD6v5dz1',
+      ratio: '16/9',
       title: 'Garden tour, June',
     }
 

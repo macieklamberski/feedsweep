@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { EmbedResolverResult } from '../types.js'
+import { createProxyUnwrapFn, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import type { CleanUrlFn, EmbedResolverResult } from '../types.js'
 import { stackblitzIframeEmbedResolver, stackblitzResolveEmbed } from './stackblitz.js'
+
+const unwrapEmbedlyFn = createProxyUnwrapFn('cdn.embedly.com', 'src')
 
 // Every `data-embed-*` field the placeholder carries, for the shapes that only resolve once the
 // pipeline has repaired them and so cannot be asserted on the resolver alone.
@@ -26,31 +28,111 @@ const readPlaceholder = (
 
 describe('stackblitzResolveEmbed', () => {
   describe('happy paths', () => {
-    it('should build the placeholder from a project url', () => {
+    it('should mint the embed view for a project url', () => {
       const value = 'https://stackblitz.com/edit/angular-ivy-snow'
       const expected: EmbedResolverResult = {
         provider: 'stackblitz',
         id: 'angular-ivy-snow',
-        src: 'https://stackblitz.com/edit/angular-ivy-snow',
+        src: 'https://stackblitz.com/edit/angular-ivy-snow?embed=1',
         url: 'https://stackblitz.com/edit/angular-ivy-snow',
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should keep the query that chooses the open file and the pane', () => {
+    it('should keep the open file and drop the pane', () => {
       const value =
         'https://stackblitz.com/edit/angular-ivy-snow?embed=1&file=src%2Fmain.ts&view=preview'
       const expected: EmbedResolverResult = {
         provider: 'stackblitz',
         id: 'angular-ivy-snow',
-        src: 'https://stackblitz.com/edit/angular-ivy-snow?embed=1&file=src%2Fmain.ts&view=preview',
+        src: 'https://stackblitz.com/edit/angular-ivy-snow?embed=1&file=src%2Fmain.ts',
         url: 'https://stackblitz.com/edit/angular-ivy-snow',
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should drop the tracking parameters and the pane from the project query', () => {
+      const value =
+        'https://stackblitz.com/edit/angular-ivy-snow?embed=1&view=preview&utm_source=newsletter&utm_campaign=spring&fbclid=abc'
+      const expected: EmbedResolverResult = {
+        provider: 'stackblitz',
+        id: 'angular-ivy-snow',
+        src: 'https://stackblitz.com/edit/angular-ivy-snow?embed=1',
+        url: 'https://stackblitz.com/edit/angular-ivy-snow',
+        height: 500,
+      }
+
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep every file the embed opens', () => {
+      const value =
+        'https://stackblitz.com/edit/angular-ivy-snow?embed=1&file=src%2Fmain.ts&file=src%2Fapp.ts'
+      const expected: EmbedResolverResult = {
+        provider: 'stackblitz',
+        id: 'angular-ivy-snow',
+        src: 'https://stackblitz.com/edit/angular-ivy-snow?embed=1&file=src%2Fmain.ts&file=src%2Fapp.ts',
+        url: 'https://stackblitz.com/edit/angular-ivy-snow',
+        height: 500,
+      }
+
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep an option spelled in another case, as the instance reads it', () => {
+      const value = 'https://stackblitz.com/edit/angular-ivy-snow?embed=1&initialPath=%2Fabout'
+      const expected: EmbedResolverResult = {
+        provider: 'stackblitz',
+        id: 'angular-ivy-snow',
+        src: 'https://stackblitz.com/edit/angular-ivy-snow?embed=1&initialPath=%2Fabout',
+        url: 'https://stackblitz.com/edit/angular-ivy-snow',
+        height: 500,
+      }
+
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep the path the preview opens on', () => {
+      const value = 'https://stackblitz.com/edit/angular-ivy-snow?embed=1&initialpath=%2Fabout'
+      const expected: EmbedResolverResult = {
+        provider: 'stackblitz',
+        id: 'angular-ivy-snow',
+        src: 'https://stackblitz.com/edit/angular-ivy-snow?embed=1&initialpath=%2Fabout',
+        url: 'https://stackblitz.com/edit/angular-ivy-snow',
+        height: 500,
+      }
+
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should drop the click-to-load flag the placeholder already stands in for', () => {
+      const value = 'https://stackblitz.com/edit/angular-ivy-atksbw?ctl=1'
+      const expected: EmbedResolverResult = {
+        provider: 'stackblitz',
+        id: 'angular-ivy-atksbw',
+        src: 'https://stackblitz.com/edit/angular-ivy-atksbw?embed=1',
+        url: 'https://stackblitz.com/edit/angular-ivy-atksbw',
+        height: 500,
+      }
+
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should drop the long spelling of the click-to-load flag', () => {
+      const value = 'https://stackblitz.com/edit/angular-ivy-snow?embed=1&clicktoload=1'
+      const expected: EmbedResolverResult = {
+        provider: 'stackblitz',
+        id: 'angular-ivy-snow',
+        src: 'https://stackblitz.com/edit/angular-ivy-snow?embed=1',
+        url: 'https://stackblitz.com/edit/angular-ivy-snow',
+        height: 500,
+      }
+
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read a slug ending in the hash a generated project carries', () => {
@@ -63,7 +145,7 @@ describe('stackblitzResolveEmbed', () => {
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read a slug longer than eighty characters', () => {
@@ -72,34 +154,121 @@ describe('stackblitzResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'stackblitz',
         id: 'nextjs-app-router-server-components-streaming-suspense-boundaries-demo-starter-k9xj2',
-        src: 'https://stackblitz.com/edit/nextjs-app-router-server-components-streaming-suspense-boundaries-demo-starter-k9xj2',
+        src: 'https://stackblitz.com/edit/nextjs-app-router-server-components-streaming-suspense-boundaries-demo-starter-k9xj2?embed=1',
         url: 'https://stackblitz.com/edit/nextjs-app-router-server-components-streaming-suspense-boundaries-demo-starter-k9xj2',
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should read a project on the www host', () => {
+      const value = 'https://www.stackblitz.com/edit/angular-ivy-snow'
+      const expected: EmbedResolverResult = {
+        provider: 'stackblitz',
+        id: 'angular-ivy-snow',
+        src: 'https://stackblitz.com/edit/angular-ivy-snow?embed=1',
+        url: 'https://stackblitz.com/edit/angular-ivy-snow',
+        height: 500,
+      }
+
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep the npm script the project starts', () => {
+      const value = 'https://stackblitz.com/edit/angular-ivy-snow?startScript=build%2Cserve'
+      const expected: EmbedResolverResult = {
+        provider: 'stackblitz',
+        id: 'angular-ivy-snow',
+        src: 'https://stackblitz.com/edit/angular-ivy-snow?embed=1&startScript=build%2Cserve',
+        url: 'https://stackblitz.com/edit/angular-ivy-snow',
+        height: 500,
+      }
+
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    // The layout, the theme and the settings the project runs with.
+    const displayUrls = [
+      'https://stackblitz.com/edit/angular-ivy-snow?corp=1',
+      'https://stackblitz.com/edit/angular-ivy-snow?devtoolsheight=33',
+      'https://stackblitz.com/edit/angular-ivy-snow?hidedevtools=1',
+      'https://stackblitz.com/edit/angular-ivy-snow?hideExplorer=1',
+      'https://stackblitz.com/edit/angular-ivy-snow?hideNavigation=1',
+      'https://stackblitz.com/edit/angular-ivy-snow?orgName=acme',
+      'https://stackblitz.com/edit/angular-ivy-snow?orgProvider=github',
+      'https://stackblitz.com/edit/angular-ivy-snow?showSidebar=1',
+      'https://stackblitz.com/edit/angular-ivy-snow?sidebarView=search',
+      'https://stackblitz.com/edit/angular-ivy-snow?terminalHeight=50',
+      'https://stackblitz.com/edit/angular-ivy-snow?theme=dark',
+      'https://stackblitz.com/edit/angular-ivy-snow?view=preview',
+      'https://stackblitz.com/edit/angular-ivy-snow?zenMode=1',
+    ]
+
+    it.each(displayUrls)('should drop the embed option in %s', (value) => {
+      const expected: EmbedResolverResult = {
+        provider: 'stackblitz',
+        id: 'angular-ivy-snow',
+        src: 'https://stackblitz.com/edit/angular-ivy-snow?embed=1',
+        url: 'https://stackblitz.com/edit/angular-ivy-snow',
+        height: 500,
+      }
+
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
     it('should ignore the host root, which names no project', () => {
-      expect(stackblitzResolveEmbed('https://stackblitz.com/')).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL('https://stackblitz.com/'))).toBeUndefined()
     })
 
     it('should ignore an author page', () => {
-      expect(stackblitzResolveEmbed('https://stackblitz.com/@trungvose')).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL('https://stackblitz.com/@trungvose'))).toBeUndefined()
     })
 
     it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/stackblitz.com/edit/angular-ivy-snow'
+      const value = 'https://evil.test/edit/angular-ivy-snow'
 
-      expect(stackblitzResolveEmbed(value)).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should ignore the documentation subdomain carrying the same path', () => {
+      const value = 'https://developer.stackblitz.com/edit/angular-ivy-snow'
+
+      expect(stackblitzResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should use a malformed slug as written, even if the player answers an error', () => {
+      const value = 'https://stackblitz.com/edit/angular%2fivy-snow'
+      const expected: EmbedResolverResult = {
+        provider: 'stackblitz',
+        id: 'angular%2fivy-snow',
+        src: 'https://stackblitz.com/edit/angular%2fivy-snow?embed=1',
+        url: 'https://stackblitz.com/edit/angular%2fivy-snow',
+        height: 500,
+      }
+
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should use a malformed capitalised slug as written, even if the player answers an error', () => {
+      const value = 'https://stackblitz.com/edit/Angular-Ivy-Atksbw'
+      const expected: EmbedResolverResult = {
+        provider: 'stackblitz',
+        id: 'Angular-Ivy-Atksbw',
+        src: 'https://stackblitz.com/edit/Angular-Ivy-Atksbw?embed=1',
+        url: 'https://stackblitz.com/edit/Angular-Ivy-Atksbw',
+        height: 500,
+      }
+
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('edge cases', () => {
     it('should ignore the edit route with no slug behind it', () => {
-      expect(stackblitzResolveEmbed('https://stackblitz.com/edit')).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL('https://stackblitz.com/edit'))).toBeUndefined()
     })
   })
 
@@ -109,29 +278,29 @@ describe('stackblitzResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'stackblitz',
         id: 'angular-ivy-snow',
-        src: 'https://stackblitz.com/edit/angular-ivy-snow',
+        src: 'https://stackblitz.com/edit/angular-ivy-snow?embed=1',
         url: 'https://stackblitz.com/edit/angular-ivy-snow',
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should carry the publisher layout across the repair', () => {
+    it('should drop the publisher layout across the repair', () => {
       const value = 'https://stackblitz.com/run/angular-ivy-snow?embed=1&view=preview'
       const expected: EmbedResolverResult = {
         provider: 'stackblitz',
         id: 'angular-ivy-snow',
-        src: 'https://stackblitz.com/edit/angular-ivy-snow?embed=1&view=preview',
+        src: 'https://stackblitz.com/edit/angular-ivy-snow?embed=1',
         url: 'https://stackblitz.com/edit/angular-ivy-snow',
         height: 500,
       }
 
-      expect(stackblitzResolveEmbed(value)).toEqual(expected)
+      expect(stackblitzResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should ignore the bare run route, which redirects to the home page', () => {
-      expect(stackblitzResolveEmbed('https://stackblitz.com/run?embed=1')).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL('https://stackblitz.com/run?embed=1'))).toBeUndefined()
     })
   })
 
@@ -139,17 +308,17 @@ describe('stackblitzResolveEmbed', () => {
     it('should refuse a repository embed, which the oEmbed endpoint cannot look up', () => {
       const value = 'https://stackblitz.com/github/okikio/astro-form-data/main?embed=1'
 
-      expect(stackblitzResolveEmbed(value)).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should refuse the fork-on-load repository route', () => {
       const value = 'https://stackblitz.com/fork/github/vuejs/core?embed=1'
 
-      expect(stackblitzResolveEmbed(value)).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL(value))).toBeUndefined()
     })
 
-    // A slug carries dots, so a filename passes the slug test. The enclosure probe reads this same
-    // url shape, so a media file on the host would otherwise take the place of a playable element.
+    // The enclosure probe reads this same url shape, so a media file on the host would otherwise
+    // take the place of a playable element.
     const fileNameUrls: Array<string> = [
       'https://stackblitz.com/edit/angular-ivy-snow.mp3',
       'https://stackblitz.com/edit/angular-ivy-snow.mp4',
@@ -158,7 +327,7 @@ describe('stackblitzResolveEmbed', () => {
     ]
 
     it.each(fileNameUrls)('should refuse the file name %s', (value) => {
-      expect(stackblitzResolveEmbed(value)).toBeUndefined()
+      expect(stackblitzResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -189,7 +358,7 @@ describeForEachParser('stackblitzIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should keep the height the publisher laid out over the share dialog default', async () => {
+    it('should drop the pane and ignore the height the publisher laid out', async () => {
       const value = html`
         <iframe
           class="iframe-full-w"
@@ -200,9 +369,9 @@ describeForEachParser('stackblitzIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'stackblitz',
         id: 'angular-editable-textbox',
-        src: 'https://stackblitz.com/edit/angular-editable-textbox?view=preview',
+        src: 'https://stackblitz.com/edit/angular-editable-textbox?embed=1',
         url: 'https://stackblitz.com/edit/angular-editable-textbox',
-        height: 423,
+        height: 500,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -228,7 +397,7 @@ describeForEachParser('stackblitzIframeEmbedResolver', (parseHtml) => {
 
   describe('sad paths', () => {
     it('should ignore a foreign host carrying the same path', async () => {
-      const value = '<iframe src="https://evil.test/stackblitz.com/edit/angular-ivy-snow"></iframe>'
+      const value = '<iframe src="https://evil.test/edit/angular-ivy-snow"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -264,12 +433,19 @@ describeForEachParser('stackblitzIframeEmbedResolver', (parseHtml) => {
 // The Embedly wrapper only names the project after an earlier pass has decoded its query, so the
 // assertion belongs at the end of the pipeline.
 describeForEachParser('stackblitz shapes the pipeline repairs first', (parseHtml) => {
-  const convert = (value: string): Promise<string> => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+  const convert = (value: string, cleanUrlFn?: CleanUrlFn): Promise<string> => {
+    return transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      cleanUrlFn,
+    })
   }
 
-  const placeholder = async (value: string): Promise<Record<string, string>> => {
-    return readPlaceholder(await convert(value), parseHtml)
+  const placeholder = async (
+    value: string,
+    cleanUrlFn?: CleanUrlFn,
+  ): Promise<Record<string, string>> => {
+    return readPlaceholder(await convert(value, cleanUrlFn), parseHtml)
   }
 
   it('should resolve the project Embedly proxies for Medium and Substack', async () => {
@@ -289,7 +465,7 @@ describeForEachParser('stackblitz shapes the pipeline repairs first', (parseHtml
       height: '500',
     }
 
-    expect(await placeholder(value)).toEqual(expected)
+    expect(await placeholder(value, unwrapEmbedlyFn)).toEqual(expected)
   })
 
   it('should not leave the Embedly wrapper behind', async () => {
@@ -302,7 +478,7 @@ describeForEachParser('stackblitz shapes the pipeline repairs first', (parseHtml
       ></iframe>
     `
 
-    expect(await convert(value)).not.toContain('cdn.embedly.com')
+    expect(await convert(value, unwrapEmbedlyFn)).not.toContain('cdn.embedly.com')
   })
 
   // injectEnclosures offers every attachment a feed carries to this resolver, and only this path

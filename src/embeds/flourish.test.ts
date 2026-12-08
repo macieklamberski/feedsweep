@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test'
+import { transformContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
   flourishIframeEmbedResolver,
-  flourishResolveEmbed,
   flourishWidgetEmbedResolver,
   readFlourishHeight,
 } from './flourish.js'
@@ -102,11 +102,11 @@ describeForEachParser('flourishWidgetEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should return undefined for a non-numeric id', async () => {
+    it('should return undefined for a data-src followed by a trailing segment', async () => {
       const value = html`
         <div
           class="flourish-embed"
-          data-src="visualisation/../evil"
+          data-src="visualisation/29541520/extra"
         ></div>
       `
 
@@ -132,6 +132,57 @@ describeForEachParser('flourishWidgetEmbedResolver', (parseHtml) => {
   })
 
   describe('edge cases', () => {
+    it('should use a malformed widget id as written, even if the player answers an error', async () => {
+      const value = html`
+        <div
+          class="flourish-embed"
+          data-src="visualisation/evil"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'flourish',
+        id: 'visualisation/evil',
+        src: 'https://flo.uri.sh/visualisation/evil/embed',
+        url: 'https://public.flourish.studio/visualisation/evil/',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a widget kind and id holding a fragment sign inside one path segment each', async () => {
+      const value = html`
+        <div
+          class="flourish-embed"
+          data-src="visualisation#k/1234#x"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'flourish',
+        id: 'visualisation%23k/1234%23x',
+        src: 'https://flo.uri.sh/visualisation%23k/1234%23x/embed',
+        url: 'https://public.flourish.studio/visualisation%23k/1234%23x/',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should use a malformed widget kind as written, even if the player answers an error', async () => {
+      const value = html`
+        <div
+          class="flourish-embed"
+          data-src="st-ory/3677950"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'flourish',
+        id: 'st-ory/3677950',
+        src: 'https://flo.uri.sh/st-ory/3677950/embed',
+        url: 'https://public.flourish.studio/st-ory/3677950/',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should omit the thumbnail when the div wraps no img', async () => {
       const value = html`
         <div
@@ -183,8 +234,6 @@ describeForEachParser('flourishIframeEmbedResolver', (parseHtml) => {
         id: 'visualisation/29132382',
         src: 'https://flo.uri.sh/visualisation/29132382/embed',
         url: 'https://public.flourish.studio/visualisation/29132382/',
-        width: 600,
-        height: 400,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -236,28 +285,145 @@ describeForEachParser('flourishIframeEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+
+    it('should mint the player from a share page', async () => {
+      const value = html`
+        <iframe
+          height="600px"
+          width="100%"
+          class="position-center"
+          src="https://public.flourish.studio/visualisation/29276763/"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'flourish',
+        id: 'visualisation/29276763',
+        src: 'https://flo.uri.sh/visualisation/29276763/embed',
+        url: 'https://public.flourish.studio/visualisation/29276763/',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should drop the campaign query a share page carries', async () => {
+      const value = html`
+        <iframe
+          frameborder="0"
+          height="800"
+          src="https://public.flourish.studio/visualisation/23615853/?utm_source=embed&amp;utm_campaign=visualisation/23615853"
+          width="100"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'flourish',
+        id: 'visualisation/23615853',
+        src: 'https://flo.uri.sh/visualisation/23615853/embed',
+        url: 'https://public.flourish.studio/visualisation/23615853/',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should mint the story player from a story share page', async () => {
+      const value = html`
+        <iframe
+          src="https://public.flourish.studio/story/439516/"
+          height="700"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'flourish',
+        id: 'story/439516',
+        src: 'https://flo.uri.sh/story/439516/embed',
+        url: 'https://public.flourish.studio/story/439516/',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should mint the player from a share page the refusal used to pin', async () => {
+      const value = '<iframe src="https://public.flourish.studio/visualisation/29541520/"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'flourish',
+        id: 'visualisation/29541520',
+        src: 'https://flo.uri.sh/visualisation/29541520/embed',
+        url: 'https://public.flourish.studio/visualisation/29541520/',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
   })
 
   describe('sad paths', () => {
-    // The host substring sits in a foreign host's path, so the selector matches and the host
-    // check is what refuses it.
-    it('should return undefined for a lookalike host carrying the path', async () => {
-      const value = html`
-        <iframe src="https://evil.test/flo.uri.sh/visualisation/29132382/embed"></iframe>
-      `
+    it('should return undefined for the share path on the player host, which serves no page', async () => {
+      const value = '<iframe src="https://flo.uri.sh/visualisation/23615853/"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should return undefined for a non-numeric id', async () => {
+    it('should return undefined for a template player, which embeds nothing', async () => {
+      const value = '<iframe src="https://flo.uri.sh/template/29132382/embed"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should return undefined for a foreign host carrying the path', async () => {
+      const value = '<iframe src="https://evil.test/visualisation/29132382/embed"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should use a malformed kind opening with a query separator as written, even if the player answers an error', async () => {
+      const value = '<iframe src="https://flo.uri.sh/=visualisation/29132382/embed"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'flourish',
+        id: '=visualisation/29132382',
+        src: 'https://flo.uri.sh/=visualisation/29132382/embed',
+        url: 'https://public.flourish.studio/=visualisation/29132382/',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should use a malformed kind closing with a query separator as written, even if the player answers an error', async () => {
+      const value = '<iframe src="https://flo.uri.sh/visualisation=x/29132382/embed"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'flourish',
+        id: 'visualisation=x/29132382',
+        src: 'https://flo.uri.sh/visualisation=x/29132382/embed',
+        url: 'https://public.flourish.studio/visualisation=x/29132382/',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    // The player answers 403 for `st-ory/3677950` where `story/3677950` answers 200.
+    it('should use a malformed kind carrying a hyphen as written, even if the player answers an error', async () => {
+      const value = '<iframe src="https://flo.uri.sh/st-ory/3677950/embed"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'flourish',
+        id: 'st-ory/3677950',
+        src: 'https://flo.uri.sh/st-ory/3677950/embed',
+        url: 'https://public.flourish.studio/st-ory/3677950/',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should use a malformed id as written, even if the player answers an error', async () => {
       const value = '<iframe src="https://flo.uri.sh/visualisation/evil/embed"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'flourish',
+        id: 'visualisation/evil',
+        src: 'https://flo.uri.sh/visualisation/evil/embed',
+        url: 'https://public.flourish.studio/visualisation/evil/',
+      }
 
-      expect(await extract(value)).toBeUndefined()
+      expect(await extract(value)).toEqual(expected)
     })
 
-    // The share page is the thing the placeholder links to, not a player to frame.
-    it('should return undefined for a share page', async () => {
-      const value = '<iframe src="https://public.flourish.studio/visualisation/29541520/"></iframe>'
+    it('should ignore a foreign host carrying the path', async () => {
+      const value = '<iframe src="https://evil.test/visualisation/29132382/embed"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -266,19 +432,6 @@ describeForEachParser('flourishIframeEmbedResolver', (parseHtml) => {
 
 // The resolver suite covers everything the carrier reaches. What is left here is the pair of
 // guards the factory's own host check gets to first, so only a direct call runs them.
-describe('flourishResolveEmbed', () => {
-  it('should ignore a foreign host carrying the path', () => {
-    const value = 'https://evil.test/visualisation/29132382/embed'
-
-    expect(flourishResolveEmbed(value)).toBeUndefined()
-  })
-
-  it('should ignore a string that is not a url', () => {
-    const value = 'visualisation/29132382/embed'
-
-    expect(flourishResolveEmbed(value)).toBeUndefined()
-  })
-})
 
 describe('readFlourishHeight', () => {
   // What a chart posts as it settles, once `auto=1` has switched the reporting on.
@@ -306,9 +459,63 @@ describe('readFlourishHeight', () => {
     expect(readFlourishHeight(value)).toBeUndefined()
   })
 
+  it('should ignore a message that is not a string', () => {
+    const value = [JSON.stringify({ sender: 'Flourish', context: 'iframe.resize', height: 400 })]
+
+    expect(readFlourishHeight(value)).toBeUndefined()
+  })
+
   it('should ignore a payload that never parses as an object', () => {
     expect(readFlourishHeight({ sender: 'Flourish', height: 400 })).toBeUndefined()
     expect(readFlourishHeight('iframe.resize')).toBeUndefined()
+  })
+})
+
+// Only the pipeline shows what the host's enclosures become, since injectEnclosures offers each
+// one to every url-keyed resolver.
+describeForEachParser('flourish enclosures', (parseHtml) => {
+  const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
+    return transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      enclosures,
+    })
+  }
+
+  it('should leave a chart thumbnail an image', async () => {
+    const enclosures = [
+      {
+        url: 'https://public.flourish.studio/visualisation/29541520/thumbnail',
+        type: 'image/jpeg',
+      },
+    ]
+    const expected = html`
+      <img
+        src="https://public.flourish.studio/visualisation/29541520/thumbnail"
+        data-enclosure=""
+      />
+      <p>Body</p>
+    `
+
+    expect(await convert('<p>Body</p>', enclosures)).toEqualHtml(expected)
+  })
+
+  it('should leave a file at the share page depth an image', async () => {
+    const enclosures = [
+      {
+        url: 'https://public.flourish.studio/resources/made_with_flourish.svg',
+        type: 'image/svg+xml',
+      },
+    ]
+    const expected = html`
+      <img
+        src="https://public.flourish.studio/resources/made_with_flourish.svg"
+        data-enclosure=""
+      />
+      <p>Body</p>
+    `
+
+    expect(await convert('<p>Body</p>', enclosures)).toEqualHtml(expected)
   })
 })
 

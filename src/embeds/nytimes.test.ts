@@ -13,9 +13,10 @@ describe('nytimesResolveEmbed', () => {
         id: '100000004460561',
         src: 'https://www.nytimes.com/video/players/offsite/index.html?videoId=100000004460561',
         ratio: '16/9',
+        ratioHeightOffset: 71,
       }
 
-      expect(nytimesResolveEmbed(value)).toEqual(expected)
+      expect(nytimesResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should move a Brightcove-era player url onto the current player', () => {
@@ -26,9 +27,24 @@ describe('nytimesResolveEmbed', () => {
         id: '1247464583973',
         src: 'https://www.nytimes.com/video/players/offsite/index.html?videoId=1247464583973',
         ratio: '16/9',
+        ratioHeightOffset: 71,
       }
 
-      expect(nytimesResolveEmbed(value)).toEqual(expected)
+      expect(nytimesResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should take the player from the static host', () => {
+      const value =
+        'https://static01.nyt.com/video/players/offsite/index.html?videoId=100000010648638'
+      const expected: EmbedResolverResult = {
+        provider: 'nytimes',
+        id: '100000010648638',
+        src: 'https://www.nytimes.com/video/players/offsite/index.html?videoId=100000010648638',
+        ratio: '16/9',
+        ratioHeightOffset: 71,
+      }
+
+      expect(nytimesResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should take the player from the graphics host', () => {
@@ -39,9 +55,10 @@ describe('nytimesResolveEmbed', () => {
         id: '100000004077071',
         src: 'https://www.nytimes.com/video/players/offsite/index.html?videoId=100000004077071',
         ratio: '16/9',
+        ratioHeightOffset: 71,
       }
 
-      expect(nytimesResolveEmbed(value)).toEqual(expected)
+      expect(nytimesResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -49,26 +66,35 @@ describe('nytimesResolveEmbed', () => {
     it('should return undefined for the video page itself', () => {
       const value = 'https://www.nytimes.com/video/arts/1247464583973/critics-picks-safe.html'
 
-      expect(nytimesResolveEmbed(value)).toBeUndefined()
+      expect(nytimesResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should return undefined for a video id on a path that is not the player', () => {
+      const value =
+        'https://www.nytimes.com/video/arts/1247464583973/critics-picks-safe.html?videoId=1247464583973'
+
+      expect(nytimesResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a player naming no video', () => {
       const value = 'https://www.nytimes.com/video/players/offsite/index.html'
 
-      expect(nytimesResolveEmbed(value)).toBeUndefined()
+      expect(nytimesResolveEmbed(new URL(value))).toBeUndefined()
     })
+  })
 
-    it('should return undefined for an id that is not numeric', () => {
+  describe('edge cases', () => {
+    it('should use a malformed video id as written, even if the player answers an error', () => {
       const value = 'https://www.nytimes.com/video/players/offsite/index.html?videoId=latest'
+      const expected: EmbedResolverResult = {
+        provider: 'nytimes',
+        id: 'latest',
+        src: 'https://www.nytimes.com/video/players/offsite/index.html?videoId=latest',
+        ratio: '16/9',
+        ratioHeightOffset: 71,
+      }
 
-      expect(nytimesResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should return undefined for a lookalike host', () => {
-      const value =
-        'https://www.nytimes.com.evil.test/video/players/offsite/index.html?videoId=100000004460561'
-
-      expect(nytimesResolveEmbed(value)).toBeUndefined()
+      expect(nytimesResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
@@ -76,7 +102,7 @@ describe('nytimesResolveEmbed', () => {
 describeForEachParser('nytimesIframeEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, nytimesIframeEmbedResolver)
 
-  // The snippet states 480 by 321, which is the carrier's size and wins over the ratio.
+  // The snippet states 480 by 321, which is not read.
   it('should resolve the pasted player iframe', async () => {
     const value = html`
       <iframe
@@ -91,8 +117,34 @@ describeForEachParser('nytimesIframeEmbedResolver', (parseHtml) => {
       provider: 'nytimes',
       id: '100000007370133',
       src: 'https://www.nytimes.com/video/players/offsite/index.html?videoId=100000007370133',
-      width: 480,
-      height: 321,
+      ratio: '16/9',
+      ratioHeightOffset: 71,
+    }
+
+    expect(await extract(value)).toEqual(expected)
+  })
+
+  it('should resolve the pasted player iframe on the static host', async () => {
+    const value = html`
+      <iframe
+        title="New York Times Video - Embed Player"
+        width="480"
+        height="373"
+        frameborder="0"
+        scrolling="no"
+        allowfullscreen="true"
+        marginheight="0"
+        marginwidth="0"
+        id="nyt_video_player"
+        src="https://static01.nyt.com/video/players/offsite/index.html?videoId=100000010648638"
+      ></iframe>
+    `
+    const expected: EmbedResolverResult = {
+      provider: 'nytimes',
+      id: '100000010648638',
+      src: 'https://www.nytimes.com/video/players/offsite/index.html?videoId=100000010648638',
+      ratio: '16/9',
+      ratioHeightOffset: 71,
     }
 
     expect(await extract(value)).toEqual(expected)
@@ -100,7 +152,7 @@ describeForEachParser('nytimesIframeEmbedResolver', (parseHtml) => {
 
   it('should ignore a foreign host carrying the same path', async () => {
     const value =
-      '<iframe src="https://evil.test/www.nytimes.com/video/players/offsite/index.html?videoId=100000007370133"></iframe>'
+      '<iframe src="https://evil.test/video/players/offsite/index.html?videoId=100000007370133"></iframe>'
 
     expect(await extract(value)).toBeUndefined()
   })
@@ -118,6 +170,7 @@ describeForEachParser('nytimesIframeEmbedResolver carrier title', (parseHtml) =>
       id: '1247464583973',
       src: 'https://www.nytimes.com/video/players/offsite/index.html?videoId=1247464583973',
       ratio: '16/9',
+      ratioHeightOffset: 71,
     }
 
     expect(await extract(value)).toEqual(expected)
@@ -132,6 +185,7 @@ describeForEachParser('nytimesIframeEmbedResolver carrier title', (parseHtml) =>
       id: '1247464583973',
       src: 'https://www.nytimes.com/video/players/offsite/index.html?videoId=1247464583973',
       ratio: '16/9',
+      ratioHeightOffset: 71,
       title: 'A Few Cookies a Day to Keep the Pounds Away?',
     }
 

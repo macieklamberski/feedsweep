@@ -1,19 +1,20 @@
-import type { DeferredIframeSource } from '../types.js'
+import type { ScopedAttribute } from '../types.js'
 
 // Attributes that park a media file URL on a container which then builds the player with JS,
 // so the media never appears for a reader. The shapes were verified in live markup 2026-08-01.
-export const defaultMediaSrcAttributes = [
-  'data-src', // Drupal audiofield (`.audiofield-wordpress-player`) and assorted themes.
-  'data-video-src', // Discourse video placeholders, Discourse 3.2+: every forum on that version emits it.
-  'data-mp4', // Beaver Builder row background video (`.fl-bg-video`).
-  'data-webm', // The same widget's second source.
-  'data-audiopath', // Sonaar MP3 Audio Player, ~100k WordPress installs.
-  'data-qtmplayer-file', // QTM Player.
-  'data-asset-url', // Squarespace audio block, Squarespace-hosted.
-  'data-nectar-video-src', // Salient theme.
-  'data-videolazy-id', // Tilda, page markup only.
-  'data-mp4video', // Tilda Zero Block, page markup only.
-  'data-pswp-video-src', // PhotoSwipe video support.
+export const defaultMediaSrcAttributes: Array<ScopedAttribute> = [
+  { attribute: 'data-src' }, // Drupal audiofield (`.audiofield-wordpress-player`) and assorted themes.
+  { attribute: 'data-video-src' }, // Discourse video placeholders, Discourse 3.2+: every forum on that version emits it.
+  { attribute: 'data-mp4' }, // Beaver Builder row background video (`.fl-bg-video`).
+  { attribute: 'data-webm' }, // The same widget's second source.
+  { attribute: 'data-audiopath' }, // Sonaar MP3 Audio Player, ~100k WordPress installs.
+  { attribute: 'data-qtmplayer-file' }, // QTM Player.
+  { attribute: 'data-asset-url' }, // Squarespace audio block, Squarespace-hosted.
+  { attribute: 'data-url', selector: '.sqs-audio-embed' }, // Squarespace audio block, external.
+  { attribute: 'data-nectar-video-src' }, // Salient theme.
+  { attribute: 'data-videolazy-id' }, // Tilda, page markup only.
+  { attribute: 'data-mp4video' }, // Tilda Zero Block, page markup only.
+  { attribute: 'data-pswp-video-src' }, // PhotoSwipe video support.
 ]
 
 export const defaultLazySrcAttributes = [
@@ -60,6 +61,11 @@ export const defaultLazySrcsetAttributes = [
   'data-flickity-lazyload-srcset', // Flickity carousel.
 ]
 
+// Attributes that park an image's alt text on a <picture> whose loader script appends the <img>.
+export const defaultLazyAltAttributes = [
+  'data-alt', // lozad.
+]
+
 // Attributes that hold a lazy/consent-gated iframe src (the real embed URL) when the
 // `src` itself is empty or `about:blank`.
 export const defaultLazyIframeAttributes = [
@@ -71,17 +77,21 @@ export const defaultLazyIframeAttributes = [
   'data-orig', // Lazy-video facades (iframe id="_ytid_*") parking the embed URL with empty src.
   'data-original-src', // Generic lazy loaders.
   'data-opt-src', // Image/embed optimizers.
+  'data-iframely-url', // Iframely lazy iframe API frame.
+
   // Invision Community forums defer embeds two ways: an iframe with no src at all, or one whose
   // src points at the forum's own blank interface page. FixLazyIframes treats that page as a
   // placeholder so this attribute wins in both shapes. convertWidgets mints the same name onto its
   // own embed placeholders, and the two never collide: fixLazyIframes reads this list off <iframe>
   // elements only, and a placeholder is a <div>.
   'data-embed-src', // Invision Community deferred embeds.
+
   // Avada's privacy-embed facade (data-privacy-type is a taxonomy: YouTube, Vimeo, …), NOT a
   // cookie banner: it defers a real video the author embedded. Recovering it yields a privacy-safe
   // click-to-load placeholder. Stripping would delete the video. The visible Avada notice
   // (.fusion-privacy-placeholder) is stripped separately in defaultNonContentSelectors.
   'data-privacy-src', // Avada privacy-embed facade.
+
   // Cookie-consent gates (CMPs) sit on the same recover side of that line. Each plugin rewrites
   // the author's embed iframe in place, dropping src and parking the real URL in its own
   // attribute, and feed bodies carry no consent flow: the gated iframe is the whole embed, and
@@ -103,17 +113,27 @@ export const defaultLazyIframeAttributes = [
   'data-suppressedsrc', // iubenda.
   'data-uc-src', // Usercentrics.
   'data-gdpr-iframesrc', // Moove GDPR Cookie Compliance.
+  'data-cmp-src', // consentmanager: src holds `blank` or `about:blank`.
+  'data-faz-src', // FAZ Cookie Manager.
+
   // EmbedPlus parks the deferred player's URL here. The plugin's facade shape is rebuilt by
   // rebuildEmbedPlusEmbeds.
   'data-ep-src', // EmbedPlus YouTube deferred player.
   'data-lazy-load', // JetElements / Woodmart / Elementor lazy video widgets.
+  'data-tally-src', // Tally forms: the iframe ships with no src at all.
+  'data-tf-src', // Themify lazy load.
+  'data-trx-lazyload-src', // ThemeREX Addons lazy load.
+  'data-src1', // Turkish WordPress news themes.
+  'data-wp-video-popup-url', // WP Video Popup: the lightbox iframe ships with an empty src.
 ]
 
-export const defaultDeferredIframeSources: Array<DeferredIframeSource> = [
+export const defaultDeferredIframeSources: Array<ScopedAttribute> = [
   // Pym.js (NPR): the established responsive-embed convention; skip already-initialized nodes.
   { selector: '[data-pym-src]:not([data-pym-auto-initialized])', attribute: 'data-pym-src' },
+
   // @newswire/frames (Ryan Murphy; Texas Tribune bundles it as newswireFrames).
   { selector: '[data-frame-src]', attribute: 'data-frame-src' },
+
   // The Drupal/CKEditor oEmbed convention parks the source url on the wrapper, so unlike the
   // two above the value is a watch page rather than a player: `youtube.com/watch`, `vimeo.com`,
   // `listen.style/p`. That is fine here, because convertWidgets asks the resolvers what the url
@@ -127,6 +147,7 @@ export const defaultDeferredIframeSources: Array<DeferredIframeSource> = [
     selector: '[data-oembed-url]:not(:has(iframe, embed, object, video, audio))',
     attribute: 'data-oembed-url',
   },
+
   // Advanced Responsive Video Embedder's lazyload mode replaces the player with a play button
   // that holds the ready embed url and builds the iframe on click, so a reader is left with an
   // empty widget: the button carries no image either, only an inline svg. 276 corpus feeds carry
@@ -134,4 +155,29 @@ export const defaultDeferredIframeSources: Array<DeferredIframeSource> = [
   // youtube-nocookie.com or youtube.com in 275 of the 276. The class is what qualifies it, since
   // `data-iframe` is a name anyone could pick.
   { selector: '.arve-play-btn[data-iframe]', attribute: 'data-iframe' },
+
+  // Video blocks that park a page or player url on the wrapper and build the iframe in script.
+  // A playlist tab can also hold the description the publisher wrote under the video.
+  {
+    selector: '.e-tab-content[data-video-url]:not(:has(p))', // Elementor Pro video playlist
+    attribute: 'data-video-url',
+  },
+  // Enfold keeps its iframe in a `script type="text/html"`, which no reader runs, and some
+  // carriers leave that script empty or hold a bare link, so the wrapper attribute is the one
+  // url every carrier holds.
+  {
+    selector: '.avia-video[data-original_url]:not(:has(iframe, embed, object, video, audio))',
+    attribute: 'data-original_url',
+  },
+  { selector: '.module[data-url]:has(> .vimeo_video)', attribute: 'data-url' }, // GemPages Vimeo
+  { selector: '.gf_module-[data-url]', attribute: 'data-url' }, // GemPages YouTube
+  { selector: '.gs-video-element[data-src]', attribute: 'data-src' }, // GreenShift
+  { selector: '.wp-block-kioken-videobox[data-video]', attribute: 'data-video' }, // Kioken Blocks
+  { selector: '.kc_video_play[data-video]', attribute: 'data-video' }, // KingComposer
+  {
+    selector: '.lazyframe[data-src]:not(:has(iframe, embed, object, video, audio))', // lazyframe
+    attribute: 'data-src',
+  },
+  { selector: '.embed-lazy-video[data-embed]', attribute: 'data-embed' }, // LMPixels themes
+  { selector: '.ut-load-video[data-video]', attribute: 'data-video' }, // United Themes
 ]

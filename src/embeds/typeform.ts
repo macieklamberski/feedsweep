@@ -1,14 +1,16 @@
-import { getPathSegments } from 'trousse'
-import type { EmbedResolverResult, ResolveEmbed } from '../types.js'
+import { encodePathSegment, getPathSegments, isAnyOf, trimString } from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { alphanumericRegex, parseUrlOnHosts } from '../utils/urls.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
-const typeformHosts = ['typeform.com']
+const provider = 'typeform'
 
-// Two id generations share one url template. A form id is short and mixed case (`MTt3Pw7K`), and
-// a live-embed id is a 26-char Crockford base32 ULID (`01HCZ4DNW8JM6PEGNTQWF2PW87`).
-const safeIdRegex = /^[A-Za-z0-9]+$/
+const hosts = ['typeform.com']
+
+const sizes = {
+  form: { height: 500 },
+}
 
 // The share panel writes the form's own title into an iframe-props string, `title=<the
 // title>,<other props>`, which is the only human-readable text the empty div carries.
@@ -19,23 +21,37 @@ const titlePropRegex = /(?:^|,)title=([^,]+)/
 // widget, so they have to be excluded before the id is read.
 const launcherAttributes = ['data-tf-popup', 'data-tf-slider', 'data-tf-popover', 'data-tf-sidetab']
 
-const composeEmbed = (id: string, title?: string): EmbedResolverResult | undefined => {
-  if (!safeIdRegex.test(id)) {
-    return
+const composeEmbed = (id: string, title?: string): EmbedResolverResult => {
+  const result: EmbedResolverResult = {
+    provider,
+    id,
+    src: `https://form.typeform.com/to/${encodePathSegment(id)}`,
+    url: `https://form.typeform.com/to/${encodePathSegment(id)}`,
+    ...sizes.form,
   }
 
+  return title ? { ...result, title } : result
+}
+
+// A live id is not a form id, and only Typeform's `single-embed` api maps one to the other, so the
+// placeholder names the embed for enrichment and carries no player. `data-tf-region` picks the
+// api host, so it leads the id.
+const composeLiveEmbed = (
+  liveId: string,
+  element: Element,
+  title?: string,
+): EmbedResolverResult => {
+  const region = attr(element, 'data-tf-region')
   const result: EmbedResolverResult = {
-    provider: 'typeform',
-    id,
-    src: `https://form.typeform.com/to/${id}`,
-    url: `https://form.typeform.com/to/${id}`,
+    provider,
+    id: region ? `${region}/${liveId}` : liveId,
   }
 
   return title ? { ...result, title } : result
 }
 
 const readTitle = (element: Element): string | undefined => {
-  return attr(element, 'data-tf-iframe-props')?.match(titlePropRegex)?.[1]?.trim() || undefined
+  return trimString(titlePropRegex.exec(attr(element, 'data-tf-iframe-props') ?? '')?.[1])
 }
 
 // Typeform's inline embed is an empty div only the SDK hydrates into an iframe.
@@ -43,44 +59,49 @@ const readTitle = (element: Element): string | undefined => {
 // loader is still served.
 export const typeformWidgetEmbedResolver = createMarkupEmbedResolver(
   'div[data-tf-widget], div[data-tf-live], div.typeform-widget[data-url]',
-  (element) => {
+  (element, context) => {
     if (launcherAttributes.some((name) => element.hasAttribute(name))) {
       return
     }
 
     const title = readTitle(element)
+    const widgetId = attr(element, 'data-tf-widget')
 
-    // Each carrier is validated on its own, so a malformed id in one does not hide a usable id
-    // in another: a block can carry all three, and only the last generation is ever complete.
-    return (
-      composeEmbed(attr(element, 'data-tf-widget') ?? '', title) ??
-      // A live id's /to/ url lands on the explore page, and enrichment maps it to the form id.
-      // `api.typeform.com/single-embed/<liveId>` answers key-free with the real form id.
-      composeEmbed(attr(element, 'data-tf-live') ?? '', title) ??
-      typeformResolveEmbed(attr(element, 'data-url') ?? '')
-    )
+    if (widgetId) {
+      return composeEmbed(widgetId, title)
+    }
+
+    const liveId = attr(element, 'data-tf-live')
+
+    if (liveId) {
+      return composeLiveEmbed(liveId, element, title)
+    }
+
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'data-url'), context), hosts)
+
+    if (!url) {
+      return
+    }
+
+    return typeformResolveEmbed(url)
   },
 )
 
 // `form.typeform.com/to/<id>` is what the platform's oEmbed emits, and the per-account
 // `<user>.typeform.com/to/<id>` still serves the same form without redirecting, so both
 // reach here. The query is telemetry (`typeform-embed`, `typeform-medium`) and is dropped.
-export const typeformResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrlOnHosts(url, typeformHosts)
+export const typeformResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const [route, formId] = getPathSegments(url)
 
-  if (!parsed) {
+  // A form id in a url path is alphanumeric (`MTt3Pw7K`). The enclosure probe offers every file on
+  // a Typeform host to this resolver, so the alphabet is what tells a form from a file such as
+  // `/to/MTt3Pw7K.mp3`.
+  if (!isAnyOf(route, 'to') || !formId || !alphanumericRegex.test(formId)) {
     return
   }
 
-  const segments = getPathSegments(parsed)
-
-  return segments[0] === 'to' && segments[1]
-    ? composeEmbed(segments[1], attr(element, 'title'))
-    : undefined
+  return composeEmbed(formId, attr(element, 'title'))
 }
 
 // A Typeform form iframe, on form.typeform.com or a per-account subdomain.
-export const typeformIframeEmbedResolver = createUrlEmbedResolver(
-  typeformHosts,
-  typeformResolveEmbed,
-)
+export const typeformIframeEmbedResolver = createUrlEmbedResolver(hosts, typeformResolveEmbed)

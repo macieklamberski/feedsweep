@@ -1,0 +1,116 @@
+import { encodePathSegment, getPathSegments, isAnyOf, isHostOf, startsWithAnyOf } from 'trousse'
+import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import { attr } from '../utils/dom.js'
+import { readIframeResizeHeight } from '../utils/hints.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+
+const provider = 'podcloud'
+
+// A show's own site is a subdomain, and it answers 404 to the player's path.
+const hosts = ['podcloud.fr']
+
+// The two player options that pick what plays: `guid:{item}` loads that item in place of the
+// page's, and `playlist:{user}-{id}` loads a playlist in place of both. The rest only change
+// the display.
+const contentOptions = ['guid', 'playlist']
+
+// The options the player reads from the segments after `player`, each split on `;` and named
+// by the part before `:`.
+const readContentOptions = (segments: Array<string>): Array<string> => {
+  return segments
+    .flatMap((segment) => segment.split(';'))
+    .filter((option) => isAnyOf(option.split(':')[0], contentOptions))
+}
+
+// The player's url and page, as the episode page's og:video and og:url write them. A show with
+// no episode named plays its latest one with the episode list beside it.
+const composeEmbed = (
+  show: string,
+  episode?: string,
+  options: Array<string> = [],
+  title?: string,
+): EmbedResolverResult => {
+  const page = episode
+    ? `https://podcloud.fr/podcast/${show}/episode/${episode}`
+    : `https://podcloud.fr/podcast/${show}`
+  const src = [`${page}/player`, ...options].join('/')
+
+  // With a content option the page names another item, so the key is the option the player
+  // queries by: `podcastItem(_id)` for a guid, `playlist(user_id, _id)` for a playlist, which
+  // wins over a guid.
+  const option = options.find((value) => startsWithAnyOf(value, 'playlist:')) ?? options[0]
+
+  if (option) {
+    return {
+      provider,
+      id: option,
+      src,
+      title,
+    }
+  }
+
+  return {
+    provider,
+    id: episode ? `${show}/${episode}` : show,
+    src,
+    url: page,
+    title,
+  }
+}
+
+// podCloud's player, podcloud.fr/podcast/{show}[/episode/{episode}]/player[/{options}]. The
+// player reads every segment after `player` as an option. `guid:` and `playlist:` pick what
+// plays and are kept, and the rest, such as `fixed-size` or `list:opened`, are display options
+// and are dropped. The `title` its embed dialog writes is the show's or the episode's name.
+export const podcloudResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  if (!isHostOf(url, hosts)) {
+    return
+  }
+
+  const segments = getPathSegments(url)
+  const [route, show, kind, episode, player] = segments
+
+  if (!isAnyOf(route, 'podcast')) {
+    return
+  }
+
+  const title = attr(element, 'title')
+
+  if (isAnyOf(kind, 'player')) {
+    const options = readContentOptions(segments.slice(3))
+
+    return composeEmbed(show, undefined, options, title)
+  }
+
+  if (isAnyOf(kind, 'episode') && isAnyOf(player, 'player')) {
+    const options = readContentOptions(segments.slice(5))
+
+    return composeEmbed(show, episode, options, title)
+  }
+}
+
+export const podcloudIframeEmbedResolver = createUrlEmbedResolver(hosts, podcloudResolveEmbed)
+
+// The div podCloud's older platform.js turns into the player, naming the show and the episode.
+export const podcloudWidgetEmbedResolver = createMarkupEmbedResolver(
+  'div[data-podcloud="player"][data-feed][data-item]',
+  (element) => {
+    // Both come out of their attributes decoded, and both go into a path.
+    const show = encodePathSegment(attr(element, 'data-feed') ?? '')
+    const episode = encodePathSegment(attr(element, 'data-item') ?? '')
+
+    if (!show || !episode) {
+      return
+    }
+
+    return composeEmbed(show, episode)
+  },
+)
+
+// The player posts its rendered height unasked, again on each resize. Its `/fixed-size` option
+// turns the message off, and the minted url drops it.
+export const podcloudRenderHint: EmbedRenderHint = {
+  provider,
+  origin: 'https://podcloud.fr',
+  readHeight: readIframeResizeHeight,
+}

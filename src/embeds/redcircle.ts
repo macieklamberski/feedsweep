@@ -1,24 +1,29 @@
-import { getPathSegments } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
+import { getPathSegments, isAnyOf, toMap } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { composeQuery, parseUrlOnHosts, pickQueryParams, uuidRegex } from '../utils/urls.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+
+const provider = 'redcircle'
 
 // The loader is served from `api.podcache.net` and the player it builds from `redcircle.com`, on
 // the same path, so one reader covers both.
-const redcircleHosts = ['redcircle.com', 'api.podcache.net']
+const hosts = ['redcircle.com', 'api.podcache.net']
 
 // Fluid in width and fixed in height, both taken from what the loader scripts set on the iframe
 // they build: 170 for an episode, and `height: 100%` under a `min-height: 320px` for a show,
 // which collapses to the minimum inside the `height: auto` mount the snippet ships.
-const playerHeights = { episode: 170, show: 320 }
+const sizes = {
+  episode: { height: 170 },
+  show: { height: 320 },
+}
 
 // `embedded-show-webplayer` is the show player's real page: `embedded-show-player` answers 404.
-const routes = {
+const routes = toMap<'episode' | 'show'>({
   'embedded-player': 'episode',
   'embedded-show-player': 'show',
   'embedded-show-webplayer': 'show',
-} as const
+})
 
 // The episode player takes both ids: RedCircle addresses an episode under its show, so neither
 // uuid on its own rebuilds the endpoint.
@@ -26,16 +31,16 @@ const readSubject = (
   segments: Array<string>,
 ): { kind: 'episode' | 'show'; show: string; episode?: string } | undefined => {
   const [route, ...rest] = segments
-  const kind = route ? routes[route as keyof typeof routes] : undefined
+  const kind = route ? routes.get(route.toLowerCase()) : undefined
 
   if (!kind) {
     return
   }
 
   // Only the webplayer spells the show id bare; the two loader paths put `sh` in front of it.
-  const show = route === 'embedded-show-webplayer' ? rest[0] : rest[1]
+  const show = isAnyOf(route, 'embedded-show-webplayer') ? rest[0] : rest[1]
 
-  if (!show || !uuidRegex.test(show) || (route !== 'embedded-show-webplayer' && rest[0] !== 'sh')) {
+  if (!show || (!isAnyOf(route, 'embedded-show-webplayer') && !isAnyOf(rest[0], 'sh'))) {
     return
   }
 
@@ -43,43 +48,38 @@ const readSubject = (
     return { kind, show }
   }
 
-  const episode = rest[2] === 'ep' ? rest[3] : undefined
+  const episode = isAnyOf(rest[2], 'ep') ? rest[3] : undefined
 
-  if (!episode || !uuidRegex.test(episode)) {
+  if (!episode) {
     return
   }
 
   return { kind, show, episode }
 }
 
-const redcircleEmbedParams = ['theme']
+export const redcircleResolveEmbed: ResolveUrlEmbed = (url) => {
+  const subject = readSubject(getPathSegments(url))
 
-export const redcircleResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, redcircleHosts)
-  const subject = parsed ? readSubject(getPathSegments(parsed)) : undefined
-
-  if (!parsed || !subject) {
+  if (!subject) {
     return
   }
 
-  const query = composeQuery(pickQueryParams(parsed.search, redcircleEmbedParams))
-
   if (subject.kind === 'show') {
     return {
-      provider: 'redcircle',
+      provider,
       id: `show/${subject.show}`,
-      src: `https://redcircle.com/embedded-show-webplayer/${subject.show}${query}`,
+      src: `https://redcircle.com/embedded-show-webplayer/${subject.show}`,
       url: `https://redcircle.com/shows/${subject.show}`,
-      height: playerHeights.show,
+      ...sizes.show,
     }
   }
 
   return {
-    provider: 'redcircle',
+    provider,
     id: `episode/${subject.show}/${subject.episode}`,
-    src: `https://redcircle.com/embedded-player/sh/${subject.show}/ep/${subject.episode}${query}`,
+    src: `https://redcircle.com/embedded-player/sh/${subject.show}/ep/${subject.episode}`,
     url: `https://redcircle.com/shows/${subject.show}/episodes/${subject.episode}`,
-    height: playerHeights.episode,
+    ...sizes.episode,
   }
 }
 
@@ -87,13 +87,16 @@ export const redcircleResolveEmbed: ResolveEmbed = (url) => {
 // The mount is div.redcirclePlayer-{episode}, and the player path on redcircle.com renders a blank
 // page for an invented episode.
 export const redcircleScriptEmbedResolver = createMarkupEmbedResolver(
-  'script[src*="podcache.net/embedded-"]',
+  'script[src*="podcache.net/embedded-" i]',
   (element) => {
-    return redcircleResolveEmbed(attr(element, 'src') ?? '')
+    const url = parseUrlOnHosts(attr(element, 'src'), hosts)
+
+    if (!url) {
+      return
+    }
+
+    return redcircleResolveEmbed(url)
   },
 )
 
-export const redcircleIframeEmbedResolver = createUrlEmbedResolver(
-  redcircleHosts,
-  redcircleResolveEmbed,
-)
+export const redcircleIframeEmbedResolver = createUrlEmbedResolver(hosts, redcircleResolveEmbed)

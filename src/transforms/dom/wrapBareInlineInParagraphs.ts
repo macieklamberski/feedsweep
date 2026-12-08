@@ -1,70 +1,21 @@
 import type { DomTransform } from '../../types.js'
 import {
+  alwaysWrapTags,
+  dissolvingTags,
   hasAncestorWithTagName,
   hasText,
+  inlineHostTags,
   isBlockElement,
-  isElement,
-  isText,
-  mediaElements,
+  isComment,
+  isMediaBoundary,
+  paragraphContainersSelector,
 } from '../../utils/dom.js'
-
-// Not the list in convertBreaksToParagraphs: figure is here so a bare caption gets a <p>.
-const processContainersSelector =
-  'body, div, blockquote, td, li, article, section, main, header, footer, aside, figure'
-
-// Contexts where inline content sits directly, so wrapping it in a <p> would be
-// wrong (captions, anchors, headings, raw-text blocks).
-const inlineHostTags = new Set([
-  'pre',
-  'code',
-  'figcaption',
-  'a',
-  'picture',
-  'caption',
-  'summary',
-  'h1',
-  'h2',
-  'h3',
-  'h4',
-  'h5',
-  'h6',
-])
-
-const mediaSelector = [...mediaElements].join(', ')
-
-// Standalone media at a run's edge (bare or wrapped in a textless anchor/span)
-// renders as a block of its own. Pulling it into the text's paragraph would glue
-// the text to it and hide it from media-specific styling.
-const isMediaBoundary = (node: Node): boolean => {
-  if (isText(node)) {
-    return !hasText(node)
-  }
-
-  if (!isElement(node)) {
-    return true
-  }
-
-  if (hasText(node)) {
-    return false
-  }
-
-  return node.matches(mediaSelector) || node.querySelector(mediaSelector) !== null
-}
-
-// Wrappers unwrapWrappers later dissolves into a flow root. Their inline content
-// would otherwise become bare text, so even a single full-container run is wrapped.
-const dissolvingTags = new Set(['div', 'article', 'section', 'main', 'header', 'footer'])
-
-// Persistent containers whose single-run inline content still needs paragraphs:
-// body as the root flow, figure so its bare text (often a caption div dissolved
-// by unwrapWrappers) gets an element to carry caption spacing and styling.
-const alwaysWrapTags = new Set(['body', 'figure'])
 
 // Bare inline runs beside block siblings in a container, which render with no paragraph spacing,
 // and every run in a wrapper unwrapWrappers dissolves, whose text would otherwise land bare.
 export const wrapBareInlineInParagraphs: DomTransform = () => {
   return (document) => {
-    for (const container of document.querySelectorAll(processContainersSelector)) {
+    for (const container of document.querySelectorAll(paragraphContainersSelector)) {
       if (hasAncestorWithTagName(container, inlineHostTags)) {
         continue
       }
@@ -84,8 +35,8 @@ export const wrapBareInlineInParagraphs: DomTransform = () => {
       // when content is split by a block sibling. A plain single-run cell or item
       // is left as-is.
       const shouldWrap =
-        alwaysWrapTags.has(container.localName) ||
-        dissolvingTags.has(container.localName) ||
+        alwaysWrapTags.includes(container.localName) ||
+        dissolvingTags.includes(container.localName) ||
         hasBlockChild
 
       if (!shouldWrap) {
@@ -101,20 +52,21 @@ export const wrapBareInlineInParagraphs: DomTransform = () => {
           return
         }
 
-        const bufferHasText = buffer.some(hasText)
+        // A comment's textContent is its body, which renders nothing.
+        const bufferHasText = buffer.some((node) => !isComment(node) && hasText(node))
 
         if (bufferHasText) {
           let start = 0
           let end = buffer.length - 1
 
-          while (isMediaBoundary(buffer[start])) {
+          while (start <= end && isMediaBoundary(buffer[start])) {
             newChildren.push(buffer[start])
             start++
           }
 
           const trailing: Array<Node> = []
 
-          while (isMediaBoundary(buffer[end])) {
+          while (end >= start && isMediaBoundary(buffer[end])) {
             trailing.unshift(buffer[end])
             end--
           }

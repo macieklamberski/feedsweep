@@ -1,34 +1,41 @@
-import { getPathSegments, isHostOf, isPlainObject, parseUrl } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, FieldCleaner, ResolveEmbed } from '../types.js'
-import { attr } from '../utils/dom.js'
+import {
+  encodePathSegment,
+  getPathSegments,
+  isAnyOf,
+  isHostOf,
+  isPlainObject,
+  isString,
+  parseJson,
+} from 'trousse'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  FieldCleaner,
+  ResolveUrlEmbed,
+} from '../types.js'
+import { attr, find } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
+import { isFileName } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'flourish'
 
-// `flo.uri.sh` is the canonical player. `public.flourish.studio/{resource}/{id}/embed` answers
-// with a shim whose only job is to rewrite the location to it.
-const flourishHosts = ['flo.uri.sh', 'public.flourish.studio']
-
-// Any resource, not a list: a kind refused here is deleted as an empty div, chart and all.
-// `visualisation` and `story` are the two kinds feeds carry, and the endpoint validates the pair:
-// a real id answers 200 and a wrong kind, an unknown kind or a fabricated id all answer 403.
-const safeResourceRegex = /^[a-z][a-z-]*$/
-const safeIdRegex = /^\d+$/
+// `flo.uri.sh` is the canonical player, and `public.flourish.studio/{resource}/{id}/embed`
+// 301s onto it.
+const hosts = ['flo.uri.sh', 'public.flourish.studio']
+const sharePageHosts = ['public.flourish.studio']
 
 // `template` has no embed form: its `/embed` answers 403 for a real id.
 const nonEmbeddableResource = 'template'
 
 // The div names its chart by a relative `{resource}/{id}` path, at most with a cache-busting
 // query. A full URL or any other shape is dropped.
-const widgetSrcRegex = /^([a-z]+)\/(\d+)(?:\?.*)?$/
+const widgetSrcRegex = /^([^/]+)\/([^/?]+)(?:\?.*)?$/
 
+// `visualisation` and `story` are the two kinds feeds carry. The endpoint answers 403 for a wrong
+// kind, an unknown kind or a fabricated id.
 const composeEmbed = (resource: string, id: string): EmbedResolverResult | undefined => {
-  if (!safeResourceRegex.test(resource) || resource === nonEmbeddableResource) {
-    return
-  }
-
-  if (!safeIdRegex.test(id)) {
+  if (!resource || isAnyOf(resource, nonEmbeddableResource) || !id) {
     return
   }
 
@@ -45,15 +52,16 @@ const composeEmbed = (resource: string, id: string): EmbedResolverResult | undef
 export const flourishWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.flourish-embed[data-src]',
   (element) => {
-    const match = attr(element, 'data-src')?.match(widgetSrcRegex)
+    const match = widgetSrcRegex.exec(attr(element, 'data-src') ?? '')
 
     if (!match) {
       return
     }
 
-    const result = composeEmbed(match[1], match[2])
+    // The src is read unparsed, and both halves go into a path.
+    const result = composeEmbed(encodePathSegment(match[1]), encodePathSegment(match[2]))
     // The div usually wraps a static thumbnail img, bare or inside a <noscript>.
-    const thumbnail = attr(element.querySelector('img'), 'src')
+    const thumbnail = attr(find(element, 'img'), 'src')
 
     if (result && thumbnail) {
       return { ...result, thumbnail }
@@ -63,41 +71,49 @@ export const flourishWidgetEmbedResolver = createMarkupEmbedResolver(
   },
 )
 
-// The pasted player iframe, the form that reaches a feed when the publisher skipped the script.
+// The pasted player iframe, the form that reaches a feed when the publisher skipped the script, or
+// the chart's share page, framed whole.
 // The WordPress oEmbed wrapper points at the same url with a `#?secret=` fragment appended.
-export const flourishResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrl(url)
+export const flourishResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const segments = getPathSegments(url)
+  const [resource, id, route] = segments
+  const isPlayer = isAnyOf(route, 'embed')
+  // The share page frames the same player inside the site's header, footer and cookie banner.
+  // `flo.uri.sh` serves no page at that path, and the host serves its own files beside it.
+  const isSharePage = segments.length === 2 && isHostOf(url, sharePageHosts) && !isFileName(id)
 
-  if (!parsed || !isHostOf(parsed, flourishHosts)) {
+  if (!isPlayer && !isSharePage) {
     return
   }
 
-  const segments = getPathSegments(parsed)
+  const embed = composeEmbed(resource, id)
 
-  const embed = segments[2] === 'embed' ? composeEmbed(segments[0], segments[1]) : undefined
+  if (!embed) {
+    return
+  }
 
-  return embed && { ...embed, title: attr(element, 'title') }
+  return {
+    ...embed,
+    title: attr(element, 'title'),
+  }
 }
 
-export const flourishIframeEmbedResolver = createUrlEmbedResolver(
-  flourishHosts,
-  flourishResolveEmbed,
-)
+export const flourishIframeEmbedResolver = createUrlEmbedResolver(hosts, flourishResolveEmbed, {
+  isOnHost: isHostOf,
+})
 
 // The chart posts its rendered height unasked, as a JSON string and not an object. The value
 // settles over several messages and can be fractional, 400 and then 324.0625 on one chart.
 export const readFlourishHeight = (data: unknown): number | undefined => {
-  if (typeof data !== 'string') {
+  if (!isString(data)) {
     return
   }
 
-  try {
-    const message: unknown = JSON.parse(data)
+  const message = parseJson(data)
 
-    if (isPlainObject(message) && message.sender === 'Flourish') {
-      return readPixels(message.height)
-    }
-  } catch {}
+  if (isPlainObject(message) && message.sender === 'Flourish') {
+    return readPixels(message.height)
+  }
 }
 
 export const flourishFieldCleaners: Array<FieldCleaner> = [

@@ -1,7 +1,21 @@
-import { expect, it } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import { baseContext as defaultContext, describeForEachParser, html } from '../../tests.js'
-import type { AssetProxyFn, TransformContext } from '../../types.js'
+import type {
+  AssetProxyFn,
+  CiteResolverResult,
+  EmbedResolverResult,
+  TransformContext,
+} from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
+import { urlAttributes } from '../../utils/urls.js'
+import {
+  createCitePlaceholder,
+  createEmbedPlaceholder,
+  normalizeCiteFields,
+  normalizeEmbedFields,
+  prepareCiteMetadata,
+  prepareEmbedMetadata,
+} from '../../utils/widgets.js'
 import { proxyAssetUrls } from './proxyAssetUrls.js'
 
 const wrapProxy: AssetProxyFn = (url, type) => {
@@ -443,16 +457,8 @@ describeForEachParser('proxyAssetUrls', (parseHtml) => {
     expect(await transform(value, wrapProxy)).toEqualHtml(value)
   })
 
-  it('should be idempotent given an idempotent assetProxyFn', async () => {
-    const value = '<img src="https://cdn.example.com/photo.jpg">'
-    const once = await transform(value, idempotentProxy)
-    const twice = await transform(once, idempotentProxy)
-
-    expect(twice).toEqualHtml(once)
-  })
-
   it('should await an async assetProxyFn on a src attribute', async () => {
-    const value = html`<img src="https://cdn.example.com/photo.jpg">`
+    const value = '<img src="https://cdn.example.com/photo.jpg">'
     const expected = html`
       <img
         src="https://proxy.example.com/?type=image&url=https%3A%2F%2Fcdn.example.com%2Fphoto.jpg"
@@ -491,5 +497,77 @@ describeForEachParser('proxyAssetUrls', (parseHtml) => {
     const twice = await transform(once, idempotentProxy)
 
     expect(twice).toEqualHtml(expected)
+  })
+
+  describe('coverage', () => {
+    // A url field added to utils/widgets.ts and never classified in urlAttributes fails the next
+    // two: the pass leaves it alone and the table does not declare it as carrying no asset.
+    const assetUrl = 'https://cdn.example.com/asset.jpg'
+    // Every field gets a non-url marker and this resolver maps any url to the asset url, so an
+    // attribute holding the asset url is one the mint path treats as a url.
+    const mintContext: TransformContext = {
+      ...defaultContext,
+      resolveUrlFn: () => assetUrl,
+      assetProxyFn: wrapProxy,
+    }
+    // Attributes the table declares carry a url but no asset, so the pass is right to skip them.
+    const unproxyableAttributes = urlAttributes
+      .filter(({ tag, asset }) => !tag && !asset)
+      .map(({ attribute }) => attribute)
+
+    // Stands in for a result with every field populated, not a valid result.
+    const markerFields = <Type>(names: Array<string>): Type => {
+      // biome-ignore lint/plugin/noReturnAssertion: Every field gets a string, whatever its type.
+      return Object.fromEntries(names.map((name) => [name, 'not-a-url'])) as Type
+    }
+
+    // Read against the names the placeholder was minted with, since a proxied attribute leaves its
+    // original url behind on a `data-proxied-*` companion, which would otherwise read as unproxied.
+    const unproxied = async (document: Document, placeholder: Element): Promise<Array<string>> => {
+      const names = placeholder.getAttributeNames()
+
+      document.body.appendChild(placeholder)
+      await proxyAssetUrls(mintContext)(document)
+
+      return names.filter((name) => placeholder.getAttribute(name) === assetUrl)
+    }
+
+    it('should proxy every asset url an embed placeholder can mint', async () => {
+      const document = parseHtml('')
+      const metadata = markerFields<EmbedResolverResult>(Object.keys(normalizeEmbedFields({})))
+      const placeholder = createEmbedPlaceholder(
+        document,
+        prepareEmbedMetadata(metadata, mintContext) as EmbedResolverResult,
+      )
+      // biome-ignore lint/plugin/noComputedExpected: Derived from a placeholder minted with every field, so a new field is covered without editing the test.
+      const expected = placeholder
+        .getAttributeNames()
+        .filter((name) => unproxyableAttributes.includes(name))
+
+      expect(await unproxied(document, placeholder)).toEqual(expected)
+    })
+
+    it('should proxy every asset url a cite placeholder can mint', async () => {
+      const document = parseHtml('')
+      const metadata = markerFields<CiteResolverResult>(Object.keys(normalizeCiteFields({})))
+      const placeholder = createCitePlaceholder(
+        document,
+        prepareCiteMetadata(metadata, mintContext) as CiteResolverResult,
+      )
+      // biome-ignore lint/plugin/noComputedExpected: Derived from a placeholder minted with every field, so a new field is covered without editing the test.
+      const expected = placeholder
+        .getAttributeNames()
+        .filter((name) => unproxyableAttributes.includes(name))
+
+      expect(await unproxied(document, placeholder)).toEqual(expected)
+    })
+  })
+
+  it('should be idempotent given an idempotent assetProxyFn', async () => {
+    const value = '<img src="https://cdn.example.com/photo.jpg">'
+    const once = await transform(value, idempotentProxy)
+    const twice = await transform(once, idempotentProxy)
+
+    expect(twice).toEqualHtml(once)
   })
 })

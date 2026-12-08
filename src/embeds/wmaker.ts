@@ -1,4 +1,4 @@
-import { parseUrl } from 'trousse'
+import { getOrigin, parseUrl } from 'trousse'
 
 // WMaker's Flash player addresses a video by a sha1 that appears nowhere else in the document, so
 // the carrier's own id mints nothing. The article id does address the modern embed route, and the
@@ -17,12 +17,12 @@ export const isFlashPlayerUrl = (url: string | undefined): boolean => {
 // The modern player answers 200 with the article's video, and an empty 2,295-byte shell for an id
 // that does not exist. A WMaker carrier always points at the publisher's own domain.
 export const composeEmbedUrl = (permalink: string | undefined): string | undefined => {
-  const id = permalink?.match(articleIdRegex)?.[1]
-  const url = permalink ? parseUrl(permalink) : undefined
+  const id = articleIdRegex.exec(permalink ?? '')?.[1]
+  const origin = getOrigin(permalink ? parseUrl(permalink) : undefined)
 
-  if (!id || !url) {
+  if (!id || !origin) {
     return
   }
 
-  return `${url.origin}/embed/${id}/`
+  return `${origin}/embed/${id}/`
 }

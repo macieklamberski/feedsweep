@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { transformContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
@@ -103,14 +104,43 @@ describeForEachParser('stripDuplicateLeadingImages', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(expected)
     })
 
-    it('should remove a leading image whose repeat hides behind an image proxy', async () => {
+    it('should remove a leading image whose repeat differs only by an extensionless rendition query', async () => {
+      const value = html`
+        <img src="https://storage.ning.com/topology/rest/1.0/file/get/2114616514?profile=RESIZE_710x&width=240&format=jpg">
+        <img src="https://storage.ning.com/topology/rest/1.0/file/get/2114616514?profile=RESIZE_710x&width=623&format=jpg">
+      `
+      const expected =
+        '<img src="https://storage.ning.com/topology/rest/1.0/file/get/2114616514?profile=RESIZE_710x&width=623&format=jpg">'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should remove a leading image whose repeat matchUrlFn maps to the same url', async () => {
       const value = html`
         <img src="https://i0.wp.com/example.com/uploads/photo.jpg">
         <img src="https://example.com/uploads/photo.jpg">
       `
+      const matchUrlFn = (url: string) => {
+        return url === 'https://i0.wp.com/example.com/uploads/photo.jpg'
+          ? 'https://example.com/uploads/photo.jpg'
+          : url
+      }
+      const context: TransformContext = {
+        ...baseContext,
+        matchUrlFn,
+      }
       const expected = '<img src="https://example.com/uploads/photo.jpg">'
 
-      expect(await transform(value)).toEqualHtml(expected)
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should keep a proxied leading image beside its source when there is no matchUrlFn', async () => {
+      const value = html`
+        <img src="https://i0.wp.com/example.com/uploads/photo.jpg">
+        <img src="https://example.com/uploads/photo.jpg">
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
     })
 
     it('should remove a leading image whose repeat differs only by protocol', async () => {
@@ -249,6 +279,15 @@ describeForEachParser('stripDuplicateLeadingImages', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(value)
     })
 
+    it('should keep distinct images an extensionless endpoint names in its query', async () => {
+      const value = html`
+        <img src="http://docs.google.com/File?id=dhg5zdns_511hnhczncm_b">
+        <img src="http://docs.google.com/File?id=dhg5zdns_507f8q6dqch_b">
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
     it('should keep a document with no images', async () => {
       const value = '<p>Content</p>'
 
@@ -266,5 +305,60 @@ describeForEachParser('stripDuplicateLeadingImages', (parseHtml) => {
     const twice = await transform(once)
 
     expect(twice).toEqualHtml(once)
+  })
+})
+
+describeForEachParser('stripDuplicateLeadingImages under heuristics', (parseHtml) => {
+  const convert = (value: string) => {
+    return transformContent(value, { parseHtmlFn: parseHtml, heuristics: true })
+  }
+
+  it('should remove a leading image repeated as the next image', async () => {
+    const value = html`
+      <img src="https://example.com/uploads/photo.jpg">
+      <p>
+        <img src="https://example.com/uploads/photo.jpg">
+      </p>
+      <p>Content</p>
+    `
+    const expected = html`
+      <p>
+        <img src="https://example.com/uploads/photo.jpg">
+      </p>
+      <p>Content</p>
+    `
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should keep two leading images told apart only by the query', async () => {
+    const value = html`
+      <figure>
+        <img src="https://placehold.co/1200x675/png?text=ZK5%20article-052%20A">
+      </figure>
+      <figure>
+        <img src="https://placehold.co/1200x675/png?text=ZK5%20article-052%20B">
+      </figure>
+      <p>Content</p>
+    `
+    const expected = html`
+      <figure>
+        <img
+          width="1200"
+          src="https://placehold.co/1200x675/png?text=ZK5%20article-052%20A"
+          height="675"
+        >
+      </figure>
+      <figure>
+        <img
+          width="1200"
+          src="https://placehold.co/1200x675/png?text=ZK5%20article-052%20B"
+          height="675"
+        >
+      </figure>
+      <p>Content</p>
+    `
+
+    expect(await convert(value)).toEqualHtml(expected)
   })
 })

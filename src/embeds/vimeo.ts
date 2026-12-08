@@ -1,32 +1,54 @@
-import { getPathSegments, parseUrl, trimObject } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, FieldCleaner, ResolveEmbed } from '../types.js'
-import { attr, keepIfMatches } from '../utils/dom.js'
 import {
+  composeFragment,
   composeQuery,
-  parseUrlOnHosts,
-  pickQueryParams,
-  placeholderBaseUrl,
-} from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+  encodePathSegment,
+  getFragmentParams,
+  getPathSegments,
+  getQueryParam,
+  getQueryParams,
+  isAnyOf,
+  isHostOf,
+  trimObject,
+} from 'trousse'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  FieldCleaner,
+  ResolveUrlEmbed,
+} from '../types.js'
+import { attr, flashVar, keepIfMatches } from '../utils/dom.js'
+import { digitsRegex, flashFileRegex, hexRegex, parseUrlOnHosts } from '../utils/urls.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'vimeo'
 
-const safeVideoIdRegex = /^\d+$/
+const sizes = {
+  video: { ratio: '16/9' },
+  showcase: { ratio: '16/9' },
+  event: { ratio: '16/9' },
+}
 
-// An unlisted video's privacy hash is ten lowercase hex characters, and case-sensitive.
-const unlistedHashRegex = /^[0-9a-f]{10}$/
+export const hosts = ['vimeo.com']
 
-const vimeoHosts = ['vimeo.com']
+// The hosts that serve a video page or a player. Other subdomains serve files and assets, and the
+// numbers in `av.vimeo.com/50935/740/135924474.mp4` are storage segments, not a video id.
+const pageHosts = [
+  'vimeo.com',
+  'www.vimeo.com',
+  'player.vimeo.com',
+  'player2.vimeo.com',
+  'staging.vimeo.com',
+]
 
 // A showcase and an album are playlists, a channel and a group are listings, an event is a
 // livestream and an on-demand page is a store front, and each lives in its own id space: channel
 // 927 and video 927 are both live and belong to different people.
-const collectionPaths = new Set(['showcase', 'album', 'channels', 'groups', 'event', 'ondemand'])
+const collectionPaths = ['showcase', 'album', 'channels', 'groups', 'event', 'ondemand']
 
 // Vimeo's own pages sit where a video id does, and some carry a numeric id of their own:
 // `/users/{userId}` and `/manage/folders/{folderId}` both read as a video, and user 152184 is
 // also video 152184, which belongs to somebody else.
-const sitePathSegments = new Set([
+const sitePathSegments = [
   'about',
   'blog',
   'categories',
@@ -45,7 +67,7 @@ const sitePathSegments = new Set([
   'upgrade',
   'users',
   'watch',
-])
+]
 
 // `/ondemand/{name}/{id}` and `/channels/{name}/{id}` name the video in the third segment.
 const namedCollectionPaths = ['ondemand', 'channels']
@@ -53,24 +75,39 @@ const namedCollectionPaths = ['ondemand', 'channels']
 // An event names its videos under `/videos/`, but its bare and `/embed` forms are the common ones
 // and both would read as a video here.
 const readCollectionVideoId = (segments: Array<string>): string | undefined => {
-  if (showcasePaths.has(segments[0])) {
-    return segments[2] === 'video' ? segments[3] : undefined
+  const [collection, , route, videoId] = segments
+
+  if (isAnyOf(collection, showcasePaths)) {
+    if (!isAnyOf(route, 'video')) {
+      return
+    }
+
+    return videoId
   }
 
-  if (segments[0] === 'groups') {
-    return segments[2] === 'videos' ? segments[3] : undefined
+  if (isAnyOf(collection, 'groups')) {
+    if (!isAnyOf(route, 'videos')) {
+      return
+    }
+
+    return videoId
   }
 
-  if (namedCollectionPaths.includes(segments[0])) {
-    return segments.length === 3 ? segments[2] : undefined
+  if (isAnyOf(collection, namedCollectionPaths)) {
+    const [, , namedVideoId] = segments
+
+    if (segments.length !== 3) {
+      return
+    }
+
+    return namedVideoId
   }
 }
 
 // `album` is what Vimeo called a showcase before renaming them in 2018, and
 // `vimeo.com/album/{id}/embed` 301s onto the showcase player.
-const showcasePaths = new Set(['showcase', 'album'])
+const showcasePaths = ['showcase', 'album']
 
-// The showcase player is a grid whose shape is whatever box the publisher gave it, and
 // `vimeo.com/showcase/{id}` resolves through Vimeo's keyless oEmbed to a title, an author and a
 // thumbnail.
 const composeShowcaseEmbed = (showcaseId: string): EmbedResolverResult => {
@@ -79,20 +116,69 @@ const composeShowcaseEmbed = (showcaseId: string): EmbedResolverResult => {
     id: `showcase/${showcaseId}`,
     src: `https://vimeo.com/showcase/${showcaseId}/embed`,
     url: `https://vimeo.com/showcase/${showcaseId}`,
+    ...sizes.showcase,
   }
 }
 
-const resolveShowcaseEmbed = (link: string): EmbedResolverResult | undefined => {
-  const url = parseUrl(link, placeholderBaseUrl)
-  const segments = url ? getPathSegments(url) : []
+const resolveShowcaseEmbed = (url: URL): EmbedResolverResult | undefined => {
+  const [collection, rawShowcaseId] = getPathSegments(url)
 
-  if (!showcasePaths.has(segments[0])) {
+  if (!isAnyOf(collection, showcasePaths)) {
     return
   }
 
-  const showcaseId = keepIfMatches(segments[1], safeVideoIdRegex)
+  const showcaseId = keepIfMatches(rawShowcaseId, digitsRegex)
 
-  return showcaseId ? composeShowcaseEmbed(showcaseId) : undefined
+  if (!showcaseId) {
+    return
+  }
+
+  return composeShowcaseEmbed(showcaseId)
+}
+
+// `/embed/interaction` is the event player with Vimeo's interaction panel beside it.
+const eventLayoutSegments = ['interaction']
+
+// A livestream event, `vimeo.com/event/{id}`, played by `vimeo.com/event/{id}/embed`. The page
+// refuses framing, and an unlisted event's player and oEmbed both need its hash.
+const resolveEventEmbed = (
+  url: URL,
+  element: Element | undefined,
+): EmbedResolverResult | undefined => {
+  const [route, rawEventId, ...rest] = getPathSegments(url)
+
+  if (!isAnyOf(route, 'event')) {
+    return
+  }
+
+  const eventId = keepIfMatches(rawEventId, digitsRegex)
+
+  if (!eventId) {
+    return
+  }
+
+  const [embedOrHash] = rest
+  const tail = isAnyOf(embedOrHash, 'embed') ? rest.slice(1) : rest
+  const [hashOrLayout] = tail
+  const hash = keepIfMatches(hashOrLayout, hexRegex)
+  const layout = hash ? tail.slice(1) : tail
+  const [layoutName] = layout
+
+  // A chat embed or any other route under the event is not its player.
+  if (layout.length > 1 || (layoutName && !isAnyOf(layoutName, eventLayoutSegments))) {
+    return
+  }
+
+  const path = hash ? `${eventId}/${hash}` : eventId
+
+  return {
+    provider,
+    id: hash ? `event/${eventId}:${hash}` : `event/${eventId}`,
+    src: `https://vimeo.com/event/${eventId}/embed${hash ? `/${hash}` : ''}`,
+    url: `https://vimeo.com/event/${path}`,
+    ...sizes.event,
+    title: attr(element, 'title'),
+  }
 }
 
 type VimeoReference = {
@@ -100,122 +186,181 @@ type VimeoReference = {
   hash?: string
 }
 
-const readReference = (link: string): VimeoReference | undefined => {
-  const url = parseUrl(link, placeholderBaseUrl)
-
-  if (!url) {
+const readReference = (url: URL): VimeoReference | undefined => {
+  if (!isHostOf(url, pageHosts)) {
     return
   }
 
   const segments = getPathSegments(url)
-  // The Flash player carried no id in the path at all: moogaloop.swf?clip_id={id}.
-  const clipId = url.searchParams.get('clip_id')
+  const [section] = segments
 
-  if (clipId) {
-    const id = keepIfMatches(clipId, safeVideoIdRegex)
-
-    return id ? { id } : undefined
-  }
-
-  if (sitePathSegments.has(segments[0])) {
+  // A `progressive_redirect` url is the video's own file. Its owner can limit the player to their
+  // own site while the signed file plays anywhere.
+  if (isAnyOf(section, 'progressive_redirect')) {
     return
   }
 
-  if (collectionPaths.has(segments[0])) {
-    const id = keepIfMatches(readCollectionVideoId(segments), safeVideoIdRegex)
+  // The Flash player carried no id in the path at all: moogaloop.swf?clip_id={id}.
+  const clipId = getQueryParam(url.searchParams, 'clip_id')
 
-    return id ? { id } : undefined
+  if (clipId) {
+    return { id: clipId }
   }
 
-  // A ten-digit video id matches the hash shape, so only a segment after an id counts as one.
+  if (isAnyOf(section, sitePathSegments)) {
+    return
+  }
+
+  if (isAnyOf(section, collectionPaths)) {
+    const id = keepIfMatches(readCollectionVideoId(segments), digitsRegex)
+
+    if (!id) {
+      return
+    }
+
+    return { id }
+  }
+
+  // A numeric video id matches the hash alphabet, so only a segment after an id counts as one.
   const hashIndex = segments.findIndex((segment, index) => {
-    return (
-      index > 0 && unlistedHashRegex.test(segment) && safeVideoIdRegex.test(segments[index - 1])
-    )
+    const previous = segments.slice(0, index).at(-1)
+
+    return previous !== undefined && hexRegex.test(segment) && digitsRegex.test(previous)
   })
   // The last numeric segment, which is the video in every remaining spelling: `/{id}`,
   // `/video/{id}` and the review pages.
   const path = hashIndex === -1 ? segments : segments.slice(0, hashIndex)
   const id = keepIfMatches(
-    path.findLast((segment) => safeVideoIdRegex.test(segment)),
-    safeVideoIdRegex,
+    path.findLast((segment) => digitsRegex.test(segment)),
+    digitsRegex,
   )
 
   if (!id) {
     return
   }
 
+  if (hashIndex !== -1) {
+    const [hash] = segments.slice(hashIndex)
+
+    return {
+      id,
+      hash,
+    }
+  }
+
   return {
     id,
-    hash:
-      hashIndex === -1
-        ? keepIfMatches(url.searchParams.get('h'), unlistedHashRegex)
-        : segments[hashIndex],
+    hash: getQueryParam(url.searchParams, 'h'),
   }
 }
 
-export const extractVimeoId = (link: string): string | undefined => {
-  return readReference(link)?.id
+// The Flash player could also take the clip from its flashvars, and `moogaloop_local.swf` names
+// it nowhere in its src.
+const readFlashReference = (url: URL, element: Element | undefined): VimeoReference | undefined => {
+  if (!flashFileRegex.test(url.href)) {
+    return
+  }
+
+  const clipId = flashVar(element, 'clip_id')
+
+  if (!clipId) {
+    return
+  }
+
+  return { id: clipId }
+}
+
+export const extractVimeoId = (url: URL): string | undefined => {
+  return readReference(url)?.id
 }
 
 // The player url every caller that recovers an id has to build. Params are given as values, not
 // as a ready query string, so one carrying an `&` cannot open a parameter of its own. A start
-// offset is not one of them: it travels in the fragment, in Vimeo's `{n}s` form.
+// offset is not one of them: the player reads it from the fragment only.
 export const composeEmbedUrl = (
   videoId: string,
   params?: Record<string, string>,
-  startSeconds?: string,
+  start?: string,
 ): string => {
   const query = composeQuery(params)
-  const start = startSeconds ? `#t=${startSeconds}s` : ''
+  const fragment = start ? composeFragment({ t: start }) : ''
 
-  return `https://player.vimeo.com/video/${videoId}${query}${start}`
+  return `https://player.vimeo.com/video/${videoId}${query}${fragment}`
 }
 
-// The player url for a caller holding a url nothing has checked: a page builder stores whatever
-// the publisher pasted, so the host is checked here the way the factory checks it for a carrier.
-export const readVimeoEmbedSrc = (link: string): string | undefined => {
-  const url = parseUrlOnHosts(link, vimeoHosts)
-  const videoId = url && extractVimeoId(url.href)
+// Whether the player loops. The start offset is read apart, since it travels in the fragment.
+const vimeoEmbedParams = ['loop']
 
-  return videoId ? composeEmbedUrl(videoId) : undefined
+// The player seeks to `t` in the fragment, `#t=30s`, and ignores a `t` in the query, which a page
+// url shared with a start carries.
+const readStart = (url: URL): string | undefined => {
+  return getFragmentParams(url, ['t']).t ?? getQueryParams(url, ['t']).t
 }
-
-// `t` is the start offset, in Vimeo's `{n}s` form.
-const vimeoEmbedParams = ['t']
 
 // The `title` a share snippet writes is usually the video's own title, but sometimes a player
 // label. The labels are not filtered. They are localised into at least five languages and some
 // name a plugin, not the platform, so any list of them goes stale.
-export const vimeoResolveEmbed: ResolveEmbed = (url, element) => {
-  const reference = readReference(url)
+export const vimeoResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const reference = readReference(url) ?? readFlashReference(url, element)
 
   if (!reference) {
-    return resolveShowcaseEmbed(url)
+    return resolveShowcaseEmbed(url) ?? resolveEventEmbed(url, element)
   }
 
   const { id: videoId, hash } = reference
+  // A `clip_id` comes out of the query decoded, and it goes into a path.
+  const segment = encodePathSegment(videoId)
   const title = element ? attr(element, 'title') : undefined
   const params = {
     // The player takes the hash only as h=: the /video/{id}/{hash} path spelling is a 404.
-    ...trimObject({ h: hash }, Boolean),
-    ...pickQueryParams(parseUrl(url, placeholderBaseUrl)?.search ?? '', vimeoEmbedParams),
+    ...trimObject({ h: hash }, { keep: Boolean }),
+    ...getQueryParams(url, vimeoEmbedParams),
   }
 
   return {
     provider,
     // The hash travels in the id: an oEmbed lookup for the bare id answers 404.
     id: hash ? `${videoId}:${hash}` : videoId,
-    src: composeEmbedUrl(videoId, params),
-    // Without the hash the page loses its title and its poster, so it stays on the url too.
-    url: `https://vimeo.com/${videoId}${hash ? `/${hash}` : ''}`,
+    src: composeEmbedUrl(segment, params, readStart(url)),
+    // Without the hash the page loses its title and its video, so it stays on the url too.
+    url: `https://vimeo.com/${segment}${hash ? `/${encodePathSegment(hash)}` : ''}`,
+    ...sizes.video,
     title,
     // TODO: no thumbnail. Vimeo posters are not derivable from the id and need an oEmbed lookup.
   }
 }
 
-// A Vimeo player iframe, a frame of a video or showcase page, or the Flash moogaloop player.
-export const vimeoEmbedResolver = createUrlEmbedResolver(vimeoHosts, vimeoResolveEmbed)
+// The player url for a caller holding a url nothing has checked: a page builder stores whatever
+// the publisher pasted, so the host is checked here the way the factory checks it for a carrier.
+export const readVimeoEmbedSrc = (link: string): string | undefined => {
+  const url = parseUrlOnHosts(link, hosts)
+
+  if (!url) {
+    return
+  }
+
+  return vimeoResolveEmbed(url)?.src
+}
+
+// A Vimeo player iframe, a frame of a video, showcase or event page, or the Flash moogaloop player.
+export const vimeoIframeEmbedResolver = createUrlEmbedResolver(hosts, vimeoResolveEmbed)
+
+// MetaSlider Pro's Vimeo slide: an empty div that only the plugin's script builds into a player.
+export const vimeoMetasliderEmbedResolver = createMarkupEmbedResolver(
+  'li.ms-vimeo div.vimeo[data-id]',
+  (element) => {
+    const videoId = attr(element, 'data-id')
+
+    if (!videoId) {
+      return
+    }
+
+    // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
+    const pageUrl = new URL(`https://vimeo.com/${encodePathSegment(videoId)}`)
+
+    return vimeoResolveEmbed(pageUrl)
+  },
+)
 
 export const vimeoFieldCleaners: Array<FieldCleaner> = [
   { provider, field: 'title', drop: /^vimeo[ -](?:video player|video|player)(?: \d+)?$/ },

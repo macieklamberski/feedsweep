@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'bun:test'
-import { parseHTML } from 'linkedom'
 import { parseHtml } from '../../parsers/linkedom.js'
 import { baseContext, describeForEachParser, html, queryElement } from '../../tests.js'
 import type { HighlightFn, TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { detectLanguage, highlightCode } from './highlightCode.js'
 
+type CodeBlock = { pre: Element; code: Element | null }
+
 describe('detectLanguage', () => {
-  const createElement = (value: string): { pre: Element; code: Element | null } => {
-    const { document } = parseHTML(`<!doctype html><html><body>${value}</body></html>`)
+  const createElement = (value: string): CodeBlock => {
+    const document = parseHtml(value)
     const pre = queryElement(document, 'pre')
     const code = pre.querySelector('code')
 
@@ -67,6 +68,33 @@ describe('detectLanguage', () => {
     })
   })
 
+  describe('Tistory data-ke-language', () => {
+    it('should detect language from data-ke-language on a pre with no class', () => {
+      const { pre, code } = createElement(html`
+        <pre
+          id="code_1654877706972"
+          data-ke-language="bash"
+          data-ke-type="codeblock"
+        ><code>npm install</code></pre>
+      `)
+
+      expect(detectLanguage(pre, code)).toBe('bash')
+    })
+
+    it('should detect a two-letter language the bare class pass skips', () => {
+      const { pre, code } = createElement(html`
+        <pre
+          id="code_1720771446049"
+          class="go"
+          data-ke-language="go"
+          data-ke-type="codeblock"
+        ><code>go env</code></pre>
+      `)
+
+      expect(detectLanguage(pre, code)).toBe('go')
+    })
+  })
+
   describe('EnlighterJS data-enlighter-language', () => {
     it('should detect language from data-enlighter-language', () => {
       const { pre, code } = createElement(
@@ -82,6 +110,20 @@ describe('detectLanguage', () => {
       )
 
       expect(detectLanguage(pre, code)).toBe('js')
+    })
+  })
+
+  describe('Medium data-code-block-lang', () => {
+    it('should detect language from data-code-block-lang', () => {
+      const { pre, code } = createElement(html`
+        <pre
+          class="graf graf--pre graf--preV2"
+          data-code-block-lang="bash"
+          data-code-block-mode="2"
+        ><span class="pre--content">yum add @langchain/google</span></pre>
+      `)
+
+      expect(detectLanguage(pre, code)).toBe('bash')
     })
   })
 
@@ -121,11 +163,26 @@ describe('detectLanguage', () => {
     })
   })
 
+  // SyntaxHighlighter Evolved spells C# both ways across census feeds.
+  const brushLanguages = ['c#', 'c-sharp']
+
+  it.each(brushLanguages)('should detect the brush language %s', (language) => {
+    const { pre, code } = createElement(`<pre class="brush: ${language}"><code>x</code></pre>`)
+
+    expect(detectLanguage(pre, code)).toBe(language)
+  })
+
   describe('Crayon', () => {
     it('should detect Crayon lang: language', () => {
       const { pre, code } = createElement('<pre class="lang:ruby decode:true"><code>x</code></pre>')
 
       expect(detectLanguage(pre, code)).toBe('ruby')
+    })
+
+    it('should detect a Crayon language carrying a plus', () => {
+      const { pre, code } = createElement('<pre class="lang:c++ decode:true"><code>x</code></pre>')
+
+      expect(detectLanguage(pre, code)).toBe('c++')
     })
 
     it('should detect Crayon lang_ language', () => {
@@ -280,6 +337,14 @@ describe('detectLanguage', () => {
   })
 
   describe('GitHub / Sphinx wrapper class', () => {
+    it('should detect a Sphinx language carrying a digit', () => {
+      const { pre, code } = createElement(
+        '<div class="highlight-python3 notranslate"><div class="highlight"><pre>x</pre></div></div>',
+      )
+
+      expect(detectLanguage(pre, code)).toBe('python3')
+    })
+
     it('should detect a GitHub highlight-source-LANG wrapper class', () => {
       const { pre, code } = createElement(
         '<div class="highlight highlight-source-ruby"><pre><code>x</code></pre></div>',
@@ -416,6 +481,19 @@ describe('detectLanguage', () => {
       )
 
       expect(detectLanguage(pre, code)).toBe('js')
+    })
+
+    it('should prefer a bare language-name class over data-ke-language', () => {
+      const { pre, code } = createElement(html`
+        <pre
+          id="code_1689986008917"
+          class="arduino"
+          data-ke-language="bash"
+          data-ke-type="codeblock"
+        ><code>sudo nano /data/crowdsec/config/config.yaml</code></pre>
+      `)
+
+      expect(detectLanguage(pre, code)).toBe('arduino')
     })
   })
 
@@ -654,24 +732,24 @@ describeForEachParser('highlightCode', (parseHtml) => {
 
   // Each row states only that the alias resolves to a registered language: the highlighted
   // markup of fourteen languages would bury the alias, which is the whole point of the table.
-  const aliasFixtures: Array<[string, string]> = [
-    ['markup', '<pre><code class="language-markup"><div>hi</div></code></pre>'],
-    ['mysql', '<pre><code class="language-mysql">SELECT 1</code></pre>'],
-    ['python3', '<pre><code class="language-python3">def f():\n    return 1</code></pre>'],
-    ['objective-c', '<pre><code class="language-objective-c">int x = 1;</code></pre>'],
-    ['shell-session', '<pre><code class="language-shell-session">$ ls -la</code></pre>'],
-    ['emacs-lisp', '<pre><code class="language-emacs-lisp">(defun foo () 1)</code></pre>'],
-    ['clike', '<pre><code class="language-clike">int x = 1;</code></pre>'],
-    ['racket', '<pre><code class="language-racket">(define x 1)</code></pre>'],
-    ['jsonc', '<pre><code class="language-jsonc">{"a": 1}</code></pre>'],
-    ['vb', '<pre><code class="language-vb">Dim x = 1</code></pre>'],
-    ['fish', '<pre><code class="language-fish">echo hi</code></pre>'],
-    ['psql', '<pre><code class="language-psql">SELECT 1</code></pre>'],
-    ['asm', '<pre><code class="language-asm">mov eax, 1</code></pre>'],
-    ['arduino', '<pre><code class="language-arduino">void setup() {}</code></pre>'],
+  const aliasFixtures: Array<string> = [
+    '<pre><code class="language-markup"><div>hi</div></code></pre>', // markup
+    '<pre><code class="language-mysql">SELECT 1</code></pre>', // mysql
+    '<pre><code class="language-python3">def f():\n    return 1</code></pre>', // python3
+    '<pre><code class="language-objective-c">int x = 1;</code></pre>', // objective-c
+    '<pre><code class="language-shell-session">$ ls -la</code></pre>', // shell-session
+    '<pre><code class="language-emacs-lisp">(defun foo () 1)</code></pre>', // emacs-lisp
+    '<pre><code class="language-clike">int x = 1;</code></pre>', // clike
+    '<pre><code class="language-racket">(define x 1)</code></pre>', // racket
+    '<pre><code class="language-jsonc">{"a": 1}</code></pre>', // jsonc
+    '<pre><code class="language-vb">Dim x = 1</code></pre>', // vb
+    '<pre><code class="language-fish">echo hi</code></pre>', // fish
+    '<pre><code class="language-psql">SELECT 1</code></pre>', // psql
+    '<pre><code class="language-asm">mov eax, 1</code></pre>', // asm
+    '<pre><code class="language-arduino">void setup() {}</code></pre>', // arduino
   ]
 
-  it.each(aliasFixtures)('should highlight registered alias %s', async (_alias, value) => {
+  it.each(aliasFixtures)('should highlight a registered alias in %s', async (value) => {
     expect(await transform(value)).toContain('hljs')
   })
 
@@ -681,11 +759,9 @@ describeForEachParser('highlightCode', (parseHtml) => {
       '  -H "Authorization: Bearer TOKEN" \\',
       `  -d '{"title":"hi"}'</pre>`,
     ].join('\n')
-    const expected = [
-      '<pre data-language="bash" data-pre-language="bash" data-pre-label="Bash"><code class="hljs">curl -X POST https://api.example.com/posts \\',
-      '  -H <span class="hljs-string">"Authorization: Bearer TOKEN"</span> \\',
-      `  -d <span class="hljs-string">'{"title":"hi"}'</span></code></pre>`,
-    ].join('\n')
+    const expected = `<pre data-language="bash" data-pre-language="bash" data-pre-label="Bash"><code class="hljs">curl -X POST https://api.example.com/posts \\
+  -H <span class="hljs-string">"Authorization: Bearer TOKEN"</span> \\
+  -d <span class="hljs-string">'{"title":"hi"}'</span></code></pre>`
 
     expect(await transform(value)).toEqualHtml(expected)
   })
@@ -719,23 +795,13 @@ describeForEachParser('highlightCode', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
-  it('should be idempotent on a bare pre', async () => {
-    const value = '<pre class="language-js">const x = 1</pre>'
-    const once = await transform(value)
-    const twice = await transform(once)
-
-    expect(twice).toEqualHtml(once)
-  })
-
   it('should highlight a standalone multi-line code (no pre) with a data-language hint', async () => {
     const value = [
       '<div><code data-language="bash">curl -X POST https://api.example.com/posts \\',
       '  -H "Authorization: Bearer TOKEN"</code></div>',
     ].join('\n')
-    const expected = [
-      '<div><pre data-pre-language="bash" data-pre-label="Bash"><code data-language="bash" class="hljs">curl -X POST https://api.example.com/posts \\',
-      '  -H <span class="hljs-string">"Authorization: Bearer TOKEN"</span></code></pre></div>',
-    ].join('\n')
+    const expected = `<div><pre data-pre-language="bash" data-pre-label="Bash"><code data-language="bash" class="hljs">curl -X POST https://api.example.com/posts \\
+  -H <span class="hljs-string">"Authorization: Bearer TOKEN"</span></code></pre></div>`
 
     expect(await transform(value)).toEqualHtml(expected)
   })
@@ -746,6 +812,21 @@ describeForEachParser('highlightCode', (parseHtml) => {
     const value = '<code class="language-python">def hello():\n    print("hi")</code>'
     const expected =
       '<pre data-pre-language="python" data-pre-label="Python"><code class="language-python hljs"><span class="hljs-keyword">def</span> <span class="hljs-title function_">hello</span>():\n    <span class="hljs-built_in">print</span>(<span class="hljs-string">"hi"</span>)</code></pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep br line breaks in a standalone code with a language-* class', async () => {
+    const value = '<code class="language-python">a = 1<br>b = 2\nc = 3</code>'
+    const expected =
+      '<pre data-pre-language="python" data-pre-label="Python"><code class="language-python hljs">a = <span class="hljs-number">1</span>\nb = <span class="hljs-number">2</span>\nc = <span class="hljs-number">3</span></code></pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should promote a standalone code whose lines are split only by br', async () => {
+    const value = '<code>the quick brown fox<br>jumps over the lazy dog</code>'
+    const expected = '<pre><code>the quick brown fox<br>jumps over the lazy dog</code></pre>'
 
     expect(await transform(value)).toEqualHtml(expected)
   })
@@ -781,14 +862,6 @@ describeForEachParser('highlightCode', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
-  it('should be idempotent on a standalone code', async () => {
-    const value = '<code class="language-python">def hello():\n    print("hi")</code>'
-    const once = await transform(value)
-    const twice = await transform(once)
-
-    expect(twice).toEqualHtml(once)
-  })
-
   it('should handle html with no code blocks', async () => {
     const value = '<p>No code here</p>'
 
@@ -796,12 +869,9 @@ describeForEachParser('highlightCode', (parseHtml) => {
   })
 
   it('should highlight Shiki code blocks using data-language on pre', async () => {
-    const value = [
-      '<pre class="astro-code" data-language="scss">',
-      '<code><span class="line"><span>header</span><span> {</span></span>\n',
-      '<span class="line"><span>  ul</span><span> {</span></span></code>',
-      '</pre>',
-    ].join('')
+    // The newline inside `<code>` is code, and `html` would join the lines without it.
+    const value =
+      '<pre class="astro-code" data-language="scss"><code><span class="line"><span>header</span><span> {</span></span>\n<span class="line"><span>  ul</span><span> {</span></span></code></pre>'
     const expected =
       '<pre class="astro-code" data-language="scss" data-pre-language="scss" data-pre-label="SCSS"><code class="hljs"><span class="hljs-selector-tag">header</span> {\n  <span class="hljs-selector-tag">ul</span> {</code></pre>'
 
@@ -809,10 +879,10 @@ describeForEachParser('highlightCode', (parseHtml) => {
   })
 
   it('should highlight multiple code blocks', async () => {
-    const value = [
-      '<pre><code class="language-js">const a = 1</code></pre>',
-      '<pre><code class="language-python">x = 1</code></pre>',
-    ].join('')
+    const value = html`
+      <pre><code class="language-js">const a = 1</code></pre>
+      <pre><code class="language-python">x = 1</code></pre>
+    `
     const expected =
       '<pre data-pre-language="js" data-pre-label="JavaScript"><code class="language-js hljs"><span class="hljs-keyword">const</span> a = <span class="hljs-number">1</span></code></pre><pre data-pre-language="python" data-pre-label="Python"><code class="language-python hljs">x = <span class="hljs-number">1</span></code></pre>'
 
@@ -845,15 +915,6 @@ describeForEachParser('highlightCode', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
-  it('should be idempotent on a Jekyll/Rouge block', async () => {
-    const value =
-      '<div class="language-rb highlighter-rouge"><div class="highlight"><pre class="highlight"><code>def hello\n  puts "hi"\nend</code></pre></div></div>'
-    const once = await transform(value)
-    const twice = await transform(once)
-
-    expect(twice).toEqualHtml(once)
-  })
-
   it('should highlight an Expressive Code block via its figcaption filename', async () => {
     const value =
       '<figure><figcaption><span>biome.json</span></figcaption><pre><code>{\n  "linter": true\n}</code></pre></figure>'
@@ -863,20 +924,36 @@ describeForEachParser('highlightCode', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
-  it('should be idempotent on an Expressive Code block', async () => {
-    const value =
-      '<figure><figcaption><span>biome.json</span></figcaption><pre><code>{\n  "linter": true\n}</code></pre></figure>'
-    const once = await transform(value)
-    const twice = await transform(once)
-
-    expect(twice).toEqualHtml(once)
-  })
-
   it('should highlight an EnlighterJS bare pre via data-enlighter-language', async () => {
     const value =
       '<pre class="EnlighterJSRAW" data-enlighter-language="python">def f():\n    return 1</pre>'
     const expected =
       '<pre class="EnlighterJSRAW" data-enlighter-language="python" data-pre-language="python" data-pre-label="Python"><code class="hljs"><span class="hljs-keyword">def</span> <span class="hljs-title function_">f</span>():\n    <span class="hljs-keyword">return</span> <span class="hljs-number">1</span></code></pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should highlight a Medium block via data-code-block-lang', async () => {
+    const value = html`
+      <pre
+        class="graf graf--pre graf--preV2"
+        data-code-block-lang="bash"
+        data-code-block-mode="2"
+        name="a82b"
+        spellcheck="false"
+      ><span class="pre--content">yum add @langchain/google</span></pre>
+    `
+    const expected = html`
+      <pre
+        class="graf graf--pre graf--preV2"
+        data-code-block-lang="bash"
+        data-code-block-mode="2"
+        name="a82b"
+        spellcheck="false"
+        data-pre-language="bash"
+        data-pre-label="Bash"
+      ><code class="hljs">yum add @langchain/google</code></pre>
+    `
 
     expect(await transform(value)).toEqualHtml(expected)
   })
@@ -898,14 +975,6 @@ describeForEachParser('highlightCode', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
-  it('should be idempotent on a Forem class="highlight LANG" block', async () => {
-    const value = '<pre class="highlight ruby"><code>def hello\n  puts "hi"\nend</code></pre>'
-    const once = await transform(value)
-    const twice = await transform(once)
-
-    expect(twice).toEqualHtml(once)
-  })
-
   it('should highlight a GitHub highlight-source-LANG block', async () => {
     const value =
       '<div class="highlight highlight-source-ruby"><pre><code>def hello\n  puts "hi"\nend</code></pre></div>'
@@ -913,23 +982,6 @@ describeForEachParser('highlightCode', (parseHtml) => {
       '<div class="highlight highlight-source-ruby"><pre data-pre-language="ruby" data-pre-label="Ruby"><code class="hljs"><span class="hljs-keyword">def</span> <span class="hljs-title function_">hello</span>\n  puts <span class="hljs-string">"hi"</span>\n<span class="hljs-keyword">end</span></code></pre></div>'
 
     expect(await transform(value)).toEqualHtml(expected)
-  })
-
-  it('should be idempotent on a GitHub highlight-source-LANG block', async () => {
-    const value =
-      '<div class="highlight highlight-source-ruby"><pre><code>def hello\n  puts "hi"\nend</code></pre></div>'
-    const once = await transform(value)
-    const twice = await transform(once)
-
-    expect(twice).toEqualHtml(once)
-  })
-
-  it('should be idempotent', async () => {
-    const value = '<pre><code class="language-js">const x = 1</code></pre>'
-    const once = await transform(value)
-    const twice = await transform(once)
-
-    expect(twice).toEqualHtml(once)
   })
 
   describe('language attributes', () => {
@@ -945,6 +997,24 @@ describeForEachParser('highlightCode', (parseHtml) => {
       const value = '<pre><code class="language-js">const x = 1</code></pre>'
       const expected =
         '<pre data-pre-language="js" data-pre-label="JavaScript"><code class="language-js hljs"><span class="hljs-keyword">const</span> x = <span class="hljs-number">1</span></code></pre>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    // Sphinx names Pygments' shell-session lexer in its wrapper class, 25 census feeds.
+    it('should highlight a Sphinx block whose language name carries a hyphen', async () => {
+      const value =
+        '<div class="highlight-shell-session notranslate"><div class="highlight"><pre>$ ls -la</pre></div></div>'
+      const expected =
+        '<div class="highlight-shell-session notranslate"><div class="highlight"><pre data-pre-label="Shell" data-pre-language="shell-session"><code class="hljs"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">ls</span> -la</span></code></pre></div></div>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should highlight a brush that spells C# as c-sharp', async () => {
+      const value = '<pre class="brush: c-sharp"><code>var x = 1;</code></pre>'
+      const expected =
+        '<pre data-pre-label="C#" data-pre-language="c-sharp" class="brush: c-sharp"><code class="hljs"><span class="hljs-keyword">var</span> x = <span class="hljs-number">1</span>;</code></pre>'
 
       expect(await transform(value)).toEqualHtml(expected)
     })
@@ -972,10 +1042,52 @@ describeForEachParser('highlightCode', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(value)
     })
 
+    const plaintextLanguages = ['plaintext', 'txt']
+
+    it.each(plaintextLanguages)(
+      'should leave a block declared as %s unlabeled',
+      async (language) => {
+        const value = `<pre><code class="language-${language}">just some plain text</code></pre>`
+
+        expect(await transform(value)).toEqualHtml(value)
+      },
+    )
+
+    it('should label a language the label map does not name by its capitalized token', async () => {
+      const value = '<pre><code class="language-docker">FROM node:22</code></pre>'
+      const expected =
+        '<pre data-pre-label="Docker" data-pre-language="docker"><code class="language-docker hljs"><span class="hljs-keyword">FROM</span> node:<span class="hljs-number">22</span></code></pre>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
     it('should leave a block declared as plain text unlabeled', async () => {
       const value = '<pre><code class="language-text">just some plain text</code></pre>'
 
       expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should highlight a Tistory block via data-ke-language', async () => {
+      const value = html`
+        <pre
+          id="code_1720771446049"
+          class="go"
+          data-ke-language="go"
+          data-ke-type="codeblock"
+        ><code>go env</code></pre>
+      `
+      const expected = html`
+        <pre
+          id="code_1720771446049"
+          class="go"
+          data-ke-language="go"
+          data-ke-type="codeblock"
+          data-pre-language="go"
+          data-pre-label="Go"
+        ><code class="hljs"><span class="hljs-keyword">go</span> env</code></pre>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
     })
   })
 
@@ -997,6 +1109,16 @@ describeForEachParser('highlightCode', (parseHtml) => {
       expect(await transform(value, { ...baseContext, highlightFn })).toEqualHtml(value)
     })
 
+    it('should drop a doctype a custom highlightFn writes', async () => {
+      const highlightFn: HighlightFn = (text) => text
+      const value =
+        '<pre><code class="language-html">&lt;!DOCTYPE html&gt;\n&lt;p&gt;Hi&lt;/p&gt;</code></pre><p>After.</p>'
+      const expected =
+        '<pre data-pre-language="html" data-pre-label="HTML"><code class="language-html hljs">\n<p>Hi</p></code></pre><p>After.</p>'
+
+      expect(await transform(value, { ...baseContext, highlightFn })).toEqualHtml(expected)
+    })
+
     it('should support an async highlightFn', async () => {
       const highlightFn: HighlightFn = async (text) => `<i>${text}</i>`
       const value = '<pre><code class="language-js">const x = 1</code></pre>'
@@ -1008,6 +1130,16 @@ describeForEachParser('highlightCode', (parseHtml) => {
   })
 
   describe('pre>code structure', () => {
+    // google-code-prettify numbers its lines as the items of an ordered list, with no newline.
+    it('should read each item of a numbered list as a line of its own', async () => {
+      const value =
+        '<pre class="prettyprint linenums lang-js"><ol class="linenums"><li class="L0">const a = 1</li><li class="L1">const b = 2</li></ol></pre>'
+      const expected =
+        '<pre data-pre-label="JavaScript" data-pre-language="js" class="prettyprint linenums lang-js"><code class="hljs"><span class="hljs-keyword">const</span> a = <span class="hljs-number">1</span>\n<span class="hljs-keyword">const</span> b = <span class="hljs-number">2</span></code></pre>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
     it('should wrap a bare pre content in a code', async () => {
       const value = '<pre>plain preformatted text</pre>'
       const expected = '<pre><code>plain preformatted text</code></pre>'
@@ -1050,6 +1182,65 @@ describeForEachParser('highlightCode', (parseHtml) => {
 
       expect(await transform(value)).toEqualHtml(expected)
     })
+  })
+
+  it('should be idempotent on a bare pre', async () => {
+    const value = '<pre class="language-js">const x = 1</pre>'
+    const once = await transform(value)
+    const twice = await transform(once)
+
+    expect(twice).toEqualHtml(once)
+  })
+
+  it('should be idempotent on a standalone code', async () => {
+    const value = '<code class="language-python">def hello():\n    print("hi")</code>'
+    const once = await transform(value)
+    const twice = await transform(once)
+
+    expect(twice).toEqualHtml(once)
+  })
+
+  it('should be idempotent on a Jekyll/Rouge block', async () => {
+    const value =
+      '<div class="language-rb highlighter-rouge"><div class="highlight"><pre class="highlight"><code>def hello\n  puts "hi"\nend</code></pre></div></div>'
+    const once = await transform(value)
+    const twice = await transform(once)
+
+    expect(twice).toEqualHtml(once)
+  })
+
+  it('should be idempotent on an Expressive Code block', async () => {
+    const value =
+      '<figure><figcaption><span>biome.json</span></figcaption><pre><code>{\n  "linter": true\n}</code></pre></figure>'
+    const once = await transform(value)
+    const twice = await transform(once)
+
+    expect(twice).toEqualHtml(once)
+  })
+
+  it('should be idempotent on a Forem class="highlight LANG" block', async () => {
+    const value = '<pre class="highlight ruby"><code>def hello\n  puts "hi"\nend</code></pre>'
+    const once = await transform(value)
+    const twice = await transform(once)
+
+    expect(twice).toEqualHtml(once)
+  })
+
+  it('should be idempotent on a GitHub highlight-source-LANG block', async () => {
+    const value =
+      '<div class="highlight highlight-source-ruby"><pre><code>def hello\n  puts "hi"\nend</code></pre></div>'
+    const once = await transform(value)
+    const twice = await transform(once)
+
+    expect(twice).toEqualHtml(once)
+  })
+
+  it('should be idempotent', async () => {
+    const value = '<pre><code class="language-js">const x = 1</code></pre>'
+    const once = await transform(value)
+    const twice = await transform(once)
+
+    expect(twice).toEqualHtml(once)
   })
 })
 

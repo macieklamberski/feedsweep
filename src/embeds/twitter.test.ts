@@ -6,13 +6,16 @@ import {
   readTwitterHeight,
   twitterAmpEmbedResolver,
   twitterBlockquoteEmbedResolver,
+  twitterEmbettyEmbedResolver,
   twitterIframeEmbedResolver,
   twitterResolveEmbed,
+  twitterS9eEmbedResolver,
   twitterSubstackEmbedResolver,
 } from './twitter.js'
 
 const statusId = '123456789012345'
 const playerUrl = `https://platform.twitter.com/embed/Tweet.html?id=${statusId}`
+const standInUrl = `https://x.com/i/status/${statusId}`
 const statusUrl = `https://x.com/user/status/${statusId}`
 
 // Every `data-embed-*` field the placeholder carries, for the shapes that only resolve once the
@@ -58,14 +61,13 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
         src: playerUrl,
         url: statusUrl,
         description: 'Tweet text here.',
-        author: 'Display Name',
-        date: 'May 12, 2020',
+        author: '@user',
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should keep the byline as written when it is not the dialog shape', async () => {
+    it('should read the author from the status url when the byline is not the dialog shape', async () => {
       const value = html`
         <blockquote class="twitter-tweet">
           <p lang="en" dir="ltr">Tweet text here.</p>
@@ -81,14 +83,13 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
         src: playerUrl,
         url: statusUrl,
         description: 'Tweet text here.',
-        author: 'Posted by somebody',
-        date: 'May 12, 2020',
+        author: '@user',
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should read the display name out of a byline whose handle runs long', async () => {
+    it('should read a handle that runs past fifteen characters from the status url', async () => {
       const value = html`
         <blockquote class="twitter-tweet">
           <p lang="en" dir="ltr">Tweet text here.</p>
@@ -104,8 +105,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
         src: playerUrl,
         url: `https://x.com/sixteencharacter/status/${statusId}`,
         description: 'Tweet text here.',
-        author: 'Display Name',
-        date: 'May 12, 2020',
+        author: '@sixteencharacter',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -128,8 +128,161 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
         src: playerUrl,
         url: statusUrl,
         description: 'First paragraph of a long tweet.\nSecond paragraph of the same tweet.',
-        author: 'Display Name',
-        date: 'May 12, 2020',
+        author: '@user',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the author from the status url beside a byline led by an en dash', async () => {
+      const value = html`
+        <blockquote class="twitter-tweet">
+          <p lang="en" dir="ltr">Tweet text here.</p>
+          <p>
+            &ndash; Display Name (@user)
+            <a href="https://twitter.com/user/status/123456789012345">May 12, 2020</a>
+          </p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: statusId,
+        src: playerUrl,
+        url: statusUrl,
+        description: 'Tweet text here.',
+        author: '@user',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the author from the status url beside a byline led by a hyphen', async () => {
+      const value = html`
+        <blockquote class="twitter-tweet">
+          <p lang="en" dir="ltr">Tweet text here.</p>
+          <p>
+            - Display Name (@user)
+            <a href="https://twitter.com/user/status/123456789012345">May 12, 2020</a>
+          </p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: statusId,
+        src: playerUrl,
+        url: statusUrl,
+        description: 'Tweet text here.',
+        author: '@user',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the author from the status url beside a byline led by text', async () => {
+      const value = html`
+        <blockquote class="twitter-tweet">
+          <p lang="en" dir="ltr">Tweet text here.</p>
+          <p>
+            Posted &mdash; Display Name (@user)
+            <a href="https://twitter.com/user/status/123456789012345">May 12, 2020</a>
+          </p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: statusId,
+        src: playerUrl,
+        url: statusUrl,
+        description: 'Tweet text here.',
+        author: '@user',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the author from the status url beside a byline trailed by text', async () => {
+      const value = html`
+        <blockquote class="twitter-tweet">
+          <p lang="en" dir="ltr">Tweet text here.</p>
+          <p>
+            &mdash; Display Name (@user) via web
+            <a href="https://twitter.com/user/status/123456789012345">May 12, 2020</a>
+          </p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: statusId,
+        src: playerUrl,
+        url: statusUrl,
+        description: 'Tweet text here.',
+        author: '@user',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep the case of a handle that holds capitals', async () => {
+      const value = html`
+        <blockquote class="twitter-tweet">
+          <p lang="en" dir="ltr">Tweet text here.</p>
+          <p>
+            &mdash; Display Name (@AarikaRhodes)
+            <a href="https://twitter.com/AarikaRhodes/status/1468647038925500418">May 12, 2020</a>
+          </p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: '1468647038925500418',
+        src: 'https://platform.twitter.com/embed/Tweet.html?id=1468647038925500418',
+        url: 'https://x.com/AarikaRhodes/status/1468647038925500418',
+        description: 'Tweet text here.',
+        author: '@AarikaRhodes',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read a handle that holds digits', async () => {
+      const value = html`
+        <blockquote class="twitter-tweet">
+          <p lang="en" dir="ltr">Tweet text here.</p>
+          <p>
+            &mdash; Display Name (@a01744)
+            <a href="https://twitter.com/a01744/status/1458434502930358280">May 12, 2020</a>
+          </p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: '1458434502930358280',
+        src: 'https://platform.twitter.com/embed/Tweet.html?id=1458434502930358280',
+        url: 'https://x.com/a01744/status/1458434502930358280',
+        description: 'Tweet text here.',
+        author: '@a01744',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read a handle that holds an underscore', async () => {
+      const value = html`
+        <blockquote class="twitter-tweet">
+          <p lang="en" dir="ltr">Tweet text here.</p>
+          <p>
+            &mdash; Display Name (@a_cowley)
+            <a href="https://twitter.com/a_cowley/status/677212533854466048">May 12, 2020</a>
+          </p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: '677212533854466048',
+        src: 'https://platform.twitter.com/embed/Tweet.html?id=677212533854466048',
+        url: 'https://x.com/a_cowley/status/677212533854466048',
+        description: 'Tweet text here.',
+        author: '@a_cowley',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -137,6 +290,27 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
+    it('should state no author for a status url that names no handle', async () => {
+      const value = html`
+        <blockquote class="twitter-tweet">
+          <p lang="en" dir="ltr">Tweet text here.</p>
+          <p>
+            &mdash; Display Name (@user)
+            <a href="https://x.com/i/status/123456789012345">May 12, 2020</a>
+          </p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: statusId,
+        src: playerUrl,
+        url: standInUrl,
+        description: 'Tweet text here.',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should return undefined when nothing names a status', async () => {
       const value = '<blockquote class="twitter-tweet"><p>Just some text.</p></blockquote>'
 
@@ -154,7 +328,39 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should return undefined for an id that is not numeric', async () => {
+    it('should return undefined for a status path nested under another directory', async () => {
+      const value = html`
+        <blockquote class="twitter-tweet">
+          <p>Text.</p>
+          <a href="https://twitter.com/x/user/status/${statusId}">Date</a>
+        </blockquote>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should take data-twitter-tweet-id over data-tweet-id when both are present', async () => {
+      const value = html`
+        <blockquote
+          class="twitter-tweet"
+          data-twitter-tweet-id="987654321098765"
+          data-tweet-id="${statusId}"
+        >
+          <p>Text.</p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: '987654321098765',
+        src: 'https://platform.twitter.com/embed/Tweet.html?id=987654321098765',
+        url: 'https://x.com/i/status/987654321098765',
+        description: 'Text.',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should return undefined for a declared id outside the digits', async () => {
       const value = html`
         <blockquote
           class="twitter-tweet"
@@ -167,22 +373,31 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    // A block copied between platforms carries several generations of the attribute, and only
-    // the later one is intact, so each is validated rather than the first present one winning.
-    it('should read a later id attribute when an earlier one is malformed', async () => {
+    it('should return undefined for a framed id outside the digits', async () => {
       const value = html`
-        <blockquote
-          class="twitter-tweet"
-          data-twitter-tweet-id="../evil"
-          data-tweet-id="${statusId}"
-        >
+        <blockquote class="twitter-tweet">
           <p>Text.</p>
+          <iframe src="https://platform.twitter.com/embed/Tweet.html?id=..%2Fevil"></iframe>
+        </blockquote>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+  })
+
+  describe('edge cases', () => {
+    it('should read the framed id from a frame the feed escaped twice', async () => {
+      const value = html`
+        <blockquote class="twitter-tweet">
+          <p>Text.</p>
+          <iframe src="https://platform.twitter.com/embed/Tweet.html?dnt=true&amp;amp;id=123456789012345"></iframe>
         </blockquote>
       `
       const expected: EmbedResolverResult = {
         provider: 'twitter',
         id: statusId,
-        src: `https://platform.twitter.com/embed/Tweet.html?id=${statusId}`,
+        src: playerUrl,
+        url: standInUrl,
         description: 'Text.',
       }
 
@@ -213,8 +428,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
           src: playerUrl,
           url: statusUrl,
           description: 'Tweet text here.',
-          author: 'Display Name',
-          date: 'May 12, 2020',
+          author: '@user',
         }
 
         expect(await extract(value)).toEqual(expected)
@@ -237,6 +451,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
           provider: 'twitter',
           id: statusId,
           src: playerUrl,
+          url: standInUrl,
         }
 
         expect(await extract(value)).toEqual(expected)
@@ -245,7 +460,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
 
     describe('Variant #10: skeleton blockquote naming the tweet in an attribute', () => {
       // The class arrives compounded here, which is why it is matched as a token.
-      it('should carry the id and the status url, with no text to take', async () => {
+      it('should carry the id, the status url and its handle, with no text to take', async () => {
         const value = html`
           <blockquote
             class="rm-embed twitter-tweet"
@@ -259,6 +474,25 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
           id: statusId,
           src: playerUrl,
           url: statusUrl,
+          author: '@user',
+        }
+
+        expect(await extract(value)).toEqual(expected)
+      })
+
+      it('should carry the id when the attribute is all the skeleton holds', async () => {
+        const value = html`
+          <blockquote
+            class="rm-embed twitter-tweet"
+            data-partner="rebelmouse"
+            data-twitter-tweet-id="2072040167112638956"
+          ></blockquote>
+        `
+        const expected: EmbedResolverResult = {
+          provider: 'twitter',
+          id: '2072040167112638956',
+          src: 'https://platform.twitter.com/embed/Tweet.html?id=2072040167112638956',
+          url: 'https://x.com/i/status/2072040167112638956',
         }
 
         expect(await extract(value)).toEqual(expected)
@@ -267,8 +501,8 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
 
     describe('Variant #10a: skeleton blockquote keeping the byline punctuation only', () => {
       // The skeleton fills in neither half of the byline, so what survives is the dash and an
-      // empty handle. Carrying that through would state it as the author.
-      it('should state no author for a byline naming nobody', async () => {
+      // empty handle. The status url still names the handle.
+      it('should read the author from the status url when the byline names nobody', async () => {
         const value = html`
           <blockquote class="twitter-tweet">
             <p></p>
@@ -281,7 +515,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
           id: statusId,
           src: playerUrl,
           url: statusUrl,
-          date: 'May 1, 2024',
+          author: '@user',
         }
 
         expect(await extract(value)).toEqual(expected)
@@ -321,8 +555,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
           src: playerUrl,
           url: statusUrl,
           description: 'Tweet text here.',
-          author: 'Display Name',
-          date: 'May 12, 2020',
+          author: '@user',
         }
 
         expect(await extract(value)).toEqual(expected)
@@ -348,8 +581,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
           src: playerUrl,
           url: statusUrl,
           description: 'Tweet text here.',
-          author: 'Display Name',
-          date: 'May 12, 2020',
+          author: '@user',
         }
 
         expect(await extract(value)).toEqual(expected)
@@ -380,8 +612,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
         src: 'https://platform.twitter.com/embed/Tweet.html?id=698590349225287682',
         url: 'https://x.com/itsniner/status/698590349225287682',
         description: 'Tweet text with a video. pic.twitter.com/mjQaqccCMe',
-        author: 'niner',
-        date: '13. Februar 2016',
+        author: '@itsniner',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -415,8 +646,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
         src: playerUrl,
         url: statusUrl,
         description: 'Tweet text here.',
-        author: 'Display Name',
-        date: 'May 12, 2020',
+        author: '@user',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -438,8 +668,54 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
         src: playerUrl,
         url: statusUrl,
         description: 'Tweet text here.',
-        author: 'Display Name',
-        date: 'May 12, 2020',
+        author: '@user',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  // A feed that cut into the status link's query leaves the id glued to what followed it.
+  describe('a status link cut inside its query', () => {
+    it('should read the id up to its last digit when the query lost its question mark', async () => {
+      const value = html`
+        <blockquote class="twitter-tweet">
+          <p lang="en" dir="ltr">Tweet text here.</p>
+          <p>
+            &mdash; Display Name (@user)
+            <a href="https://twitter.com/user/status/${statusId}_src=twsrc%5Etfw">December 23, 2019</a>
+          </p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: statusId,
+        src: playerUrl,
+        url: statusUrl,
+        description: 'Tweet text here.',
+        author: '@user',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the id up to its last digit when letters follow it', async () => {
+      const value = html`
+        <blockquote class="twitter-tweet">
+          <p lang="en" dir="ltr">Tweet text here.</p>
+          <p>
+            &mdash; Display Name (@user)
+            <a href="https://twitter.com/user/status/${statusId}abc">May 12, 2020</a>
+          </p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: statusId,
+        src: playerUrl,
+        url: statusUrl,
+        description: 'Tweet text here.',
+        author: '@user',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -468,8 +744,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
           src: playerUrl,
           url: statusUrl,
           description: 'Tweet text here.',
-          author: 'Display Name',
-          date: 'May 12, 2020',
+          author: '@user',
         }
 
         expect(await extract(value)).toEqual(expected)
@@ -492,7 +767,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
           src: playerUrl,
           url: statusUrl,
           description: 'Tweet text here.',
-          date: 'May 12, 2020',
+          author: '@user',
         }
 
         expect(await extract(value)).toEqual(expected)
@@ -515,7 +790,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
           src: playerUrl,
           url: statusUrl,
           description: 'Tweet text here.',
-          date: 'May 12, 2020',
+          author: '@user',
         }
 
         expect(await extract(value)).toEqual(expected)
@@ -538,7 +813,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
           src: playerUrl,
           url: statusUrl,
           description: 'Tweet text here.',
-          date: 'May 12, 2020',
+          author: '@user',
         }
 
         expect(await extract(value)).toEqual(expected)
@@ -561,7 +836,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
           src: playerUrl,
           url: statusUrl,
           description: 'Tweet text here.',
-          date: 'May 12, 2020',
+          author: '@user',
         }
 
         expect(await extract(value)).toEqual(expected)
@@ -584,7 +859,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
           src: playerUrl,
           url: statusUrl,
           description: 'Tweet text here.',
-          date: 'May 12, 2020',
+          author: '@user',
         }
 
         expect(await extract(value)).toEqual(expected)
@@ -605,7 +880,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
           src: playerUrl,
           url: statusUrl,
           description: 'Tweet text here.',
-          date: 'May 12, 2020',
+          author: '@user',
         }
 
         expect(await extract(value)).toEqual(expected)
@@ -626,7 +901,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
           src: playerUrl,
           url: statusUrl,
           description: 'Tweet text here.',
-          date: 'May 12, 2020',
+          author: '@user',
         }
 
         expect(await extract(value)).toEqual(expected)
@@ -716,6 +991,65 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
   })
+
+  describe('the tweet as the feed ships it, before the paragraph and emoji passes', () => {
+    it('should read the text from a div and the byline from the loose run after it', async () => {
+      const value = html`
+        <blockquote
+          class="twitter-tweet tw-align-center"
+          data-lang="en"
+        >
+          <div
+            dir="ltr"
+            lang="en"
+          >
+            The effect is mediated by the cells and is not optimal without them.
+          </div>
+          — Example Lab (@examplelab) <a href="https://twitter.com/examplelab/status/123456789012345?ref_src=twsrc%5Etfw">March 21, 2019</a>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: '123456789012345',
+        src: 'https://platform.twitter.com/embed/Tweet.html?id=123456789012345',
+        url: 'https://x.com/examplelab/status/123456789012345',
+        description: 'The effect is mediated by the cells and is not optimal without them.',
+        author: '@examplelab',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read an emoji image in the tweet text by its alt', async () => {
+      const value = html`
+        <blockquote class="twitter-tweet">
+          <p
+            dir="ltr"
+            lang="en"
+          >
+            On fire tonight!!
+            <img
+              src="https://example.com/emoji/72x72/1f525.png"
+              alt="🔥"
+              class="wp-smiley"
+              style="height: 1em; max-height: 1em;"
+            />
+          </p>
+          <p>— Example Show (@exampleshow) <a href="https://x.com/exampleshow/status/123456789012345?ref_src=twsrc%5Etfw">June 20, 2026</a></p>
+        </blockquote>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: '123456789012345',
+        src: 'https://platform.twitter.com/embed/Tweet.html?id=123456789012345',
+        url: 'https://x.com/exampleshow/status/123456789012345',
+        description: 'On fire tonight!! 🔥',
+        author: '@exampleshow',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
 })
 
 // Found by probing the pipeline (2026-08-12), not by the survey's 200-file sample, so its
@@ -724,7 +1058,7 @@ describeForEachParser('twitterBlockquoteEmbedResolver', (parseHtml) => {
 describeForEachParser('twitterAmpEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, twitterAmpEmbedResolver)
 
-  it('should carry the id, the player and the size the component states', async () => {
+  it('should carry the id and the player the component states', async () => {
     const value = html`
       <amp-twitter
         width="375"
@@ -737,11 +1071,38 @@ describeForEachParser('twitterAmpEmbedResolver', (parseHtml) => {
       provider: 'twitter',
       id: statusId,
       src: playerUrl,
-      width: 375,
-      height: 472,
+      url: standInUrl,
     }
 
     expect(await extract(value)).toEqual(expected)
+  })
+})
+
+describeForEachParser('twitterEmbettyEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, twitterEmbettyEmbedResolver)
+
+  it('should build the player from the status id', async () => {
+    const value = '<embetty-tweet status="1196161740582588416"></embetty-tweet>'
+    const expected: EmbedResolverResult = {
+      provider: 'twitter',
+      id: '1196161740582588416',
+      src: 'https://platform.twitter.com/embed/Tweet.html?id=1196161740582588416',
+      url: 'https://x.com/i/status/1196161740582588416',
+    }
+
+    expect(await extract(value)).toEqual(expected)
+  })
+
+  it('should not claim a status that is not a tweet id', async () => {
+    const value = '<embetty-tweet status="../1196161740582588416"></embetty-tweet>'
+
+    expect(await extract(value)).toBeUndefined()
+  })
+
+  it('should not claim an empty status', async () => {
+    const value = '<embetty-tweet status=""></embetty-tweet>'
+
+    expect(await extract(value)).toBeUndefined()
   })
 })
 
@@ -864,7 +1225,7 @@ describeForEachParser('twitterSubstackEmbedResolver', (parseHtml) => {
         src: playerUrl,
         url: statusUrl,
         description: 'Tweet text here.',
-        author: 'user',
+        author: '@user',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -1050,6 +1411,126 @@ describeForEachParser('twitterSubstackEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
   })
+
+  describe('the static div.tweet card the component wrote before', () => {
+    it('should read the full_text payload of a card with no component name', async () => {
+      const cardAttrs = jsonAttrValue({
+        url: 'https://twitter.com/rdrn_/status/1593251129147920386',
+        full_text:
+          'I think tech/SW teams should (be required) to build APIs of core business data concepts (customers, orders, products) way earlier',
+        username: 'mattarderne',
+        name: 'Matt Arderne',
+        date: 'Thu Nov 17 14:34:05 +0000 2022',
+        photos: [],
+        quoted_tweet: {},
+        retweet_count: 2,
+        like_count: 39,
+        expanded_url: {},
+        video_url: null,
+        belowTheFold: false,
+      })
+      const value = html`
+        <div
+          class="tweet"
+          data-attrs="${cardAttrs}"
+        >
+          <a
+            class="tweet-link-top"
+            href="https://twitter.com/rdrn_/status/1593251129147920386"
+            target="_blank"
+          >
+            <div class="tweet-header">
+              <img
+                class="tweet-header-avatar"
+                src="https://substackcdn.com/image/twitter_name/w_96/mattarderne.jpg"
+                alt="Twitter avatar for @mattarderne"
+              >
+              <div class="tweet-header-text">
+                <span class="tweet-author-name">Matt Arderne</span>
+                <span class="tweet-author-handle">@mattarderne</span>
+              </div>
+            </div>
+            <div class="tweet-text">
+              I think tech/SW teams should (be required) to build APIs of core business data
+              concepts (customers, orders, products) way earlier
+            </div>
+          </a>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: '1593251129147920386',
+        src: 'https://platform.twitter.com/embed/Tweet.html?id=1593251129147920386',
+        url: 'https://x.com/rdrn_/status/1593251129147920386',
+        description:
+          'I think tech/SW teams should (be required) to build APIs of core business data concepts (customers, orders, products) way earlier',
+        author: 'Matt Arderne',
+        date: 'Thu Nov 17 14:34:05 +0000 2022',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the html and author_name of a TwitterToDOM payload', async () => {
+      const cardAttrs = jsonAttrValue({
+        url: 'https://twitter.com/nwquah/status/1006226551942377472',
+        html: '<p lang="en" dir="ltr">the dude <a href="https://twitter.com/pkafka?ref_src=twsrc%5Etfw">@pkafka</a> articulates a thing I’ve been trying to say for a while but better<br><br>“You may well see podcast advertising move much faster — but it also means podcast advertising will be more unpleasant. Let’s hope the podcast guys keep puttering along.”<a href="https://t.co/LSmr9iVwIH">https://t.co/LSmr9iVwIH</a></p>',
+        author: 'nwquah',
+        author_name: 'nick q',
+        date: 'June 11, 2018',
+      })
+      const value = html`
+        <div
+          class="tweet"
+          data-component-name="TwitterToDOM"
+          data-attrs="${cardAttrs}"
+        >
+          <a
+            class="tweet-header"
+            href="https://twitter.com/nwquah"
+            target="_blank"
+          >
+            <img src="https://substackcdn.com/image/twitter_name/w_48/nwquah.jpg">
+            <span class="tweet-author-name">nick q</span>
+            <span class="tweet-author">@nwquah</span>
+          </a>
+          <p>
+            the dude
+            <a
+              href="https://twitter.com/pkafka?ref_src=twsrc%5Etfw"
+              target="_blank"
+            >@pkafka</a>
+            articulates a thing I’ve been trying to say for a while but better
+            <br>
+            <br>
+            “You may well see podcast advertising move much faster — but it also means podcast
+            advertising will be more unpleasant. Let’s hope the podcast guys keep puttering along.”
+            <a
+              href="https://t.co/LSmr9iVwIH"
+              target="_blank"
+            >https://t.co/LSmr9iVwIH</a>
+          </p>
+          <a
+            class="tweet-date"
+            href="https://twitter.com/nwquah/status/1006226551942377472"
+            target="_blank"
+          >June 11, 2018</a>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: '1006226551942377472',
+        src: 'https://platform.twitter.com/embed/Tweet.html?id=1006226551942377472',
+        url: 'https://x.com/nwquah/status/1006226551942377472',
+        description:
+          'the dude @pkafka articulates a thing I’ve been trying to say for a while but better\n\n“You may well see podcast advertising move much faster — but it also means podcast advertising will be more unpleasant. Let’s hope the podcast guys keep puttering along.”https://t.co/LSmr9iVwIH',
+        author: 'nick q',
+        date: 'June 11, 2018',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
 })
 
 describe('twitterResolveEmbed', () => {
@@ -1058,9 +1539,10 @@ describe('twitterResolveEmbed', () => {
       provider: 'twitter',
       id: statusId,
       src: playerUrl,
+      url: standInUrl,
     }
 
-    expect(twitterResolveEmbed(playerUrl)).toEqual(expected)
+    expect(twitterResolveEmbed(new URL(playerUrl))).toEqual(expected)
   })
 
   it('should resolve the newer player path onto the same placeholder', () => {
@@ -1069,21 +1551,28 @@ describe('twitterResolveEmbed', () => {
       provider: 'twitter',
       id: statusId,
       src: playerUrl,
+      url: standInUrl,
     }
 
-    expect(twitterResolveEmbed(value)).toEqual(expected)
+    expect(twitterResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for another path on the player host', () => {
-    expect(twitterResolveEmbed('https://platform.twitter.com/widgets.js')).toBeUndefined()
+    const value = 'https://platform.twitter.com/widgets.js'
+
+    expect(twitterResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should return undefined for a player url with no id', () => {
-    expect(twitterResolveEmbed('https://platform.twitter.com/embed/Tweet.html')).toBeUndefined()
+    const value = 'https://platform.twitter.com/embed/Tweet.html'
+
+    expect(twitterResolveEmbed(new URL(value))).toBeUndefined()
   })
 
-  it('should return undefined for an invalid url', () => {
-    expect(twitterResolveEmbed('not a url')).toBeUndefined()
+  it('should return undefined for a player id outside the digits', () => {
+    const value = 'https://platform.twitter.com/embed/Tweet.html?id=20x'
+
+    expect(twitterResolveEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should resolve a status page whose handle runs past fifteen characters', () => {
@@ -1093,9 +1582,10 @@ describe('twitterResolveEmbed', () => {
       id: statusId,
       src: playerUrl,
       url: `https://x.com/sixteencharacter/status/${statusId}`,
+      author: '@sixteencharacter',
     }
 
-    expect(twitterResolveEmbed(value)).toEqual(expected)
+    expect(twitterResolveEmbed(new URL(value))).toEqual(expected)
   })
 })
 
@@ -1110,6 +1600,7 @@ describeForEachParser('twitterIframeEmbedResolver', (parseHtml) => {
       provider: 'twitter',
       id: statusId,
       src: playerUrl,
+      url: standInUrl,
     }
 
     expect(await extract(value)).toEqual(expected)
@@ -1136,7 +1627,19 @@ describeForEachParser('twitterIframeEmbedResolver', (parseHtml) => {
     ]
 
     it.each(playerUrls)('should mint the player from %s', async (url) => {
-      const value = html`<iframe src="${url}"></iframe>`
+      const value = `<iframe src="${url}"></iframe>`
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: statusId,
+        src: playerUrl,
+        url: `https://x.com/i/status/${statusId}`,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the id up to its last digit on an internal path', async () => {
+      const value = `<iframe src="https://x.com/i/web/status/${statusId}abc"></iframe>`
       const expected: EmbedResolverResult = {
         provider: 'twitter',
         id: statusId,
@@ -1153,45 +1656,49 @@ describeForEachParser('twitterIframeEmbedResolver', (parseHtml) => {
   // placeholder pointing at nothing a reader can load.
   describe('the status page a wrapper frames instead of the player', () => {
     it('should mint the player from a framed status page', async () => {
-      const value = html`<iframe src="${statusUrl}"></iframe>`
+      const value = `<iframe src="${statusUrl}"></iframe>`
       const expected: EmbedResolverResult = {
         provider: 'twitter',
         id: statusId,
         src: playerUrl,
         url: statusUrl,
+        author: '@user',
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
     it('should mint the same player from the twitter.com spelling', async () => {
-      const value = html`<iframe src="https://twitter.com/user/status/${statusId}"></iframe>`
+      const value = `<iframe src="https://twitter.com/user/status/${statusId}"></iframe>`
       const expected: EmbedResolverResult = {
         provider: 'twitter',
         id: statusId,
         src: playerUrl,
         url: statusUrl,
+        author: '@user',
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
     // The id is the enrichment key, so a page carrier and a player carrier naming one tweet have
-    // to agree on it. Both results are stated whole: the only difference is the url, which the
-    // page states a handle for and the player does not.
+    // to agree on it. Both results are stated whole: the page names its handle in the url and the
+    // author, and the player has only the `i` stand-in.
     it('should give a page carrier the id its player carrier states', async () => {
-      const playerValue = html`<iframe src="${playerUrl}"></iframe>`
-      const pageValue = html`<iframe src="${statusUrl}"></iframe>`
+      const playerValue = `<iframe src="${playerUrl}"></iframe>`
+      const pageValue = `<iframe src="${statusUrl}"></iframe>`
       const expectedPlayer: EmbedResolverResult = {
         provider: 'twitter',
         id: statusId,
         src: playerUrl,
+        url: standInUrl,
       }
       const expectedPage: EmbedResolverResult = {
         provider: 'twitter',
         id: statusId,
         src: playerUrl,
         url: statusUrl,
+        author: '@user',
       }
 
       expect(await extract(playerValue)).toEqual(expectedPlayer)
@@ -1203,36 +1710,102 @@ describeForEachParser('twitterIframeEmbedResolver', (parseHtml) => {
   // that is not a status has to be refused by name rather than by the host gate.
   describe('shapes on the host that are not a tweet', () => {
     it('should return undefined for a bare profile', async () => {
-      const value = html`<iframe src="https://x.com/user"></iframe>`
+      const value = '<iframe src="https://x.com/user"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
 
     it('should return undefined for a search page', async () => {
-      const value = html`<iframe src="https://x.com/search?q=feeds"></iframe>`
+      const value = '<iframe src="https://x.com/search?q=feeds"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
 
     it('should return undefined for a hashtag page', async () => {
-      const value = html`<iframe src="https://x.com/hashtag/feeds"></iframe>`
+      const value = '<iframe src="https://x.com/hashtag/feeds"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
 
     it('should return undefined for the site root', async () => {
-      const value = html`<iframe src="https://x.com/"></iframe>`
+      const value = '<iframe src="https://x.com/"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
   })
 })
 
-// The three survey shapes whose markup the resolver cannot read as published: the byline is a
-// bare text node until the pipeline wraps it into a paragraph, and the Atom payload is markup
-// only after the entities are decoded. Both are what earlier transforms hand over, so the
-// assertion belongs at the end of the pipeline rather than on the resolver.
-describeForEachParser('twitter shapes the pipeline repairs first', (parseHtml) => {
+describeForEachParser('twitterS9eEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, twitterS9eEmbedResolver)
+
+  describe('happy paths', () => {
+    it('should read the status id out of the helper frame', async () => {
+      const value = html`
+        <iframe
+          data-s9e-mediaembed="twitter"
+          data-s9e-mediaembed-api="2"
+          style="height:350px;width:550px"
+          src="https://s9e.github.io/iframe/2/twitter.min.html#2073030328415858798#theme=auto"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: '2073030328415858798',
+        src: 'https://platform.twitter.com/embed/Tweet.html?id=2073030328415858798',
+        url: 'https://x.com/i/status/2073030328415858798',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the first helper generation the same way', async () => {
+      const value = html`
+        <iframe
+          data-s9e-mediaembed="twitter"
+          src="https://s9e.github.io/iframe/twitter.min.html#1022299781106819073"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'twitter',
+        id: '1022299781106819073',
+        src: 'https://platform.twitter.com/embed/Tweet.html?id=1022299781106819073',
+        url: 'https://x.com/i/status/1022299781106819073',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('sad paths', () => {
+    it('should ignore a foreign host naming the helper in its path', async () => {
+      const value = html`
+        <iframe
+          data-s9e-mediaembed="twitter"
+          src="https://evil.test/iframe/2/twitter.min.html#1022299781106819073"
+        ></iframe>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+  })
+
+  describe('edge cases', () => {
+    it('should return undefined for a fragment holding more than the digits of an id', async () => {
+      const value = html`
+        <iframe
+          data-s9e-mediaembed="twitter"
+          src="https://s9e.github.io/iframe/2/twitter.min.html#123&lang=en"
+        ></iframe>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+  })
+})
+
+// The Atom payload is markup only after the entities are decoded, and the loader beside a
+// blockquote goes only in a later pass, so these survey shapes are asserted on the pipeline.
+describeForEachParser('twitter shapes asserted on the pipeline', (parseHtml) => {
   const convert = (value: string): Promise<string> => {
     return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
@@ -1260,15 +1833,14 @@ describeForEachParser('twitter shapes the pipeline repairs first', (parseHtml) =
       ></script>
     `
 
-    it('should carry every field across once the byline is a paragraph', async () => {
+    it('should carry every field across', async () => {
       const expected: Record<string, string> = {
         provider: 'twitter',
         id: statusId,
         src: playerUrl,
         url: statusUrl,
         description: 'Tweet text here.',
-        author: 'Display Name',
-        date: 'May 12, 2020',
+        author: '@user',
       }
 
       expect(await placeholder(value)).toEqual(expected)
@@ -1289,8 +1861,7 @@ describeForEachParser('twitter shapes the pipeline repairs first', (parseHtml) =
         src: playerUrl,
         url: statusUrl,
         description: 'Tweet text here.',
-        author: 'Display Name',
-        date: 'May 12, 2020',
+        author: '@user',
       }
 
       expect(await placeholder(value)).toEqual(expected)
@@ -1328,8 +1899,28 @@ describeForEachParser('twitter shapes the pipeline repairs first', (parseHtml) =
         src: playerUrl,
         url: statusUrl,
         description: 'Tweet text here.',
-        author: 'Display Name',
-        date: 'May 12, 2020',
+        author: '@user',
+      }
+
+      expect(await placeholder(value)).toEqual(expected)
+    })
+  })
+
+  describe('Variant #11: tweet text beside the byline with no paragraph of its own', () => {
+    it('should read the text before the line break as the description', async () => {
+      const value = html`
+        <blockquote class="twitter-tweet">
+          I'd love to see some serious environmental writer do a post on what good things might come from global warming. Surely there must be some.<br />
+          — Megan McArdle (@asymmetricinfo) <a href="https://twitter.com/asymmetricinfo/status/336850961828024323">May 21, 2013</a></blockquote>
+      `
+      const expected: Record<string, string> = {
+        provider: 'twitter',
+        id: '336850961828024323',
+        src: 'https://platform.twitter.com/embed/Tweet.html?id=336850961828024323',
+        url: 'https://x.com/asymmetricinfo/status/336850961828024323',
+        description:
+          "I'd love to see some serious environmental writer do a post on what good things might come from global warming. Surely there must be some.",
+        author: '@asymmetricinfo',
       }
 
       expect(await placeholder(value)).toEqual(expected)

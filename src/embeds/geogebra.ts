@@ -1,0 +1,92 @@
+import { getPathSegments, isAnyOf, isHostOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
+import { createUrlEmbedResolver } from '../utils/widgets.js'
+
+const provider = 'geogebra'
+
+// Listed exactly, not by subdomain: tube.geogebra.org no longer resolves and its numeric ids
+// do not map onto the current materials.
+const hosts = ['geogebra.org', 'www.geogebra.org']
+
+const sizes = {
+  // The iframe lays the applet out at 800 by 600 when the path names no width and height, and
+  // scales it into the frame at its own ratio.
+  material: { ratio: '4/3' },
+}
+
+type Material = {
+  id: string
+  layout: string
+}
+
+// The iframe reads its options as `/{key}/{value}` pairs after the id, the last one winning.
+// `width` and `height` set the size the applet is laid out at before it is scaled to the frame.
+const readLayout = (options: Array<string>): string => {
+  let width: string | undefined
+  let height: string | undefined
+
+  for (let index = 0; index < options.length; index += 2) {
+    const value = options[index + 1]
+
+    if (isAnyOf(options[index], 'width')) {
+      width = value
+    }
+
+    if (isAnyOf(options[index], 'height')) {
+      height = value
+    }
+  }
+
+  if (!width || !height) {
+    return ''
+  }
+
+  return `/width/${width}/height/${height}`
+}
+
+const readMaterial = (segments: Array<string>): Material | undefined => {
+  const [route, ...rest] = segments
+
+  if (isAnyOf(route, 'material')) {
+    const [kind, idWord, id, ...options] = rest
+
+    if (!isAnyOf(kind, 'iframe') || !isAnyOf(idWord, 'id') || !id) {
+      return
+    }
+
+    return {
+      id,
+      layout: readLayout(options),
+    }
+  }
+
+  if (isAnyOf(route, ['m', 'classic']) && rest.length === 1) {
+    return {
+      id: rest[0],
+      layout: '',
+    }
+  }
+}
+
+// GeoGebra's material iframe, `/material/iframe/id/{id}` with its options as `/{key}/{value}`
+// pairs, and the material page `/m/{id}` and the Classic app `/classic/{id}` framed instead.
+// The ids are case-sensitive.
+export const geogebraResolveEmbed: ResolveUrlEmbed = (url) => {
+  const material = readMaterial(getPathSegments(url))
+
+  if (!material) {
+    return
+  }
+
+  return {
+    provider,
+    id: material.id,
+    src: `https://www.geogebra.org/material/iframe/id/${material.id}${material.layout}`,
+    url: `https://www.geogebra.org/m/${material.id}`,
+    ...sizes.material,
+  }
+}
+
+export const geogebraEmbedResolver = createUrlEmbedResolver(hosts, geogebraResolveEmbed, {
+  isOnHost: isHostOf,
+})

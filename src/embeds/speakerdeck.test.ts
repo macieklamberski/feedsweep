@@ -4,6 +4,7 @@ import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
   speakerdeckIframeEmbedResolver,
+  speakerdeckLegacyScriptEmbedResolver,
   speakerdeckResolveEmbed,
   speakerdeckScriptEmbedResolver,
 } from './speakerdeck.js'
@@ -71,7 +72,7 @@ describeForEachParser('speakerdeckScriptEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should ignore a non-numeric slide', async () => {
+    it('should use a malformed slide as written, even if the player answers an error', async () => {
       const value = html`
         <script
           class="speakerdeck-embed"
@@ -82,8 +83,8 @@ describeForEachParser('speakerdeckScriptEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'speakerdeck',
-        id: '40746bbd65b944eb848e90ab1be552c0',
-        src: 'https://speakerdeck.com/player/40746bbd65b944eb848e90ab1be552c0',
+        id: '40746bbd65b944eb848e90ab1be552c0/last',
+        src: 'https://speakerdeck.com/player/40746bbd65b944eb848e90ab1be552c0?slide=last',
         ratio: '16/9',
       }
 
@@ -106,13 +107,13 @@ describeForEachParser('speakerdeckScriptEmbedResolver', (parseHtml) => {
         provider: 'speakerdeck',
         id: '40746bbd65b944eb848e90ab1be552c0',
         src: 'https://speakerdeck.com/player/40746bbd65b944eb848e90ab1be552c0',
-        ratio: '1.77777777777778/1',
+        ratio: '16/9',
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should carry a taller ratio the script states', async () => {
+    it('should give the deck the player ratio over a taller one the script states', async () => {
       const value = html`
         <script
           class="speakerdeck-embed"
@@ -125,7 +126,7 @@ describeForEachParser('speakerdeckScriptEmbedResolver', (parseHtml) => {
         provider: 'speakerdeck',
         id: '198d4fae73df442e89b76766b54e4773',
         src: 'https://speakerdeck.com/player/198d4fae73df442e89b76766b54e4773',
-        ratio: '1.33333333333333/1',
+        ratio: '16/9',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -133,44 +134,6 @@ describeForEachParser('speakerdeckScriptEmbedResolver', (parseHtml) => {
   })
 
   describe('edge cases', () => {
-    it('should fall back to the default ratio for a malformed one', async () => {
-      const value = html`
-        <script
-          class="speakerdeck-embed"
-          data-id="198d4fae73df442e89b76766b54e4773"
-          data-ratio="wide"
-          src="//speakerdeck.com/assets/embed.js"
-        ></script>
-      `
-      const expected: EmbedResolverResult = {
-        provider: 'speakerdeck',
-        id: '198d4fae73df442e89b76766b54e4773',
-        src: 'https://speakerdeck.com/player/198d4fae73df442e89b76766b54e4773',
-        ratio: '16/9',
-      }
-
-      expect(await extract(value)).toEqual(expected)
-    })
-
-    it('should fall back to the default ratio for a zero one', async () => {
-      const value = html`
-        <script
-          class="speakerdeck-embed"
-          data-id="198d4fae73df442e89b76766b54e4773"
-          data-ratio="0"
-          src="//speakerdeck.com/assets/embed.js"
-        ></script>
-      `
-      const expected: EmbedResolverResult = {
-        provider: 'speakerdeck',
-        id: '198d4fae73df442e89b76766b54e4773',
-        src: 'https://speakerdeck.com/player/198d4fae73df442e89b76766b54e4773',
-        ratio: '16/9',
-      }
-
-      expect(await extract(value)).toEqual(expected)
-    })
-
     it('should give the default ratio to a script carrying none', async () => {
       const value = html`
         <script
@@ -191,7 +154,7 @@ describeForEachParser('speakerdeckScriptEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
-    it('should return undefined for an id outside the hex alphabet', async () => {
+    it('should keep a deck id holding slashes inside one path segment', async () => {
       const value = html`
         <script
           class="speakerdeck-embed"
@@ -199,8 +162,32 @@ describeForEachParser('speakerdeckScriptEmbedResolver', (parseHtml) => {
           src="//speakerdeck.com/assets/embed.js"
         ></script>
       `
+      const expected: EmbedResolverResult = {
+        provider: 'speakerdeck',
+        id: '..%2Fdecks%2Fevil',
+        src: 'https://speakerdeck.com/player/..%2Fdecks%2Fevil',
+        ratio: '16/9',
+      }
 
-      expect(await extract(value)).toBeUndefined()
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should use a malformed slide suffix as written, even if the player answers an error', async () => {
+      const value = html`
+        <script
+          class="speakerdeck-embed"
+          data-id="40746bbd65b944eb848e90ab1be552c0?slide=69a"
+          src="//speakerdeck.com/assets/embed.js"
+        ></script>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'speakerdeck',
+        id: '40746bbd65b944eb848e90ab1be552c0/69a',
+        src: 'https://speakerdeck.com/player/40746bbd65b944eb848e90ab1be552c0?slide=69a',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
     })
 
     it('should return undefined for an empty id', async () => {
@@ -221,6 +208,66 @@ describeForEachParser('speakerdeckScriptEmbedResolver', (parseHtml) => {
   })
 })
 
+describeForEachParser('speakerdeckLegacyScriptEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, speakerdeckLegacyScriptEmbedResolver)
+
+  describe('happy paths', () => {
+    it('should mint the player url from the deck id in the script path', async () => {
+      const value = html`
+        <script src="http://speakerdeck.com/embed/4ee19eec04357e0050004017.js"></script>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'speakerdeck',
+        id: '4ee19eec04357e0050004017',
+        src: 'https://speakerdeck.com/player/4ee19eec04357e0050004017',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should drop the size preset the script url names', async () => {
+      const value = html`
+        <script src="https://speakerdeck.com/embed/4e80df6a55e59a0063001d32.js?size=preview"></script>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'speakerdeck',
+        id: '4e80df6a55e59a0063001d32',
+        src: 'https://speakerdeck.com/player/4e80df6a55e59a0063001d32',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('sad paths', () => {
+    it('should ignore a foreign host carrying the script path', async () => {
+      const value = html`
+        <script src="https://evil.test/embed/4ee19eec04357e0050004017.js?speakerdeck.com/embed/"></script>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore the script path under another route', async () => {
+      const value = html`
+        <script src="https://speakerdeck.com/x/embed/4ee19eec04357e0050004017.js?speakerdeck.com/embed/"></script>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a segment after the script name', async () => {
+      const value = html`
+        <script src="https://speakerdeck.com/embed/4ee19eec04357e0050004017.js/extra"></script>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+  })
+})
+
 describe('speakerdeckResolveEmbed', () => {
   it('should give a size-less player the default deck ratio', () => {
     const value = 'https://speakerdeck.com/player/40746bbd65b944eb848e90ab1be552c0'
@@ -231,7 +278,7 @@ describe('speakerdeckResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(speakerdeckResolveEmbed(value)).toEqual(expected)
+    expect(speakerdeckResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // Speaker Deck has minted 24 and 32 character ids, and the length is not what names a deck.
@@ -244,7 +291,7 @@ describe('speakerdeckResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(speakerdeckResolveEmbed(value)).toEqual(expected)
+    expect(speakerdeckResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // The script form has always kept the slide, so the same deck at two slides collapsed into
@@ -258,31 +305,43 @@ describe('speakerdeckResolveEmbed', () => {
       ratio: '16/9',
     }
 
-    expect(speakerdeckResolveEmbed(value)).toEqual(expected)
+    expect(speakerdeckResolveEmbed(new URL(value))).toEqual(expected)
   })
 
-  it('should ignore a slide that is not a number', () => {
+  it('should use a malformed slide as written, even if the player answers an error', () => {
     const value = 'https://speakerdeck.com/player/40746bbd65b944eb848e90ab1be552c0?slide=last'
     const expected: EmbedResolverResult = {
       provider: 'speakerdeck',
-      id: '40746bbd65b944eb848e90ab1be552c0',
-      src: 'https://speakerdeck.com/player/40746bbd65b944eb848e90ab1be552c0',
+      id: '40746bbd65b944eb848e90ab1be552c0/last',
+      src: 'https://speakerdeck.com/player/40746bbd65b944eb848e90ab1be552c0?slide=last',
       ratio: '16/9',
     }
 
-    expect(speakerdeckResolveEmbed(value)).toEqual(expected)
+    expect(speakerdeckResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should ignore a deck page rather than a player', () => {
     const value = 'https://speakerdeck.com/user/some-deck'
 
-    expect(speakerdeckResolveEmbed(value)).toBeUndefined()
+    expect(speakerdeckResolveEmbed(new URL(value))).toBeUndefined()
   })
 
-  it('should ignore a player id outside the hex alphabet', () => {
-    const value = 'https://speakerdeck.com/player/not-a-deck'
+  it('should ignore an embed route with no deck id', () => {
+    const value = 'https://speakerdeck.com/embed/'
 
-    expect(speakerdeckResolveEmbed(value)).toBeUndefined()
+    expect(speakerdeckResolveEmbed(new URL(value))).toBeUndefined()
+  })
+
+  it('should use a malformed deck id as written, even if the player answers an error', () => {
+    const value = 'https://speakerdeck.com/player/not-a-deck'
+    const expected: EmbedResolverResult = {
+      provider: 'speakerdeck',
+      id: 'not-a-deck',
+      src: 'https://speakerdeck.com/player/not-a-deck',
+      ratio: '16/9',
+    }
+
+    expect(speakerdeckResolveEmbed(new URL(value))).toEqual(expected)
   })
 })
 
@@ -320,14 +379,32 @@ describeForEachParser('speakerdeckIframeEmbedResolver', (parseHtml) => {
     expect(await extract(value)).toEqual(expected)
   })
 
-  it('should ignore a slide that is not a number', async () => {
+  it('should use a malformed slide as written, even if the player answers an error', async () => {
     const value = html`
       <iframe src="https://speakerdeck.com/player/40746bbd65b944eb848e90ab1be552c0?slide=last"></iframe>
     `
     const expected: EmbedResolverResult = {
       provider: 'speakerdeck',
-      id: '40746bbd65b944eb848e90ab1be552c0',
-      src: 'https://speakerdeck.com/player/40746bbd65b944eb848e90ab1be552c0',
+      id: '40746bbd65b944eb848e90ab1be552c0/last',
+      src: 'https://speakerdeck.com/player/40746bbd65b944eb848e90ab1be552c0?slide=last',
+      ratio: '16/9',
+    }
+
+    expect(await extract(value)).toEqual(expected)
+  })
+
+  it('should mint the player url from the legacy embed iframe', async () => {
+    const value = html`
+      <iframe
+        src="https://speakerdeck.com/embed/4e79b461c9bdcb003f00331d?size=preview"
+        frameborder="0"
+        style="height: 563.65625px;"
+      ></iframe>
+    `
+    const expected: EmbedResolverResult = {
+      provider: 'speakerdeck',
+      id: '4e79b461c9bdcb003f00331d',
+      src: 'https://speakerdeck.com/player/4e79b461c9bdcb003f00331d',
       ratio: '16/9',
     }
 
@@ -340,8 +417,21 @@ describeForEachParser('speakerdeckIframeEmbedResolver', (parseHtml) => {
     expect(await extract(value)).toBeUndefined()
   })
 
-  it('should ignore a player id that is not hex', async () => {
+  it('should use a malformed deck id as written, even if the player answers an error', async () => {
     const value = '<iframe src="https://speakerdeck.com/player/not-a-deck"></iframe>'
+    const expected: EmbedResolverResult = {
+      provider: 'speakerdeck',
+      id: 'not-a-deck',
+      src: 'https://speakerdeck.com/player/not-a-deck',
+      ratio: '16/9',
+    }
+
+    expect(await extract(value)).toEqual(expected)
+  })
+
+  it('should ignore a foreign host carrying the player path', async () => {
+    const value =
+      '<iframe src="https://evil.test/player/40746bbd65b944eb848e90ab1be552c0"></iframe>'
 
     expect(await extract(value)).toBeUndefined()
   })
@@ -359,8 +449,7 @@ describeForEachParser('speakerdeckIframeEmbedResolver', (parseHtml) => {
       provider: 'speakerdeck',
       id: '40746bbd65b944eb848e90ab1be552c0',
       src: 'https://speakerdeck.com/player/40746bbd65b944eb848e90ab1be552c0',
-      width: 710,
-      height: 399,
+      ratio: '16/9',
       title: 'Designing for the unexpected',
     }
 
@@ -387,8 +476,31 @@ describeForEachParser('speakerdeckIframeEmbedResolver', (parseHtml) => {
 })
 
 // The enclosure probe offers every attachment a feed carries to this resolver, and the deck
-// route is on Speaker Deck's own host, so the id alphabet is what keeps a file playable.
+// route is on Speaker Deck's own host, so the file-name check is what keeps a file playable.
 describeForEachParser('speakerdeck through the pipeline', (parseHtml) => {
+  it('should turn the legacy script into a deck placeholder', async () => {
+    const value = html`
+      <p>Slides:</p>
+      <script src="http://speakerdeck.com/embed/4ee19eec04357e0050004017.js"></script>
+    `
+    const expected = html`
+      <p>Slides:</p>
+      <div
+        data-embed-provider="speakerdeck"
+        data-embed-id="4ee19eec04357e0050004017"
+        data-embed-src="https://speakerdeck.com/player/4ee19eec04357e0050004017"
+        data-embed-ratio="16/9"
+      ></div>
+    `
+
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+    })
+
+    expect(result).toEqualHtml(expected)
+  })
+
   it('should leave a video enclosure on the speakerdeck host playable', async () => {
     const enclosures = [
       {
@@ -402,12 +514,12 @@ describeForEachParser('speakerdeck through the pipeline', (parseHtml) => {
       <p>Body</p>
     `
 
-    expect(
-      await transformContent('<p>Body</p>', {
-        parseHtmlFn: parseHtml,
-        baseUrl: 'https://example.com/post',
-        enclosures,
-      }),
-    ).toEqualHtml(expected)
+    const result = await transformContent('<p>Body</p>', {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      enclosures,
+    })
+
+    expect(result).toEqualHtml(expected)
   })
 })

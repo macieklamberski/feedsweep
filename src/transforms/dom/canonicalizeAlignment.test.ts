@@ -80,6 +80,38 @@ describeForEachParser('canonicalizeAlignment', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(expected)
     })
 
+    it('should stamp the figure around a placeholder', async () => {
+      const value = html`
+        <figure class="aligncenter">
+          <div data-embed-provider="youtube" data-embed-id="abc123"></div>
+        </figure>
+      `
+      const expected = html`
+        <figure class="aligncenter" data-align="center">
+          <div data-embed-provider="youtube" data-embed-id="abc123"></div>
+        </figure>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should relocate a div signal onto an image beside a placeholder', async () => {
+      const value = html`
+        <div class="aligncenter">
+          <img src="a.jpg">
+          <div data-embed-provider="youtube" data-embed-id="abc123"></div>
+        </div>
+      `
+      const expected = html`
+        <div class="aligncenter">
+          <img src="a.jpg" data-align="center">
+          <div data-embed-provider="youtube" data-embed-id="abc123"></div>
+        </div>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
     it('should relocate a media-primary div signal onto the image', async () => {
       const value = '<div class="aligncenter"><img src="a.jpg"></div>'
       const expected = '<div class="aligncenter"><img src="a.jpg" data-align="center"></div>'
@@ -91,6 +123,34 @@ describeForEachParser('canonicalizeAlignment', (parseHtml) => {
       const value = '<p style="text-align: center"><img src="a.jpg"></p>'
 
       expect(await transform(value)).toContainHtml('data-align="center"')
+    })
+
+    it('should read a media-primary paragraph text-align past a trailing line break', async () => {
+      const value = html`
+        <p style="text-align: center;">
+          <img src="https://example.com/files/Page_21.jpg?v=1760420592" alt="">
+          <br>
+        </p>
+      `
+      const expected = html`
+        <p style="text-align: center;">
+          <img src="https://example.com/files/Page_21.jpg?v=1760420592" alt="" data-align="center">
+          <br>
+        </p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should read a media-primary paragraph text-align through a click-through link', async () => {
+      const value = '<p style="text-align: center"><a href="x.jpg"><img src="a.jpg"></a></p>'
+      const expected = html`
+        <p style="text-align: center">
+          <a href="x.jpg"><img src="a.jpg" data-align="center"></a>
+        </p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
     })
 
     it('should read a center wrapping an image, leaving the center in place', async () => {
@@ -132,6 +192,44 @@ describeForEachParser('canonicalizeAlignment', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(expected)
     })
 
+    it('should stamp an image beside a sibling video in a media-primary wrapper', async () => {
+      const value = '<div class="aligncenter"><img src="a.jpg"><video src="b.mp4"></video></div>'
+      const expected = html`
+        <div class="aligncenter">
+          <img src="a.jpg" data-align="center">
+          <video src="b.mp4" data-align="center"></video>
+        </div>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should stamp an image beside a sibling audio in a media-primary wrapper', async () => {
+      const value = '<div class="aligncenter"><img src="a.jpg"><audio src="b.mp3"></audio></div>'
+      const expected = html`
+        <div class="aligncenter">
+          <img src="a.jpg" data-align="center">
+          <audio src="b.mp3" data-align="center"></audio>
+        </div>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should stamp an image beside a sibling iframe in a media-primary wrapper', async () => {
+      const value = html`
+        <div class="aligncenter"><img src="a.jpg"><iframe src="https://example.com"></iframe></div>
+      `
+      const expected = html`
+        <div class="aligncenter">
+          <img src="a.jpg" data-align="center">
+          <iframe src="https://example.com" data-align="center"></iframe>
+        </div>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
     it('should fall through a non-alignment style to the align attribute', async () => {
       const value = '<img style="border: 1px solid red" align="center" src="a.jpg">'
 
@@ -161,6 +259,16 @@ describeForEachParser('canonicalizeAlignment', (parseHtml) => {
   })
 
   describe('edge cases', () => {
+    it('should leave a placeholder outside a figure without a hook', async () => {
+      const value = html`
+        <div class="aligncenter">
+          <div data-embed-provider="youtube" data-embed-id="abc123"></div>
+        </div>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
     it('should leave a text paragraph alignment untouched', async () => {
       const value = '<p class="has-text-align-center">Some prose.</p>'
 
@@ -228,18 +336,30 @@ describeForEachParser('canonicalizeAlignment', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(value)
     })
 
-    it('should leave content without alignment signals unchanged', async () => {
-      const value = '<p>Nothing aligned here</p><img src="a.jpg">'
+    it('should not stamp a figure whose image already carries data-align', async () => {
+      const value = html`
+        <figure class="aligncenter">
+          <img src="a.jpg" data-align="left">
+        </figure>
+      `
 
       expect(await transform(value)).toEqualHtml(value)
     })
 
-    it('should be idempotent', async () => {
-      const value = '<center><img class="aligncenter" src="a.jpg"></center>'
-      const once = await transform(value)
-      const twice = await transform(once)
+    it('should leave a figure that already carries data-align unchanged', async () => {
+      const value = html`
+        <figure class="aligncenter" data-align="left">
+          <img src="a.jpg">
+        </figure>
+      `
 
-      expect(twice).toEqualHtml(once)
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should leave content without alignment signals unchanged', async () => {
+      const value = '<p>Nothing aligned here</p><img src="a.jpg">'
+
+      expect(await transform(value)).toEqualHtml(value)
     })
 
     it('should not restamp when applied multiple times to the same document', async () => {
@@ -254,9 +374,20 @@ describeForEachParser('canonicalizeAlignment', (parseHtml) => {
 
       expect(result).toEqualHtml(expected)
     })
-  })
 
-  describe('pipeline ordering', () => {
+    it('should be idempotent', async () => {
+      const value = '<center><img class="aligncenter" src="a.jpg"></center>'
+      const once = await transform(value)
+      const twice = await transform(once)
+
+      expect(twice).toEqualHtml(once)
+    })
+  })
+})
+
+describeForEachParser(
+  'canonicalizeAlignment before the transforms that dissolve its wrapper',
+  (parseHtml) => {
     it('should survive flattenPictureElements dissolving the picture', async () => {
       const value = '<picture class="aligncenter"><img src="a.jpg"></picture>'
       const expected = '<img src="a.jpg" data-align="center">'
@@ -282,5 +413,5 @@ describeForEachParser('canonicalizeAlignment', (parseHtml) => {
 
       expect(result).toEqualHtml(expected)
     })
-  })
-})
+  },
+)

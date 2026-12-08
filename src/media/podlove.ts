@@ -1,54 +1,70 @@
-import { isAnyOf } from 'trousse'
-import type { MediaResolver } from '../types.js'
+import { isAnyOf, parseJson, startsWithAnyOf } from 'trousse'
+import type { WidgetResolver } from '../types.js'
 import { findConfigScript } from '../utils/dom.js'
 
 // The script inlines the config as podlovePlayerCache.add([{data: {audio: [{url, mimeType}]}}]).
-// The other spelling, podlovePlayer('#el', 'https://…/wp-json/…'), inlines no config.
-const configRegex = /podlovePlayerCache\.add\(\s*(\[[\s\S]*?\])\s*\)/
+const configRegex = /^podlovePlayerCache\.add\(\s*(\[[\s\S]*?\])\s*\)/
+
+// The Web Player plugin passes the episode itself, podlovePlayer(el, {audio, title}, "https://…"),
+// and caches null in its place. The spelling podlovePlayer('#el', 'https://…/wp-json/…') inlines
+// no episode.
+const episodeRegex = /^podlovePlayer\(\s*\w+\s*,\s*(\{[\s\S]*\})\s*,\s*"[^"]*"\s*\)/
 
 // Podlove offers the same episode in several formats and the order is the publisher's, not a
 // ranking. Safari plays neither ogg nor opus, so a config that lists those first would hand
 // some readers a file they cannot play while an mp3 sat second in the same array.
-const preferredMimeTypes = ['audio/mpeg', 'audio/mp3', 'audio/mp4']
+const preferredMimeTypes = ['audio/mpeg', 'audio/mp4']
 
-// The config also carries episode and show posters, which an <audio> has no attribute for.
-type PodloveConfig = Array<{
-  data?: {
-    audio?: Array<{ url?: string; mimeType?: string }>
-    title?: string
-  }
-}>
+// The episode also names an episode and a show poster, which an <audio> has no attribute for.
+type PodloveEpisode = {
+  audio?: Array<{ url?: string; mimeType?: string }>
+  title?: string
+}
 
-const parseConfig = (script: Element): PodloveConfig | undefined => {
-  const raw = script.textContent?.match(configRegex)?.[1]
+type PodloveConfig = Array<{ data?: PodloveEpisode } | null>
 
-  if (!raw) {
+// Each regex is anchored to the first call, since trying it from every call in a script with
+// thousands of them and no closing bracket takes seconds.
+const matchFirstCall = (text: string, call: string, regex: RegExp): string | undefined => {
+  const start = text.indexOf(call)
+
+  if (start === -1) {
     return
   }
 
-  try {
-    return JSON.parse(raw)
-  } catch {}
+  return text.slice(start).match(regex)?.[1]
+}
+
+const readEpisode = (script: Element): PodloveEpisode | undefined => {
+  const text = script.textContent ?? ''
+  const config = parseJson<PodloveConfig>(
+    matchFirstCall(text, 'podlovePlayerCache.add(', configRegex),
+  )
+  const cached = config?.[0]?.data
+
+  if (cached) {
+    return cached
+  }
+
+  return parseJson<PodloveEpisode>(matchFirstCall(text, 'podlovePlayer(', episodeRegex))
 }
 
 // Podlove Publisher ships an episode as custom elements a sibling script builds into a player.
-export const podloveMediaResolver: MediaResolver = {
+export const podloveMediaResolver: WidgetResolver = {
+  step: 'block',
   kind: 'media',
   selector: 'div.podlove-web-player',
   extract: (element) => {
     const script = findConfigScript(element)
-    const config = script ? parseConfig(script) : undefined
-    const data = config?.[0]?.data
+    const data = script ? readEpisode(script) : undefined
 
     if (!data) {
       return
     }
 
     const files = data.audio?.filter(
-      (audio): audio is { url: string; mimeType: string } =>
-        audio.url !== undefined && audio.mimeType?.startsWith('audio/') === true,
+      (audio) => audio.url !== undefined && startsWithAnyOf(audio.mimeType, 'audio/'),
     )
-    // The config's order is the publisher's, not a ranking, and Safari plays neither ogg nor opus.
     const file = files?.find((audio) => isAnyOf(audio.mimeType, preferredMimeTypes)) ?? files?.[0]
     const source = file?.url
 

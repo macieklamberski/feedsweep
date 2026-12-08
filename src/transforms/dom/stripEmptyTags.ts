@@ -1,9 +1,10 @@
+import { isNonEmptyString } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { isBlockElement, isElement, isGeneratedWrapper, isText } from '../../utils/dom.js'
 
 // Structural cells and definition terms whose slot must survive even when empty,
 // so table columns and definition-list pairs stay aligned. Never dropped or collapsed.
-const structuralTags = new Set(['td', 'th', 'tr', 'dt', 'dd'])
+const structuralTags = ['td', 'th', 'tr', 'dt', 'dd']
 
 const preserveWhenEmpty = new Set([
   // Elements whose emptiness is meaningful (carry semantics via src etc.).
@@ -62,7 +63,7 @@ export const stripEmptyTags: DomTransform = () => {
         continue
       }
 
-      if (structuralTags.has(tagName)) {
+      if (structuralTags.includes(tagName)) {
         continue
       }
 
@@ -78,7 +79,7 @@ export const stripEmptyTags: DomTransform = () => {
           break
         }
 
-        if (isText(child) && child.data.trim().length > 0) {
+        if (isText(child) && isNonEmptyString(child.data)) {
           hasContent = true
           break
         }
@@ -94,7 +95,7 @@ export const stripEmptyTags: DomTransform = () => {
         element.remove()
       } else {
         const whitespace = element.textContent ?? ''
-        element.replaceWith(whitespace === '' ? ' ' : whitespace)
+        element.replaceWith(whitespace || ' ')
       }
     }
   }

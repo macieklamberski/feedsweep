@@ -1,0 +1,65 @@
+import { getPathSegments, isAnyOf, isHostOf, isPlainObject } from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
+import { readPixels } from '../utils/hints.js'
+import { createUrlEmbedResolver } from '../utils/widgets.js'
+
+const provider = 'airtable'
+
+// Exact: `static.airtable.com` serves the embed script and images.
+const hosts = ['airtable.com']
+
+const sizes = {
+  // Airtable's snippet and oEmbed answer frame every view at 533.
+  view: { height: 533 },
+}
+
+// Airtable's shared view frame, `/embed/{shr}` from older snippets and `/embed/{app}/{shr}` from
+// the current one. The bare form redirects to the base, which cannot be derived from the share.
+export const airtableResolveEmbed: ResolveUrlEmbed = (url) => {
+  const [route, ...ids] = getPathSegments(url)
+
+  if (!isAnyOf(route, 'embed') || ids.length > 2) {
+    return
+  }
+
+  const share = ids.at(-1)
+  const base = ids.length === 2 ? ids[0] : undefined
+
+  // A shared view is `shr…` and its base `app…`. An interface page `pag…` and a table `tbl…`
+  // share the same path depth, and the server matches both prefixes case-sensitively.
+  if (!share?.startsWith('shr')) {
+    return
+  }
+
+  if (base !== undefined && !base.startsWith('app')) {
+    return
+  }
+
+  const id = ids.join('/')
+
+  return {
+    provider,
+    id,
+    src: `https://airtable.com/embed/${id}`,
+    url: `https://airtable.com/${id}`,
+    ...sizes.view,
+  }
+}
+
+export const airtableEmbedResolver = createUrlEmbedResolver(hosts, airtableResolveEmbed, {
+  isOnHost: isHostOf,
+})
+
+// A form view posts `{ key: 'airtableEmbedContentDidResize', height }` unasked. A grid, gallery
+// or calendar view posts no height and keeps the stated one.
+export const readAirtableHeight = (data: unknown): number | undefined => {
+  if (isPlainObject(data) && data.key === 'airtableEmbedContentDidResize') {
+    return readPixels(data.height)
+  }
+}
+
+export const airtableRenderHint: EmbedRenderHint = {
+  provider,
+  origin: 'https://airtable.com',
+  readHeight: readAirtableHeight,
+}

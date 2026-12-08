@@ -1,8 +1,11 @@
+import { includesAnyOf } from 'trousse'
 import type { EmojiResolver } from '../types.js'
+import { text } from '../utils/dom.js'
 import { getFileStem, glyphFromCodepoints, isEmojiShaped } from '../utils/emojis.js'
 import { bgImage } from '../utils/styles.js'
 
 const paintedPath = 'web.whatsapp.com/emoji/'
+
 const paddingRegex = /^0+(?=[0-9a-f]{4})/
 
 // WhatsApp Web pads each codepoint in a file's name to six digits, as in `0025aa_00fe0f.png`.
@@ -18,15 +21,19 @@ export const whatsappEmojiResolver: EmojiResolver = {
   kind: 'emoji',
   selector: `span[style*="${paintedPath}" i]`,
   extract: (element) => {
-    const text = element.textContent?.trim()
+    const typed = text(element)
 
-    if (text) {
-      return isEmojiShaped(text) ? { glyph: text } : undefined
+    if (typed) {
+      if (!isEmojiShaped(typed)) {
+        return
+      }
+
+      return { glyph: typed }
     }
 
     const url = bgImage(element)
 
-    if (!url?.toLowerCase().includes(paintedPath)) {
+    if (!url || !includesAnyOf(url, paintedPath)) {
       return
     }
 

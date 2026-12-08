@@ -50,7 +50,7 @@ describeForEachParser('boardgamegeekEmojiResolver', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
-  it('should convert an emoticon whose alt is an emoji', async () => {
+  it('should mark an emoticon whose alt is an emoji', async () => {
     const value = html`
       <p>
         <img
@@ -59,18 +59,26 @@ describeForEachParser('boardgamegeekEmojiResolver', (parseHtml) => {
         >
       </p>
     `
-    const expected = '<p>🙂</p>'
+    const expected = html`
+      <p>
+        <img
+          src="https://cf.geekdo-static.com/images/smile.gif"
+          alt="🙂"
+          data-emoji=""
+        >
+      </p>
+    `
 
     expect(await transform(value)).toEqualHtml(expected)
   })
 
-  const unknownCases: Array<[string, string]> = [
-    ['die', 'd10-1.gif'],
-    ['star', 'star_yellow.gif'],
-    ['tile', 'tiles/F.gif'],
+  const unknownCases: Array<string> = [
+    'd10-1.gif', // die
+    'star_yellow.gif', // star
+    'tiles/F.gif', // tile
   ]
 
-  it.each(unknownCases)('should leave a %s image untouched', async (_name, file) => {
+  it.each(unknownCases)('should leave the %s image untouched', async (file) => {
     const value = html`
       <p>
         <img

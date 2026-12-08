@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { describeForEachParser, html, jsonAttrValue, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
-import { spotifyEmbedResolver, spotifyResolveEmbed } from './spotify.js'
+import { isSpotifyReady, spotifyEmbedResolver, spotifyResolveEmbed } from './spotify.js'
 
 describe('spotifyResolveEmbed', () => {
   describe('happy paths', () => {
@@ -15,7 +15,7 @@ describe('spotifyResolveEmbed', () => {
         height: 152,
       }
 
-      expect(spotifyResolveEmbed(value)).toEqual(expected)
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read an id longer than the 22 characters Spotify mints today', () => {
@@ -28,7 +28,7 @@ describe('spotifyResolveEmbed', () => {
         height: 152,
       }
 
-      expect(spotifyResolveEmbed(value)).toEqual(expected)
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should give a collection the taller player height', () => {
@@ -41,7 +41,7 @@ describe('spotifyResolveEmbed', () => {
         height: 352,
       }
 
-      expect(spotifyResolveEmbed(value)).toEqual(expected)
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should resolve the older podcast player path', () => {
@@ -54,7 +54,7 @@ describe('spotifyResolveEmbed', () => {
         height: 152,
       }
 
-      expect(spotifyResolveEmbed(value)).toEqual(expected)
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should resolve a localized page url', () => {
@@ -67,7 +67,7 @@ describe('spotifyResolveEmbed', () => {
         height: 152,
       }
 
-      expect(spotifyResolveEmbed(value)).toEqual(expected)
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should resolve the legacy uri form', () => {
@@ -80,7 +80,7 @@ describe('spotifyResolveEmbed', () => {
         height: 152,
       }
 
-      expect(spotifyResolveEmbed(value)).toEqual(expected)
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // The parameter also carries an ordinary open.spotify.com url. It is read by the same path
@@ -102,7 +102,7 @@ describe('spotifyResolveEmbed', () => {
         height: 152,
       }
 
-      expect(spotifyResolveEmbed(value)).toEqual(expected)
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // The ownership form, which this file already reads in the other two spellings.
@@ -117,7 +117,7 @@ describe('spotifyResolveEmbed', () => {
         height: 352,
       }
 
-      expect(spotifyResolveEmbed(value)).toEqual(expected)
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // The type and id are taken as a pair. A path naming a type but no id must not borrow the
@@ -134,7 +134,7 @@ describe('spotifyResolveEmbed', () => {
         height: 352,
       }
 
-      expect(spotifyResolveEmbed(value)).toEqual(expected)
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // A playlist is named through its owner, so the type and id are the last pair in the uri
@@ -150,7 +150,7 @@ describe('spotifyResolveEmbed', () => {
         height: 352,
       }
 
-      expect(spotifyResolveEmbed(value)).toEqual(expected)
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should resolve the same ownership spelled as a path', () => {
@@ -163,7 +163,20 @@ describe('spotifyResolveEmbed', () => {
         height: 352,
       }
 
-      expect(spotifyResolveEmbed(value)).toEqual(expected)
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should give an artist the taller player height', () => {
+      const value = 'https://open.spotify.com/embed/artist/0OdUWJ0sBjDrqHygGUXeCF'
+      const expected: EmbedResolverResult = {
+        provider: 'spotify',
+        id: 'artist/0OdUWJ0sBjDrqHygGUXeCF',
+        src: 'https://open.spotify.com/embed/artist/0OdUWJ0sBjDrqHygGUXeCF',
+        url: 'https://open.spotify.com/artist/0OdUWJ0sBjDrqHygGUXeCF',
+        height: 352,
+      }
+
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should ignore what follows the id', () => {
@@ -176,64 +189,143 @@ describe('spotifyResolveEmbed', () => {
         height: 152,
       }
 
-      expect(spotifyResolveEmbed(value)).toEqual(expected)
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep the start position and drop the generator tag', () => {
+      const value =
+        'https://open.spotify.com/embed/episode/3NWIdbGMrQNgbTSVAGUXTA?utm_source=generator&t=919492'
+      const expected: EmbedResolverResult = {
+        provider: 'spotify',
+        id: 'episode/3NWIdbGMrQNgbTSVAGUXTA',
+        src: 'https://open.spotify.com/embed/episode/3NWIdbGMrQNgbTSVAGUXTA?t=919492',
+        url: 'https://open.spotify.com/episode/3NWIdbGMrQNgbTSVAGUXTA',
+        height: 152,
+      }
+
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should keep a start position of 0 as written', () => {
+      const value =
+        'https://open.spotify.com/embed/episode/7Mx4tCwxAI8AKXs4c81YyM?utm_source=generator&t=0'
+      const expected: EmbedResolverResult = {
+        provider: 'spotify',
+        id: 'episode/7Mx4tCwxAI8AKXs4c81YyM',
+        src: 'https://open.spotify.com/embed/episode/7Mx4tCwxAI8AKXs4c81YyM?t=0',
+        url: 'https://open.spotify.com/episode/7Mx4tCwxAI8AKXs4c81YyM',
+        height: 152,
+      }
+
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('edge cases', () => {
+    it('should keep a type written in capitals as written', () => {
+      const value = 'https://open.spotify.com/embed/Track/4uLU6hMCjMI75M1A2tKUQC'
+      const expected: EmbedResolverResult = {
+        provider: 'spotify',
+        id: 'Track/4uLU6hMCjMI75M1A2tKUQC',
+        src: 'https://open.spotify.com/embed/Track/4uLU6hMCjMI75M1A2tKUQC',
+        url: 'https://open.spotify.com/Track/4uLU6hMCjMI75M1A2tKUQC',
+        height: 152,
+      }
+
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
     it('should return undefined for a uri url on another host', () => {
       const uri = 'https://example.com/track/2ikQOoW9SMmgec0xdU94B0'
       const value = `https://open.spotify.com/embed?uri=${encodeURIComponent(uri)}`
 
-      expect(spotifyResolveEmbed(value)).toBeUndefined()
+      expect(spotifyResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a type that does not embed', () => {
       const value = 'https://open.spotify.com/user/4cOdK2wGLETKBW3PvgPWqT'
 
-      expect(spotifyResolveEmbed(value)).toBeUndefined()
+      expect(spotifyResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a two-segment route that is not a type', () => {
       const value = 'https://open.spotify.com/concert/38rJfCcp1DPmGqDbYE3xoR'
 
-      expect(spotifyResolveEmbed(value)).toBeUndefined()
+      expect(spotifyResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a type naming an inherited method', () => {
       const value = 'https://open.spotify.com/embed/toString/4uLU6hMCjMI75M1A2tKUQC'
 
-      expect(spotifyResolveEmbed(value)).toBeUndefined()
+      expect(spotifyResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a type naming the prototype itself', () => {
       const value = 'https://open.spotify.com/embed/__proto__/4uLU6hMCjMI75M1A2tKUQC'
 
-      expect(spotifyResolveEmbed(value)).toBeUndefined()
+      expect(spotifyResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a path naming a type and no id', () => {
       const value = 'https://open.spotify.com/embed/track'
 
-      expect(spotifyResolveEmbed(value)).toBeUndefined()
+      expect(spotifyResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should return undefined for a legacy uri that names no id', () => {
       const value = 'https://embed.spotify.com/?uri=spotify:track'
 
-      expect(spotifyResolveEmbed(value)).toBeUndefined()
+      expect(spotifyResolveEmbed(new URL(value))).toBeUndefined()
     })
 
-    it('should return undefined for a lookalike host', () => {
-      const value = 'https://spotify.com.evil.test/embed/track/4cOdK2wGLETKBW3PvgPWqT'
+    it('should use a malformed id as written, even if the player answers an error', () => {
+      const value = 'https://open.spotify.com/embed/track/4cOdK2wGLETKBW3PvgPWqT%2Fx'
+      const expected: EmbedResolverResult = {
+        provider: 'spotify',
+        id: 'track/4cOdK2wGLETKBW3PvgPWqT%2Fx',
+        src: 'https://open.spotify.com/embed/track/4cOdK2wGLETKBW3PvgPWqT%2Fx',
+        url: 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT%2Fx',
+        height: 152,
+      }
 
-      expect(spotifyResolveEmbed(value)).toBeUndefined()
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should return undefined for an invalid url', () => {
-      const value = 'not a url'
+    it('should return undefined for a route prefix that only ends in embed', () => {
+      const value = 'https://open.spotify.com/noembed/track/4cOdK2wGLETKBW3PvgPWqT'
 
-      expect(spotifyResolveEmbed(value)).toBeUndefined()
+      expect(spotifyResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should return undefined for a route prefix that only starts with embed', () => {
+      const value = 'https://open.spotify.com/embedded/track/4cOdK2wGLETKBW3PvgPWqT'
+
+      expect(spotifyResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should return undefined for a legacy uri under another scheme', () => {
+      const value = 'https://embed.spotify.com/?uri=notspotify:track:4cOdK2wGLETKBW3PvgPWqT'
+
+      expect(spotifyResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should resolve a legacy uri id of unusual length as written', () => {
+      const value = 'https://embed.spotify.com/?uri=spotify:track:4cOd'
+      const expected: EmbedResolverResult = {
+        provider: 'spotify',
+        id: 'track/4cOd',
+        src: 'https://open.spotify.com/embed/track/4cOd',
+        url: 'https://open.spotify.com/track/4cOd',
+        height: 152,
+      }
+
+      expect(spotifyResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should return undefined for a legacy uri that runs on past the id', () => {
+      const value = 'https://embed.spotify.com/?uri=spotify:track:4cOdK2wGLETKBW3PvgPWqT/extra'
+
+      expect(spotifyResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -438,6 +530,46 @@ describeForEachParser('spotifyEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should keep a By inside a playlist card act', async () => {
+      const midwordByCardAttrs = jsonAttrValue({
+        image:
+          'https://mosaic.scdn.co/640/ab67616d0000b2730ed61f29c01fb0ec0189fec3ab67616d0000b273148b9745cd535caca93c0adaab67616d0000b2733d474b85b3ac8f9fe252569eab67616d0000b273f560475b307ae778ed9cb0ea',
+        title: "Gravity's Gone",
+        subtitle: 'Drive-By Truckers',
+        description: 'Drive-By Truckers Primer by Jay Busbee',
+        url: 'https://open.spotify.com/playlist/2YhTJBzliipdojkPBF2DsV',
+        belowTheFold: true,
+        noScroll: false,
+      })
+      const value = html`
+        <iframe
+          class="spotify-wrap playlist"
+          data-attrs="${midwordByCardAttrs}"
+          src="https://open.spotify.com/embed/playlist/2YhTJBzliipdojkPBF2DsV"
+          frameborder="0"
+          gesture="media"
+          allowfullscreen="true"
+          allow="encrypted-media"
+          loading="lazy"
+          data-component-name="Spotify2ToDOM"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'spotify',
+        id: 'playlist/2YhTJBzliipdojkPBF2DsV',
+        src: 'https://open.spotify.com/embed/playlist/2YhTJBzliipdojkPBF2DsV',
+        url: 'https://open.spotify.com/playlist/2YhTJBzliipdojkPBF2DsV',
+        thumbnail:
+          'https://mosaic.scdn.co/640/ab67616d0000b2730ed61f29c01fb0ec0189fec3ab67616d0000b273148b9745cd535caca93c0adaab67616d0000b2733d474b85b3ac8f9fe252569eab67616d0000b273f560475b307ae778ed9cb0ea',
+        height: 352,
+        title: "Gravity's Gone",
+        description: 'Drive-By Truckers Primer by Jay Busbee',
+        author: 'Drive-By Truckers',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     // The card prints the type where a description would go, which the id already states.
     it('should state no description when the card holds only the type', async () => {
       const typeOnlyCardAttrs = jsonAttrValue({
@@ -601,7 +733,7 @@ describeForEachParser('spotifyEmbedResolver', (parseHtml) => {
     it('should ignore artwork hosted somewhere else', async () => {
       const foreignArtworkAttrs = jsonAttrValue({
         title: 'A track',
-        image: 'https://evil.test/i.scdn.co/image/x',
+        image: 'https://evil.test/image/ab67616d0000b273',
       })
       const value = html`
         <iframe
@@ -697,5 +829,40 @@ describeForEachParser('spotifyEmbedResolver carrier title', (parseHtml) => {
     }
 
     expect(await extract(value)).toEqual(expected)
+  })
+})
+
+describe('isSpotifyReady', () => {
+  it('should recognise the ready message the player posts', () => {
+    const value = { type: 'ready' }
+
+    expect(isSpotifyReady(value)).toBe(true)
+  })
+
+  it('should ignore the playback updates the player posts after it', () => {
+    const value = {
+      type: 'playback_update',
+      payload: {
+        isPaused: false,
+        isBuffering: true,
+        duration: 0,
+        position: 0,
+        playingURI: '',
+      },
+    }
+
+    expect(isSpotifyReady(value)).toBe(false)
+  })
+
+  it('should ignore the playback start the player posts once it plays', () => {
+    const value = { type: 'playback_started' }
+
+    expect(isSpotifyReady(value)).toBe(false)
+  })
+
+  it('should ignore the ready message spelled as a JSON string', () => {
+    const value = '{"type":"ready"}'
+
+    expect(isSpotifyReady(value)).toBe(false)
   })
 })

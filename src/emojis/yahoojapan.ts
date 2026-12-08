@@ -1,3 +1,4 @@
+import { toMap } from 'trousse'
 import type { EmojiResolver } from '../types.js'
 import { type EmojiCarrier, glyphFromCarrierEmoji } from '../utils/carrierEmoji.js'
 import { type EmojiGlyph, getFileStem, noEmojiNames, resolveEmojiImage } from '../utils/emojis.js'
@@ -8,32 +9,40 @@ const selectors = [
 ]
 
 // Mail's older set names each file by the carrier's letter and its own number for the emoji, like
-// `ew_icon_a257` for au's 257.
+// `ew_icon_a257` for au's 257, beside Yahoo's own drawings like `ew_icon_exclamation`.
 const carrierIconRegex = /^ew_icon_([ads])(\d+)$/
-const carriers: Record<string, EmojiCarrier> = {
+
+const carriers = toMap<EmojiCarrier>({
   a: 'au',
   d: 'docomo',
   s: 'softbank',
-}
+})
 
 const getGlyph = (src: string): EmojiGlyph | undefined => {
-  const [, letter, number] = getFileStem(src).match(carrierIconRegex) ?? []
+  const [, letter, number] = carrierIconRegex.exec(getFileStem(src)) ?? []
+  const carrier = carriers.get(letter ?? '')
 
-  if (!letter) {
+  if (!carrier) {
     return
   }
 
-  return glyphFromCarrierEmoji(carriers[letter], Number(number))
+  return glyphFromCarrierEmoji(carrier, Number(number))
 }
 
 // Yahoo Japan's emoticons and Mail emoji, as blogs and mail pasted them straight from its image
-// hosts. Each emoticon is Yahoo's own drawing, and converts only through a universal code alt.
+// hosts. The emoticons and the Mail `ew_icon` set are Yahoo's own drawings, so both keep their
+// pictures, and only files named by codepoint convert.
 export const yahooJapanEmojiResolver: EmojiResolver = {
   kind: 'emoji',
   selector: selectors.join(', '),
   extract: (element) => {
     const glyph = getGlyph(element.getAttribute('src') ?? '')
 
-    return resolveEmojiImage(element, { isStrong: true, names: noEmojiNames, glyph })
+    return resolveEmojiImage(element, {
+      isStrong: true,
+      names: noEmojiNames,
+      glyph,
+      keepsPictures: true,
+    })
   },
 }

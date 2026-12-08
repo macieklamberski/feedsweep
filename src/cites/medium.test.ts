@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
-import { convertCiteCards } from '../transforms/dom/convertCiteCards.js'
+import { convertWidgets } from '../transforms/dom/convertWidgets.js'
 import type { CiteResolverResult, TransformContext } from '../types.js'
 import { applyDomTransforms } from '../utils/transforms.js'
 import { mediumCiteResolver } from './medium.js'
@@ -14,7 +14,7 @@ describeForEachParser('mediumCiteResolver', (parseHtml) => {
       widgetResolvers: [mediumCiteResolver],
     }
 
-    return applyDomTransforms(parseHtml(value), [convertCiteCards(context)])
+    return applyDomTransforms(parseHtml(value), [convertWidgets(context)])
   }
 
   describe('happy paths', () => {
@@ -67,24 +67,6 @@ describeForEachParser('mediumCiteResolver', (parseHtml) => {
         url: 'https://example.com/page',
         title: 'Page title',
         thumbnail: 'https://example.com/cover.jpg',
-      }
-
-      expect(await extract(value)).toEqual(expected)
-    })
-
-    it('should leave the thumbnail undefined when the image anchor is empty', async () => {
-      const value = html`
-        <div class="graf graf--mixtapeEmbed">
-          <a href="https://example.com/page" class="markup--mixtapeEmbed-anchor">
-            <strong>Page title</strong>
-          </a>
-          <a href="https://example.com/page" class="js-mixtapeImage mixtapeImage mixtapeImage--empty"></a>
-        </div>
-      `
-      const expected: CiteResolverResult = {
-        provider: 'medium',
-        url: 'https://example.com/page',
-        title: 'Page title',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -149,24 +131,20 @@ describeForEachParser('mediumCiteResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
-
-    it('should leave the description undefined when the card carries only a title', async () => {
-      const value = html`
-        <a href="https://example.com/page" class="markup--mixtapeEmbed-anchor">
-          <strong>Page title</strong>
-        </a>
-      `
-      const expected: CiteResolverResult = {
-        provider: 'medium',
-        url: 'https://example.com/page',
-        title: 'Page title',
-      }
-
-      expect(await extract(value)).toEqual(expected)
-    })
   })
 
   describe('sad paths', () => {
+    it('should return undefined when the anchor has no href', async () => {
+      const value = html`
+        <a class="markup--mixtapeEmbed-anchor">
+          <strong>Page title</strong>
+          <em>Preview text</em>example.com
+        </a>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
     it('should return undefined when the title is missing', async () => {
       const value = html`
         <a href="https://example.com/page" class="markup--mixtapeEmbed-anchor">
@@ -194,7 +172,7 @@ describeForEachParser('mediumCiteResolver', (parseHtml) => {
     })
   })
 
-  describe('through convertCiteCards', () => {
+  describe('through convertWidgets', () => {
     it('should replace the wrapper so no empty image anchor is left behind', async () => {
       const value = html`
         <div class="graf graf--mixtapeEmbed">
@@ -208,10 +186,10 @@ describeForEachParser('mediumCiteResolver', (parseHtml) => {
       const expected = html`
         <div
           data-cite-provider="medium"
-          data-cite-description="Preview text"
-          data-cite-publisher="example.com"
           data-cite-url="https://example.com/page"
           data-cite-title="Page title"
+          data-cite-description="Preview text"
+          data-cite-publisher="example.com"
         ></div>
       `
       const result = await transform(value)

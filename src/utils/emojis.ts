@@ -1,7 +1,9 @@
-import { toMap } from 'trousse'
-import type { EmojiResolverResult } from '../types.js'
-import { attr } from './dom.js'
+import { coerceArray, type Nullish, t, toMap, trimString } from 'trousse'
+import locales from '../locales.json' with { type: 'json' }
+import type { EmojiResolverResult, TransformContext } from '../types.js'
+import { attr, isElement, isText } from './dom.js'
 import { emojiShortcodes } from './shortcodes.js'
+import { cleanMatchUrl } from './urls.js'
 
 // A glyph, or false for a known name whose picture differs per engine, which is only marked.
 export type EmojiGlyph = string | false
@@ -23,6 +25,9 @@ export type EmojiImageMatch = {
   isBlank?: boolean
   // The filename as the engine's table keys it, where the engine adds a marker of its own.
   stem?: string
+  // The set ships a name no glyph stands for. Implied by a `false` entry in `names`, and passed
+  // by a resolver that reads its own table into `glyph` or shares one table across two sets.
+  keepsPictures?: boolean
 }
 
 const emojiSequenceParts = [
@@ -32,6 +37,7 @@ const emojiSequenceParts = [
   '[\\u200d\\ufe0f\\u20e3#*0-9\\s]', // Joiner, variation selector, keycap mark and its bases
   '[\\u{e0020}-\\u{e007f}]', // Tag characters, which spell out a subdivision flag
 ]
+
 const emojiSequenceRegex = new RegExp(`^(?:${emojiSequenceParts.join('|')})+$`, 'u')
 
 const emojiPictureParts = [
@@ -39,6 +45,7 @@ const emojiPictureParts = [
   '\\p{Regional_Indicator}', // The pair of letters that makes a flag
   '[0-9#*]\\ufe0f?\\u20e3', // A keycap: base, optional selector, enclosing mark
 ]
+
 const emojiPictureRegex = new RegExp(emojiPictureParts.join('|'), 'u')
 
 export const isEmojiShaped = (text: string): boolean => {
@@ -75,12 +82,16 @@ export const mergeEmojiNames = (tables: Array<EmojiNameTable>): Record<string, E
     for (const [name, glyph] of Object.entries(table.names)) {
       // Lookups lower-case the name, so a key with a capital letter would never match.
       if (name !== name.toLowerCase()) {
-        throw new Error(`Emoji name "${name}" on ${table.name} must be lower case`)
+        throw new Error(t(locales.errors.emojiNameNotLowerCase, { name, table: table.name }))
       }
 
       if (Object.hasOwn(merged, name) && merged[name] !== glyph) {
         throw new Error(
-          `Emoji name "${name}" is ${merged[name]} and ${glyph} on different platforms`,
+          t(locales.errors.emojiNameConflict, {
+            name,
+            firstGlyph: String(merged[name]),
+            secondGlyph: String(glyph),
+          }),
         )
       }
 
@@ -108,7 +119,7 @@ export const rendersNothing = (src: string): boolean => {
 export const getFileStem = (src: string): string => {
   // A Google image proxy keeps the real file after the hash, as in
   // `…=s0-d-e1-ft#https://…/1f4cc.png`.
-  const proxied = src.match(proxiedFileRegex)?.[1]
+  const proxied = proxiedFileRegex.exec(src)?.[1]
   const path = (proxied ?? src).split(queryOrHashRegex)[0]
   const name = path.slice(path.lastIndexOf('/') + 1)
   const extension = name.lastIndexOf('.')
@@ -119,6 +130,27 @@ export const getFileStem = (src: string): string => {
 // A filename as the name tables key it.
 export const getNameStem = (src: string): string => {
   return getFileStem(src).toLowerCase().replace(namePrefixRegex, '').replace(nameVariantRegex, '')
+}
+
+// The image as the resolvers read it: a proxied one as a copy carrying the url the caller's
+// matchUrlFn unwraps it to. Recognising an emoji only reads the url, so the src stays as written.
+export const unwrapProxiedEmoji = (element: Element, context: TransformContext): Element => {
+  const src = attr(element, 'src')
+
+  if (element.localName !== 'img' || !src) {
+    return element
+  }
+
+  const source = cleanMatchUrl(src, context)
+
+  if (source === src) {
+    return element
+  }
+
+  const target = element.cloneNode() as Element
+  target.setAttribute('src', source)
+
+  return target
 }
 
 // Five hex digits tops out at 0xFFFFF, so fromCodePoint never sees a value that throws.
@@ -158,6 +190,7 @@ export const glyphFromCodepoints = (stem: string): string | undefined => {
 }
 
 const bytePairRegex = /../g
+
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true })
 
 // A filename spelling its glyph's UTF-8 bytes in hex, as VK and Telegram name theirs.
@@ -192,6 +225,7 @@ const getCodepointText = (stem: string): string | undefined => {
 
 const toneModifierRegex = /[\u{1f3fb}-\u{1f3ff}]/gu
 const modifierBaseRegex = /^\p{Emoji_Modifier_Base}/u
+
 const zeroWidthJoiner = '\u200d'
 const variationSelector = '\ufe0f'
 // 🤝 joins the two people of `people holding hands`, and only they take a tone.
@@ -262,8 +296,63 @@ const getVocabularyGlyph = (
   return names.get(stem) ?? code
 }
 
+const hasFalseName = (names: Map<string, EmojiGlyph> | undefined): boolean => {
+  if (!names) {
+    return false
+  }
+
+  for (const glyph of names.values()) {
+    if (glyph === false) {
+      return true
+    }
+  }
+
+  return false
+}
+
+// A codepoint filename names its picture exactly, and forms a set of its own even inside a set
+// that keeps its pictures. Base64 can contain `/`, and forum packs ship `ae.gif` as their own face.
+const isCodepointFile = (src: string, stem: string, alt: string | undefined): boolean => {
+  if (src.startsWith('data:')) {
+    return false
+  }
+
+  const character = alt?.replace(variationRegex, '')
+
+  // A filename spelling its own alt is exact at any length, Twemoji's `ae.png` for ® included.
+  if (character && getCodepointText(stem) === character) {
+    return true
+  }
+
+  return !shortCodepointRegex.test(stem) && glyphFromCodepoints(stem) !== undefined
+}
+
+// A set with a name no glyph stands for keeps every picture, so a post never mixes glyphs with
+// the set's own drawings.
+const resolveKeptPicture = (
+  element: Element,
+  match: EmojiImageMatch,
+): EmojiResolverResult | undefined => {
+  const src = element.getAttribute('src') ?? ''
+  const stem = match.stem ?? getNameStem(src)
+  const token = attr(element, 'data-shortname') ?? attr(element, 'alt')
+
+  if (token && (match.isBlank || rendersNothing(src))) {
+    return { text: token }
+  }
+
+  const isKnown =
+    match.glyph !== undefined ||
+    (match.names?.has(stem) ?? false) ||
+    getShortcode(token) !== undefined
+
+  if (match.isStrong || isKnown) {
+    return { custom: true }
+  }
+}
+
 // An image converts whenever one hint names its picture exactly: an emoji alt, a codepoint or
-// byte filename, a universal code or a stock name. A false or unknown hint never blocks one.
+// byte filename, a universal code or a stock name, unless the set keeps its pictures.
 // The title attribute is prose on every platform, never a glyph, so it is not read.
 export const resolveEmojiImage = (
   element: Element,
@@ -272,6 +361,16 @@ export const resolveEmojiImage = (
   const src = element.getAttribute('src') ?? ''
   const alt = attr(element, 'alt')
   const shortname = attr(element, 'data-shortname')
+
+  const keepsPictures = match.keepsPictures ?? hasFalseName(match.names)
+  // A set that reads no filenames numbers its files its own way, so a stem like `2694` is no
+  // codepoint there.
+  const isCodepointNamed =
+    match.names !== undefined && isCodepointFile(src, match.stem ?? getNameStem(src), alt)
+
+  if (keepsPictures && !isCodepointNamed) {
+    return resolveKeptPicture(element, match)
+  }
 
   // The alt is preferred over the tables, so an image matched by two resolvers resolves the
   // same either way.
@@ -309,11 +408,16 @@ export const resolveEmojiImage = (
   }
 }
 
+export type EmojiElementFields = {
+  glyph?: EmojiGlyph
+  shortcode?: string
+}
+
 // An element wrapping the glyph, named by a gemoji shortcode. A sanitizer dropping unknown
 // elements would take the glyph with it, so one that resolves to nothing still leaves text.
 export const resolveEmojiElement = (
   element: Element,
-  { glyph, shortcode }: { glyph?: EmojiGlyph; shortcode?: string },
+  { glyph, shortcode }: EmojiElementFields,
 ): EmojiResolverResult | undefined => {
   const text = element.textContent ?? ''
 
@@ -331,4 +435,38 @@ export const resolveEmojiElement = (
   if (fallback) {
     return { text: fallback }
   }
+}
+
+const appendEmojiText = (node: Node, parts: Array<string>): void => {
+  if (isText(node)) {
+    parts.push(node.data)
+    return
+  }
+
+  if (!isElement(node)) {
+    return
+  }
+
+  const alt = node.localName === 'img' ? attr(node, 'alt') : undefined
+
+  if (alt && isEmojiShaped(alt)) {
+    parts.push(withEmojiPresentation(alt))
+    return
+  }
+
+  for (const child of node.childNodes) {
+    appendEmojiText(child, parts)
+  }
+}
+
+// The trimmed text of the nodes, with an emoji image read as the glyph its alt names, the same
+// text convertEmojis leaves once it has replaced the image.
+export const readEmojiText = (nodes: Nullish<Node | Array<Node>>): string | undefined => {
+  const parts: Array<string> = []
+
+  for (const node of coerceArray(nodes)) {
+    appendEmojiText(node, parts)
+  }
+
+  return trimString(parts.join(''))
 }

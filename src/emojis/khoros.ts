@@ -1,4 +1,4 @@
-import { toMap } from 'trousse'
+import { isString, toMap } from 'trousse'
 import type { EmojiResolver } from '../types.js'
 import { attr } from '../utils/dom.js'
 import {
@@ -38,9 +38,9 @@ export const khorosEmojiResolver: EmojiResolver = {
 
 const markerSelector = [
   'img[class~="lia-image-emoji" i]',
-  // As in `emoticon emoticon-smileywink`. Case-sensitive, since Windows Live Writer's
-  // `wlEmoticon-smile` has no name table.
-  'img[class*="emoticon-"]',
+  // As in `emoticon emoticon-smileywink`. The `emoticon` class keeps Exblog's `emoticon-img` and
+  // Windows Live Writer's `wlEmoticon` out.
+  'img.emoticon[class*="emoticon-"]',
 ].join(', ')
 
 // Khoros files its stock faces with a size prefix, as in `16x16_smiley-happy.png`, which
@@ -81,7 +81,7 @@ const numberedNameRegex = /^[0-9]+\.([a-z-]+)_/
 
 const getNumberedGlyph = (src: string): EmojiGlyph | undefined => {
   const stem = getFileStem(src).toLowerCase()
-  const name = stem.match(numberedNameRegex)?.[1]
+  const name = numberedNameRegex.exec(stem)?.[1]
 
   if (!name) {
     return
@@ -118,6 +118,11 @@ export const khorosImageEmojiResolver: EmojiResolver = {
 
     if (!element.matches(markerSelector) && glyph === undefined && !isKhorosName) {
       return
+    }
+
+    // Samsung's codepoint-named set is a set of its own beside the faces Khoros keeps.
+    if (isString(glyph)) {
+      return resolveEmojiImage(element, { isStrong: true, glyph, keepsPictures: false })
     }
 
     return resolveEmojiImage(element, { isStrong: true, names, glyph, stem })

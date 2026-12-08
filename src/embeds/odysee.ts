@@ -1,15 +1,19 @@
-import { decodeSegment, parseUrl } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { placeholderBaseUrl } from '../utils/urls.js'
+import { decodeSegment, encodePathSegment, isAnyOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
+const provider = 'odysee'
+
+const sizes = {
+  video: { ratio: '16/9' },
+}
+
 // lbry.tv and open.lbry.com redirect every url to odysee.com with the path kept.
-const odyseeHosts = ['odysee.com', 'lbry.tv', 'open.lbry.com']
+const hosts = ['odysee.com', 'lbry.tv', 'open.lbry.com']
 
 // A claim, `{name}:{hex claim id}`, with an optional leading `@` for a channel and an optional id.
-// A bare name addresses the winning claim for it. The parser folds a bare .. segment away, and a
-// path percent-encoded whole carries one past it.
-const claimRegex = /^@?(?!\.+(?::|$))[^\s/?#<>"'\\:]+(?::[0-9a-f]+)?$/i
+// A bare name addresses the winning claim for it.
+const claimRegex = /^[^:]+(?::[0-9a-f]+)?$/i
 
 const readClaimPath = (parsed: URL): string | undefined => {
   // The current share code percent-encodes the whole path, $ and / included.
@@ -21,18 +25,18 @@ const readClaimPath = (parsed: URL): string | undefined => {
 
   const [marker, route, ...segments] = pathname.split('/').filter(Boolean)
 
-  if (marker !== '$' || route !== 'embed') {
+  if (marker !== '$' || !isAnyOf(route, 'embed')) {
     return
   }
 
-  const [first, second] = segments
+  const [name, claimId] = segments
   // A leading `@` says the first segment is a channel and the second the claim inside it, so
   // the pair stays two claims even when neither carries an id. Only a bare first segment reads
   // as the legacy `{name}/{claim id}` spelling.
-  const isLegacyPair = segments.length === 2 && !first.includes(':') && !first.startsWith('@')
+  const isLegacyPair = segments.length === 2 && !name.includes(':') && !name.startsWith('@')
   // odysee.com spells its page path {name}:{claim id}, and the player answers that form for a
   // legacy pair too.
-  const claims = isLegacyPair ? [`${first}:${second}`] : segments
+  const claims = isLegacyPair ? [`${name}:${claimId}`] : segments
 
   if (
     claims.length === 0 ||
@@ -47,12 +51,12 @@ const readClaimPath = (parsed: URL): string | undefined => {
     return
   }
 
-  return claims.join('/')
+  // Each claim was read decoded, and each goes back into the path as one segment.
+  return claims.map(encodePathSegment).join('/')
 }
 
-const odyseeResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-  const claimPath = parsed ? readClaimPath(parsed) : undefined
+const odyseeResolveEmbed: ResolveUrlEmbed = (url) => {
+  const claimPath = readClaimPath(url)
 
   if (!claimPath) {
     return
@@ -66,13 +70,14 @@ const odyseeResolveEmbed: ResolveEmbed = (url) => {
   // odysee.com/$/oembed?url=https://odysee.com/{claim path} answers the title, author and thumbnail
   // without a key.
   return {
-    provider: 'odysee',
+    provider,
     id: claimPath,
     src: `https://odysee.com/$/embed/${claimPath}`,
     url: `https://odysee.com/${claimPath}`,
+    ...sizes.video,
     author,
   }
 }
 
 // The odysee.com/$/embed player, pasted under its former lbry.tv and open.lbry.com hosts too.
-export const odyseeEmbedResolver = createUrlEmbedResolver(odyseeHosts, odyseeResolveEmbed)
+export const odyseeEmbedResolver = createUrlEmbedResolver(hosts, odyseeResolveEmbed)

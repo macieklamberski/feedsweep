@@ -1,26 +1,29 @@
-import { getPathSegments, isHostOrSubdomainOf, type Nullish, toMap } from 'trousse'
-import type { EmbedResolverResult, FieldCleaner, ResolveEmbed } from '../types.js'
-import { attr, jsonAttr, keepIfMatches } from '../utils/dom.js'
-import { parseUrlOnHosts, pickUrlParams } from '../utils/urls.js'
+import {
+  composeQuery,
+  encodePathSegment,
+  getPathSegments,
+  getQueryParam,
+  getQueryParams,
+  isHostOrSubdomainOf,
+  type Nullish,
+  toMap,
+} from 'trousse'
+import type { EmbedResolverResult, FieldCleaner, ResolveUrlEmbed } from '../types.js'
+import { attr, jsonAttr } from '../utils/dom.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
+
+const musicProvider = 'applemusic'
+const podcastsProvider = 'applepodcasts'
 
 // Music and podcasts embed through the same player, served from `embed.music.apple.com` and
 // `embed.podcasts.apple.com`, so both resolve here and only the provider name differs.
-const appleHosts = ['music.apple.com', 'podcasts.apple.com']
-const applePodcastsHosts = ['podcasts.apple.com']
+const hosts = ['music.apple.com', 'podcasts.apple.com']
+const podcastsHosts = ['podcasts.apple.com']
 
 // The path is `/{storefront}/{kind}/{slug}/{id}`, with the storefront and the slug both
 // optional. A music id is numeric, a playlist or station id carries a two-letter prefix
 // (`pl.`, `ra.`) and a podcast id an `id` one.
-const storefrontRegex = /^[a-z]{2}$/
-// A numeric music id, a two-letter prefixed playlist or station id, or an `id`-prefixed podcast id.
-const safeIdRegex = /^(?:id\d+|\d+|[a-z]{2}\.[a-z0-9-]+)$/i
-const podcastIdPrefixRegex = /^id/
-
-// A track or episode id is always numeric. It comes off the query decoded and is written into
-// the id, so anything else, a separator or a dot segment included, is refused.
-// `i` names the track in an album or the episode in a show, and its player is the song one.
-const trackIdRegex = /^\d+$/
+const podcastIdPrefixRegex = /^id/i
 
 // The player is fluid-width. The podcast show player fills any frame and floors at 180 at 320
 // wide, 360 at 640 and 422 at 1280, and the episode player floors at 160 at every width.
@@ -37,34 +40,35 @@ const appleHeights = toMap({
   'music-video': undefined,
 })
 
-export const appleResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, appleHosts)
+export const appleResolveEmbed: ResolveUrlEmbed = (url) => {
+  const segments = getPathSegments(url)
+  const [storefrontOrKind] = segments
+  // Any first segment that is not a kind is the storefront.
+  const hasStorefront = !appleHeights.has(storefrontOrKind?.toLowerCase() ?? '')
+  const [rawKind, ...rest] = hasStorefront ? segments.slice(1) : segments
+  const kind = rawKind?.toLowerCase()
+  const pathId = rest.at(-1)
 
-  if (!parsed) {
+  // A segment past the id, such as an artist's `see-all`, names a page on the site, not a player.
+  if (rest.length > 2) {
     return
   }
 
-  const segments = getPathSegments(parsed)
-  const [kind, ...rest] = storefrontRegex.test(segments[0] ?? '') ? segments.slice(1) : segments
-  const pathId = rest[rest.length - 1]
-
-  if (!kind || !pathId || !appleHeights.has(kind) || !safeIdRegex.test(pathId)) {
+  if (!kind || !pathId || !appleHeights.has(kind)) {
     return
   }
 
-  const isPodcast = isHostOrSubdomainOf(parsed, applePodcastsHosts)
+  const isPodcast = isHostOrSubdomainOf(url, podcastsHosts)
   const host = isPodcast ? 'podcasts.apple.com' : 'music.apple.com'
-  const trackId = keepIfMatches(parsed.searchParams.get('i'), trackIdRegex)
-  const id = trackId ?? pathId.replace(podcastIdPrefixRegex, '')
-  // A refused `i` is dropped from the player url as well: the resolver does not forward a value
-  // it would not put in the id, and the collection player is what the path names without it.
-  const query = trackId ? pickUrlParams(url, ['i']) : ''
+  const trackId = getQueryParam(url.searchParams, 'i')
+  const id = trackId ? trackId : pathId.replace(podcastIdPrefixRegex, '')
+  const query = trackId ? composeQuery(getQueryParams(url, ['i'])) : ''
 
   return {
-    provider: isPodcast ? 'applepodcasts' : 'applemusic',
-    id: `${kind}/${id}`,
-    src: `https://embed.${host}${parsed.pathname}${query}`,
-    url: `https://${host}${parsed.pathname}${query}`,
+    provider: isPodcast ? podcastsProvider : musicProvider,
+    id: `${rawKind}/${id}`,
+    src: `https://embed.${host}${url.pathname}${query}`,
+    url: `https://${host}${url.pathname}${query}`,
     height: appleHeights.get(trackId ? 'song' : kind),
   }
 }
@@ -124,17 +128,53 @@ const readSubstackPodcast = (element: Nullish<Element>): Partial<EmbedResolverRe
 }
 
 // Apple's music and podcast player iframe. Substack wraps it in a card carrying JSON metadata.
-export const appleEmbedResolver = createUrlEmbedResolver(appleHosts, (url, element) => {
+export const appleIframeEmbedResolver = createUrlEmbedResolver(hosts, (url, element) => {
   const result = appleResolveEmbed(url)
   const card = readSubstackPodcast(element)
 
-  return result && { ...result, ...card, title: card.title ?? attr(element, 'title') }
+  if (!result) {
+    return
+  }
+
+  return {
+    ...result,
+    ...card,
+    title: card.title ?? attr(element, 'title'),
+  }
+})
+
+// The retired Apple Music Marketing Tools host. Every id on it, real or not, redirects to the
+// same marketing page, so the frame shows no player for anybody.
+const toolsHosts = ['tools.applemusic.com']
+
+const toolsPathRegex = /^\/embed\/v1\/([a-z]+)\/([^/]+)$/i
+
+// The same album, playlist or song as the modern player, reached through the retired tool's url.
+// The tool wrote the storefront as `country`. A missing `country` drops the segment, and Apple
+// serves a storefront-less url from the US store.
+export const appleToolsEmbedResolver = createUrlEmbedResolver(toolsHosts, (url) => {
+  const match = toolsPathRegex.exec(url.pathname)
+
+  if (!match) {
+    return
+  }
+
+  const [, kind, pathId] = match
+
+  const country = getQueryParam(url.searchParams, 'country')
+  const storefront = country ? encodePathSegment(country) : undefined
+  // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
+  const modernUrl = new URL(
+    `https://music.apple.com/${storefront ? `${storefront}/` : ''}${kind}/${pathId}`,
+  )
+
+  return appleResolveEmbed(modernUrl)
 })
 
 export const appleFieldCleaners: Array<FieldCleaner> = [
-  { provider: 'applepodcasts', field: 'title', drop: 'Media player' },
+  { provider: podcastsProvider, field: 'title', drop: 'Media player' },
   // A copied YouTube snippet with the src swapped.
-  { provider: 'applepodcasts', field: 'title', drop: 'YouTube video player' },
-  { provider: 'applemusic', field: 'title', drop: 'Media player' },
-  { provider: 'applemusic', field: 'title', drop: 'メディアプレイヤー' },
+  { provider: podcastsProvider, field: 'title', drop: 'YouTube video player' },
+  { provider: musicProvider, field: 'title', drop: 'Media player' },
+  { provider: musicProvider, field: 'title', drop: 'メディアプレイヤー' },
 ]

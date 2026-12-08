@@ -1,19 +1,17 @@
-import type { Nullish, PartialNullish } from 'trousse'
+import { type PartialNullish, trimString } from 'trousse'
 import type { CiteResolverResult } from '../types.js'
+import { isDeadHref } from './urls.js'
 
 // What a resolver scrapes: the result fields as the markup or the JSON blob carries them,
 // untrimmed and nullish wherever the field is absent.
 type RawCiteResult = PartialNullish<CiteResolverResult> & Pick<CiteResolverResult, 'provider'>
 
-const trim = (value: Nullish<string>): string | undefined => {
-  return value?.trim() || undefined
-}
-
 export const buildCite = (result: RawCiteResult): CiteResolverResult | undefined => {
-  const url = trim(result.url)
-  const title = trim(result.title)
+  const url = trimString(result.url)
+  const title = trimString(result.title)
 
-  if (!url || !title) {
+  // A card whose link goes nowhere cites nothing, as a WordPress post embed's `href="#"` shows.
+  if (!url || !title || isDeadHref(url)) {
     return
   }
 
@@ -21,13 +19,13 @@ export const buildCite = (result: RawCiteResult): CiteResolverResult | undefined
     provider: result.provider,
     url,
     title,
-    description: trim(result.description),
-    caption: trim(result.caption),
-    author: trim(result.author),
-    publisher: trim(result.publisher),
-    date: trim(result.date),
-    icon: trim(result.icon),
-    thumbnail: trim(result.thumbnail),
+    description: trimString(result.description),
+    caption: trimString(result.caption),
+    author: trimString(result.author),
+    publisher: trimString(result.publisher),
+    date: trimString(result.date),
+    icon: trimString(result.icon),
+    thumbnail: trimString(result.thumbnail),
     kind: result.kind ?? undefined,
   }
 }

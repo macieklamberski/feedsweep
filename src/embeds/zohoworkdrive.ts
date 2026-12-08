@@ -1,0 +1,80 @@
+import { composeQuery, getQueryParams, toMap } from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
+import { createUrlEmbedResolver } from '../utils/widgets.js'
+
+const provider = 'zohoworkdrive'
+
+// A file lives in one data centre, and only that centre's domain serves it. Each spelling maps
+// onto the public domain its centre's app host redirects `/embed/{id}` to: `zohoexternal.com`
+// and `zohopublic.eu`. The Indian centre is claimed only on the `zohoexternal.in` it is seen on.
+const zohoworkdriveDomains = toMap({
+  'workdrive.zoho.com': 'zohoexternal.com',
+  'workdrive.zohoexternal.com': 'zohoexternal.com',
+  'workdrive.zohoexternal.in': 'zohoexternal.in',
+  'workdrive.zohopublic.com': 'zohoexternal.com',
+  'workdrive.zohopublic.eu': 'zohopublic.eu',
+})
+
+const hosts = [...zohoworkdriveDomains.keys()]
+
+// `/embed/{fileId}` is the embed dialog's frame. `/external/{linkId}` is a share link's page, and
+// its `/embed` suffix only spins, so it is rebuilt without it.
+const embedPathRegex = /^\/embed\/([^/]+)$/i
+const externalPathRegex = /^\/external\/([^/]+)(?:\/embed)?$/i
+
+// The only playback setting the dialog writes besides autoplay.
+const playbackParams = ['loop']
+
+// The dialog marks a video's frame with `zpvideo`, and a document's with `zpiframe` or `embedcon`.
+// The video player fills the frame, and a document page scrolls under a 64px header.
+const readRatio = (element: Element | undefined): string => {
+  return element?.classList.contains('zpvideo') ? '16/9' : '4/3'
+}
+
+export const zohoworkdriveResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const domain = zohoworkdriveDomains.get(url.hostname)
+
+  if (!domain) {
+    return
+  }
+
+  const fileId = embedPathRegex.exec(url.pathname)?.[1]
+
+  if (fileId) {
+    const page = `https://workdrive.${domain}/embed/${fileId}`
+
+    return {
+      provider,
+      id: `embed/${fileId}`,
+      src: `${page}${composeQuery(getQueryParams(url, playbackParams))}`,
+      url: page,
+      thumbnail: `https://previewengine.${domain}/thumbnail/WD/${fileId}?size=l`,
+      ratio: readRatio(element),
+    }
+  }
+
+  const linkId = externalPathRegex.exec(url.pathname)?.[1]
+
+  if (!linkId) {
+    return
+  }
+
+  const page = `https://workdrive.${domain}/external/${linkId}`
+
+  return {
+    provider,
+    id: `external/${linkId}`,
+    src: page,
+    url: page,
+    ratio: readRatio(element),
+  }
+}
+
+// Zoho WorkDrive's frame from the embed dialog, and a share link's frame, whose `/embed` suffix
+// only spins.
+export const zohoworkdriveEmbedResolver = createUrlEmbedResolver(hosts, zohoworkdriveResolveEmbed)
+
+export const zohoworkdriveRenderHint: EmbedRenderHint = {
+  provider,
+  autoplayParams: { autoplay: 'true' },
+}

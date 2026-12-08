@@ -1,5 +1,8 @@
-import type { DomTransform } from '../../types.js'
+import { coerceNumber } from 'trousse'
+import type { DomTransform, TransformContext } from '../../types.js'
+import { getElementDimensions, getLazyValue, pixelDimensionLimit } from '../../utils/dom.js'
 import { getImageFingerprint, parseSrcset } from '../../utils/images.js'
+import * as styles from '../../utils/styles.js'
 import { isUrlShaped, isUsableSrc } from '../../utils/urls.js'
 
 // Lazy image attributes also carry JSON blobs, which isUrlShaped alone lets through.
@@ -7,11 +10,47 @@ const isUsableLazyValue = (value: string): boolean => {
   return isUrlShaped(value) && !value.startsWith('{') && !value.startsWith('[')
 }
 
+const isPixelLength = (value: number | undefined): boolean => {
+  return value !== undefined && value <= pixelDimensionLimit
+}
+
+// Only the pixel-sized declarations go, so every other rule stays as the source wrote it.
+const dropPixelStyleDimensions = (element: Element): void => {
+  const pixelProperties = ['width', 'height'].filter((property) => {
+    const pixels = styles.pixels(element, property)
+
+    return isPixelLength(coerceNumber(pixels))
+  })
+
+  if (pixelProperties.length === 0) {
+    return
+  }
+
+  styles.removeDeclarations(element, pixelProperties)
+}
+
+// A lazy loader sizes its placeholder gif at a pixel, in attributes or inline style, which then
+// reads as a tracking pixel once the real src is in place.
+const dropPixelDimensions = (element: Element): void => {
+  const { width, height } = getElementDimensions(element)
+
+  if (isPixelLength(width)) {
+    element.removeAttribute('width')
+  }
+
+  if (isPixelLength(height)) {
+    element.removeAttribute('height')
+  }
+
+  dropPixelStyleDimensions(element)
+}
+
 // A data: or blank src is a lazy placeholder and names no picture.
 const getImageFingerprints = (
   element: Element,
   srcAttributes: Array<string>,
   srcsetAttributes: Array<string>,
+  context: TransformContext,
 ): Set<string> => {
   const urls: Array<string> = []
 
@@ -34,7 +73,7 @@ const getImageFingerprints = (
       continue
     }
 
-    fingerprints.add(getImageFingerprint(url))
+    fingerprints.add(getImageFingerprint(url, context))
   }
 
   return fingerprints
@@ -72,24 +111,19 @@ export const fixLazyImages: DomTransform = (context) => {
 
       // Promote the real src/srcset but keep the original lazy attributes in place.
       if (hasSrcCandidate) {
-        for (const attribute of lazySrcAttributes) {
-          const value = element.getAttribute(attribute)
+        const src = getLazyValue(element, lazySrcAttributes, isUsableLazyValue)
 
-          if (value && isUsableLazyValue(value)) {
-            element.setAttribute('src', value)
-            break
-          }
+        if (src) {
+          element.setAttribute('src', src)
+          dropPixelDimensions(element)
         }
       }
 
       if (hasSrcsetCandidate) {
-        for (const attribute of lazySrcsetAttributes) {
-          const value = element.getAttribute(attribute)
+        const srcset = getLazyValue(element, lazySrcsetAttributes, isUsableLazyValue)
 
-          if (value && isUsableLazyValue(value)) {
-            element.setAttribute('srcset', value)
-            break
-          }
+        if (srcset) {
+          element.setAttribute('srcset', srcset)
         }
       }
     }
@@ -106,8 +140,18 @@ export const fixLazyImages: DomTransform = (context) => {
         continue
       }
 
-      const siblingFingerprints = getImageFingerprints(sibling, srcAttributes, srcsetAttributes)
-      const imageFingerprints = getImageFingerprints(image, srcAttributes, srcsetAttributes)
+      const siblingFingerprints = getImageFingerprints(
+        sibling,
+        srcAttributes,
+        srcsetAttributes,
+        context,
+      )
+      const imageFingerprints = getImageFingerprints(
+        image,
+        srcAttributes,
+        srcsetAttributes,
+        context,
+      )
       const isPlaceholder = siblingFingerprints.size === 0
       const isSamePicture = [...imageFingerprints].some((fingerprint) => {
         return siblingFingerprints.has(fingerprint)

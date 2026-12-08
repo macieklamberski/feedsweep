@@ -1,22 +1,10 @@
+import { defaultContext } from './defaults/context.js'
 import {
   defaultAllDomTransforms,
-  defaultAvatarImageHosts,
-  defaultDeferredIframeSources,
-  defaultEmojiResolvers,
-  defaultFieldCleaners,
   defaultHighlightFn,
-  defaultLazyIframeAttributes,
-  defaultLazySrcAttributes,
-  defaultLazySrcsetAttributes,
-  defaultMediaSrcAttributes,
-  defaultNonContentSelectors,
-  defaultPreservedPreClasses,
   defaultResolveUrlFn,
   defaultStandardDomTransforms,
   defaultStringTransforms,
-  defaultTrackingHosts,
-  defaultTrackingPathSegments,
-  defaultWidgetResolvers,
 } from './defaults.js'
 import type { TransformContentOptions, TransformContext } from './types.js'
 import { applyDomTransforms, applyStringTransforms } from './utils/transforms.js'
@@ -26,25 +14,14 @@ export const transformContent = async (
   options: TransformContentOptions,
 ): Promise<string> => {
   const context: TransformContext = {
+    ...defaultContext,
     baseUrl: options.baseUrl,
     sameSiteUrls: options.sameSiteUrls,
     feedImageUrls: options.feedImageUrls,
     enclosures: options.enclosures,
-    widgetResolvers: defaultWidgetResolvers,
-    mediaSrcAttributes: defaultMediaSrcAttributes,
-    lazySrcAttributes: defaultLazySrcAttributes,
-    lazySrcsetAttributes: defaultLazySrcsetAttributes,
-    lazyIframeAttributes: defaultLazyIframeAttributes,
-    deferredIframeSources: defaultDeferredIframeSources,
-    trackingHosts: defaultTrackingHosts,
-    trackingPathSegments: defaultTrackingPathSegments,
-    emojiResolvers: defaultEmojiResolvers,
-    avatarImageHosts: defaultAvatarImageHosts,
-    nonContentSelectors: defaultNonContentSelectors,
-    preservedPreClasses: defaultPreservedPreClasses,
-    fieldCleaners: defaultFieldCleaners,
     resolveUrlFn: options.resolveUrlFn ?? defaultResolveUrlFn,
     cleanUrlFn: options.cleanUrlFn,
+    matchUrlFn: options.matchUrlFn,
     assetProxyFn: options.assetProxyFn,
     isSafeUrlFn: options.isSafeUrlFn,
     enrichEmbedFn: options.enrichEmbedFn,
@@ -88,6 +65,8 @@ export { assignVideoPosters } from './transforms/dom/assignVideoPosters.js'
 export { canonicalizeAlignment } from './transforms/dom/canonicalizeAlignment.js'
 export { cleanAnchorUrls } from './transforms/dom/cleanAnchorUrls.js'
 export { convertAmpNativeElements } from './transforms/dom/convertAmpNativeElements.js'
+export { convertAsciinemaEmbeds } from './transforms/dom/convertAsciinemaEmbeds.js'
+export { convertBloggerCaptionTables } from './transforms/dom/convertBloggerCaptionTables.js'
 export { convertBreaksToParagraphs } from './transforms/dom/convertBreaksToParagraphs.js'
 export { convertCiteCards } from './transforms/dom/convertCiteCards.js'
 export { convertDatawrapperEmbeds } from './transforms/dom/convertDatawrapperEmbeds.js'
@@ -95,12 +74,16 @@ export { convertEmojis } from './transforms/dom/convertEmojis.js'
 export { convertGiphyEmbeds } from './transforms/dom/convertGiphyEmbeds.js'
 export { convertLazyImageContainers } from './transforms/dom/convertLazyImageContainers.js'
 export { convertNoteEmbeds } from './transforms/dom/convertNoteEmbeds.js'
+export { convertParkedMediaContainers } from './transforms/dom/convertParkedMediaContainers.js'
 export { convertSmartframeEmbeds } from './transforms/dom/convertSmartframeEmbeds.js'
+export { convertTradingEconomicsEmbeds } from './transforms/dom/convertTradingEconomicsEmbeds.js'
+export { convertUcozSpoilerButtons } from './transforms/dom/convertUcozSpoilerButtons.js'
 export { convertWidgets } from './transforms/dom/convertWidgets.js'
 export { decodeDoubleEncodedTags } from './transforms/dom/decodeDoubleEncodedTags.js'
 export { demoteHeadings } from './transforms/dom/demoteHeadings.js'
 export { enrichCitePlaceholders } from './transforms/dom/enrichCitePlaceholders.js'
 export { enrichEmbedPlaceholders } from './transforms/dom/enrichEmbedPlaceholders.js'
+export { fixDropboxMediaUrls } from './transforms/dom/fixDropboxMediaUrls.js'
 export { fixLazyAudios } from './transforms/dom/fixLazyAudios.js'
 export { fixLazyIframes } from './transforms/dom/fixLazyIframes.js'
 export { fixLazyImages } from './transforms/dom/fixLazyImages.js'
@@ -113,6 +96,8 @@ export { hoistBlocksFromParagraphs } from './transforms/dom/hoistBlocksFromParag
 export { hoistFigcaptionFromAnchor } from './transforms/dom/hoistFigcaptionFromAnchor.js'
 export { injectEnclosures } from './transforms/dom/injectEnclosures.js'
 export { linkifyGistEmbeds } from './transforms/dom/linkifyGistEmbeds.js'
+export { linkifyPaypalDonateForms } from './transforms/dom/linkifyPaypalDonateForms.js'
+export { linkifyPodomaticPlaylists } from './transforms/dom/linkifyPodomaticPlaylists.js'
 export { linkifyUrls } from './transforms/dom/linkifyUrls.js'
 export { markTimestamps, parseTimestampSeconds } from './transforms/dom/markTimestamps.js'
 export { mergeConsecutiveOneLinerPres } from './transforms/dom/mergeConsecutiveOneLinerPres.js'
@@ -122,18 +107,28 @@ export { neutralizeUnsafeUrls } from './transforms/dom/neutralizeUnsafeUrls.js'
 export { normalizeAnchoredHeadings } from './transforms/dom/normalizeAnchoredHeadings.js'
 export { proxyAssetUrls } from './transforms/dom/proxyAssetUrls.js'
 export { rebuildDeferredIframes } from './transforms/dom/rebuildDeferredIframes.js'
+export { rebuildDocumentcloudEmbeds } from './transforms/dom/rebuildDocumentcloudEmbeds.js'
 export { rebuildElementorVideoEmbeds } from './transforms/dom/rebuildElementorVideoEmbeds.js'
 export { rebuildEmbedlyEmbeds } from './transforms/dom/rebuildEmbedlyEmbeds.js'
 export { rebuildEmbedPlusEmbeds } from './transforms/dom/rebuildEmbedPlusEmbeds.js'
+export { rebuildEmbedPrivacyLinks } from './transforms/dom/rebuildEmbedPrivacyLinks.js'
+export { rebuildEmbettyVideoEmbeds } from './transforms/dom/rebuildEmbettyVideoEmbeds.js'
+export { rebuildExternalVideoEmbeds } from './transforms/dom/rebuildExternalVideoEmbeds.js'
 export { rebuildGettyImagesEmbeds } from './transforms/dom/rebuildGettyImagesEmbeds.js'
+export { rebuildGofundmeEmbeds } from './transforms/dom/rebuildGofundmeEmbeds.js'
+export { rebuildIframelyEmbeds } from './transforms/dom/rebuildIframelyEmbeds.js'
+export { rebuildJsfiddleEmbeds } from './transforms/dom/rebuildJsfiddleEmbeds.js'
 export { rebuildLazyLoadForVideos } from './transforms/dom/rebuildLazyLoadForVideos.js'
 export { rebuildLazyYtEmbeds } from './transforms/dom/rebuildLazyYtEmbeds.js'
 export { rebuildLiteVideoEmbeds } from './transforms/dom/rebuildLiteVideoEmbeds.js'
 export { rebuildLyteEmbeds } from './transforms/dom/rebuildLyteEmbeds.js'
+export { rebuildPublicalbumGalleries } from './transforms/dom/rebuildPublicalbumGalleries.js'
 export { rebuildRocketYoutubePreviews } from './transforms/dom/rebuildRocketYoutubePreviews.js'
 export { rebuildVideoJsEmbeds } from './transforms/dom/rebuildVideoJsEmbeds.js'
+export { rebuildVokiEmbeds } from './transforms/dom/rebuildVokiEmbeds.js'
 export { rebuildWistiaEmbeds } from './transforms/dom/rebuildWistiaEmbeds.js'
 export { rebuildWmakerEmbeds } from './transforms/dom/rebuildWmakerEmbeds.js'
+export { rebuildWordpressEmbeds } from './transforms/dom/rebuildWordpressEmbeds.js'
 export { removeTrackingPixels } from './transforms/dom/removeTrackingPixels.js'
 export { replacePreLineBreaks } from './transforms/dom/replacePreLineBreaks.js'
 export { resolveMediaDimensions } from './transforms/dom/resolveMediaDimensions.js'
@@ -153,14 +148,15 @@ export { stripLeadingIndentation } from './transforms/dom/stripLeadingIndentatio
 export { stripMarkdownEscapeBackslashes } from './transforms/dom/stripMarkdownEscapeBackslashes.js'
 export { stripNonContentElements } from './transforms/dom/stripNonContentElements.js'
 export { stripWordBreaks } from './transforms/dom/stripWordBreaks.js'
+export { stripWordpressEmbedFrames } from './transforms/dom/stripWordpressEmbedFrames.js'
 export { surfaceNoscriptEmbeds } from './transforms/dom/surfaceNoscriptEmbeds.js'
 export { surfaceParkedMarkup } from './transforms/dom/surfaceParkedMarkup.js'
 export { surfaceTemplateEmbeds } from './transforms/dom/surfaceTemplateEmbeds.js'
 export { trimPreWhitespace } from './transforms/dom/trimPreWhitespace.js'
 export { unwrapDoublyNestedLists } from './transforms/dom/unwrapDoublyNestedLists.js'
-export { unwrapDrupalOembedIframes } from './transforms/dom/unwrapDrupalOembedIframes.js'
 export { unwrapHeadingBold } from './transforms/dom/unwrapHeadingBold.js'
 export { unwrapNestedCodeWrappers } from './transforms/dom/unwrapNestedCodeWrappers.js'
+export { unwrapWpcomWidgetFrames } from './transforms/dom/unwrapWpcomWidgetFrames.js'
 export { unwrapWrappers } from './transforms/dom/unwrapWrappers.js'
 export { wrapBareInlineInParagraphs } from './transforms/dom/wrapBareInlineInParagraphs.js'
 export { wrapCargoGalleryImages } from './transforms/dom/wrapCargoGalleryImages.js'
@@ -184,7 +180,10 @@ export type {
   EmbedRenderHint,
   EmbedResolver,
   EmbedResolverResult,
+  EmojiResolver,
+  EmojiResolverResult,
   Enclosure,
+  EnclosureThumbnail,
   EnrichCiteFn,
   EnrichEmbedFn,
   FieldCleaner,
@@ -194,19 +193,19 @@ export type {
   MediaResolverResult,
   ParseDateFn,
   ParseHtmlFn,
+  ResolveEmbed,
   ResolveUrlFn,
+  ScopedAttribute,
   StringTransform,
   TransformContentOptions,
   TransformContext,
+  UrlPattern,
   UrlRole,
   WidgetResolver,
   WidgetResolverResult,
 } from './types.js'
-export {
-  type GeneratedWrapperType,
-  generatedWrapperTypes,
-  parsePixelSize,
-} from './utils/dom.js'
+export type { GeneratedWrapperType } from './utils/dom.js'
+export { generatedWrapperTypes, parsePixelSize } from './utils/dom.js'
 export { applyDomTransforms, applyStringTransforms } from './utils/transforms.js'
 export {
   createCitePlaceholder,
