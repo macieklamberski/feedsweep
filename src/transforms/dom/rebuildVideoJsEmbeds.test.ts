@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'bun:test'
+import { transformContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
+import type { TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildVideoJsEmbeds } from './rebuildVideoJsEmbeds.js'
 
 describeForEachParser('rebuildVideoJsEmbeds', (parseHtml) => {
-  const transform = (value: string) => {
-    return applyDomTransforms(parseHtml(value), [rebuildVideoJsEmbeds(baseContext)])
+  const transform = (value: string, context: TransformContext = baseContext) => {
+    return applyDomTransforms(parseHtml(value), [rebuildVideoJsEmbeds(context)])
   }
 
   describe('happy paths', () => {
@@ -43,6 +45,65 @@ describeForEachParser('rebuildVideoJsEmbeds', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(expected)
     })
 
+    it('should clean the poster with the provided cleanUrlFn', async () => {
+      const value = html`
+        <video-js poster="https://example.com/poster.jpg?utm_source=feed">
+          <source src="https://example.com/clip.mp4" type="video/mp4">
+        </video-js>
+      `
+      const context: TransformContext = {
+        ...baseContext,
+        cleanUrlFn: (url) => url.split('?')[0] ?? url,
+      }
+      const expected = html`
+        <video
+          poster="https://example.com/poster.jpg"
+          controls
+          src="https://example.com/clip.mp4"
+        ></video>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should resolve a relative poster against the base url', async () => {
+      const value = html`
+        <video-js poster="/media/poster.jpg">
+          <source src="https://example.com/clip.mp4" type="video/mp4">
+        </video-js>
+      `
+      const context: TransformContext = {
+        ...baseContext,
+        baseUrl: 'https://example.com/post',
+      }
+      const expected = html`
+        <video
+          poster="https://example.com/media/poster.jpg"
+          controls
+          src="https://example.com/clip.mp4"
+        ></video>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should prefer the poster attribute over the data-setup poster', async () => {
+      const config = JSON.stringify({
+        sources: [{ src: 'https://example.com/clip.mp4', type: 'video/mp4' }],
+        poster: 'https://example.com/setup-poster.jpg',
+      })
+      const value = `<video-js poster="https://example.com/poster.jpg" data-setup='${config}'></video-js>`
+      const expected = html`
+        <video
+          poster="https://example.com/poster.jpg"
+          controls
+          src="https://example.com/clip.mp4"
+        ></video>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
     it('should skip past a source it cannot play to one it can', async () => {
       const value = html`
         <video-js>
@@ -53,6 +114,34 @@ describeForEachParser('rebuildVideoJsEmbeds', (parseHtml) => {
       const expected = '<video controls src="https://example.com/clip.mp4"></video>'
 
       expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should clean the src with the provided cleanUrlFn', async () => {
+      const value = html`
+        <video-js>
+          <source src="https://dts.podtrac.com/redirect.mp4/example.com/clip.mp4" type="video/mp4">
+        </video-js>
+      `
+      const context: TransformContext = {
+        ...baseContext,
+        cleanUrlFn: (url) => url.replace('https://dts.podtrac.com/redirect.mp4/', 'https://'),
+      }
+      const expected = '<video controls src="https://example.com/clip.mp4"></video>'
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should keep the src when the cleanUrlFn answers with nothing', async () => {
+      const value = html`
+        <video-js>
+          <source src="https://dts.podtrac.com/redirect.mp4/example.com/clip.mp4" type="video/mp4">
+        </video-js>
+      `
+      const context: TransformContext = { ...baseContext, cleanUrlFn: () => '' }
+      const expected =
+        '<video controls src="https://dts.podtrac.com/redirect.mp4/example.com/clip.mp4"></video>'
+
+      expect(await transform(value, context)).toEqualHtml(expected)
     })
   })
 
@@ -67,6 +156,20 @@ describeForEachParser('rebuildVideoJsEmbeds', (parseHtml) => {
       `
 
       expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should leave an element whose only data-setup source is a stream manifest', async () => {
+      const config = JSON.stringify({
+        sources: [{ src: 'https://example.com/live.m3u8', type: 'application/x-mpegURL' }],
+      })
+      const value = `<video-js data-setup='${config}'></video-js>`
+      const expected = html`
+        <video-js
+          data-setup="{&quot;sources&quot;:[{&quot;src&quot;:&quot;https://example.com/live.m3u8&quot;,&quot;type&quot;:&quot;application/x-mpegURL&quot;}]}"
+        ></video-js>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
     })
 
     // A hosted player's element names an id and no file, so it survives this pass untouched and
@@ -113,5 +216,28 @@ describeForEachParser('rebuildVideoJsEmbeds', (parseHtml) => {
     const twice = await transform(once)
 
     expect(twice).toEqualHtml(once)
+  })
+})
+
+describeForEachParser('video-js elements the pipeline would otherwise drop', (parseHtml) => {
+  const convert = (value: string) => {
+    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+  }
+
+  it('should hand the reader a native video', async () => {
+    const value = html`
+      <video-js class="vjs-fluid" poster="https://example.com/poster.jpg">
+        <source src="https://example.com/clip.mp4" type="video/mp4">
+      </video-js>
+    `
+    const expected = html`
+      <video
+        poster="https://example.com/poster.jpg"
+        controls
+        src="https://example.com/clip.mp4"
+      ></video>
+    `
+
+    expect(await convert(value)).toEqualHtml(expected)
   })
 })

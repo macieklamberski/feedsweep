@@ -1,7 +1,9 @@
 import type { DomTransform } from '../../types.js'
-import { isElement } from '../../utils/dom.js'
+import { hasText, isElement } from '../../utils/dom.js'
 
 const mediaSelector = 'img, picture, video, audio, iframe'
+
+const captionBoundaryTags = ['figure', 'body']
 
 // The caption may sit inside a wrapper the publisher put it in, and it is that wrapper whose
 // siblings say what the caption belongs to. Only a wrapper holding nothing else counts, so a
@@ -12,7 +14,7 @@ const captionAnchor = (figcaption: Element): Element => {
   while (anchor.parentElement && anchor.parentElement.children.length === 1) {
     const parent = anchor.parentElement
 
-    if (parent.tagName.toLowerCase() === 'figure' || parent.tagName.toLowerCase() === 'body') {
+    if (captionBoundaryTags.includes(parent.tagName.toLowerCase())) {
       break
     }
 
@@ -40,7 +42,7 @@ const precedingFigures = (anchor: Element): Array<Element> => {
 
 // stripEmptyTags has already run, so an emptied wrapper would stay for good.
 const discardEmptyAnchor = (anchor: Element, figcaption: Element): void => {
-  if (anchor !== figcaption && !anchor.textContent?.trim() && anchor.children.length === 0) {
+  if (anchor !== figcaption && !hasText(anchor) && anchor.children.length === 0) {
     anchor.remove()
   }
 }
@@ -92,11 +94,14 @@ export const wrapOrphanFigcaptions: DomTransform = () => {
         continue
       }
 
-      if (previous.querySelectorAll(mediaSelector).length !== 1) {
+      const isMedia =
+        previous.matches(mediaSelector) || previous.querySelectorAll(mediaSelector).length === 1
+
+      if (!isMedia) {
         continue
       }
 
-      if (previous.textContent?.trim()) {
+      if (hasText(previous)) {
         continue
       }
 
@@ -105,6 +110,7 @@ export const wrapOrphanFigcaptions: DomTransform = () => {
       parent.insertBefore(figure, previous)
       figure.appendChild(previous)
       figure.appendChild(figcaption)
+      discardEmptyAnchor(anchor, figcaption)
     }
   }
 }

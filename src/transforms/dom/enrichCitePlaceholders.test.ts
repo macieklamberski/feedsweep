@@ -1,4 +1,5 @@
 import { expect, it } from 'bun:test'
+import { sleep } from 'trousse'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { CiteResolverResult, EnrichCiteFn, TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
@@ -156,7 +157,11 @@ describeForEachParser('enrichCitePlaceholders', (parseHtml) => {
       return [{ date: 'January 13th, 2023' }]
     }
     const parseDateFn = (raw: string) => {
-      return raw === 'January 13th, 2023' ? '2023-01-13' : undefined
+      if (raw !== 'January 13th, 2023') {
+        return
+      }
+
+      return '2023-01-13'
     }
     const expected = html`
       <div
@@ -253,13 +258,15 @@ describeForEachParser('enrichCitePlaceholders', (parseHtml) => {
     expect(await transform(value, withFn(fn))).toEqualHtml(expected)
   })
 
-  it('should propagate an exception thrown by enrichCiteFn', async () => {
+  it('should propagate an exception thrown by enrichCiteFn', () => {
     const value = '<div data-cite-provider="tumblr" data-cite-url="https://example.com/post"></div>'
     const fn: EnrichCiteFn = () => {
       throw new Error('boom')
     }
 
-    await expect(transform(value, withFn(fn))).rejects.toThrow('boom')
+    const throwing = () => transform(value, withFn(fn))
+
+    expect(throwing()).rejects.toThrow('boom')
   })
 
   // The answer is positional, so nothing found for a placeholder is an undefined in its slot.
@@ -289,7 +296,7 @@ describeForEachParser('enrichCitePlaceholders', (parseHtml) => {
   it('should accept async (Promise-returning) enrichCiteFn', async () => {
     const value = '<div data-cite-provider="tumblr" data-cite-url="https://example.com/post"></div>'
     const fn: EnrichCiteFn = async (cites) => {
-      await new Promise((resolve) => setTimeout(resolve, 1))
+      await sleep(1)
       return cites.map(() => ({ title: 'Page title' }))
     }
     const expected = html`

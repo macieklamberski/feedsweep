@@ -6,16 +6,28 @@ import {
   scribdFlashEmbedResolver,
   scribdFlashResolveEmbed,
   scribdIframeEmbedResolver,
-  scribdResolveEmbed,
 } from './scribd.js'
 
 describeForEachParser('scribdIframeEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, scribdIframeEmbedResolver)
 
+  describe('path values', () => {
+    it('should encode a path document id once', async () => {
+      const value = '<iframe src="https://www.scribd.com/embeds/12%203/content"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'scribd',
+        id: '12 3',
+        src: 'https://www.scribd.com/embeds/12%203/content',
+        url: 'https://www.scribd.com/document/12%203',
+        height: 600,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
   describe('the current share-panel iframe', () => {
-    // The snippet states height="500" for every document. The ratio beside it is the one that
-    // describes this document, so the placeholder carries the ratio instead.
-    it('should prefer the stated ratio over the constant height', async () => {
+    it('should give the document the viewer height over the stated ratio and height', async () => {
       const value = html`
         <iframe
           class="scribd_iframe_embed"
@@ -33,27 +45,7 @@ describeForEachParser('scribdIframeEmbedResolver', (parseHtml) => {
         id: '526446879',
         src: 'https://www.scribd.com/embeds/526446879/content',
         url: 'https://www.scribd.com/document/526446879',
-        ratio: '0.7729220222793488/1',
-      }
-
-      expect(await extract(value)).toEqual(expected)
-    })
-
-    it('should keep the declared height when the snippet states no ratio', async () => {
-      const value = html`
-        <iframe
-          class="scribd_iframe_embed"
-          src="https://www.scribd.com/embeds/526446879/content"
-          width="100%"
-          height="500"
-        ></iframe>
-      `
-      const expected: EmbedResolverResult = {
-        provider: 'scribd',
-        id: '526446879',
-        src: 'https://www.scribd.com/embeds/526446879/content',
-        url: 'https://www.scribd.com/document/526446879',
-        height: 500,
+        height: 600,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -74,28 +66,24 @@ describeForEachParser('scribdIframeEmbedResolver', (parseHtml) => {
         id: '526446879',
         src: 'https://www.scribd.com/embeds/526446879/content',
         url: 'https://www.scribd.com/document/526446879',
-        height: 500,
+        height: 600,
         title: 'Vermont Cynic Drug Issue 2026',
       }
 
       expect(await extract(value)).toEqual(expected)
     })
+  })
 
-    it('should fall back to the declared height for a ratio that is not a number', async () => {
-      const value = html`
-        <iframe
-          class="scribd_iframe_embed"
-          src="https://www.scribd.com/embeds/526446879/content"
-          data-aspect-ratio="portrait"
-          height="500"
-        ></iframe>
-      `
+  describe('a player the publisher configured', () => {
+    it('should keep the access key, the start page and the page url and drop the view mode and language host', async () => {
+      const value =
+        '<iframe src="https://fr.scribd.com/embeds/488306777/content?start_page=1&view_mode=scroll&access_key=key-ZJXG4sWak4icye8tCa8g"></iframe>'
       const expected: EmbedResolverResult = {
         provider: 'scribd',
-        id: '526446879',
-        src: 'https://www.scribd.com/embeds/526446879/content',
-        url: 'https://www.scribd.com/document/526446879',
-        height: 500,
+        id: '488306777',
+        src: 'https://www.scribd.com/embeds/488306777/content?access_key=key-ZJXG4sWak4icye8tCa8g&start_page=1',
+        url: 'https://www.scribd.com/document/488306777',
+        height: 600,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -110,6 +98,35 @@ describeForEachParser('scribdIframeEmbedResolver', (parseHtml) => {
         id: '108992419',
         src: 'https://www.scribd.com/embeds/108992419/content',
         url: 'https://www.scribd.com/document/108992419',
+        height: 600,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('the document page', () => {
+    it('should resolve a document on the mobile site', async () => {
+      const value = '<iframe src="https://www.scribd.com/mobile/doc/173385168"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'scribd',
+        id: '173385168',
+        src: 'https://www.scribd.com/embeds/173385168/content',
+        url: 'https://www.scribd.com/document/173385168',
+        height: 600,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should resolve a document named on its page path', async () => {
+      const value = '<iframe src="https://www.scribd.com/document/526446879/some-slug"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'scribd',
+        id: '526446879',
+        src: 'https://www.scribd.com/embeds/526446879/content',
+        url: 'https://www.scribd.com/document/526446879',
+        height: 600,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -126,6 +143,7 @@ describeForEachParser('scribdIframeEmbedResolver', (parseHtml) => {
         id: '1089924191234567890',
         src: 'https://www.scribd.com/embeds/1089924191234567890/content',
         url: 'https://www.scribd.com/document/1089924191234567890',
+        height: 600,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -147,8 +165,21 @@ describeForEachParser('scribdIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should return undefined for a document id that is not numeric', async () => {
+    it('should use a malformed document id as written, even if the player answers an error', async () => {
       const value = '<iframe src="https://www.scribd.com/document/my-document-slug"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'scribd',
+        id: 'my-document-slug',
+        src: 'https://www.scribd.com/embeds/my-document-slug/content',
+        url: 'https://www.scribd.com/document/my-document-slug',
+        height: 600,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should return undefined for a route word after another segment', async () => {
+      const value = '<iframe src="https://www.scribd.com/x/document/526446879"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -185,9 +216,9 @@ describeForEachParser('scribdFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'scribd',
         id: '108992419',
-        src: 'https://www.scribd.com/embeds/108992419/content',
+        src: 'https://www.scribd.com/embeds/108992419/content?access_key=key-13davbc',
         url: 'https://www.scribd.com/document/108992419',
-        height: 500,
+        height: 600,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -205,9 +236,29 @@ describeForEachParser('scribdFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'scribd',
         id: '55715',
-        src: 'https://www.scribd.com/embeds/55715/content',
+        src: 'https://www.scribd.com/embeds/55715/content?access_key=key-abc',
         url: 'https://www.scribd.com/document/55715',
-        height: 500,
+        height: 600,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should carry the page the viewer opened on over as the start page', async () => {
+      const value = html`
+        <embed
+          type="application/x-shockwave-flash"
+          src="http://d1.scribdassets.com/ScribdViewer.swf?document_id=12236822&amp;access_key=key-196wuw8zci2vzyzu1ifb&amp;page=1&amp;version=1&amp;viewMode=list"
+          width="100%"
+          height="500"
+        />
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'scribd',
+        id: '12236822',
+        src: 'https://www.scribd.com/embeds/12236822/content?access_key=key-196wuw8zci2vzyzu1ifb&start_page=1',
+        url: 'https://www.scribd.com/document/12236822',
+        height: 600,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -227,7 +278,7 @@ describeForEachParser('scribdFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'scribd',
         id: '41131710',
-        src: 'https://www.scribd.com/embeds/41131710/content',
+        src: 'https://www.scribd.com/embeds/41131710/content?access_key=key-abc&start_page=1',
         url: 'https://www.scribd.com/document/41131710',
         height: 600,
       }
@@ -248,7 +299,7 @@ describeForEachParser('scribdFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'scribd',
         id: '41131710',
-        src: 'https://www.scribd.com/embeds/41131710/content',
+        src: 'https://www.scribd.com/embeds/41131710/content?access_key=key-abc',
         url: 'https://www.scribd.com/document/41131710',
         height: 600,
       }
@@ -268,12 +319,19 @@ describeForEachParser('scribdFlashEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should return undefined for a document id outside the numeric shape', async () => {
+    it('should use a malformed document id as written, even if the player answers an error', async () => {
       const value = html`
         <object data="http://d1.scribdassets.com/ScribdViewer.swf?document_id=../evil"></object>
       `
+      const expected: EmbedResolverResult = {
+        provider: 'scribd',
+        id: '../evil',
+        src: 'https://www.scribd.com/embeds/..%2Fevil/content',
+        url: 'https://www.scribd.com/document/..%2Fevil',
+        height: 600,
+      }
 
-      expect(await extract(value)).toBeUndefined()
+      expect(await extract(value)).toEqual(expected)
     })
 
     // The factory hands every carrier on a Scribd host to the Flash reader, including the
@@ -289,6 +347,14 @@ describeForEachParser('scribdFlashEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
+    it('should return undefined for a path that runs on past the viewer', async () => {
+      const value = html`
+        <object data="http://d1.scribdassets.com/ScribdViewer.swf/page?document_id=108992419"></object>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
     it('should return undefined for another host serving a viewer of the same name', async () => {
       const value = html`
         <object data="http://evil.test/ScribdViewer.swf?document_id=108992419"></object>
@@ -299,37 +365,13 @@ describeForEachParser('scribdFlashEmbedResolver', (parseHtml) => {
   })
 })
 
-describeForEachParser('scribdResolveEmbed', (parseHtml) => {
-  const carrier = (): Element => {
-    return parseHtml('<iframe></iframe>').querySelector('iframe') as Element
-  }
-
-  it('should ignore a url on another host', () => {
-    const value = 'https://evil.test/embeds/526446879/content'
-
-    expect(scribdResolveEmbed(value, carrier())).toBeUndefined()
-  })
-
-  it('should ignore a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(scribdResolveEmbed(value, carrier())).toBeUndefined()
-  })
-})
-
 describe('scribdFlashResolveEmbed', () => {
   // The document id is present so the path is the only thing that can reject this: without it
   // the guard below would never be what returns undefined.
   it('should ignore a scribd url that is not the flash player', () => {
     const value = 'https://www.scribd.com/embeds/526446879/content?document_id=526446879'
 
-    expect(scribdFlashResolveEmbed(value)).toBeUndefined()
-  })
-
-  it('should ignore a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(scribdFlashResolveEmbed(value)).toBeUndefined()
+    expect(scribdFlashResolveEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -366,10 +408,11 @@ describeForEachParser('scribd through the pipeline', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-url="https://www.scribd.com/document/108992419"
-        data-embed-id="108992419"
         data-embed-provider="scribd"
+        data-embed-id="108992419"
         data-embed-src="https://www.scribd.com/embeds/108992419/content"
+        data-embed-url="https://www.scribd.com/document/108992419"
+        data-embed-height="600"
       ></div>
     `
 

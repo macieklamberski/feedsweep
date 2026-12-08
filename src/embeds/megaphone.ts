@@ -1,57 +1,91 @@
-import { parseUrl } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { isFileName, placeholderBaseUrl } from '../utils/urls.js'
+import { composeQuery, getQueryParam, getQueryParams, isHostOf } from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
+import { isPlayerJsReady, playerJsPlayRequest } from '../utils/hints.js'
+import { isFileName } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
-// The letters keep NPR's bare story number, written into ?e=, from reading as an episode.
-const safeEpisodeIdRegex = /^[A-Z]+\d+$/i
-const safePlaylistIdRegex = /^[A-Z0-9]+$/i
+const provider = 'megaphone'
 
-const megaphoneHosts = ['megaphone.fm']
+const hosts = ['megaphone.fm']
 
-const embedKinds = {
+// An episode id is the publisher's prefix in capitals and a run of digits. The player answers 404
+// for the same id in lowercase or with the prefix dropped.
+const episodeIdRegex = /^[A-Z]+\d+$/
+const legacyPlayerPathRegex = /^\/(?<id>[A-Z]+\d+)\/?$/
+
+const sizes = {
   // Both players are fixed in height whatever their width: the episode player draws 200 and the
   // playlist 481 at 640 wide and wider.
-  e: { kind: 'episode', height: 200, safeIdRegex: safeEpisodeIdRegex },
-  p: { kind: 'playlist', height: 482, safeIdRegex: safePlaylistIdRegex },
+  episode: { height: 200 },
+  playlist: { height: 482 },
 }
 
-export const extractMegaphoneEmbed = (
-  link: string,
-): { param: string; kind: string; id: string; height: number } | undefined => {
-  const parsed = parseUrl(link, placeholderBaseUrl)
+const embedKinds = { e: 'episode', p: 'playlist' }
 
+export const extractMegaphoneEmbed = (
+  url: URL,
+): { param: string; kind: string; id: string } | undefined => {
   // Megaphone serves the episode files from the same domain as the players.
   // Episode files carry the publisher's own ?e= and ?p=, so a claimed enclosure loses its audio.
-  if (!parsed || isFileName(parsed.pathname)) {
+  if (isFileName(url.pathname)) {
     return
   }
 
-  for (const [param, { kind, height, safeIdRegex }] of Object.entries(embedKinds)) {
-    const id = parsed.searchParams.get(param)
+  for (const [param, kind] of Object.entries(embedKinds)) {
+    const id = getQueryParam(url.searchParams, param)
 
-    if (id && safeIdRegex.test(id)) {
-      return { param, kind, id, height }
+    if (!id) {
+      continue
     }
+
+    // NPR writes its bare story number into ?e=. A playlist is named by a show id or by a slug, so
+    // ?p= has no format to check.
+    if (param === 'e' && !episodeIdRegex.test(id)) {
+      continue
+    }
+
+    return { param, kind, id }
   }
+
+  // The legacy episode player names the episode in its path, `player.megaphone.fm/{id}`.
+  if (!isHostOf(url, 'player.megaphone.fm')) {
+    return
+  }
+
+  const legacyId = legacyPlayerPathRegex.exec(url.pathname)?.groups?.id
+
+  if (!legacyId) {
+    return
+  }
+
+  return { param: 'e', kind: 'episode', id: legacyId }
 }
 
 // No metadata and no thumbnail without an api key, so the height is the substance here, and
 // some iframes carry no height at all.
-export const megaphoneResolveEmbed: ResolveEmbed = (url) => {
+export const megaphoneResolveEmbed: ResolveUrlEmbed = (url) => {
   const embed = extractMegaphoneEmbed(url)
 
   if (!embed) {
     return
   }
 
+  const playback = getQueryParams(url, ['start'])
+  const query = composeQuery({ [embed.param]: embed.id, ...playback })
+
   return {
-    provider: 'megaphone',
+    provider,
     id: `${embed.kind}/${embed.id}`,
-    src: `https://playlist.megaphone.fm/?${embed.param}=${embed.id}`,
-    height: embed.height,
+    src: `https://playlist.megaphone.fm/${query}`,
+    ...(embed.kind === 'playlist' ? sizes.playlist : sizes.episode),
   }
 }
 
 // Megaphone's player iframe, ?e= for an episode or ?p= for a playlist, some with no height at all.
-export const megaphoneEmbedResolver = createUrlEmbedResolver(megaphoneHosts, megaphoneResolveEmbed)
+export const megaphoneEmbedResolver = createUrlEmbedResolver(hosts, megaphoneResolveEmbed)
+
+export const megaphoneRenderHint: EmbedRenderHint = {
+  provider,
+  isReady: isPlayerJsReady,
+  requestPlay: playerJsPlayRequest,
+}

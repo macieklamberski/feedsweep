@@ -1,52 +1,22 @@
 import { describe, expect } from 'bun:test'
 import { JSDOM } from 'jsdom'
 import { parseHTML } from 'linkedom'
-import type { MaybePromise } from 'trousse'
-import {
-  defaultAvatarImageHosts,
-  defaultDeferredIframeSources,
-  defaultEmojiImageHosts,
-  defaultFieldCleaners,
-  defaultHighlightFn,
-  defaultLazyIframeAttributes,
-  defaultLazySrcAttributes,
-  defaultLazySrcsetAttributes,
-  defaultMediaSrcAttributes,
-  defaultNonContentSelectors,
-  defaultPreservedPreClasses,
-  defaultResolveUrlFn,
-  defaultTrackingHosts,
-  defaultTrackingPathSegments,
-  defaultWidgetResolvers,
-} from './defaults.js'
+import { getQueryParam, isString, type MaybePromise } from 'trousse'
+import { defaultContext } from './defaults/context.js'
 import { parseHtml as parseWithLinkedom } from './parsers/linkedom.js'
-import type { TransformContext } from './types.js'
+import { convertEmojis } from './transforms/dom/convertEmojis.js'
+import type { CleanUrlFn, TransformContext } from './types.js'
+import { applyDomTransforms } from './utils/transforms.js'
+import { parseUrlOnHosts } from './utils/urls.js'
 import { cleanResultFields } from './utils/widgets.js'
 
 // Test adapters are synchronous, unlike the public `ParseHtmlFn` which allows a
 // promise: a sync return keeps `parseHtml(html).querySelector(...)` typechecking.
 type ParseHtml = (html: string) => Document
 
-export const baseContext: TransformContext = {
-  widgetResolvers: defaultWidgetResolvers,
-  mediaSrcAttributes: defaultMediaSrcAttributes,
-  emojiImageHosts: defaultEmojiImageHosts,
-  avatarImageHosts: defaultAvatarImageHosts,
-  nonContentSelectors: defaultNonContentSelectors,
-  preservedPreClasses: defaultPreservedPreClasses,
-  fieldCleaners: defaultFieldCleaners,
-  lazySrcAttributes: defaultLazySrcAttributes,
-  lazySrcsetAttributes: defaultLazySrcsetAttributes,
-  lazyIframeAttributes: defaultLazyIframeAttributes,
-  deferredIframeSources: defaultDeferredIframeSources,
-  trackingHosts: defaultTrackingHosts,
-  trackingPathSegments: defaultTrackingPathSegments,
+export const baseContext: TransformContext = defaultContext
 
-  resolveUrlFn: defaultResolveUrlFn,
-  highlightFn: defaultHighlightFn,
-}
-
-const parseWithJsdom: ParseHtml = (html) => {
+export const parseWithJsdom: ParseHtml = (html) => {
   return new JSDOM(`<!doctype html><body>${html}</body>`).window.document
 }
 
@@ -57,7 +27,7 @@ const parsers: Record<string, ParseHtml> = {
 
 // The parsers a run exercises: every one by default, only the one DOM_LIBRARY names when set.
 export const selectParsers = (selected: string | undefined): Array<[string, ParseHtml]> => {
-  if (selected !== undefined && !(selected in parsers)) {
+  if (selected !== undefined && !Object.hasOwn(parsers, selected)) {
     throw new Error(
       `Unknown DOM_LIBRARY "${selected}". Expected one of: ${Object.keys(parsers).join(', ')}.`,
     )
@@ -80,26 +50,87 @@ export const describeForEachParser = (name: string, fn: (parseHtml: ParseHtml) =
 
 type AnyResolver<Result> = {
   selector: string
-  extract: (element: Element) => MaybePromise<Result | undefined>
+  extract: (element: Element, context: TransformContext) => MaybePromise<Result | undefined>
+}
+
+type ExtractFixture<Result> = (value: string) => Promise<Result | undefined>
+
+// The url createUrlEmbedResolver hands a reader for a carrier src on the resolver's hosts. A
+// fixture off those hosts is a mistake in the test, so it fails here and not inside the reader.
+export const carrierUrl = (value: string, hosts: string | ReadonlyArray<string>): URL => {
+  const url = parseUrlOnHosts(value, hosts)
+
+  if (!url) {
+    throw new Error(`Not a carrier url on ${hosts}: ${value}.`)
+  }
+
+  return url
+}
+
+// A caller's cleanUrlFn standing in for urlpurify's embedProxyUnwrappers: a url on the proxy's
+// hosts gives the url in its `param` query value.
+export const createProxyUnwrapFn = (
+  hosts: string | ReadonlyArray<string>,
+  param: string,
+): CleanUrlFn => {
+  return (url) => {
+    return getQueryParam(parseUrlOnHosts(url, hosts)?.searchParams, param) ?? url
+  }
 }
 
 // Runs a resolver's extract on the element its selector claims in a fixture, then the field
 // cleaners the pipeline runs on every result, so a fixture asserts what a placeholder carries.
-export const resolverExtractor = <Result>(parseHtml: ParseHtml, resolver: AnyResolver<Result>) => {
-  return async (value: string): Promise<Result | undefined> => {
+export const resolverExtractor = <Result>(
+  parseHtml: ParseHtml,
+  resolver: AnyResolver<Result>,
+  context: TransformContext = baseContext,
+): ExtractFixture<Result> => {
+  return async (value) => {
     const element = parseHtml(value).querySelector(resolver.selector)
-    const result = element ? await resolver.extract(element) : undefined
 
-    return result && cleanResultFields(result, baseContext)
+    if (!element) {
+      return
+    }
+
+    const result = await resolver.extract(element, context)
+
+    if (!result) {
+      return
+    }
+
+    return cleanResultFields(result, context)
   }
+}
+
+type TransformFixture = (value: string) => Promise<string>
+
+type EmojiConverters = {
+  transform: TransformFixture
+  transformKeeping: TransformFixture
+}
+
+// Runs markup through convertEmojis with the default resolvers, since which resolver claims an
+// image depends on the ones registered ahead of it.
+export const emojiConverters = (parseHtml: ParseHtml): EmojiConverters => {
+  const transform: TransformFixture = (value) => {
+    return applyDomTransforms(parseHtml(value), [convertEmojis(baseContext)])
+  }
+
+  // An emoji image that keeps its picture is also marked. The marker has its own tests in
+  // convertEmojis, so it is dropped here to keep each case about the reason the image was kept.
+  const transformKeeping: TransformFixture = async (value) => {
+    return (await transform(value)).replaceAll(' data-emoji=""', '')
+  }
+
+  return { transform, transformKeeping }
 }
 
 // The value side of jsonAttr: a payload with its quotes entity-encoded, or a string as written.
 // Substack ships a card this way in `data-attrs` and Embedly in `data`.
 export const jsonAttrValue = (attrs: Record<string, unknown> | string): string => {
-  const raw = typeof attrs === 'string' ? attrs : JSON.stringify(attrs)
+  const raw = isString(attrs) ? attrs : JSON.stringify(attrs)
 
-  return raw.replace(/"/g, '&quot;')
+  return raw.replaceAll('"', '&quot;')
 }
 
 // An element the fixture guarantees, throwing instead of returning null.
@@ -125,7 +156,7 @@ export const html = (strings: TemplateStringsArray, ...values: Array<unknown>): 
   const lines = joined
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => line !== '')
+    .filter((line) => line)
 
   let result = ''
 
@@ -133,7 +164,7 @@ export const html = (strings: TemplateStringsArray, ...values: Array<unknown>): 
     const isTagBoundary = result.endsWith('>') && line.startsWith('<')
     const isClosingBracket = line.startsWith('>')
 
-    if (result === '' || isTagBoundary || isClosingBracket) {
+    if (!result || isTagBoundary || isClosingBracket) {
       result += line
     } else {
       result += ` ${line}`
@@ -192,10 +223,11 @@ const toEqualHtml = (received: unknown, expected: string) => {
 
   return {
     pass,
-    message: () =>
-      pass
+    message: () => {
+      return pass
         ? `expected HTML not to equal\n  received: ${normalizedReceived}\n  expected: ${normalizedExpected}`
-        : `expected HTML to equal\n  received: ${normalizedReceived}\n  expected: ${normalizedExpected}`,
+        : `expected HTML to equal\n  received: ${normalizedReceived}\n  expected: ${normalizedExpected}`
+    },
   }
 }
 
@@ -207,10 +239,11 @@ const toContainHtml = (received: unknown, substring: string) => {
 
   return {
     pass,
-    message: () =>
-      pass
+    message: () => {
+      return pass
         ? `expected HTML not to contain substring\n  received: ${normalizedReceived}\n  substring: ${substring}`
-        : `expected HTML to contain substring\n  received: ${normalizedReceived}\n  substring: ${substring}`,
+        : `expected HTML to contain substring\n  received: ${normalizedReceived}\n  substring: ${substring}`
+    },
   }
 }
 

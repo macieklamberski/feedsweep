@@ -1,12 +1,13 @@
-import { isNonEmptyString, isNumber } from 'trousse'
+import { isInteger, isNonEmptyString, type Nullish } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { jsonAttr } from '../../utils/dom.js'
 import { isUrlShaped } from '../../utils/urls.js'
+import { createLink } from '../../utils/widgets.js'
 
 type MentionAttrs = {
   name?: string
   id?: number
-  url?: string | null
+  url?: Nullish<string>
 }
 
 // Substack ships an @-mention as an empty span whose name lives only in its data-attrs JSON.
@@ -25,15 +26,12 @@ export const fixSubstackMentions: DomTransform = () => (document) => {
     // emits is dropped.
     if (isNonEmptyString(attrs.url) && isUrlShaped(attrs.url)) {
       url = attrs.url
-    } else if (isNumber(attrs.id) && Number.isInteger(attrs.id) && attrs.id > 0) {
+    } else if (isInteger(attrs.id) && attrs.id > 0) {
       url = `https://substack.com/profile/${attrs.id}`
     }
 
     if (url) {
-      const anchor = document.createElement('a')
-      anchor.setAttribute('href', url)
-      anchor.textContent = `@${attrs.name}`
-      element.replaceWith(anchor)
+      element.replaceWith(createLink(document, url, `@${attrs.name}`))
     } else {
       element.replaceWith(document.createTextNode(`@${attrs.name}`))
     }

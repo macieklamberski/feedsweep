@@ -1,27 +1,37 @@
-import { getPathSegments, isAnyOf, parseUrl } from 'trousse'
-import type { EmbedResolverResult, FieldCleaner, ResolveEmbed } from '../types.js'
+import {
+  composeQuery,
+  decodeSegment,
+  encodePathSegment,
+  getPathSegments,
+  getQueryParam,
+  isAnyOf,
+  trimObject,
+} from 'trousse'
+import type { EmbedResolverResult, FieldCleaner, ResolveUrlEmbed } from '../types.js'
+import { attr, flashVars, parseFlashVars } from '../utils/dom.js'
+import { isFileName, parseUrlOnHosts } from '../utils/urls.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'issuu'
 
-import { attr } from '../utils/dom.js'
-import { composeQuery, isFileName, parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+const hosts = ['issuu.com']
 
-const issuuHosts = ['issuu.com']
+// `issuu.com/{publisher}/docs/{document}/s/{story}` names a story, not a page, in the page's
+// position.
+const storyRoute = 's'
 
-// A config id is a pair of counters, `1016421/47623369`, addressing the reader through the url
-// hash, and a publisher and document name pair addresses it through the query.
-// A name of only dots is refused on purpose: `u=..&d=..` would mint `issuu.com/../docs/..`.
-const configIdRegex = /^\d+\/\d+$/
-const safeNameRegex = /^(?!\.+$)[\w.-]+$/
-
-const pageNumberRegex = /^\d+$/
+// The Flash reader's route, `static.issuu.com/webembed/viewers/…/IssuuViewer.swf`.
+const flashRoute = 'webembed'
 
 // Only `embed.html` is minted: `anonymous-embed.html` answers 403 for every document.
 const embedPaths = ['embed.html', 'anonymous-embed.html']
 
+const sizes = {
+  player: { ratio: '5/3' },
+}
+
 const composeConfigEmbed = (configId: string | undefined): EmbedResolverResult | undefined => {
-  if (!configId || !configIdRegex.test(configId)) {
+  if (!configId) {
     return
   }
 
@@ -29,6 +39,7 @@ const composeConfigEmbed = (configId: string | undefined): EmbedResolverResult |
     provider,
     id: configId,
     src: `https://e.issuu.com/embed.html#${configId}`,
+    ...sizes.player,
   }
 }
 
@@ -43,36 +54,36 @@ const composeDocumentEmbed = (
     return
   }
 
-  if (!safeNameRegex.test(publisher) || !safeNameRegex.test(documentName)) {
-    return
-  }
-
-  const safePage = page && pageNumberRegex.test(page) ? { p: page } : undefined
-  const query = composeQuery({ u: publisher, d: documentName, ...safePage })
+  const query = composeQuery(trimObject({ u: publisher, d: documentName, p: page }))
 
   return {
     provider,
     id: `${publisher}/${documentName}`,
     src: `https://e.issuu.com/embed.html${query}`,
-    url: `https://issuu.com/${publisher}/docs/${documentName}`,
+    // The iframe's `u` and `d` come out of the query decoded, and each goes into a path segment.
+    url: `https://issuu.com/${encodePathSegment(publisher)}/docs/${encodePathSegment(documentName)}`,
+    ...sizes.player,
   }
 }
 
 // A reader url, `issuu.com/{publisher}/docs/{document}` with an optional page number after it.
-const readDocumentUrl = (url: string): EmbedResolverResult | undefined => {
-  const parsed = parseUrlOnHosts(url, issuuHosts)
-
+const readDocumentUrl = (parsed: URL | undefined): EmbedResolverResult | undefined => {
   if (!parsed) {
     return
   }
 
   const [publisher, marker, documentName, page] = getPathSegments(parsed)
 
-  if (marker !== 'docs' || !documentName || isFileName(documentName)) {
+  if (!isAnyOf(marker, 'docs') || !documentName || isFileName(documentName)) {
     return
   }
 
-  return composeDocumentEmbed(publisher, documentName, page)
+  // Decoded here, so the url and the reader encode them once.
+  return composeDocumentEmbed(
+    decodeSegment(publisher) ?? publisher,
+    decodeSegment(documentName) ?? documentName,
+    isAnyOf(page, storyRoute) ? undefined : page,
+  )
 }
 
 // Issuu ships a document as an empty div only its `embed.js` loader hydrates into the reader.
@@ -80,46 +91,83 @@ const readDocumentUrl = (url: string): EmbedResolverResult | undefined => {
 // `data-url` into the `u`, `d` and `p` query.
 export const issuuWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.issuuembed[data-configid], div.issuuembed[data-url]',
-  (element) => {
-    return (
-      composeConfigEmbed(attr(element, 'data-configid')) ??
-      readDocumentUrl(attr(element, 'data-url') ?? '')
-    )
+  (element, context) => {
+    const configEmbed = composeConfigEmbed(attr(element, 'data-configid'))
+
+    if (configEmbed) {
+      return configEmbed
+    }
+
+    const declared = matchUrl(attr(element, 'data-url'), context)
+
+    return readDocumentUrl(parseUrlOnHosts(declared, hosts))
   },
 )
 
-// The reader iframe, at `e.issuu.com/embed.html` or the document page pasted from the address bar.
-// The Flash viewer `static.issuu.com/webembed/…/IssuuReader.swf` names its document in a
-// `documentId` flashvar, a third id space neither url form accepts.
-export const issuuResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrl(url)
+// The Flash reader names its document by `username` and `docName`, spelled `documentUsername` and
+// `documentName` by the older snippet, in the swf query or in flashvars, beside a `documentId`
+// that is a third id space neither url form accepts.
+const readFlashDocument = (parsed: URL, element?: Element): EmbedResolverResult | undefined => {
+  const settings =
+    getQueryParam(parsed.searchParams, 'docName') !== undefined
+      ? parsed.searchParams
+      : parseFlashVars(flashVars(element))
+  const embed = composeDocumentEmbed(
+    getQueryParam(settings, 'username') ?? getQueryParam(settings, 'documentUsername'),
+    getQueryParam(settings, 'docName') ?? getQueryParam(settings, 'documentName'),
+    getQueryParam(settings, 'pageNumber'),
+  )
 
-  if (!parsed) {
+  if (!embed) {
     return
+  }
+
+  return {
+    ...embed,
+    title: getQueryParam(settings, 'loadingInfoText'),
+  }
+}
+
+// The reader iframe, at `e.issuu.com/embed.html` or the document page pasted from the address bar,
+// and the retired Flash reader.
+const issuuResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const [route = ''] = getPathSegments(url)
+
+  if (isAnyOf(route, flashRoute)) {
+    return readFlashDocument(url, element)
   }
 
   // The share snippet writes the publication name on the iframe, which neither url form holds.
   const title = attr(element, 'title')
 
-  if (!isAnyOf(getPathSegments(parsed)[0] ?? '', embedPaths)) {
+  if (!isAnyOf(route, embedPaths)) {
     const embed = readDocumentUrl(url)
 
-    return embed && { ...embed, title }
+    if (!embed) {
+      return
+    }
+
+    return { ...embed, title }
   }
+
   // The two id spaces the carrier can name, in the order the reader states them: a config id
   // pair in the fragment, else the publisher and document names in the query.
   const embed =
-    composeConfigEmbed(parsed.hash.replace('#', '')) ??
+    composeConfigEmbed(url.hash.replace('#', '')) ??
     composeDocumentEmbed(
-      parsed.searchParams.get('u') ?? undefined,
-      parsed.searchParams.get('d') ?? undefined,
-      parsed.searchParams.get('p') ?? undefined,
+      getQueryParam(url.searchParams, 'u'),
+      getQueryParam(url.searchParams, 'd'),
+      getQueryParam(url.searchParams, 'p'),
     )
 
-  return embed && { ...embed, title }
+  if (!embed) {
+    return
+  }
+
+  return { ...embed, title }
 }
 
-export const issuuIframeEmbedResolver = createUrlEmbedResolver(issuuHosts, issuuResolveEmbed)
+export const issuuIframeEmbedResolver = createUrlEmbedResolver(hosts, issuuResolveEmbed)
 
 export const issuuFieldCleaners: Array<FieldCleaner> = [
   { provider, field: 'title', drop: 'issuu.com' },

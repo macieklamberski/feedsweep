@@ -207,6 +207,17 @@ describeForEachParser('wrapBareInlineInParagraphs', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(expected)
     })
 
+    it('should keep a span holding only a placeholder out of the following paragraph', async () => {
+      const value =
+        '<span><div data-embed-provider="youtube" data-embed-id="abc123"></div></span>Caption'
+      const expected = html`
+        <span><div data-embed-provider="youtube" data-embed-id="abc123"></div></span>
+        <p>Caption</p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
     it('should keep an inline image surrounded by text inside the paragraph', async () => {
       const value = '<div>before <img src="smiley.gif"> after</div>'
       const expected = '<div><p>before <img src="smiley.gif"> after</p></div>'
@@ -281,6 +292,80 @@ describeForEachParser('wrapBareInlineInParagraphs', (parseHtml) => {
     })
   })
 
+  describe('forms', () => {
+    it('should leave a form holding only blocks out of a paragraph', async () => {
+      const value = html`
+        <form action="https://example.com/login">
+          <input type="hidden" name="x" value="1">
+          <p>Enter your password:</p>
+          <p><input type="password" name="pwd"> <input type="submit" value="Enter"></p>
+        </form>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should leave a form holding only inline controls out of a paragraph', async () => {
+      const value = html`
+        <form action="https://example.com/search">
+          <label>Search <input type="search" name="q"></label>
+          <button>Go</button>
+        </form>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should leave a form with text before and controls after its block out of a paragraph', async () => {
+      const value = html`
+        <form action="https://example.com/contact">
+          Leave a note:
+          <p><textarea name="note"></textarea></p>
+          <input type="submit" value="Send">
+        </form>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should leave a form with text beside its divs out of a paragraph', async () => {
+      const value = html`
+        <form action="https://example.com/subscribe">
+          Get updates by email.
+          <div><input type="email" name="email"></div>
+          <div><input type="submit" value="Subscribe"></div>
+        </form>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+  })
+
+  describe('blocks that close a paragraph', () => {
+    const paragraphClosers = ['dir', 'hgroup', 'listing', 'menu', 'search', 'xmp']
+
+    it.each(paragraphClosers)('should leave a top-level %s out of a paragraph', async (tag) => {
+      const value = `<${tag}>Inner text</${tag}>`
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    // jsdom reads everything after a parsed `<plaintext>` as its text, so the element is built
+    // through the DOM API here, as a transform would leave it.
+    it('should leave a top-level plaintext out of a paragraph', async () => {
+      const document = parseHtml('<i class="marker">Inner text</i>')
+      const marker = document.querySelector('i.marker')
+      const block = document.createElement('plaintext')
+      block.textContent = marker?.textContent ?? ''
+      marker?.replaceWith(block)
+      const expected = '<plaintext>Inner text</plaintext>'
+
+      const result = await applyDomTransforms(document, [wrapBareInlineInParagraphs(baseContext)])
+
+      expect(result).toEqualHtml(expected)
+    })
+  })
+
   describe('edge cases', () => {
     it('should leave a media-only wrapper bare', async () => {
       const value = '<div><img src="x.jpg"></div>'
@@ -290,6 +375,12 @@ describeForEachParser('wrapBareInlineInParagraphs', (parseHtml) => {
 
     it('should not create an empty paragraph from a whitespace-only run', async () => {
       const value = '<div>   </div>'
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should leave a comment-only wrapper untouched', async () => {
+      const value = '<div><!-- note --></div>'
 
       expect(await transform(value)).toEqualHtml(value)
     })

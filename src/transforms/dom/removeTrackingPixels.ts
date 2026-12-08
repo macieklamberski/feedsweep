@@ -1,80 +1,58 @@
-import { escapeRegex, parseUrl } from 'trousse'
+import { getQueryParam, isAnyOf, isNonEmptyString, parseUrl, webImageExtensions } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import {
+  type ElementDimensions,
   getElementDimensions,
   hasZeroOpacity,
   isElementHidden,
   pixelDimensionLimit,
 } from '../../utils/dom.js'
-
-// `[./]` anchors require the segment to terminate with `.` (file extension) or `/`
-// (path boundary) to avoid false positives on words like `tracker` or `counter`.
-const buildPathRegex = (segments: ReadonlyArray<string>): RegExp | null => {
-  if (segments.length === 0) {
-    return null
-  }
-
-  const alternation = segments.map((segment) => escapeRegex(segment)).join('|')
-
-  // The [./] terminator keeps a segment from matching inside words like tracker or counter.
-  return new RegExp(`/(?:${alternation})[./]`, 'i')
-}
-
-const isTrackingUrl = (src: string, hosts: Set<string>, pathRegex: RegExp | null): boolean => {
-  const url = parseUrl(src, 'http://placeholder/')
-
-  if (!url) {
-    return false
-  }
-
-  const hostname = url.hostname
-
-  if (hosts.size > 0) {
-    if (hosts.has(hostname)) {
-      return true
-    }
-
-    for (const host of hosts) {
-      if (hostname.endsWith(`.${host}`)) {
-        return true
-      }
-    }
-  }
-
-  return pathRegex?.test(url.pathname) ?? false
-}
+import { matchesUrlPattern, placeholderBaseUrl } from '../../utils/urls.js'
 
 const isPixelDimension = (value: number | undefined): boolean => {
   return value !== undefined && value <= pixelDimensionLimit
 }
 
-const isPixelSized = (dimensions: { width?: number; height?: number }): boolean => {
+const isPixelSized = (dimensions: ElementDimensions): boolean => {
   return isPixelDimension(dimensions.width) || isPixelDimension(dimensions.height)
 }
 
 // A stated size above a pixel is content whatever serves it: newsletter platforms on the host
 // list serve their posts' images from subdomains of the host that serves their beacons.
-const isContentSized = (dimensions: { width?: number; height?: number }): boolean => {
+const isContentSized = (dimensions: ElementDimensions): boolean => {
   const { width = 0, height = 0 } = dimensions
 
   return width > pixelDimensionLimit || height > pixelDimensionLimit
 }
 
-// gif stays out of the raster list: it is the dominant spacer and pixel format.
-// Tracking pixels ship as GIF or script beacons.
-const rasterExtensionRegex = /\.(?:jpe?g|png|webp|avif)(?:$|[?#])/i
-const rasterFormatQueryRegex = /[?&](?:format|fm|output)=(?:jpe?g|png|webp|avif)\b/i
+// gif and svg are the spacer, pixel and badge formats.
+const spacerExtensions = ['gif', 'svg']
+const rasterExtensions = webImageExtensions.filter((extension) => {
+  return !spacerExtensions.includes(extension)
+})
+
+const rasterExtensionRegex = new RegExp(`\\.(?:${rasterExtensions.join('|')})(?:$|[?#])`, 'i')
+
+const formatQueryParams = ['format', 'fm', 'output']
+
+// A format value can name several formats, such as `webp,auto`.
+const hasRasterFormatQuery = (src: string): boolean => {
+  const url = parseUrl(src, placeholderBaseUrl)
+
+  return formatQueryParams.some((name) => {
+    const formats = getQueryParam(url, name)?.split(',') ?? []
+
+    return formats.some((format) => isAnyOf(format, rasterExtensions))
+  })
+}
 
 // A raster src clears a 0x0 lazy placeholder only: raster beacons ship at 1x1 as well.
 // A non-empty srcset is a content signal at any size.
 // A 0x0 image still fires its request, and 0 or unset is the lazy-load placeholder convention.
-const hasContentImageSignal = (
-  image: Element,
-  dimensions: { width?: number; height?: number },
-): boolean => {
+const hasContentImageSignal = (image: Element, dimensions: ElementDimensions): boolean => {
   const srcset = image.getAttribute('srcset')
 
-  if (srcset && srcset.trim().length > 0) {
+  if (isNonEmptyString(srcset)) {
     return true
   }
 
@@ -84,14 +62,12 @@ const hasContentImageSignal = (
 
   const src = image.getAttribute('src')
 
-  return !!src && (rasterExtensionRegex.test(src) || rasterFormatQueryRegex.test(src))
+  return !!src && (rasterExtensionRegex.test(src) || hasRasterFormatQuery(src))
 }
 
 // A tracking pixel: a hidden or pixel-sized <img> whose only job is to fire a request.
 export const removeTrackingPixels: DomTransform = (context) => {
-  const hosts = new Set(context.trackingHosts)
-  const pathRegex = buildPathRegex(context.trackingPathSegments)
-  const hasUrlChecks = hosts.size > 0 || pathRegex !== null
+  const entries = context.trackingUrls
 
   return (document) => {
     const images = document.querySelectorAll('img')
@@ -109,10 +85,10 @@ export const removeTrackingPixels: DomTransform = (context) => {
         continue
       }
 
-      if (hasUrlChecks && !isContentSized(dimensions)) {
+      if (!isContentSized(dimensions)) {
         const src = image.getAttribute('src')
 
-        if (src && isTrackingUrl(src, hosts, pathRegex)) {
+        if (src && matchesUrlPattern(src, entries)) {
           image.remove()
         }
       }

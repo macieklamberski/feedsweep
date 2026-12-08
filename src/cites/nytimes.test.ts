@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { CiteResolverResult } from '../types.js'
+import {
+  baseContext,
+  createProxyUnwrapFn,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../tests.js'
+import type { CiteResolverResult, TransformContext } from '../types.js'
 import { nytimesCiteResolver } from './nytimes.js'
 
 describeForEachParser('nytimesCiteResolver', (parseHtml) => {
@@ -21,27 +27,6 @@ describeForEachParser('nytimesCiteResolver', (parseHtml) => {
         provider: 'nytimes',
         url: 'https://www.nytimes.com/2020/04/13/science/putin-russia-disinformation-health-coronavirus.html',
         title: 'Putin’s Long War Against American Science',
-      }
-
-      expect(await extract(value)).toEqual(expected)
-    })
-
-    // WordPress sandboxes the card and appends its handshake secret to the url.
-    it('should read the card WordPress wrapped', async () => {
-      const value = html`
-        <iframe
-          class="wp-embedded-content"
-          sandbox="allow-scripts"
-          security="restricted"
-          title="British Columbia Wildfire in Photos: ‘A Long-Lasting Scar’"
-          src="https://www.nytimes.com/svc/oembed/html/?url=https%3A%2F%2Fwww.nytimes.com%2F2023%2F08%2F19%2Fworld%2Fcanada%2Fcanada-wildfires-british-columbia-kelowna.html#?secret=mDnypfg4do"
-          data-secret="mDnypfg4do"
-        ></iframe>
-      `
-      const expected: CiteResolverResult = {
-        provider: 'nytimes',
-        url: 'https://www.nytimes.com/2023/08/19/world/canada/canada-wildfires-british-columbia-kelowna.html',
-        title: 'British Columbia Wildfire in Photos: ‘A Long-Lasting Scar’',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -78,6 +63,46 @@ describeForEachParser('nytimesCiteResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+
+    it('should resolve a bare article path against nytimes.com', async () => {
+      const value = html`
+        <iframe
+          title="A post"
+          src="https://www.nytimes.com/svc/oembed/html/?url=%2F2020%2F04%2F13%2Fscience%2Fputin.html"
+        ></iframe>
+      `
+      const expected: CiteResolverResult = {
+        provider: 'nytimes',
+        url: 'https://www.nytimes.com/2020/04/13/science/putin.html',
+        title: 'A post',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('a card behind an embed proxy the caller unwraps', () => {
+    const context: TransformContext = {
+      ...baseContext,
+      cleanUrlFn: createProxyUnwrapFn('cdn.embedly.com', 'src'),
+    }
+    const extractCleaned = resolverExtractor(parseHtml, nytimesCiteResolver, context)
+
+    it('should read the article the unwrapped card names', async () => {
+      const value = html`
+        <iframe
+          title="Putin’s Long War Against American Science"
+          src="https://cdn.embedly.com/widgets/media.html?src=https%3A%2F%2Fwww.nytimes.com%2Fsvc%2Foembed%2Fhtml%2F%3Furl%3Dhttps%253A%252F%252Fwww.nytimes.com%252F2020%252F04%252F13%252Fscience%252Fputin-russia-disinformation-health-coronavirus.html"
+        ></iframe>
+      `
+      const expected: CiteResolverResult = {
+        provider: 'nytimes',
+        url: 'https://www.nytimes.com/2020/04/13/science/putin-russia-disinformation-health-coronavirus.html',
+        title: 'Putin’s Long War Against American Science',
+      }
+
+      expect(await extractCleaned(value)).toEqual(expected)
+    })
   })
 
   describe('sad paths', () => {
@@ -103,33 +128,11 @@ describeForEachParser('nytimesCiteResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should refuse a card whose article url is relative', async () => {
-      const value = html`
-        <iframe
-          title="A post"
-          src="https://www.nytimes.com/svc/oembed/html/?url=%2F2020%2F04%2F13%2Fscience%2Fputin.html"
-        ></iframe>
-      `
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
-    it('should refuse a card whose article url is a bare file name', async () => {
-      const value = html`
-        <iframe
-          title="A post"
-          src="https://www.nytimes.com/svc/oembed/html/?url=putin.html"
-        ></iframe>
-      `
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
     it('should ignore a foreign host carrying the same path', async () => {
       const value = html`
         <iframe
           title="A post"
-          src="https://evil.test/www.nytimes.com/svc/oembed/html/?url=https%3A%2F%2Fwww.nytimes.com%2F2020%2F04%2F13%2Fscience%2Fputin.html"
+          src="https://evil.test/svc/oembed/html/?url=https%3A%2F%2Fwww.nytimes.com%2F2020%2F04%2F13%2Fscience%2Fputin.html&x=nytimes.com/svc/oembed/html/"
         ></iframe>
       `
 

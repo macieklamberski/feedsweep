@@ -1,105 +1,146 @@
-import type { DomTransform, MediaResolverResult } from '../../types.js'
-import { attr, hasText, playableElements } from '../../utils/dom.js'
+import { trimString } from 'trousse'
+import { removeHatenaPlayerCitation } from '../../cites/hatena.js'
+import { isSoundcloudStream } from '../../embeds/soundcloud.js'
+import type { DomTransform, TransformContext, WidgetResolver } from '../../types.js'
+import { attr, isElement, isNonWhitespaceText } from '../../utils/dom.js'
+import { cleanUnclaimedUrl, flashFileRegex, resolveOrDropUrl } from '../../utils/urls.js'
 import {
-  audioFileRegex,
-  cleanUrl,
-  flashFileRegex,
-  isMediaWikiFilePage,
-  resolveOrDropUrl,
-  resolveOrKeepUrl,
-  videoFileRegex,
-} from '../../utils/urls.js'
-import {
+  createCaptionedFigure,
+  createCitePlaceholder,
   createEmbedPlaceholder,
+  createIframe,
   createMediaElement,
   embedCarrierSelector,
   getEmbedSize,
+  getMediaTag,
+  isCiteResult,
   isEmbedOrMediaResolver,
   isMediaResult,
+  isResolvedIframe,
+  prepareCiteMetadata,
   prepareEmbedMetadata,
+  prepareMediaMetadata,
   readCarrierUrl,
+  readPlayer,
+  resolveEmbedProbe,
+  toPlayerKey,
 } from '../../utils/widgets.js'
 
-const playableSelector = [...playableElements].join(', ')
-
-const getMediaTag = (url: string): MediaResolverResult['tag'] | undefined => {
-  if (isMediaWikiFilePage(url)) {
-    return
-  }
-
-  if (videoFileRegex.test(url)) {
-    return 'video'
-  }
-
-  if (audioFileRegex.test(url)) {
-    return 'audio'
-  }
+type PageMedia = {
+  media: Element
+  frame: Element
+  player: string | undefined
 }
 
-// A Discourse video placeholder, a Beaver Builder row background, the Drupal audio field and
-// several WordPress audio players park the media url in an attribute for JS to build the player.
-const findParkedMedia = (
-  element: Element,
-  attributes: Array<string>,
-): MediaResolverResult | undefined => {
-  for (const attribute of attributes) {
-    const value = attr(element, attribute)
+// A WordPress video shortcode or a hand-written <video> or <audio> can name a platform's page,
+// which no browser plays. Answers that page when a resolver claims every url the element names,
+// so an element that also names a real file keeps playing it.
+const readPageMedia = async (
+  media: Element,
+  resolvers: ReadonlyArray<WidgetResolver>,
+  document: Document,
+  context: TransformContext,
+): Promise<PageMedia | undefined> => {
+  const found: Array<PageMedia> = []
 
-    if (!value) {
+  for (const element of [media, ...media.querySelectorAll('source')]) {
+    const url = attr(element, 'src')
+
+    if (!url) {
       continue
     }
 
-    const tag = getMediaTag(value)
+    // Vimeo's `progressive_redirect` file sits on a host its resolver claims, and plays in the
+    // element as written. A SoundCloud feed stream names its track, which the widget plays.
+    if (getMediaTag(url) && !isSoundcloudStream(url)) {
+      return
+    }
 
-    if (tag) {
-      return { tag, src: value }
+    // A platform url serving every kind of file is sized by its kind, which the <audio> or <video>
+    // tag names.
+    const frame = createIframe(document, url)
+    frame.setAttribute('type', `${media.localName}/*`)
+
+    const embed = await resolveEmbedProbe(frame, resolvers, context)
+
+    if (!embed) {
+      return
+    }
+
+    found.push({ media, frame, player: toPlayerKey(embed) })
+  }
+
+  // A resolver that claims the element itself reads it in the tiers below. The copy keeps a
+  // resolver from removing companion markup while it is asked.
+  const copy = media.cloneNode(true) as Element
+
+  for (const element of [copy, ...copy.querySelectorAll('source')]) {
+    if (await isResolvedIframe(element, resolvers, context)) {
+      return
     }
   }
+
+  return found[0]
 }
 
-// A Flash <object> is a shell of classid, codebase and <param>s around its carrier, and none of
-// those renders. An object holding text or other elements carries a fallback the publisher wrote.
-const carrierOrShell = (element: Element): Element => {
-  const parent = element.parentElement
+const shellTags = ['param', 'br']
 
-  if (parent?.localName !== 'object' || hasText(parent)) {
+// What a Flash <object> holds besides its carrier that renders nothing: <param>s, <br>s,
+// whitespace, and a wrapper such as a <p> holding only those or the carrier. A link around the
+// carrier, or an empty element such as the placeholder an earlier carrier became, is content.
+const isShellMarkup = (node: Node, carrier: Element): boolean => {
+  if (node === carrier) {
+    return true
+  }
+
+  if (!isElement(node)) {
+    return !isNonWhitespaceText(node)
+  }
+
+  if (shellTags.includes(node.localName)) {
+    return true
+  }
+
+  if (node.localName === 'a') {
+    return false
+  }
+
+  const children = Array.from(node.childNodes)
+
+  return children.length > 0 && children.every((child) => isShellMarkup(child, carrier))
+}
+
+const carrierOrShell = (element: Element): Element => {
+  const shell = element.parentElement?.closest('object')
+
+  if (!shell || !isShellMarkup(shell, element)) {
     return element
   }
 
-  const others = Array.from(parent.children).filter(
-    (child) => child !== element && child.localName !== 'param',
-  )
-
-  return others.length ? element : parent
+  return shell
 }
 
-// A native <audio> or <video> has nowhere of its own to put a human-readable title, so one is hung
-// in a <figcaption> beside the player. Ghost's video card already lands inside a figure carrying
-// the author's own caption, which is the case the ancestor check leaves alone.
+// Ghost's video card already lands inside a figure carrying the author's own caption, which is
+// the case the ancestor check leaves alone.
 const captionMedia = (
   document: Document,
   media: HTMLElement,
   target: Element,
   title: string | undefined,
 ): Element => {
-  const text = title?.trim()
+  const text = trimString(title)
 
   if (!text || target.parentElement?.closest('figure')) {
     return media
   }
 
-  const figure = document.createElement('figure')
-  const caption = document.createElement('figcaption')
-
-  caption.textContent = text
-  figure.append(media, caption)
-
-  return figure
+  return createCaptionedFigure(document, media, text)
 }
 
-// Embed carriers as shipped: third-party iframes, dead Flash objects, media urls parked in data-*.
+// The block widget step: quote and link cards, third-party iframes and dead Flash objects as
+// shipped. Each element goes to the first resolver in registry order that claims it.
 export const convertWidgets: DomTransform = (context) => {
-  const { widgetResolvers, mediaSrcAttributes } = context
+  const { widgetResolvers } = context
   const embedOrMediaResolvers = widgetResolvers.filter(isEmbedOrMediaResolver)
 
   return async (document) => {
@@ -118,30 +159,46 @@ export const convertWidgets: DomTransform = (context) => {
       return found
     }
 
-    // Runs before the tiers below, which replace the iframes the playable guard relies on.
-    for (const element of document.querySelectorAll('div, figure, span, li')) {
-      // A container that already wraps something playable is chrome around a real player,
-      // and the attribute belongs to that player, not to a missing element.
-      if (element.querySelector(playableSelector)) {
-        continue
+    // Runs before the tiers below, which claim the frame it leaves.
+    const pageMedia: Array<PageMedia> = []
+
+    for (const media of document.querySelectorAll('audio, video')) {
+      const found = await readPageMedia(media, embedOrMediaResolvers, document, context)
+
+      if (found) {
+        pageMedia.push(found)
       }
-
-      const parked = findParkedMedia(element, mediaSrcAttributes)
-
-      if (!parked) {
-        continue
-      }
-
-      // resolveOrKeepUrl, unlike the tiers below: dropping the url takes the media out of the item,
-      // since no browser reads a data-* url and the container renders nothing on its own.
-      const resolved = resolveOrKeepUrl(parked.src, context)
-      const cleaned = cleanUrl(resolved, context)
-
-      // The container often holds a caption or a track title beside the parked url.
-      element.prepend(createMediaElement(document, { tag: parked.tag, src: cleaned }))
     }
 
-    for (const resolver of embedOrMediaResolvers) {
+    // A post that also frames the same video or file already plays it, so the dead element goes.
+    const framedPlayers: Array<string> = []
+
+    if (pageMedia.length) {
+      for (const frame of document.querySelectorAll(embedCarrierSelector)) {
+        const player = await readPlayer(frame, widgetResolvers, context)
+
+        if (player) {
+          framedPlayers.push(player)
+        }
+      }
+    }
+
+    for (const { media, frame, player } of pageMedia) {
+      if (player && framedPlayers.includes(player)) {
+        media.remove()
+        continue
+      }
+
+      const poster = attr(media, 'poster')
+
+      if (poster) {
+        frame.setAttribute('data-thumbnail', poster)
+      }
+
+      media.replaceWith(frame)
+    }
+
+    for (const resolver of widgetResolvers) {
       for (const element of elementsFor(resolver.selector)) {
         // Legacy Flash pairs an `<object>` with a nested `<embed>` and a url-keyed resolver
         // matches both. Replacing the outer one detaches the inner, which is still in this
@@ -150,24 +207,37 @@ export const convertWidgets: DomTransform = (context) => {
           continue
         }
 
-        const metadata = await resolver.extract(element)
+        const metadata = await resolver.extract(element, context)
 
         if (!metadata) {
           continue
         }
 
-        const src = resolveOrDropUrl(metadata.src, context)
-
-        if (!src) {
+        if (isCiteResult(metadata)) {
+          element.replaceWith(
+            createCitePlaceholder(document, prepareCiteMetadata(metadata, context)),
+          )
           continue
         }
 
+        const src = resolveOrDropUrl(metadata.src, context)
+
         if (isMediaResult(metadata)) {
-          const poster = resolveOrKeepUrl(metadata.poster, context)
-          const mediaElement = createMediaElement(document, { ...metadata, src, poster })
+          if (!src) {
+            continue
+          }
+
+          const prepared = prepareMediaMetadata({ ...metadata, src }, context)
+          const mediaElement = createMediaElement(document, prepared)
           const target = carrierOrShell(element)
 
           target.replaceWith(captionMedia(document, mediaElement, target, metadata.title))
+          continue
+        }
+
+        // A src that resolves to nothing drops the embed. No src at all names a player only a
+        // fetch can find, which enrichment fills in from the provider and id.
+        if (metadata.src ? !src : !metadata.id) {
           continue
         }
 
@@ -177,9 +247,19 @@ export const convertWidgets: DomTransform = (context) => {
           { ...metadata, thumbnail: carriedThumbnail ?? metadata.thumbnail },
           context,
         )
-        const placeholder = createEmbedPlaceholder(document, { ...prepared, src })
+        const placeholder = createEmbedPlaceholder(document, {
+          ...prepared,
+          src: prepared.src ?? src,
+        })
+        const target = carrierOrShell(element)
 
-        carrierOrShell(element).replaceWith(placeholder)
+        await removeHatenaPlayerCitation(
+          target,
+          toPlayerKey(metadata),
+          embedOrMediaResolvers,
+          context,
+        )
+        target.replaceWith(placeholder)
       }
     }
 
@@ -197,15 +277,19 @@ export const convertWidgets: DomTransform = (context) => {
       const resolved = resolveOrDropUrl(src, context)
       // This src is the publisher's own URL, not one minted from a parsed id, so it arrives
       // with whatever tracking params they pasted.
-      const cleaned = cleanUrl(resolved, context)
+      const cleaned = cleanUnclaimedUrl(resolved, context)
 
       if (!cleaned) {
         continue
       }
 
-      // A .swf carrier stays: a placeholder reads as resolved and drops the object's fallback.
-      // No browser runs one since 2021, and a browser then shows the object's fallback children.
+      // No browser runs a .swf since 2021. An <object> stays, since a browser then shows its
+      // fallback children and a placeholder would drop them. A bare <embed> has none and goes.
       if (flashFileRegex.test(cleaned)) {
+        if (element.localName === 'embed' && !element.closest('object')) {
+          element.remove()
+        }
+
         continue
       }
 
@@ -224,8 +308,10 @@ export const convertWidgets: DomTransform = (context) => {
         src: cleaned,
         ...getEmbedSize(element),
       })
+      const target = carrierOrShell(element)
 
-      carrierOrShell(element).replaceWith(placeholder)
+      await removeHatenaPlayerCitation(target, undefined, embedOrMediaResolvers, context)
+      target.replaceWith(placeholder)
     }
   }
 }

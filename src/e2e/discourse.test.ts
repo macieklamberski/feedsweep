@@ -98,6 +98,52 @@ describeForEachParser('Discourse', (parseHtml) => {
     expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
+  it('should keep the code excerpt of a file onebox', async () => {
+    const value = html`
+      <aside
+        class="onebox githubblob"
+        data-onebox-src="https://github.com/owner/repo/blob/master/check_config.py"
+      >
+        <header class="source">
+          <a href="https://github.com/owner/repo/blob/master/check_config.py">github.com</a>
+        </header>
+        <article class="onebox-body">
+          <h4>
+            <a href="https://github.com/owner/repo/blob/master/check_config.py">owner/repo/blob/master/check_config.py</a>
+          </h4>
+          <pre><code class="lang-py">#!/usr/bin/python3</code></pre>
+          This file has been truncated.
+          <a href="https://github.com/owner/repo/blob/master/check_config.py">show original</a>
+        </article>
+        <div class="onebox-metadata"></div>
+        <div style="clear: both"></div>
+      </aside>
+    `
+    const expected = html`
+      <aside
+        class="onebox githubblob"
+        data-onebox-src="https://github.com/owner/repo/blob/master/check_config.py"
+      >
+        <p>
+          <a href="https://github.com/owner/repo/blob/master/check_config.py">github.com</a>
+        </p>
+        <h4>
+          <a href="https://github.com/owner/repo/blob/master/check_config.py">owner/repo/blob/master/check_config.py</a>
+        </h4>
+        <pre
+          data-pre-language="py"
+          data-pre-label="Python"
+        ><code class="lang-py hljs"><span class="hljs-comment">#!/usr/bin/python3</span></code></pre>
+        <p>
+          This file has been truncated.
+          <a href="https://github.com/owner/repo/blob/master/check_config.py">show original</a>
+        </p>
+      </aside>
+    `
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+  })
+
   // Bluesky has no onebox engine of its own, so its posts arrive through the generic one and
   // are recognized by the cited host instead of a class.
   it('should leave a social post recognized by its host as markup', async () => {
@@ -135,6 +181,25 @@ describeForEachParser('Discourse', (parseHtml) => {
     expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
+  it('should replace an emoji from the unicode set on the Discourse CDN', async () => {
+    const value = html`
+      <p>Thanks
+        <img
+          src="https://emoji.discourse-cdn.com/unicode/slight_smile.png?v=15"
+          title=":slight_smile:"
+          class="emoji"
+          alt=":slight_smile:"
+          loading="lazy"
+          width="20"
+          height="20"
+        >
+      </p>
+    `
+    const expected = '<p>Thanks 🙂</p>'
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+  })
+
   it('should rebuild an uploaded video from its placeholder div', async () => {
     const value = html`
       <div
@@ -151,6 +216,25 @@ describeForEachParser('Discourse', (parseHtml) => {
         controls
       ></video>
     `
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+  })
+
+  it('should replace a stock emoji gemoji does not know', async () => {
+    const value = html`
+      <p>Signed
+        <img
+          src="https://forum.example.com/images/emoji/twitter/fingerprint.png?v=15"
+          title=":fingerprint:"
+          class="emoji"
+          alt=":fingerprint:"
+          loading="lazy"
+          width="20"
+          height="20"
+        >
+      </p>
+    `
+    const expected = '<p>Signed 🫆</p>'
 
     expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })

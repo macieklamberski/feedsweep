@@ -1,3 +1,4 @@
+import { isNonEmptyString } from 'trousse'
 import type { StringTransform } from '../../types.js'
 import { isEscapedHtmlFragment } from '../../utils/html.js'
 
@@ -8,7 +9,8 @@ const hasHtmlRegex = /<[a-z][a-z0-9]*(?:[:-][a-z0-9]+)*[\s/>]/i
 const carriageReturnRegex = /\r\n|\r/g
 const paragraphSeparatorRegex = /\n\s*\n/
 const edgeNewlinesRegex = /^\n+|\n+$/g
-const lineBreakRegex = /[ \t]*\n/g
+// A match starts only at the head of a run, so a long run with no newline after it fails once.
+const lineBreakRegex = /(?<![ \t])[ \t]*\n/g
 
 // Plain-text content with no tags, whose newlines and blank lines collapse when rendered as HTML.
 export const paragraphizePlainText: StringTransform = () => {
@@ -17,7 +19,7 @@ export const paragraphizePlainText: StringTransform = () => {
       return html
     }
 
-    if (!html.trim()) {
+    if (!isNonEmptyString(html)) {
       return ''
     }
 
@@ -35,7 +37,7 @@ export const paragraphizePlainText: StringTransform = () => {
     for (const chunk of chunks) {
       const piece = chunk.replace(edgeNewlinesRegex, '')
 
-      if (!piece.trim()) {
+      if (!isNonEmptyString(piece)) {
         continue
       }
 

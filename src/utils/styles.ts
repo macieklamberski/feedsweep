@@ -1,4 +1,4 @@
-import type { Nullish } from 'trousse'
+import { isNonEmptyString, type Nullish, trimString } from 'trousse'
 
 // The explicit `undefined` stands in for noUncheckedIndexedAccess, which the project does not run.
 export type Declarations = Record<string, string | undefined>
@@ -7,6 +7,8 @@ export type Declarations = Record<string, string | undefined>
 const importantRegex = /!\s*important\s*$/i
 // An unterminated comment runs to the end of the attribute, the way a browser closes it.
 const commentRegex = /\/\*.*?(?:\*\/|$)/gs
+
+const quoteCharacters = ['"', "'"]
 
 // A shorthand sets every longhand it covers, so `background-image:url(a);background:red` paints
 // no image at all. Reading both names without this would answer with the url the shorthand threw
@@ -37,9 +39,10 @@ const parseStyles = (style: string): Declarations => {
       return
     }
 
-    const property = clean(style.slice(declarationStart, colonIndex)).trim()
+    const statedProperty = clean(style.slice(declarationStart, colonIndex))
+    const property = trimString(statedProperty)
     const statedValue = clean(style.slice(colonIndex + 1, declarationEnd))
-    const value = statedValue.replace(importantRegex, '').trim()
+    const value = trimString(statedValue.replace(importantRegex, ''))
 
     if (!property || !value) {
       return
@@ -73,7 +76,7 @@ const parseStyles = (style: string): Declarations => {
       continue
     }
 
-    if (character === '"' || character === "'") {
+    if (quoteCharacters.includes(character)) {
       quote = character
       continue
     }
@@ -158,7 +161,7 @@ export const keyword = (element: Nullish<Element>, property: string): string | u
 const pixelsRegex = /^\+?([0-9]+(?:\.[0-9]+)?|\.[0-9]+)\s*(?:px)?$/i
 
 export const pixels = (element: Nullish<Element>, property: string): string | undefined => {
-  return declarations(element)[property]?.match(pixelsRegex)?.[1]
+  return pixelsRegex.exec(declarations(element)[property] ?? '')?.[1]
 }
 
 // parseFloat alone answers 0 to `0x0`, which would read as a fully transparent element.
@@ -177,13 +180,28 @@ export const number = (element: Nullish<Element>, property: string): number | un
   return value.endsWith('%') ? parsed / 100 : parsed
 }
 
-const bgImageUrlRegex = /url\(['"]?([^'")]+)/
+const bgImageUrlRegex = /url\(\s*['"]?([^'")]+)/
 
 // Some cards paint their thumbnail as an inline `background-image` or in the `background`
 // shorthand, with no `<img>`.
 export const bgImage = (element: Nullish<Element>): string | undefined => {
   const styles = declarations(element)
   const background = styles['background-image'] ?? styles.background
+  return trimString(bgImageUrlRegex.exec(background ?? '')?.[1])
+}
 
-  return background?.match(bgImageUrlRegex)?.[1]
+// Every other declaration stays as the source wrote it.
+export const removeDeclarations = (element: Element, properties: Array<string>): void => {
+  const kept = (element.getAttribute('style') ?? '').split(';').filter((declaration) => {
+    const property = declaration.split(':')[0]?.trim().toLowerCase() ?? ''
+
+    return !properties.includes(property)
+  })
+
+  if (!isNonEmptyString(kept.join(''))) {
+    element.removeAttribute('style')
+    return
+  }
+
+  element.setAttribute('style', kept.join(';'))
 }

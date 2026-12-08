@@ -1,4 +1,5 @@
 import { expect, it } from 'bun:test'
+import { sleep } from 'trousse'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { EmbedRef, EmbedResolverResult, EnrichEmbedFn, TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
@@ -60,8 +61,8 @@ describeForEachParser('enrichEmbedPlaceholders', (parseHtml) => {
       <div
         data-embed-provider="vimeo"
         data-embed-id="123"
-        data-embed-url="https://vimeo.com/123"
         data-embed-src="https://player.vimeo.com/video/123"
+        data-embed-url="https://vimeo.com/123"
       ></div>
     `
     const calls: Array<Array<EmbedRef>> = []
@@ -320,13 +321,15 @@ describeForEachParser('enrichEmbedPlaceholders', (parseHtml) => {
     expect(await transform(value, withFn(fn))).toEqualHtml(expected)
   })
 
-  it('should propagate an exception thrown by enrichEmbedFn', async () => {
+  it('should propagate an exception thrown by enrichEmbedFn', () => {
     const value = '<div data-embed-provider="youtube" data-embed-id="abc"></div>'
     const fn: EnrichEmbedFn = () => {
       throw new Error('boom')
     }
 
-    await expect(transform(value, withFn(fn))).rejects.toThrow('boom')
+    const throwing = () => transform(value, withFn(fn))
+
+    expect(throwing()).rejects.toThrow('boom')
   })
 
   // The answer is positional, so nothing found for a placeholder is an undefined in its slot.
@@ -381,7 +384,7 @@ describeForEachParser('enrichEmbedPlaceholders', (parseHtml) => {
   it('should accept async (Promise-returning) enrichEmbedFn', async () => {
     const value = '<div data-embed-provider="youtube" data-embed-id="abc"></div>'
     const fn: EnrichEmbedFn = async (embeds) => {
-      await new Promise((resolve) => setTimeout(resolve, 1))
+      await sleep(1)
       return embeds.map((embed) => ({ title: `t-${embed.id}` }))
     }
     const expected = html`

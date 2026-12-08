@@ -1,6 +1,17 @@
 import type { DomTransform } from '../../types.js'
-import { hasAncestorWithTagName, isText, NodeFilter, opaqueElements } from '../../utils/dom.js'
+import {
+  hasAncestorWithTagName,
+  isText,
+  NodeFilter,
+  opaqueElements,
+  setInnerHtml,
+} from '../../utils/dom.js'
 import { isEscapedHtmlFragment } from '../../utils/html.js'
+
+// A paragraph whose `<p>` pair was escaped while the elements inside it were not, so the two tags
+// arrive as text on either side of them: `<p>&lt;p&gt;The post <a>…</a>.&lt;/p&gt;</p>`.
+const escapedParagraphOpenRegex = /^\s*<p>/
+const escapedParagraphCloseRegex = /<\/p>\s*$/
 
 // HTML a feed generator entity-escaped twice, so its tags ship as visible text.
 export const decodeDoubleEncodedTags: DomTransform = () => {
@@ -9,8 +20,14 @@ export const decodeDoubleEncodedTags: DomTransform = () => {
 
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     let tempDiv: HTMLDivElement | null = null
+    // Collected first: jsdom ends the walk once replaceWith detaches its current node.
+    const nodes: Array<Node> = []
 
     for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      nodes.push(node)
+    }
+
+    for (const node of nodes) {
       if (!isText(node) || !node.data.includes('<')) {
         continue
       }
@@ -27,7 +44,7 @@ export const decodeDoubleEncodedTags: DomTransform = () => {
         tempDiv = document.createElement('div')
       }
 
-      tempDiv.innerHTML = node.data
+      setInnerHtml(tempDiv, node.data)
 
       // An escaped <pre> or <code> is a code sample, so the tags inside it are meant as text.
       for (const element of tempDiv.querySelectorAll('code')) {
@@ -41,6 +58,29 @@ export const decodeDoubleEncodedTags: DomTransform = () => {
       }
 
       node.replaceWith(...tempDiv.childNodes)
+    }
+
+    for (const paragraph of document.querySelectorAll('p')) {
+      const first = paragraph.firstChild
+      const last = paragraph.lastChild
+
+      if (!isText(first) || !isText(last) || first === last) {
+        continue
+      }
+
+      if (hasAncestorWithTagName(paragraph, opaqueElements)) {
+        continue
+      }
+
+      if (
+        !escapedParagraphOpenRegex.test(first.data) ||
+        !escapedParagraphCloseRegex.test(last.data)
+      ) {
+        continue
+      }
+
+      first.data = first.data.replace(escapedParagraphOpenRegex, '')
+      last.data = last.data.replace(escapedParagraphCloseRegex, '')
     }
   }
 }

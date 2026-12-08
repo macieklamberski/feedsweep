@@ -1,62 +1,64 @@
-import { getPathSegments, parseUrl } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveEmbed } from '../types.js'
-import { attr, flashVar } from '../utils/dom.js'
-import { parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import {
+  encodePathSegment,
+  endsWithAnyOf,
+  getAnyOf,
+  getPathSegments,
+  getQueryParam,
+  isAnyOf,
+} from 'trousse'
+import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import { attr, flashVar, text } from '../utils/dom.js'
+import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'rtve'
 
 // `irtve.es` is the older spelling of the same broadcaster's asset domain and carries the
 // Flash player under the same path.
-const rtveHosts = ['rtve.es', 'irtve.es']
+const hosts = ['rtve.es', 'irtve.es']
 
 type Kind = 'audio' | 'video'
 
-const safeAssetIdRegex = /^\d+$/
+const kinds: Array<Kind> = ['audio', 'video']
 
-// The player is retired, so the band can never refuse a real id and only narrows the mint.
-// The asset is {id}_{locale}_{audios|videos}, in the swf query on v2 and the flashvars on 4.x.
-// The locale says nothing about the asset, and RTVE's ids start above a million.
-const flashAssetRegex = /^(\d{4,12})_[a-z]{2}_(audios|videos)$/
+// The asset is {id}_{locale}_{audios|videos}, in the swf query or path on v2 and the flashvars
+// on 4.x. The locale says nothing about the asset.
+const flashAssetRegex = /^(?<id>[^_]+)_[^_]+_(?<kind>audios|videos)$/i
 
 const flashPlayerPathRegex = /^\/swf\/.*\.swf$/i
+const flashEmbedPathRegex = /^\/swf\/v2\/embed\/([^/]+)\/RTVEPlayer\.swf$/i
+const nielsenAssetRegex = /(?:^|,)assetID::([^,]+)/i
+const nielsenTitleRegex = /(?:^|,)title::(.+)$/i
 
-// The player fills whatever box it gets, and the Flash video carriers state 425 by 239, 16:9.
-const playerRatio = '16/9'
+const sizes = {
+  // The player fills whatever box it gets, and the Flash video carriers state 425 by 239, 16:9.
+  player: { ratio: '16/9' },
+}
 
 // Audio and video are two id spaces with one grammar, and rtve.es/api/{videos|audios}/{id}.json
-// needs the kind. img.rtve.es/v/{id}/ answers for a video id only, and no poster route exists for
-// audio.
+// needs the kind. The page and the poster share the kind's letter: img.rtve.es/v/{id}/ and
+// img.rtve.es/a/{id}/.
 const composeEmbed = (kind: Kind, id: string): EmbedResolverResult => {
-  const result: EmbedResolverResult = {
+  const letter = kind === 'video' ? 'v' : 'a'
+
+  return {
     provider,
     id: `${kind}/${id}`,
     src: `https://www.rtve.es/drmn/embed/${kind}/${id}/`,
-    url: `https://www.rtve.es/${kind === 'video' ? 'v' : 'a'}/${id}/`,
+    url: `https://www.rtve.es/${letter}/${id}/`,
+    thumbnail: `https://img.rtve.es/${letter}/${id}/`,
+    ...sizes.player,
   }
-
-  if (kind === 'video') {
-    result.thumbnail = `https://img.rtve.es/v/${id}/`
-    result.ratio = playerRatio
-  }
-
-  return result
 }
 
-export const rtveResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrlOnHosts(url, rtveHosts)
+export const rtveResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const [drmn, embed, route, id] = getPathSegments(url)
+  const kind = getAnyOf(route, kinds)
 
-  if (!parsed) {
+  if (!isAnyOf(drmn, 'drmn') || !isAnyOf(embed, 'embed') || !kind) {
     return
   }
 
-  const [drmn, embed, kind, id] = getPathSegments(parsed)
-
-  if (drmn !== 'drmn' || embed !== 'embed' || (kind !== 'audio' && kind !== 'video')) {
-    return
-  }
-
-  if (!id || !safeAssetIdRegex.test(id)) {
+  if (!id) {
     return
   }
 
@@ -67,30 +69,49 @@ export const rtveResolveEmbed: ResolveEmbed = (url, element) => {
 }
 
 // RTVE's player iframe, rtve.es/drmn/embed/{audio|video}/{id}/.
-export const rtveIframeEmbedResolver = createUrlEmbedResolver(rtveHosts, rtveResolveEmbed)
+export const rtveIframeEmbedResolver = createUrlEmbedResolver(hosts, rtveResolveEmbed)
 
-export const rtveFlashResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-
-  if (!parsed || !flashPlayerPathRegex.test(parsed.pathname)) {
+const rtveFlashResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
+  if (!flashPlayerPathRegex.test(url.pathname)) {
     return
   }
 
-  const asset = parsed.searchParams.get('assetID') ?? flashVar(element, 'assetID')
-  const match = asset?.match(flashAssetRegex)
+  // The FLVPlayer names its asset only in the nielsen beacon, assetID::{id},title::{title}, and
+  // says the asset is audio only through its config file.
+  if (isAnyOf(url.pathname, '/swf/FLVPlayer.swf')) {
+    const config =
+      getQueryParam(url.searchParams, 'config') ?? matchUrl(flashVar(element, 'config'), context)
+    const nielsen = getQueryParam(url.searchParams, 'nielsen') ?? flashVar(element, 'nielsen')
+    // The asset goes from a decoded query or flashvar into a path.
+    const id = encodePathSegment(nielsenAssetRegex.exec(nielsen ?? '')?.[1] ?? '')
 
-  if (!match) {
+    if (!config || !endsWithAnyOf(config, '/rtve_config_audio_embed.xml') || !id) {
+      return
+    }
+
+    return { ...composeEmbed('audio', id), title: nielsenTitleRegex.exec(nielsen ?? '')?.[1] }
+  }
+
+  const asset =
+    getQueryParam(url.searchParams, 'assetID') ??
+    flashVar(element, 'assetID') ??
+    flashEmbedPathRegex.exec(url.pathname)?.[1]
+  const parts = flashAssetRegex.exec(asset ?? '')?.groups
+
+  if (!parts) {
     return
   }
 
   // The 4.x snippet writes the asset's page link as the object's fallback, named after it.
-  const title = element?.closest('object')?.querySelector(':scope > a')?.textContent?.trim()
+  const title = text(element?.closest('object'), ':scope > a')
 
-  return { ...composeEmbed(match[2] === 'audios' ? 'audio' : 'video', match[1]), title }
+  const kind = isAnyOf(parts.kind, 'audios') ? 'audio' : 'video'
+
+  return { ...composeEmbed(kind, encodePathSegment(parts.id)), title }
 }
 
 // RTVE's retired Flash player under /swf/, which names its asset as {id}_es_{audios|videos}.
-export const rtveFlashEmbedResolver = createUrlEmbedResolver(rtveHosts, rtveFlashResolveEmbed)
+export const rtveFlashEmbedResolver = createUrlEmbedResolver(hosts, rtveFlashResolveEmbed)
 
 export const rtveRenderHint: EmbedRenderHint = {
   provider,

@@ -1,32 +1,36 @@
-import { getPathSegments, parseUrl } from 'trousse'
-import type { FieldCleaner, ResolveEmbed } from '../types.js'
-import { attr, keepIfMatches } from '../utils/dom.js'
+import { composeQuery, getPathSegments, getQueryParam, isAnyOf } from 'trousse'
+import type { FieldCleaner, ResolveUrlEmbed } from '../types.js'
+import { attr } from '../utils/dom.js'
+import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'blogger'
 
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+const hosts = ['blogger.com']
 
-// The alphabet is the whole guard: the prefix and the length are Google's to change.
-const safeTokenRegex = /^[\w-]+$/
+const sizes = {
+  player: { ratio: '16/9' },
+}
 
-const bloggerHosts = ['blogger.com']
+export const extractBloggerToken = (url: URL): string | undefined => {
+  const [route] = getPathSegments(url)
 
-export const extractBloggerToken = (link: string): string | undefined => {
-  const parsed = parseUrl(link)
-
-  if (!parsed || getPathSegments(parsed)[0] !== 'video.g') {
+  if (!isAnyOf(route, 'video.g')) {
     return
   }
 
-  const token = parsed.searchParams.get('token')
+  const token = getQueryParam(url.searchParams, 'token')
 
-  return keepIfMatches(token, safeTokenRegex)
+  if (!token) {
+    return
+  }
+
+  return token
 }
 
 // Blogger's own hosted video: an iframe on blogger.com/video.g with no poster and no page to open.
 // The poster is a css background on `i9.ytimg.com/vi_blogger/{internalId}/1.jpg`, and that id is
 // in neither the token nor the feed. A live, a deleted and an invented token all answer 200.
-export const bloggerResolveEmbed: ResolveEmbed = (url, element) => {
+export const bloggerResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const token = extractBloggerToken(url)
 
   if (!token) {
@@ -36,12 +40,13 @@ export const bloggerResolveEmbed: ResolveEmbed = (url, element) => {
   return {
     provider,
     id: token,
-    src: `https://www.blogger.com/video.g?token=${token}`,
+    src: `https://www.blogger.com/video.g${composeQuery({ token })}`,
+    ...sizes.player,
     title: attr(element, 'title'),
   }
 }
 
-export const bloggerEmbedResolver = createUrlEmbedResolver(bloggerHosts, bloggerResolveEmbed)
+export const bloggerEmbedResolver = createUrlEmbedResolver(hosts, bloggerResolveEmbed)
 
 export const bloggerFieldCleaners: Array<FieldCleaner> = [
   { provider, field: 'title', drop: 'YouTube video player' },

@@ -78,9 +78,9 @@ describeForEachParser('surfaceTemplateEmbeds', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-src="https://www.youtube.com/embed/yEB6Q3wTKcw"
         data-embed-provider="youtube"
         data-embed-id="yEB6Q3wTKcw"
+        data-embed-src="https://www.youtube.com/embed/yEB6Q3wTKcw"
         data-embed-url="https://www.youtube.com/watch?v=yEB6Q3wTKcw"
         data-embed-thumbnail="https://img.youtube.com/vi/yEB6Q3wTKcw/maxresdefault.jpg"
         data-embed-ratio="16/9"
@@ -146,6 +146,40 @@ describeForEachParser('surfaceTemplateEmbeds (media)', (parseHtml) => {
       </div>
     `
     const expected = '<div><audio controls src="https://cdn.example.com/ep.mp3"></audio></div>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should surface a video with its own src parked in a template', async () => {
+    const value = html`
+      <div>
+        <template>
+          <video controls src="https://cdn.example.com/clip.mp4"></video>
+        </template>
+      </div>
+    `
+    const expected = '<div><video controls src="https://cdn.example.com/clip.mp4"></video></div>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should surface an audio with a source parked in a template', async () => {
+    const value = html`
+      <div>
+        <template>
+          <audio controls>
+            <source src="https://cdn.example.com/ep.mp3" type="audio/mpeg">
+          </audio>
+        </template>
+      </div>
+    `
+    const expected = html`
+      <div>
+        <audio controls>
+          <source src="https://cdn.example.com/ep.mp3" type="audio/mpeg">
+        </audio>
+      </div>
+    `
 
     expect(await transform(value)).toEqualHtml(expected)
   })

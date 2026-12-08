@@ -1,5 +1,3 @@
-import type { DiscoverResolveUrlFn } from 'feedscout'
-
 import type { MaybePromise, Pattern } from 'trousse'
 
 export type EnclosureThumbnail = {
@@ -25,17 +23,21 @@ export type Enclosure = {
   groupIndex?: number
 }
 
-export type ResolveUrlFn = DiscoverResolveUrlFn
+export type ResolveUrlFn = (url: string, baseUrl: string | undefined) => string | undefined
 
 export type EmbedResolverResult = {
   provider: string
   id?: string
-  src: string
+  src?: string
+  // Settings the publisher chose for this one embed that a reader may override, such as the
+  // language of a widget's labels. They stay off `src`, so a reader can apply its own instead.
+  params?: Record<string, string>
   url?: string
   thumbnail?: string
   width?: number
   height?: number
   ratio?: string
+  ratioHeightOffset?: number
   title?: string
   description?: string
   author?: string
@@ -47,11 +49,18 @@ export type EmbedResolverResult = {
 
 export type ResolveEmbed = (url: string, element?: Element) => EmbedResolverResult | undefined
 
+// The reader createUrlEmbedResolver calls, handed the carrier url it already parsed.
+export type ResolveUrlEmbed = (
+  url: URL,
+  element?: Element,
+  context?: TransformContext,
+) => EmbedResolverResult | undefined
+
 export type EmbedRenderHint = {
   provider: string
   // The origin the player's messages arrive from, for a reader to check `event.origin` against.
-  // Absent where the player is served from the publisher's own host, a Mastodon instance or a
-  // Podigee show, and the frame's own origin is the one to match.
+  // Absent where the player is served from the publisher's own host or a Mastodon instance, and
+  // the frame's own origin is the one to match.
   origin?: string
   // Query parameters the player wants on every load, not only the one after a click. A reader
   // sets each over whatever the placeholder's url carries. They stay off the url itself, since a
@@ -60,6 +69,13 @@ export type EmbedRenderHint = {
   // Query parameters that start playback, for a load that follows a person's click. They never
   // go on the placeholder's url, since a placeholder must not start on page load.
   autoplayParams?: Record<string, string>
+  // Query parameters a reader sets to the frame's drawn size in CSS pixels, over whatever the
+  // placeholder's url carries, when it loads the player after a click, so the player picks a size
+  // that fits the frame. A reader never writes them onto the placeholder's url.
+  sizeParams?: { width?: string; height?: string }
+  // The `name` a reader gives the frame before it loads. A player that reads `window.name` to
+  // open its message channel posts no ready message without it.
+  frameName?: string
   isReady?: (data: unknown) => boolean
   // Posted once: a second post pauses a player whose play command toggles.
   requestPlay?: unknown
@@ -78,9 +94,8 @@ export type FieldCleaner = {
   field: 'title' | 'description'
   // The whole value is chrome, so the field is dropped. A regex is anchored at both ends.
   drop?: Pattern
-  // A wrapper the platform puts around a real value. A string is a prefix, and a regex is
-  // whatever it matches, removed in place.
-  strip?: Pattern
+  // A prefix the platform puts in front of a real value, matched whatever its case.
+  strip?: string
 }
 
 // What the pipeline hands an enricher. The url is what a platform's oEmbed endpoint is keyed by,
@@ -93,17 +108,17 @@ export type EnrichEmbedFn = (
   embeds: Array<EmbedRef>,
 ) => MaybePromise<Array<Partial<EmbedResolverResult> | undefined>>
 
-export type EmbedResolver = {
-  kind: 'embed'
-  selector: string
-  extract: (element: Element) => MaybePromise<EmbedResolverResult | undefined>
+// An attribute holding a url, read on the elements `selector` matches, or on any element that
+// carries it when there is no selector.
+export type ScopedAttribute = {
+  attribute: string
+  selector?: string
 }
 
-// A `<div>` attribute holding the url an iframe is built from at runtime: Pym.js `data-pym-src`,
-// @newswire/frames `data-frame-src` and Drupal's oEmbed `data-oembed-url`.
-export type DeferredIframeSource = {
-  selector: string
-  attribute: string
+// A host and its subdomains, optionally narrowed to the paths `path` matches.
+export type UrlPattern = {
+  host: string
+  path?: RegExp
 }
 
 // The relationship a citation expresses toward the linked work. Sparse: only sources that
@@ -137,12 +152,6 @@ export type EnrichCiteFn = (
   cites: Array<CiteRef>,
 ) => MaybePromise<Array<Partial<CiteResolverResult> | undefined>>
 
-export type CiteResolver = {
-  kind: 'cite'
-  selector: string
-  extract: (element: Element) => MaybePromise<CiteResolverResult | undefined>
-}
-
 export type MediaResolverResult = {
   tag: 'video' | 'audio'
   src: string
@@ -152,17 +161,42 @@ export type MediaResolverResult = {
   height?: number
 }
 
-// A platform that ships its own media as a container naming the file by an id, with no url in
-// the markup.
-export type MediaResolver = {
-  kind: 'media'
+export type WidgetResolverResult = EmbedResolverResult | MediaResolverResult | CiteResolverResult
+
+// One resolver type for every widget. The step writes whatever result extract returns, so the
+// result's shape decides the form, and `kind` names the one kind the resolver is meant to produce.
+export type WidgetResolver = {
+  // Absent reads as block, for a resolver written before the field.
+  step?: 'block'
+  kind: 'embed' | 'media' | 'cite'
   selector: string
-  extract: (element: Element) => MaybePromise<MediaResolverResult | undefined>
+  extract: (
+    element: Element,
+    context: TransformContext,
+  ) => MaybePromise<WidgetResolverResult | undefined>
 }
 
-export type WidgetResolver = EmbedResolver | MediaResolver | CiteResolver
+/** @deprecated Use `WidgetResolver`. */
+export type EmbedResolver = WidgetResolver
 
-export type WidgetResolverResult = EmbedResolverResult | MediaResolverResult | CiteResolverResult
+/** @deprecated Use `WidgetResolver`. */
+export type MediaResolver = WidgetResolver
+
+/** @deprecated Use `WidgetResolver`. */
+export type CiteResolver = WidgetResolver
+
+export type EmojiResolverResult =
+  | { glyph: string } // Replaced by the text
+  | { text: string } // Fallback text, wrapped in a span carrying data-emoji
+  | { custom: true } // Keeps the picture, gains data-emoji
+  | { image: string; alt?: string } // Becomes an image of that url, carrying data-emoji
+
+// Undefined is a weak match with no answer, which leaves the element to the next resolver.
+export type EmojiResolver = {
+  kind: 'emoji'
+  selector: string
+  extract: (element: Element) => EmojiResolverResult | undefined
+}
 
 export type CleanUrlFn = (url: string) => string
 
@@ -197,20 +231,22 @@ export type TransformContext = {
   feedImageUrls?: Array<string>
   enclosures?: Array<Enclosure>
   widgetResolvers: Array<WidgetResolver>
-  mediaSrcAttributes: Array<string>
+  mediaSrcAttributes: Array<ScopedAttribute>
   lazySrcAttributes: Array<string>
   lazySrcsetAttributes: Array<string>
+  lazyAltAttributes: Array<string>
   lazyIframeAttributes: Array<string>
-  deferredIframeSources: Array<DeferredIframeSource>
-  trackingHosts: Array<string>
-  trackingPathSegments: Array<string>
-  emojiImageHosts: Array<string>
+  deferredIframeSources: Array<ScopedAttribute>
+  trackingUrls: Array<UrlPattern>
+  emojiResolvers: Array<EmojiResolver>
   avatarImageHosts: Array<string>
   nonContentSelectors: Array<string>
   preservedPreClasses: Array<string>
+  revealableSelectors: Array<string>
   fieldCleaners: Array<FieldCleaner>
   resolveUrlFn: ResolveUrlFn
   cleanUrlFn?: CleanUrlFn
+  matchUrlFn?: CleanUrlFn
   assetProxyFn?: AssetProxyFn
   isSafeUrlFn?: IsSafeUrlFn
   enrichEmbedFn?: EnrichEmbedFn
@@ -234,6 +270,9 @@ export type TransformContentOptions = {
   enclosures?: Array<Enclosure>
   resolveUrlFn?: ResolveUrlFn
   cleanUrlFn?: CleanUrlFn
+  // Cleans a url only to compare it with another, as every duplicate check and the emoji
+  // recognition do. Defaults to cleanUrlFn. The output keeps the url cleanUrlFn gives.
+  matchUrlFn?: CleanUrlFn
   assetProxyFn?: AssetProxyFn
   isSafeUrlFn?: IsSafeUrlFn
   enrichEmbedFn?: EnrichEmbedFn

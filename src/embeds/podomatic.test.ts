@@ -11,11 +11,11 @@ describe('podomaticResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'podomatic',
         id: 'episode/10076958',
-        src: 'https://www.podomatic.com/embed/html5/episode/10076958',
+        src: 'https://podomatic.com/embed/html5/episode/10076958',
         height: 208,
       }
 
-      expect(podomaticResolveEmbed(value)).toEqual(expected)
+      expect(podomaticResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read a podcast off the html5 player', () => {
@@ -23,39 +23,33 @@ describe('podomaticResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'podomatic',
         id: 'podcast/2295001',
-        src: 'https://www.podomatic.com/embed/html5/podcast/2295001',
+        src: 'https://podomatic.com/embed/html5/podcast/2295001',
         height: 208,
       }
 
-      expect(podomaticResolveEmbed(value)).toEqual(expected)
+      expect(podomaticResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('sad paths', () => {
-    it('should ignore a foreign host carrying the same path', () => {
-      const value = 'https://evil.test/podomatic.com/embed/html5/episode/10076958'
-
-      expect(podomaticResolveEmbed(value)).toBeUndefined()
-    })
-
     it('should ignore a podomatic url naming no player', () => {
       const value = 'https://www.podomatic.com/podcasts/lisboalowcost'
 
-      expect(podomaticResolveEmbed(value)).toBeUndefined()
-    })
-
-    it('should ignore a url that cannot be parsed', () => {
-      const value = 'https://['
-
-      expect(podomaticResolveEmbed(value)).toBeUndefined()
+      expect(podomaticResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
   describe('edge cases', () => {
-    it('should refuse an id that is not a podomatic id', () => {
+    it('should use a malformed episode id as written, even if the player answers an error', () => {
       const value = 'https://www.podomatic.com/embed/html5/episode/latest'
+      const expected: EmbedResolverResult = {
+        provider: 'podomatic',
+        id: 'episode/latest',
+        src: 'https://podomatic.com/embed/html5/episode/latest',
+        height: 208,
+      }
 
-      expect(podomaticResolveEmbed(value)).toBeUndefined()
+      expect(podomaticResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read a kind PodOmatic has not published yet', () => {
@@ -63,119 +57,76 @@ describe('podomaticResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'podomatic',
         id: 'channel/2295001',
-        src: 'https://www.podomatic.com/embed/html5/channel/2295001',
+        src: 'https://podomatic.com/embed/html5/channel/2295001',
         height: 208,
       }
 
-      expect(podomaticResolveEmbed(value)).toEqual(expected)
+      expect(podomaticResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should refuse an id sitting where the kind belongs', () => {
       const value = 'https://www.podomatic.com/embed/html5/2295001'
 
-      expect(podomaticResolveEmbed(value)).toBeUndefined()
+      expect(podomaticResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should refuse a player path under a route other than embed', () => {
+      const value = 'https://www.podomatic.com/widget/html5/episode/10076958'
+
+      expect(podomaticResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should use a malformed kind as written, even if the player answers an error', () => {
+      const value = 'https://www.podomatic.com/embed/html5/2episode/10076958'
+      const expected: EmbedResolverResult = {
+        provider: 'podomatic',
+        id: '2episode/10076958',
+        src: 'https://podomatic.com/embed/html5/2episode/10076958',
+        height: 208,
+      }
+
+      expect(podomaticResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
-  describe('the three html5 styles, each with its own height', () => {
-    it('should keep the small style and its shorter box', () => {
+  describe('the html5 style preset, dropped with its box', () => {
+    it('should drop the small style and state the platform height', () => {
       const value = 'https://www.podomatic.com/embed/html5/episode/10076958?style=small'
       const expected: EmbedResolverResult = {
         provider: 'podomatic',
         id: 'episode/10076958',
-        src: 'https://www.podomatic.com/embed/html5/episode/10076958?style=small',
-        height: 97,
+        src: 'https://podomatic.com/embed/html5/episode/10076958',
+        height: 208,
       }
 
-      expect(podomaticResolveEmbed(value)).toEqual(expected)
+      expect(podomaticResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should keep the square style and its taller box', () => {
+    it('should drop the square style and state the platform height', () => {
       const value = 'https://www.podomatic.com/embed/html5/episode/10076958?style=square'
       const expected: EmbedResolverResult = {
         provider: 'podomatic',
         id: 'episode/10076958',
-        src: 'https://www.podomatic.com/embed/html5/episode/10076958?style=square',
-        height: 504,
-      }
-
-      expect(podomaticResolveEmbed(value)).toEqual(expected)
-    })
-
-    it('should drop the normal style, which is what the bare url already selects', () => {
-      const value = 'https://www.podomatic.com/embed/html5/episode/10198381?style=normal'
-      const expected: EmbedResolverResult = {
-        provider: 'podomatic',
-        id: 'episode/10198381',
-        src: 'https://www.podomatic.com/embed/html5/episode/10198381',
+        src: 'https://podomatic.com/embed/html5/episode/10076958',
         height: 208,
       }
 
-      expect(podomaticResolveEmbed(value)).toEqual(expected)
-    })
-
-    it('should fall back to the normal box for a style the player does not have', () => {
-      const value = 'https://www.podomatic.com/embed/html5/episode/10198381?style=widescreen'
-      const expected: EmbedResolverResult = {
-        provider: 'podomatic',
-        id: 'episode/10198381',
-        src: 'https://www.podomatic.com/embed/html5/episode/10198381',
-        height: 208,
-      }
-
-      expect(podomaticResolveEmbed(value)).toEqual(expected)
-    })
-
-    it('should fall back to the normal box for a style naming an inherited method', () => {
-      const value = 'https://www.podomatic.com/embed/html5/episode/10198381?style=toString'
-      const expected: EmbedResolverResult = {
-        provider: 'podomatic',
-        id: 'episode/10198381',
-        src: 'https://www.podomatic.com/embed/html5/episode/10198381',
-        height: 208,
-      }
-
-      expect(podomaticResolveEmbed(value)).toEqual(expected)
-    })
-
-    it('should fall back to the normal box for a style naming the prototype itself', () => {
-      const value = 'https://www.podomatic.com/embed/html5/episode/10198381?style=__proto__'
-      const expected: EmbedResolverResult = {
-        provider: 'podomatic',
-        id: 'episode/10198381',
-        src: 'https://www.podomatic.com/embed/html5/episode/10198381',
-        height: 208,
-      }
-
-      expect(podomaticResolveEmbed(value)).toEqual(expected)
+      expect(podomaticResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
   describe('the current player, which names a podcast and picks an episode out of it', () => {
-    it('should take the episode the parameter names', () => {
+    it('should take the episode the parameter names and drop the theme', () => {
       const value =
         'https://www.podomatic.com/embed/v2/podcast/5476235?episode_id=11083318&theme=light'
       const expected: EmbedResolverResult = {
         provider: 'podomatic',
         id: 'episode/11083318',
-        src: 'https://www.podomatic.com/embed/v2/podcast/5476235?episode_id=11083318&theme=light',
+        src: 'https://podomatic.com/embed/v2/podcast/5476235?episode_id=11083318',
         height: 205,
       }
 
-      expect(podomaticResolveEmbed(value)).toEqual(expected)
-    })
-
-    it('should keep a theme value from minting a parameter of its own', () => {
-      const value =
-        'https://www.podomatic.com/embed/v2/podcast/5476235?episode_id=11083318&theme=light%26autoplay%3Dtrue'
-      const expected: EmbedResolverResult = {
-        provider: 'podomatic',
-        id: 'episode/11083318',
-        src: 'https://www.podomatic.com/embed/v2/podcast/5476235?episode_id=11083318&theme=light%26autoplay%3Dtrue',
-        height: 205,
-      }
-
-      expect(podomaticResolveEmbed(value)).toEqual(expected)
+      expect(podomaticResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should fall back to the podcast when no episode is picked', () => {
@@ -183,31 +134,35 @@ describe('podomaticResolveEmbed', () => {
       const expected: EmbedResolverResult = {
         provider: 'podomatic',
         id: 'podcast/5476235',
-        src: 'https://www.podomatic.com/embed/v2/podcast/5476235',
+        src: 'https://podomatic.com/embed/v2/podcast/5476235',
         height: 205,
       }
 
-      expect(podomaticResolveEmbed(value)).toEqual(expected)
+      expect(podomaticResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should drop an episode parameter that is not an id', () => {
+    it('should use a malformed episode id as written, even if the player answers an error', () => {
       const value = 'https://www.podomatic.com/embed/v2/podcast/5476235?episode_id=latest'
       const expected: EmbedResolverResult = {
         provider: 'podomatic',
-        id: 'podcast/5476235',
-        src: 'https://www.podomatic.com/embed/v2/podcast/5476235',
+        id: 'episode/latest',
+        src: 'https://podomatic.com/embed/v2/podcast/5476235?episode_id=latest',
         height: 205,
       }
 
-      expect(podomaticResolveEmbed(value)).toEqual(expected)
+      expect(podomaticResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    // The episode is a real id, so the podcast segment is the only thing standing between the
-    // feed and the minted path.
-    it('should refuse a podcast segment that is not an id', () => {
+    it('should use a malformed podcast id as written, even if the player answers an error', () => {
       const value = 'https://www.podomatic.com/embed/v2/podcast/..%2F..%2Fadmin?episode_id=11083318'
+      const expected: EmbedResolverResult = {
+        provider: 'podomatic',
+        id: 'episode/11083318',
+        src: 'https://podomatic.com/embed/v2/podcast/..%2F..%2Fadmin?episode_id=11083318',
+        height: 205,
+      }
 
-      expect(podomaticResolveEmbed(value)).toBeUndefined()
+      expect(podomaticResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -218,7 +173,7 @@ describe('podomaticResolveEmbed', () => {
       const value =
         'https://www.podomatic.com/embed/frame/multi/0?json_url=http%3A%2F%2Ffilmdonthurt.podomatic.com%2Fembed%2Fmulti%2F0%3Fcolor%3Def3435'
 
-      expect(podomaticResolveEmbed(value)).toBeUndefined()
+      expect(podomaticResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     // The Flash player names its episode by account and timestamp, and only a fetch turns that
@@ -226,7 +181,16 @@ describe('podomaticResolveEmbed', () => {
     it('should leave the Flash player alone', () => {
       const value = 'https://lisboalowcost.podomatic.com/swf/joeplayer_v20.swf'
 
-      expect(podomaticResolveEmbed(value)).toBeUndefined()
+      expect(podomaticResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    // The posting frame 404s for a real entry as for a fabricated one, and it names the entry by
+    // account and timestamp, not by the numeric id the html5 player takes.
+    it('should leave the dead posting frame alone', () => {
+      const value =
+        'http://rebelliondogs12stepradio.podomatic.com/embed/frame/posting/2016-07-08T15_06_10-07_00?json_url=http%3A%2F%2Frebelliondogs12stepradio.podomatic.com%2Fentry%2Fembed_params%2F2016-07-08T15_06_10-07_00%3Fcolor%3D43bee7%26autoPlay%3Dfalse%26facebook%3Dtrue%26height%3D85%26minicast%3Dfalse%26objembed%3D0%26width%3D440&notb=1'
+
+      expect(podomaticResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -240,7 +204,7 @@ describeForEachParser('podomaticEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'podomatic',
         id: 'episode/10076958',
-        src: 'https://www.podomatic.com/embed/html5/episode/10076958',
+        src: 'https://podomatic.com/embed/html5/episode/10076958',
         height: 208,
       }
 
@@ -250,8 +214,7 @@ describeForEachParser('podomaticEmbedResolver', (parseHtml) => {
 
   describe('sad paths', () => {
     it('should ignore a foreign host carrying the same path', async () => {
-      const value =
-        '<iframe src="https://evil.test/podomatic.com/embed/html5/episode/10076958"></iframe>'
+      const value = '<iframe src="https://evil.test/embed/html5/episode/10076958"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -271,16 +234,14 @@ describeForEachParser('podomaticEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'podomatic',
         id: 'episode/10076958',
-        src: 'https://www.podomatic.com/embed/html5/episode/10076958',
+        src: 'https://podomatic.com/embed/html5/episode/10076958',
         height: 208,
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
-    // The small player's frames state the browser's own default 300 by 150 and put the real
-    // height in a style, so the attributes say 2:1 about a 97 pixel bar.
-    it('should keep the small style height over the default box', async () => {
+    it('should give the small player the platform height over its declared box', async () => {
       const value = html`
         <iframe
           src="https://podomatic.com/embed/html5/episode/10076958?style=small"
@@ -292,8 +253,8 @@ describeForEachParser('podomaticEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'podomatic',
         id: 'episode/10076958',
-        src: 'https://www.podomatic.com/embed/html5/episode/10076958?style=small',
-        height: 97,
+        src: 'https://podomatic.com/embed/html5/episode/10076958',
+        height: 208,
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -316,9 +277,9 @@ describeForEachParser('podomatic through the pipeline', (parseHtml) => {
     const value = '<iframe src="https://www.podomatic.com/embed/html5/episode/10076958"></iframe>'
     const expected = html`
       <div
-        data-embed-id="episode/10076958"
         data-embed-provider="podomatic"
-        data-embed-src="https://www.podomatic.com/embed/html5/episode/10076958"
+        data-embed-id="episode/10076958"
+        data-embed-src="https://podomatic.com/embed/html5/episode/10076958"
         data-embed-height="208"
       ></div>
     `

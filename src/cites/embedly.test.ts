@@ -48,19 +48,6 @@ describeForEachParser('embedlyCiteResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
-    // The bare anchor form Embedly also emits already renders as the titled link a
-    // placeholder would fall back to, and it can sit inline in a sentence.
-    it('should ignore the bare anchor form', async () => {
-      const value = html`
-        <a
-          href="https://example.com/page"
-          class="embedly-card"
-        >Page title</a>
-      `
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
     it('should return undefined when the anchor has no href', async () => {
       const value = html`
         <blockquote class="embedly-card">
@@ -109,9 +96,9 @@ describeForEachParser('embedly card through the pipeline', (parseHtml) => {
       <p>Congrats to both of them!</p>
       <div
         data-cite-provider="embedly"
-        data-cite-description="The pair announced a new company on Wednesday."
         data-cite-url="https://example.com/news/venture"
         data-cite-title="Two Founders Launch a Venture"
+        data-cite-description="The pair announced a new company on Wednesday."
       ></div>
     `
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, jsonAttrValue } from '../tests.js'
+import { createProxyUnwrapFn, describeForEachParser, html, jsonAttrValue } from '../tests.js'
+
+const unwrapIframelyFn = createProxyUnwrapFn('cdn.iframe.ly', 'url')
 
 describeForEachParser('Substack', (parseHtml) => {
   // substackOwnPostCiteResolver and substackCrossPostCiteResolver claim the post embeds,
@@ -360,7 +362,8 @@ describeForEachParser('Substack', (parseHtml) => {
 
   it('should resolve a spotify-wrap iframe into a spotify embed placeholder', async () => {
     // The url-keyed spotify resolver claims the iframe and reads the card Substack hangs on it;
-    // the declared height wins. The description holds the type label, which the id already says.
+    // the player's own height replaces the declared one. The description holds the type label,
+    // which the id already says.
     const episodeAttrs = jsonAttrValue({
       image: 'https://i.scdn.co/image/ab6765630000ba8a0000000000000000000000ff',
       title: 'Episode 42: Field Recording',
@@ -388,10 +391,10 @@ describeForEachParser('Substack', (parseHtml) => {
         data-embed-id="episode/aB3dEfGhIjKlMnOpQrStUv"
         data-embed-src="https://open.spotify.com/embed/episode/aB3dEfGhIjKlMnOpQrStUv"
         data-embed-url="https://open.spotify.com/episode/aB3dEfGhIjKlMnOpQrStUv"
+        data-embed-thumbnail="https://i.scdn.co/image/ab6765630000ba8a0000000000000000000000ff"
+        data-embed-height="152"
         data-embed-title="Episode 42: Field Recording"
         data-embed-publisher="Casey Host"
-        data-embed-thumbnail="https://i.scdn.co/image/ab6765630000ba8a0000000000000000000000ff"
-        data-embed-height="232"
       ></div>
     `
     const result = await transformContent(value, { parseHtmlFn: parseHtml })
@@ -451,12 +454,12 @@ describeForEachParser('Substack', (parseHtml) => {
       <p>Intro</p>
       <div
         data-cite-provider="substack"
+        data-cite-url="https://otherpub.substack.com/p/field-notes-23"
+        data-cite-title="Field Notes #23"
         data-cite-description="The preview text."
         data-cite-author="Casey Author"
         data-cite-publisher="Other Pub"
         data-cite-date="2026-06-22T13:20:17.562Z"
-        data-cite-url="https://otherpub.substack.com/p/field-notes-23"
-        data-cite-title="Field Notes #23"
         data-cite-icon="https://substackcdn.com/image/fetch/f_auto/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Flogo_1080x1080.png"
       ></div>
     `
@@ -484,10 +487,10 @@ describeForEachParser('Substack', (parseHtml) => {
     const expected = html`
       <div
         data-cite-provider="substack"
-        data-cite-description="The excerpt of the linked post."
-        data-cite-author="Casey Author"
         data-cite-url="https://examplepub.substack.com/p/model-drop"
         data-cite-title="Model Drop"
+        data-cite-description="The excerpt of the linked post."
+        data-cite-author="Casey Author"
       ></div>
     `
     const result = await transformContent(value, { parseHtmlFn: parseHtml })
@@ -717,11 +720,7 @@ describeForEachParser('Substack', (parseHtml) => {
       language: 'markdown',
       nodeId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
     })
-    const value = `<div
-      class="highlighted_code_block"
-      data-attrs="${codeAttrs}"
-      data-component-name="HighlightedCodeBlockToDOM"
-    ><pre class="shiki"><code class="language-markdown">- [ ] Onboarding form\n- [ ] Wins feed</code></pre></div>`
+    const value = `<div class="highlighted_code_block" data-attrs="${codeAttrs}" data-component-name="HighlightedCodeBlockToDOM"><pre class="shiki"><code class="language-markdown">- [ ] Onboarding form\n- [ ] Wins feed</code></pre></div>`
     const expected = `<pre data-pre-label="Markdown" data-pre-language="markdown" class="shiki"><code class="language-markdown hljs"><span class="hljs-bullet">-</span> [ ] Onboarding form\n<span class="hljs-bullet">-</span> [ ] Wins feed</code></pre>`
     const result = await transformContent(value, { parseHtmlFn: parseHtml })
 
@@ -853,6 +852,7 @@ describeForEachParser('Substack', (parseHtml) => {
         data-embed-id="123456789"
         data-embed-src="https://player.vimeo.com/video/123456789"
         data-embed-url="https://vimeo.com/123456789"
+        data-embed-ratio="16/9"
       ></div>
     `
     const result = await transformContent(value, { parseHtmlFn: parseHtml })
@@ -943,7 +943,7 @@ describeForEachParser('Substack', (parseHtml) => {
   })
 
   it('should resolve a BandcampToDOM wrap into a bandcamp embed placeholder', async () => {
-    // The bandcamp resolver claims the player iframe and keeps the publisher's size preset.
+    // The bandcamp resolver claims the player iframe and mints the small artwork strip.
     const bandcampAttrs = jsonAttrValue({
       url: 'https://examplelabel.bandcamp.com/track/end-credits',
       thumbnail_url: 'https://substack-post-media.s3.amazonaws.com/public/images/b_700x700.jpeg',
@@ -971,8 +971,8 @@ describeForEachParser('Substack', (parseHtml) => {
       <div
         data-embed-provider="bandcamp"
         data-embed-id="track/1234567890"
-        data-embed-src="https://bandcamp.com/EmbeddedPlayer/track=1234567890/size=large/"
-        data-embed-height="470"
+        data-embed-src="https://bandcamp.com/EmbeddedPlayer/track=1234567890/size=large/tracklist=false/artwork=small/"
+        data-embed-height="120"
       ></div>
     `
     const result = await transformContent(value, { parseHtmlFn: parseHtml })
@@ -1010,7 +1010,7 @@ describeForEachParser('Substack', (parseHtml) => {
       <div
         data-embed-provider="soundcloud"
         data-embed-id="tracks/123456789"
-        data-embed-src="https://w.soundcloud.com/player/?auto_play=false&buying=false&liking=false&download=false&sharing=false&show_artwork=true&show_comments=false&show_playcount=false&show_user=true&hide_related=true&visual=false&start_track=0&url=https%3A%2F%2Fapi.soundcloud.com%2Ftracks%2F123456789"
+        data-embed-src="https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/123456789&start_track=0"
         data-embed-url="https://soundcloud.com/exampleradio/mix-4"
         data-embed-thumbnail="https://i1.sndcdn.com/artworks-abc-t500x500.jpg"
         data-embed-height="166"
@@ -1024,9 +1024,9 @@ describeForEachParser('Substack', (parseHtml) => {
     expect(result).toEqualHtml(expected)
   })
 
-  it('should fall back the TikTok embed pair to a generic placeholder and its static link', async () => {
-    // The generic iframe fallback owns the iframely player (no tiktok resolver claims it),
-    // the hidden cookie-check iframe is stripped, and the static thumbnail link survives.
+  it('should turn the TikTok embed pair into the TikTok placeholder and its static link', async () => {
+    // The caller's cleanUrlFn unwraps the Iframely frame to the video in its `url` query value, the
+    // hidden cookie-check iframe is stripped, and the static thumbnail link survives.
     const tiktokAttrs = jsonAttrValue({
       url: 'https://www.tiktok.com/@caseyhandle/video/7123456789012345678',
       thumbnail_url:
@@ -1072,7 +1072,11 @@ describeForEachParser('Substack', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-src="https://cdn.iframe.ly/api/iframe?media=1&app=1&url=https%3A%2F%2Fwww.tiktok.com%2F%40caseyhandle%2Fvideo%2F7123456789012345678&key=abc123"
+        data-embed-provider="tiktok"
+        data-embed-id="@caseyhandle/video/7123456789012345678"
+        data-embed-src="https://www.tiktok.com/embed/v2/7123456789012345678"
+        data-embed-url="https://www.tiktok.com/@caseyhandle/video/7123456789012345678"
+        data-embed-height="738"
       ></div>
       <a href="https://www.tiktok.com/@caseyhandle/video/7123456789012345678" target="_blank">
         <img
@@ -1083,7 +1087,10 @@ describeForEachParser('Substack', (parseHtml) => {
         >
       </a>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      cleanUrlFn: unwrapIframelyFn,
+    })
 
     expect(result).toEqualHtml(expected)
   })

@@ -1,6 +1,8 @@
-import type { CiteResolver } from '../types.js'
+import type { WidgetResolver } from '../types.js'
 import { buildCite } from '../utils/cites.js'
 import { attr, find, jsonAttr, text } from '../utils/dom.js'
+
+const provider = 'substack'
 
 type CrossPostAttrs = {
   title?: string
@@ -25,7 +27,8 @@ type OwnPostAttrs = {
 }
 
 // Substack's embed of another creator's post: an empty div its client hydrates from JSON.
-export const substackCrossPostCiteResolver: CiteResolver = {
+export const substackCrossPostCiteResolver: WidgetResolver = {
+  step: 'block',
   kind: 'cite',
   selector: '.embedded-post-wrap',
   extract: (element) => {
@@ -36,7 +39,7 @@ export const substackCrossPostCiteResolver: CiteResolver = {
     }
 
     return buildCite({
-      provider: 'substack',
+      provider,
       url: attrs.url,
       title: attrs.title,
       description: attrs.truncated_body_text,
@@ -50,7 +53,8 @@ export const substackCrossPostCiteResolver: CiteResolver = {
 }
 
 // Substack's embed of the publication's own post: an empty hydration div, or hydrated on its site.
-export const substackOwnPostCiteResolver: CiteResolver = {
+export const substackOwnPostCiteResolver: WidgetResolver = {
+  step: 'block',
   kind: 'cite',
   // On Substack's own site the class is build-hashed, digestPostEmbed-flwiST, and reader
   // extraction drops classes.
@@ -60,18 +64,18 @@ export const substackOwnPostCiteResolver: CiteResolver = {
 
     if (!attrs) {
       return buildCite({
-        provider: 'substack',
+        provider,
         // The card's own anchor comes first. The byline anchor below it points at the
         // author's Substack profile, on custom domains too.
         url: attr(find(element, 'a[href]'), 'href'),
         title: text(element, 'h4'),
-        author: text(find(element, 'a[href*="substack.com/profile/"]')),
+        author: text(element, 'a[href*="substack.com/profile/" i]'),
         thumbnail: attr(find(element, 'img'), 'src'),
       })
     }
 
     return buildCite({
-      provider: 'substack',
+      provider,
       url: attrs.canonical_url,
       title: attrs.title,
       // `caption` is the linked post's excerpt, the only preview text the blob carries.
@@ -86,14 +90,15 @@ export const substackOwnPostCiteResolver: CiteResolver = {
 }
 
 // Substack's Embed button card for other sites: three paragraphs and a link its SDK restyles.
-export const substackPostEmbedCiteResolver: CiteResolver = {
+export const substackPostEmbedCiteResolver: WidgetResolver = {
+  step: 'block',
   kind: 'cite',
   selector: 'div.substack-post-embed',
   extract: (element) => {
     const paragraphs = element.querySelectorAll('p')
 
     return buildCite({
-      provider: 'substack',
+      provider,
       // A host check would drop custom-domain publications, which still serve the /p/{slug} path.
       url: attr(find(element, 'a[data-post-link]'), 'href'),
       // Splitting on " by " to lift the author corrupts every title containing the word.
@@ -116,7 +121,8 @@ type PublicationAttrs = {
 // Substack's card for a whole publication: a childless div in feeds, hydrated on its own site.
 // Its data-attrs carries no description or hero_image. Nothing in either shape separates a card
 // the author introduced from one Substack injected.
-export const substackPublicationCiteResolver: CiteResolver = {
+export const substackPublicationCiteResolver: WidgetResolver = {
+  step: 'block',
   kind: 'cite',
   selector:
     '.embedded-publication-wrap, [data-component-name="EmbeddedPublicationToDOMWithSubscribe"]',
@@ -124,11 +130,11 @@ export const substackPublicationCiteResolver: CiteResolver = {
     const attrs = jsonAttr<PublicationAttrs>(element, 'data-attrs')
 
     return buildCite({
-      provider: 'substack',
+      provider,
       // On Substack's own site the blob omits base_url and the anchor carries the url.
       url: attrs?.base_url ?? attr(find(element, 'a.embedded-publication-link-part'), 'href'),
-      title: attrs?.name ?? text(find(element, '.embedded-publication-name')),
-      description: attrs?.hero_text ?? text(find(element, '.embedded-publication-hero-text')),
+      title: attrs?.name ?? text(element, '.embedded-publication-name'),
+      description: attrs?.hero_text ?? text(element, '.embedded-publication-hero-text'),
       author: attrs?.author_name,
       icon: attrs?.logo_url ?? attr(find(element, 'img.embedded-publication-logo'), 'src'),
     })

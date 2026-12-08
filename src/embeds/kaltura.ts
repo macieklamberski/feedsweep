@@ -1,25 +1,43 @@
-import type { EmbedRenderHint, EmbedResolverResult, FieldCleaner, ResolveEmbed } from '../types.js'
-import { attr, keepIfMatches, parsePixelSize } from '../utils/dom.js'
-import { parseUrlOnHosts } from '../utils/urls.js'
+import { composeQuery, encodePathSegment, getQueryParam, isAnyOf, isHostOf } from 'trousse'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  FieldCleaner,
+  ResolveUrlEmbed,
+} from '../types.js'
+import { attr } from '../utils/dom.js'
+import { filterUrlQuery, parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'kaltura'
 
-// An entry id is a namespace counter, an underscore and lowercase letters or digits,
-// `1_w0bwzism`. The shape is what makes it safe to mint into the thumbnail path. Neither half
-// carries a width, because that would refuse the next id space.
-const safeEntryIdRegex = /^\d+_[a-z0-9]+$/
-const partnerPathRegex = /^\/p\/(\d+)\//
+const sizes = {
+  player: { ratio: '16/9' },
+}
 
-const kalturaHost = 'kaltura.com'
+const partnerPathRegex = /^\/p\/([^/]+)\//i
 
-// The SaaS hosts all serve the thumbnail route from `cdnapisec.kaltura.com`; a regional API
-// host (`api.ca.kaltura.com`) serves it only itself, so the carrier's host is kept there.
-const saasHosts = new Set(['kaltura.com', 'www.kaltura.com', 'cdnapi.kaltura.com'])
+const hosts = ['kaltura.com']
 
-// The parameters the auto-embed script takes for itself: the div it writes into and the box it
-// gives the iframe. The player options in `flashvars[…]` travel with the rebuilt url.
-const scriptOnlyParams = ['autoembed', 'playerId', 'cache_st', 'width', 'height']
+// The SaaS hosts all serve the player and the thumbnail from `cdnapisec.kaltura.com`; a regional
+// API host (`api.ca.kaltura.com`) serves them only itself, so the carrier's host is kept there.
+const saasHosts = ['kaltura.com', 'www.kaltura.com', 'cdnapi.kaltura.com']
+
+// The clip's start and end, as the embedIframeJs player and the embedPlaykitJs player read them.
+const playbackParams = [
+  'flashvars[mediaProxy.mediaPlayFrom]',
+  'flashvars[mediaProxy.mediaPlayTo]',
+  'kalturaSeekFrom',
+  'kalturaClipTo',
+]
+
+// The session token an access-controlled entry plays with. It stays in `src` as written, and an
+// entry that needs it gets no thumbnail, since the poster would need it too.
+const tokenParam = 'flashvars[ks]'
+
+// The widget an entry's access control can be tied to, as the embedIframeJs and the
+// embedPlaykitJs player read it. Such an entry plays only with it, and errors without it.
+const widgetParams = ['wid', 'widget_id', 'config[provider]']
 
 type Entry = {
   partner: string
@@ -27,68 +45,77 @@ type Entry = {
   parsed: URL
 }
 
-const readEntry = (url: string | undefined): Entry | undefined => {
-  const parsed = parseUrlOnHosts(url, kalturaHost)
-  const partner = parsed?.pathname.match(partnerPathRegex)?.[1]
-  const entryId = keepIfMatches(parsed?.searchParams.get('entry_id'), safeEntryIdRegex)
+const readEntry = (parsed: URL | undefined): Entry | undefined => {
+  const partner = partnerPathRegex.exec(parsed?.pathname ?? '')?.[1]
+  const entryId = getQueryParam(parsed?.searchParams, 'entry_id')
 
-  return parsed && partner && entryId ? { partner, entryId, parsed } : undefined
+  if (!parsed || !partner || !entryId) {
+    return
+  }
+
+  return {
+    partner,
+    entryId,
+    parsed,
+  }
 }
 
-const composeEmbed = ({ partner, entryId, parsed }: Entry, src: string): EmbedResolverResult => {
-  // A regional host serves its thumbnails itself, so the carrier's host is kept there.
-  const thumbnailHost = saasHosts.has(parsed.hostname) ? 'cdnapisec.kaltura.com' : parsed.hostname
+// The player path names the partner and the player config. Without `iframeembed=true` the same
+// route answers the auto-embed script, not a player.
+const composeEmbed = ({ partner, entryId, parsed }: Entry): EmbedResolverResult => {
+  const host = isHostOf(parsed, saasHosts) ? 'cdnapisec.kaltura.com' : parsed.hostname
+  const query = composeQuery({ iframeembed: 'true', entry_id: entryId })
+  const hasToken = getQueryParam(parsed.searchParams, tokenParam) !== undefined
+  const kept = filterUrlQuery(
+    parsed,
+    (name) =>
+      isAnyOf(name, tokenParam) || isAnyOf(name, widgetParams) || isAnyOf(name, playbackParams),
+  )
+  const playback = kept.replace('?', '&')
+  // The entry comes out of the query decoded, and it goes into a path.
+  const entrySegment = encodePathSegment(entryId)
 
   return {
     provider,
     // Title and metadata sit behind a session key.
     id: `${partner}/${entryId}`,
-    src,
+    src: `https://${host}${parsed.pathname}${query}${playback}`,
     // The poster answers 200 `image/jpeg` for a real entry, 404 for an invented or a deleted one.
-    thumbnail: `https://${thumbnailHost}/p/${partner}/thumbnail/entry_id/${entryId}/width/640`,
+    thumbnail: hasToken
+      ? undefined
+      : `https://${host}/p/${partner}/thumbnail/entry_id/${entrySegment}/width/640`,
+    ...sizes.player,
   }
 }
 
-export const kalturaResolveEmbed: ResolveEmbed = (url, element) => {
+export const kalturaResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const entry = readEntry(url)
 
   if (!entry) {
     return
   }
 
-  return { ...composeEmbed(entry, url), title: attr(element, 'title') }
+  return { ...composeEmbed(entry), title: attr(element, 'title') }
 }
 
 // Kaltura's embedIframeJs and embedPlaykitJs iframes, which render and only lack a poster.
 // The Flash-era `index.php/kwidget/…` and `extwidget/embedIframe/…` routes have lost their
 // player libraries, and the entry alone does not mint a working player.
-export const kalturaIframeEmbedResolver = createUrlEmbedResolver([kalturaHost], kalturaResolveEmbed)
+export const kalturaIframeEmbedResolver = createUrlEmbedResolver(hosts, kalturaResolveEmbed)
 
 // Kaltura's auto-embed script, which writes the iframe into an empty div at load time. Feeds strip
 // the script, and the emptied div dies as an empty tag with the video.
 export const kalturaScriptEmbedResolver = createMarkupEmbedResolver(
-  'script[src*="kaltura.com/p/"]',
+  hosts.map((host) => `script[src*="${host}/p/" i]`).join(', '),
   (element) => {
-    const entry = readEntry(attr(element, 'src'))
+    const scriptUrl = parseUrlOnHosts(attr(element, 'src'), hosts)
+    const entry = readEntry(scriptUrl)
 
-    if (entry?.parsed.searchParams.get('autoembed') !== 'true') {
+    if (!entry || !isAnyOf(getQueryParam(entry.parsed.searchParams, 'autoembed'), 'true')) {
       return
     }
 
-    const src = new URL(entry.parsed)
-    const width = parsePixelSize(src.searchParams.get('width'))
-    const height = parsePixelSize(src.searchParams.get('height'))
-
-    for (const name of scriptOnlyParams) {
-      src.searchParams.delete(name)
-    }
-
-    // The same url with `iframeembed=true` for `autoembed=true` is the iframe the script writes.
-    src.searchParams.set('iframeembed', 'true')
-
-    const result = composeEmbed(entry, src.toString())
-
-    return width && height ? { ...result, width, height } : result
+    return composeEmbed(entry)
   },
 )
 

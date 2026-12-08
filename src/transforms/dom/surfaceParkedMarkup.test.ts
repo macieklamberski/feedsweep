@@ -154,6 +154,27 @@ describeForEachParser('surfaceParkedMarkup', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(expected)
     })
 
+    it('should append the container url when a url sits only inside a style value', async () => {
+      const value = html`
+        <div
+          class="load-later load-later-vendor-wwwinstagramcom"
+          data-url="https://www.instagram.com/p/ABC123/"
+          data-content="%3Cblockquote%20class%3D%22instagram-media%22%20data-instgrm-version%3D%2214%22%3E%3Cdiv%20style%3D%22background%3Aurl(https%3A%2F%2Fwww.instagram.com%2Fp%2FABC123%2Fmedia%2F%3Fsize%3Dl)%3B%22%3E%3C%2Fdiv%3E%3C%2Fblockquote%3E"
+        ></div>
+      `
+      const expected = html`
+        <blockquote
+          class="instagram-media"
+          data-instgrm-version="14"
+        >
+          <div style="background:url(https://www.instagram.com/p/ABC123/media/?size=l);"></div>
+        </blockquote>
+        <a href="https://www.instagram.com/p/ABC123/">https://www.instagram.com/p/ABC123/</a>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
     it('should leave the recovered markup alone when it states a url of its own', async () => {
       const value = html`
         <div
@@ -304,6 +325,311 @@ describeForEachParser('surfaceParkedMarkup', (parseHtml) => {
     })
   })
 
+  // Borlabs Cookie unblocks by base64-decoding the payload as UTF-8 into the container's place.
+  describe('Borlabs Cookie content blocker', () => {
+    it('should recover the player iframe in place of the consent notice', async () => {
+      const payload =
+        'PGlmcmFtZSB3aWR0aD0iOTAwIiBoZWlnaHQ9IjUwNyIgc3JjPSJodHRwczovL3d3dy55b3V0dWJlLW5vY29va2llLmNvbS9lbWJlZC91eFBIN0NCMTloMD9yZWw9MCZhbXA7c2hvd2luZm89MCIgZnJhbWVib3JkZXI9IjAiIGFsbG93ZnVsbHNjcmVlbj48L2lmcmFtZT4='
+      const value = html`
+        <div
+          class="brlbs-cmpnt-container brlbs-cmpnt-content-blocker brlbs-cmpnt-with-individual-styles"
+          data-borlabs-cookie-content-blocker-id="youtube-content-blocker"
+          data-borlabs-cookie-content="${payload}"
+        >
+          <div class="brlbs-cmpnt-cb-preset-c brlbs-cmpnt-cb-youtube">
+            <div class="brlbs-cmpnt-cb-main">
+              <p class="brlbs-cmpnt-cb-description">
+                Du siehst gerade einen Platzhalterinhalt von <strong>YouTube</strong>.
+              </p>
+              <div class="brlbs-cmpnt-cb-buttons">
+                <a
+                  class="brlbs-cmpnt-cb-btn"
+                  href="#"
+                  data-borlabs-cookie-unblock
+                  role="button"
+                >Inhalt entsperren</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      `
+      const expected = html`
+        <iframe
+          width="900"
+          height="507"
+          src="https://www.youtube-nocookie.com/embed/uxPH7CB19h0?rel=0&amp;showinfo=0"
+          frameborder="0"
+          allowfullscreen
+        ></iframe>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should read the payload as UTF-8', async () => {
+      const payload =
+        'PGlmcmFtZSB0aXRsZT0iQW5uYSBTdMO2aHIgb24gd2VpZ2h0LCBudXRyaXRpb24gYW5kIGNsaW1iaW5nIiB3aWR0aD0iMTA4MCIgaGVpZ2h0PSI2MDgiIHNyYz0iaHR0cHM6Ly93d3cueW91dHViZS1ub2Nvb2tpZS5jb20vZW1iZWQvUElLb1ZraDFGVms/ZmVhdHVyZT1vZW1iZWQiIGZyYW1lYm9yZGVyPSIwIiBhbGxvdz0iYWNjZWxlcm9tZXRlcjsgYXV0b3BsYXk7IGNsaXBib2FyZC13cml0ZTsgZW5jcnlwdGVkLW1lZGlhOyBneXJvc2NvcGU7IHBpY3R1cmUtaW4tcGljdHVyZSIgYWxsb3dmdWxsc2NyZWVuPjwvaWZyYW1lPjxzY3JpcHQ+aWYgKHR5cGVvZiBqUXVlcnkgPT09ICJmdW5jdGlvbiIgJiYgdHlwZW9mIGpRdWVyeS5mbi5maXRWaWRzID09PSAiZnVuY3Rpb24iKSB7alF1ZXJ5KGRvY3VtZW50LmN1cnJlbnRTY3JpcHQucGFyZW50Tm9kZSkuZml0VmlkcygpfTwvc2NyaXB0Pg=='
+      const value = html`
+        <div
+          class="brlbs-cmpnt-container brlbs-cmpnt-content-blocker"
+          data-borlabs-cookie-content-blocker-id="youtube"
+          data-borlabs-cookie-content="${payload}"
+        ></div>
+      `
+      const expected = html`
+        <iframe
+          title="Anna Stöhr on weight, nutrition and climbing"
+          width="1080"
+          height="608"
+          src="https://www.youtube-nocookie.com/embed/PIKoVkh1FVk?feature=oembed"
+          frameborder="0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowfullscreen
+        ></iframe><script>if (typeof jQuery === "function" && typeof jQuery.fn.fitVids === "function") {jQuery(document.currentScript.parentNode).fitVids()}</script>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should leave a blocker whose payload is not base64', async () => {
+      const value = html`
+        <div
+          class="brlbs-cmpnt-container brlbs-cmpnt-content-blocker"
+          data-borlabs-cookie-content="%%%"
+        ></div>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should leave a blocker whose payload is not UTF-8', async () => {
+      const value = html`
+        <div
+          class="brlbs-cmpnt-container brlbs-cmpnt-content-blocker"
+          data-borlabs-cookie-content="//4="
+        ></div>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+  })
+
+  describe('Squarespace video block', () => {
+    it('should surface the Vimeo player iframe beside the empty wrapper', async () => {
+      const value = html`
+        <div
+          id="yui_3_17_2_1_1776787386805_102"
+          class="sqs-video-wrapper video-none"
+          data-provider-name="Vimeo"
+          data-html="&lt;iframe src=&quot;https://player.vimeo.com/video/1174726104?app_id=122963&quot; width=&quot;426&quot; height=&quot;240&quot; frameborder=&quot;0&quot; allow=&quot;autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share&quot; referrerpolicy=&quot;strict-origin-when-cross-origin&quot; title=&quot;[ÒDIO] teaser&quot;&gt;&lt;/iframe&gt;"
+        ><div class="intrinsic"> </div></div>
+      `
+      const expected = html`
+        <iframe
+          src="https://player.vimeo.com/video/1174726104?app_id=122963"
+          width="426"
+          height="240"
+          frameborder="0"
+          allow="autoplay; fullscreen; picture-in-picture; clipboard-write; encrypted-media; web-share"
+          referrerpolicy="strict-origin-when-cross-origin"
+          title="[ÒDIO] teaser"
+        ></iframe><div
+          id="yui_3_17_2_1_1776787386805_102"
+          class="sqs-video-wrapper video-none"
+          data-provider-name="Vimeo"
+        ><div class="intrinsic"> </div></div>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should surface the player from a block copied with its classes stripped', async () => {
+      const value = html`
+        <div
+          data-provider-name="Vimeo"
+          data-html="<iframe src=&quot;https://player.vimeo.com/video/451156213?app_id=122963&quot; width=&quot;426&quot; height=&quot;240&quot; frameborder=&quot;0&quot; allow=&quot;autoplay; fullscreen; picture-in-picture&quot; title=&quot;HELROM -Trailer Rail / August 2020&quot;></iframe>"
+        ><div><p><img data-src="https://example.com/content/v1/startbild-video.jpg" data-load="false" data-image-focal-point="0.5,0.5" src="https://example.com/content/v1/startbild-video.jpg"></p></div></div>
+      `
+      const expected = html`
+        <iframe
+          src="https://player.vimeo.com/video/451156213?app_id=122963"
+          width="426"
+          height="240"
+          frameborder="0"
+          allow="autoplay; fullscreen; picture-in-picture"
+          title="HELROM -Trailer Rail / August 2020"
+        ></iframe><div
+          data-provider-name="Vimeo"
+        ><div><p><img data-src="https://example.com/content/v1/startbild-video.jpg" data-load="false" data-image-focal-point="0.5,0.5" src="https://example.com/content/v1/startbild-video.jpg"></p></div></div>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should leave a consent blocker that parks a player without naming its provider', async () => {
+      const value = html`
+        <div
+          class="ub-cmp-embed-wrapper"
+          data-cmp-vendor="social_embeds"
+          data-html="<div class=&quot;social-media-wrapper&quot;><iframe width=&quot;500&quot; height=&quot;281&quot; src=&quot;https://www.youtube.com/embed/cFPgSSAIDBw?feature=oembed&quot; frameborder=&quot;0&quot; allowfullscreen></iframe></div>"
+        ><h3 class="headline">Externer Inhalt</h3><p class="txt">An dieser Stelle finden Sie einen externen Inhalt.</p></div>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should keep the post a wrapper left unclosed holds', async () => {
+      const value = html`
+        <div
+          class="sqs-video-wrapper video-none"
+          data-provider-name="YouTube"
+          data-html="&lt;iframe src=&quot;//www.youtube.com/embed/3gbUgwwCTeI?wmode=opaque&amp;enablejsapi=1&quot; height=&quot;480&quot; width=&quot;854&quot; scrolling=&quot;no&quot; frameborder=&quot;0&quot; allowfullscreen=&quot;&quot;&gt;&lt;br/&gt;&lt;/iframe&gt;"
+        >
+          <div class="intrinsic">
+            <a href="https://youtu.be/3gbUgwwCTeI">https://youtu.be/3gbUgwwCTeI</a><br>
+            <p>The webinar covered permits, budgets and timelines.</p>
+          </div>
+        </div>
+      `
+      const expected = html`
+        <iframe
+          src="//www.youtube.com/embed/3gbUgwwCTeI?wmode=opaque&amp;enablejsapi=1"
+          height="480"
+          width="854"
+          scrolling="no"
+          frameborder="0"
+          allowfullscreen=""
+        ><br/></iframe><div
+          class="sqs-video-wrapper video-none"
+          data-provider-name="YouTube"
+        >
+          <div class="intrinsic">
+            <a href="https://youtu.be/3gbUgwwCTeI">https://youtu.be/3gbUgwwCTeI</a><br>
+            <p>The webinar covered permits, budgets and timelines.</p>
+          </div>
+        </div>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should leave a wrapper that already holds the player Squarespace drew', async () => {
+      const value = html`
+        <div
+          class="sqs-video-wrapper video-none"
+          data-provider-name="YouTube"
+          data-html="&lt;iframe src=&quot;//www.youtube.com/embed/on3M7YWlewo?wmode=opaque&amp;enablejsapi=1&quot; height=&quot;480&quot; width=&quot;854&quot; scrolling=&quot;no&quot; frameborder=&quot;0&quot; allowfullscreen=&quot;&quot;&gt;&lt;br/&gt;&lt;/iframe&gt;"
+        >
+          <div class="intrinsic">
+            <div class="intrinsic-inner"><iframe loading="lazy" title="The Greatest Story Ever Told Official Trailer #1 - Max von Sydow Movie (1965) HD" src="https://www.youtube.com/embed/on3M7YWlewo?wmode=opaque&amp;enablejsapi=1" width="854" height="480" frameborder="0" scrolling="no" allowfullscreen="allowfullscreen"></iframe></div>
+          </div>
+        </div>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should leave a wrapper that holds a drawn player no resolver claims', async () => {
+      const value = html`
+        <div
+          class="sqs-video-wrapper video-none"
+          data-html='&lt;iframe src="https://giphy.com/embed/3o6wrCSt4FgRSRiMsU" width="480" height="260" frameBorder="0" class="giphy-embed" allowFullScreen&gt;&lt;/iframe&gt;&lt;p&gt;&lt;a href="https://giphy.com/gifs/filmeditor-sacha-baron-cohen-3o6wrCSt4FgRSRiMsU"&gt;via GIPHY&lt;/a&gt;&lt;/p&gt;'
+          data-provider-name=""
+        >
+          <div class="intrinsic">
+            <div class="intrinsic-inner"><iframe src="https://giphy.com/embed/3o6wrCSt4FgRSRiMsU?" width="480" height="260" frameborder="0" allowfullscreen="allowfullscreen"></iframe></div>
+          </div>
+        </div>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should leave a wrapper whose video the post embeds again', async () => {
+      const value = html`
+        <figure class="wp-block-embed is-type-video is-provider-youtube wp-block-embed-youtube">
+          <div class="wp-block-embed__wrapper"><iframe loading="lazy" title="18 Years Old, Already?! YIKES!!!" width="500" height="281" src="https://www.youtube.com/embed/gUl6qmkm-UM?feature=oembed" frameborder="0" allowfullscreen></iframe></div>
+        </figure>
+        <div
+          class="sqs-video-wrapper"
+          data-provider-name="YouTube"
+          data-html=" &lt;br /&gt; &lt;iframe src=&quot;//www.youtube.com/embed/gUl6qmkm-UM?wmode=opaque&quot; height=&quot;480&quot; width=&quot;854&quot; scrolling=&quot;no&quot; frameborder=&quot;0&quot; allowfullscreen&gt;&lt;/iframe&gt;&lt;/p&gt; &lt;p&gt;"
+        > </div>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should surface the frame when the post embeds another video', async () => {
+      const value = html`
+        <figure class="wp-block-embed is-type-video is-provider-youtube wp-block-embed-youtube">
+          <div class="wp-block-embed__wrapper"><iframe loading="lazy" title="18 Years Old, Already?! YIKES!!!" width="500" height="281" src="https://www.youtube.com/embed/gUl6qmkm-UM?feature=oembed" frameborder="0" allowfullscreen></iframe></div>
+        </figure>
+        <div
+          class="sqs-video-wrapper"
+          data-provider-name="YouTube"
+          data-html=" &lt;br /&gt; &lt;iframe src=&quot;//www.youtube.com/embed/o30nkbBCmlY?wmode=opaque&quot; height=&quot;480&quot; width=&quot;854&quot; scrolling=&quot;no&quot; frameborder=&quot;0&quot; allowfullscreen&gt;&lt;/iframe&gt;&lt;/p&gt; &lt;p&gt;"
+        > </div>
+      `
+      const expected = html`
+        <figure class="wp-block-embed is-type-video is-provider-youtube wp-block-embed-youtube">
+          <div class="wp-block-embed__wrapper"><iframe loading="lazy" title="18 Years Old, Already?! YIKES!!!" width="500" height="281" src="https://www.youtube.com/embed/gUl6qmkm-UM?feature=oembed" frameborder="0" allowfullscreen></iframe></div>
+        </figure>
+        <iframe
+          src="//www.youtube.com/embed/o30nkbBCmlY?wmode=opaque"
+          height="480"
+          width="854"
+          scrolling="no"
+          frameborder="0"
+          allowfullscreen
+        ></iframe><div
+          class="sqs-video-wrapper"
+          data-provider-name="YouTube"
+        > </div>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should leave a wrapper whose attribute the feed cut short at an unescaped quote', async () => {
+      const value = html`
+        <div
+          class="sqs-video-wrapper video-none"
+          data-provider-name="YouTube"
+          data-html= "<br/><br/><br/><br/><br/><iframe src="//www.youtube.com/embed/lU9Zm0rW1PI?wmode=opaque" height="480" width="854" scrolling="no" frameborder="0" allowfullscreen></iframe><br/>"
+        > <div class="intrinsic">&nbsp;</div> </div>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should bring the wrapper back as the YouTube placeholder end to end', async () => {
+      const value = html`
+        <div
+          class="sqs-video-wrapper video-none"
+          data-provider-name="YouTube"
+          data-html="&lt;iframe src=&quot;//www.youtube.com/embed/3gbUgwwCTeI?wmode=opaque&amp;enablejsapi=1&quot; height=&quot;480&quot; width=&quot;854&quot; scrolling=&quot;no&quot; frameborder=&quot;0&quot; allowfullscreen=&quot;&quot;&gt;&lt;br/&gt;&lt;/iframe&gt;"
+        ><div class="intrinsic"></div></div>
+      `
+      const expected = html`
+        <div
+          data-embed-provider="youtube"
+          data-embed-id="3gbUgwwCTeI"
+          data-embed-src="https://www.youtube.com/embed/3gbUgwwCTeI"
+          data-embed-url="https://www.youtube.com/watch?v=3gbUgwwCTeI"
+          data-embed-thumbnail="https://i.ytimg.com/vi/3gbUgwwCTeI/hqdefault.jpg"
+          data-embed-ratio="16/9"
+        ></div>
+      `
+      const result = await transformContent(value, {
+        parseHtmlFn: parseHtml,
+        baseUrl: 'https://example.com/feed/',
+      })
+
+      expect(result).toEqualHtml(expected)
+    })
+  })
+
   it('should resolve a feed-relative container url against the base url end to end', async () => {
     const value = html`
       <div
@@ -324,6 +650,52 @@ describeForEachParser('surfaceParkedMarkup', (parseHtml) => {
     })
 
     expect(result).toEqualHtml(expected)
+  })
+
+  it('should bring a Borlabs blocker back as the YouTube placeholder end to end', async () => {
+    const payload =
+      'PGlmcmFtZSB3aWR0aD0iOTAwIiBoZWlnaHQ9IjUwNyIgc3JjPSJodHRwczovL3d3dy55b3V0dWJlLW5vY29va2llLmNvbS9lbWJlZC91eFBIN0NCMTloMD9yZWw9MCZhbXA7c2hvd2luZm89MCIgZnJhbWVib3JkZXI9IjAiIGFsbG93ZnVsbHNjcmVlbj48L2lmcmFtZT4='
+    const value = html`
+      <div
+        class="brlbs-cmpnt-container brlbs-cmpnt-content-blocker brlbs-cmpnt-with-individual-styles"
+        data-borlabs-cookie-content-blocker-id="youtube-content-blocker"
+        data-borlabs-cookie-content="${payload}"
+      >
+        <p class="brlbs-cmpnt-cb-description">
+          Du siehst gerade einen Platzhalterinhalt von <strong>YouTube</strong>.
+        </p>
+      </div>
+    `
+    const expected = html`
+      <div
+        data-embed-provider="youtube"
+        data-embed-id="uxPH7CB19h0"
+        data-embed-src="https://www.youtube.com/embed/uxPH7CB19h0"
+        data-embed-url="https://www.youtube.com/watch?v=uxPH7CB19h0"
+        data-embed-thumbnail="https://i.ytimg.com/vi/uxPH7CB19h0/hqdefault.jpg"
+        data-embed-ratio="16/9"
+      ></div>
+    `
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/feed/',
+    })
+
+    expect(result).toEqualHtml(expected)
+  })
+
+  it('should be idempotent on a Squarespace wrapper', async () => {
+    const value = html`
+      <div
+        class="sqs-video-wrapper video-none"
+        data-provider-name="Vimeo"
+        data-html="&lt;iframe src=&quot;https://player.vimeo.com/video/1174726104?app_id=122963&quot; width=&quot;426&quot; height=&quot;240&quot;&gt;&lt;/iframe&gt;"
+      ><div class="intrinsic"> </div></div>
+    `
+    const once = await transform(value)
+    const twice = await transform(once)
+
+    expect(twice).toEqualHtml(once)
   })
 
   it('should be idempotent', async () => {

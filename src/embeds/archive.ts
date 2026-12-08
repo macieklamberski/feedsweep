@@ -1,38 +1,61 @@
-import { getPathSegments, parseUrl } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, FieldCleaner, ResolveEmbed } from '../types.js'
-import { attr, flashVars, keepIfMatches } from '../utils/dom.js'
 import {
-  audioFileRegex,
   composeQuery,
-  pickQueryParams,
-  placeholderBaseUrl,
-  splitStrayParams,
-} from '../utils/urls.js'
-import { createUrlEmbedResolver, getEmbedSize } from '../utils/widgets.js'
+  encodePathSegment,
+  getPathSegments,
+  getQueryParam,
+  getQueryParams,
+  isAnyOf,
+  startsWithAnyOf,
+} from 'trousse'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  FieldCleaner,
+  ResolveUrlEmbed,
+  TransformContext,
+} from '../types.js'
+import { attr, flashVar, flashVars } from '../utils/dom.js'
+import { audioFileRegex, parseUrlOnHosts } from '../utils/urls.js'
+import {
+  createMarkupEmbedResolver,
+  createUrlEmbedResolver,
+  getEmbedSize,
+  matchUrl,
+} from '../utils/widgets.js'
 
 const provider = 'archive'
 
-// The lookahead refuses a segment of dots alone: the Flash config and the stranded `&` spelling
-// arrive as raw text no `URL` has folded, and `..` would climb out of every path minted from it.
-const safeIdentifierRegex = /^(?!\.+$)[\w.-]+$/
-
-const archiveHosts = ['archive.org']
+export const hosts = ['archive.org']
 
 // Not `download`: that route serves the files themselves.
 // `stream` is the retired BookReader url, and it 302s to `details/{identifier}?view=theater`.
 const itemRoutes = ['embed', 'details', 'stream']
 
-// Some publisher tooling wrote `embed/{identifier}&playlist=1`, an ampersand where the query
-// should begin, so the whole tail lands inside the path segment.
-const readSegmentParts = (link: string): { head: string; strayParams: string } => {
-  const segments = getPathSegments(link)
-  const segment = itemRoutes.includes(segments[0] ?? '') ? segments[1] : undefined
+// `embed/{identifier}/{file}` plays that file alone, and `embed/{identifier}` the item's first.
+const fileRoutes = ['embed', 'details']
 
-  return splitStrayParams(segment ?? '')
+type SegmentParts = {
+  head: string
+  file: string
+}
+
+const readSegmentParts = (url: URL | undefined): SegmentParts => {
+  const [route = '', segment = '', ...rest] = url ? getPathSegments(url) : []
+
+  return {
+    head: isAnyOf(route, itemRoutes) ? segment : '',
+    file: isAnyOf(route, fileRoutes) ? rest.join('/') : '',
+  }
 }
 
 export const extractArchiveIdentifier = (link: string): string | undefined => {
-  return keepIfMatches(readSegmentParts(link).head, safeIdentifierRegex)
+  const { head } = readSegmentParts(parseUrlOnHosts(link, hosts))
+
+  if (!head) {
+    return
+  }
+
+  return head
 }
 
 // `playlist` puts the item's whole file list in the player, `list_height` sizes that list, and
@@ -42,98 +65,194 @@ const archiveEmbedParams = ['playlist', 'list_height', 'start', 'end']
 // Every item has a thumbnail at `archive.org/services/img/{identifier}` and a page at
 // `archive.org/details/{identifier}`. The thumbnail service answers 200 for anything, a generic
 // placeholder png for an unknown identifier.
-const composeEmbedResult = (identifier: string, query = ''): EmbedResolverResult => {
+const composeEmbedResult = (identifier: string, query = '', file = ''): EmbedResolverResult => {
+  const path = file ? `${identifier}/${file}` : identifier
+
   return {
     provider,
     id: identifier,
-    src: `https://archive.org/embed/${identifier}${query}`,
-    url: `https://archive.org/details/${identifier}`,
+    src: `https://archive.org/embed/${path}${query}`,
+    url: `https://archive.org/details/${path}`,
     thumbnail: `https://archive.org/services/img/${identifier}`,
   }
 }
 
-// The modern audio player is a controls bar 30 tall at every width, and it fills any width.
-const audioPlayerHeight = 30
-
-// `embed/{identifier}` serves audio and video alike. Nothing else the archive renders is 30 tall.
-const declaresAudioPlayer = (element: Element): boolean => {
-  return getEmbedSize(element, 0).height === audioPlayerHeight
+const sizes = {
+  // The modern audio player is a controls bar 30 tall at every width, and it fills any width.
+  audio: { height: 30 },
+  video: { ratio: '16/9' },
 }
 
-export const archiveResolveEmbed: ResolveEmbed = (url, element) => {
-  const identifier = extractArchiveIdentifier(url)
+// `embed/{identifier}` serves every kind of item, so the declared box or type only picks the kind.
+// Every item declared under 200 tall is audio, and the bar it gets is 30 tall whatever the box.
+const audioCarrierHeightLimit = 200
+
+const declaresAudioPlayer = (element: Element): boolean => {
+  if (startsWithAnyOf(attr(element, 'type'), 'audio/')) {
+    return true
+  }
+
+  const { height } = getEmbedSize(element, 0)
+
+  return height !== undefined && height < audioCarrierHeightLimit
+}
+
+const readItemEmbed = (url: URL | undefined): EmbedResolverResult | undefined => {
+  const { head: identifier, file } = readSegmentParts(url)
 
   if (!identifier) {
     return
   }
 
-  // The parameters that say what plays are carried over; the rest is dropped. Anything the
-  // ampersand form stranded in the path is read alongside the real query, since that spelling
-  // 404s and rejoining it is what makes those embeds work at all.
-  const search = parseUrl(url, placeholderBaseUrl)?.search ?? ''
-  const { strayParams } = readSegmentParts(url)
-  const query = composeQuery({
-    ...pickQueryParams(search, archiveEmbedParams),
-    // The `&` spelling 404s, so what it stranded in the path is rejoined as query.
-    ...pickQueryParams(strayParams, archiveEmbedParams),
-  })
+  // The parameters that say what plays are carried over; the rest is dropped.
+  const query = composeQuery(getQueryParams(url, archiveEmbedParams))
 
-  const result = { ...composeEmbedResult(identifier, query), title: attr(element, 'title') }
+  return composeEmbedResult(identifier, query, file)
+}
+
+export const archiveResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const embed = readItemEmbed(url)
+
+  if (!embed) {
+    return
+  }
+
+  const result = { ...embed, title: attr(element, 'title') }
 
   // Height alone: a width beside it reads as a ratio, and the box grows while the bar stays 30.
-  return element && declaresAudioPlayer(element) ? { ...result, height: audioPlayerHeight } : result
+  if (element && declaresAudioPlayer(element)) {
+    return { ...result, ...sizes.audio }
+  }
+
+  return { ...result, ...sizes.video }
 }
 
 // The Internet Archive's player iframe, which renders on its own but names no poster or page link.
-export const archiveIframeEmbedResolver = createUrlEmbedResolver(
-  archiveHosts,
-  archiveResolveEmbed,
-  { preferResolverSize: true },
-)
+export const archiveIframeEmbedResolver = createUrlEmbedResolver(hosts, archiveResolveEmbed)
 
-const flashPlayerPathRegex = /^\/+flow\//
+// A WordPress audio block or a hand-written `<audio>` naming the item's page, which no browser
+// plays. An element that also names a file under `download` or on a storage host plays that.
+export const archiveAudioEmbedResolver = createMarkupEmbedResolver('audio', (element) => {
+  const embeds: Array<EmbedResolverResult> = []
+
+  for (const carrier of [element, ...element.querySelectorAll('source')]) {
+    const src = attr(carrier, 'src')
+
+    if (!src) {
+      continue
+    }
+
+    const url = parseUrlOnHosts(src, hosts)
+    const embed = url && readItemEmbed(url)
+
+    if (!embed) {
+      return
+    }
+
+    embeds.push(embed)
+  }
+
+  const [embed] = embeds
+
+  if (!embed) {
+    return
+  }
+
+  // A post that also frames the same file already plays it, and the dead element stays. The
+  // iframe resolver runs first, so that frame is a placeholder by now.
+  const placeholders = element.ownerDocument.querySelectorAll('[data-embed-src]')
+
+  if (Array.from(placeholders).some((other) => attr(other, 'data-embed-src') === embed.src)) {
+    return
+  }
+
+  return { ...embed, ...sizes.audio }
+})
+
+const flowPlayerPathRegex = /^\/(?:flow|flv)\//i
+// The WordPress audio player swf, uploaded into an item of its own or beside the files it plays.
+const itemPlayerPathRegex = /^\/download\/.+\/player\.swf$/i
+// `archive.org/download/{identifier}/{file}`, or
+// `/{n}/items/{identifier}/{file}` on a storage host.
+const itemFilePathRegex = /^\/+(?:download|\d+\/items)\/([^/]+)\/(.+)/i
 // The segment after `archive.org/download/` on any subdomain.
 // Both dialects write the file as `archive.org/download/{identifier}/{file}`, on the playlist
 // entry for a video and on the clip's `baseUrl` for audio.
-const downloadIdentifierRegex = /\/\/(?:[\w-]+\.)*archive\.org\/download\/([^/'"?&]+)\//
+const downloadIdentifierRegex = /\/\/(?:[\w-]+\.)*archive\.org\/download\/([^/'"?&]+)\//i
 
 // A `url` entry in either config dialect, key bare or quoted.
 const configFileRegex = /\burl['"]?\s*:\s*['"]([^'"]+)['"]/g
 
 // The swf is the same for audio and video, so only the files the config names tell them apart.
 const namesAudioFile = (config: string): boolean => {
-  return Array.from(config.matchAll(configFileRegex), (match) => match[1]).some((file) => {
+  const files = Array.from(config.matchAll(configFileRegex), (match) => match[1])
+
+  return files.some((file) => {
     return audioFileRegex.test(file)
   })
 }
 
-export const archiveFlashResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
+// The XSPF player loads `audio/xspf-maker.php?identifier={identifier}`, a playlist of the item.
+const readXspfPlayer = (player: URL): EmbedResolverResult | undefined => {
+  const playlist = parseUrlOnHosts(getQueryParam(player.searchParams, 'playlist_url'), hosts)
+  const identifier = getQueryParam(playlist?.searchParams, 'identifier')
 
-  if (!parsed || !flashPlayerPathRegex.test(parsed.pathname)) {
+  if (!identifier) {
+    return
+  }
+
+  // A query identifier comes out decoded, and it goes into a path.
+  return { ...composeEmbedResult(encodePathSegment(identifier)), ...sizes.audio }
+}
+
+// The `soundFile` flashvar names one file of an item that can hold hundreds, so the file is kept.
+const readItemPlayer = (
+  element: Element | undefined,
+  context: TransformContext | undefined,
+): EmbedResolverResult | undefined => {
+  const soundFile = parseUrlOnHosts(matchUrl(flashVar(element, 'soundFile'), context), hosts)
+  const [, identifier, file] = itemFilePathRegex.exec(soundFile?.pathname ?? '') ?? []
+
+  if (!identifier) {
+    return
+  }
+
+  return { ...composeEmbedResult(identifier, '', file), ...sizes.audio }
+}
+
+const archiveFlashResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
+  if (isAnyOf(url.pathname, '/audio/xspf_player.swf')) {
+    return readXspfPlayer(url)
+  }
+
+  if (itemPlayerPathRegex.test(url.pathname)) {
+    return readItemPlayer(element, context)
+  }
+
+  if (!flowPlayerPathRegex.test(url.pathname)) {
     return
   }
 
   // The config arrives as the `flashVars` attribute or, on the older player, as a `config` query.
-  const config = flashVars(element) ?? parsed.searchParams.get('config')
-  const identifier = config?.match(downloadIdentifierRegex)?.[1]
+  const config = flashVars(element) ?? getQueryParam(url.searchParams, 'config')
+  const identifier = downloadIdentifierRegex.exec(config ?? '')?.[1]
 
-  if (!identifier || !safeIdentifierRegex.test(identifier) || !config) {
+  if (!identifier || !config) {
     return
   }
 
-  const result = composeEmbedResult(identifier)
+  const result = composeEmbedResult(encodePathSegment(identifier))
 
-  return namesAudioFile(config) ? { ...result, height: audioPlayerHeight } : result
+  if (namesAudioFile(config)) {
+    return { ...result, ...sizes.audio }
+  }
+
+  return { ...result, ...sizes.video }
 }
 
-// The archive's retired Flowplayer swf, which names its item only in the Flash config.
-// An audio carrier declares the 26 pixels of the Flash bar it replaced, a player that is gone.
-export const archiveFlashEmbedResolver = createUrlEmbedResolver(
-  archiveHosts,
-  archiveFlashResolveEmbed,
-  { preferResolverSize: true },
-)
+// The archive's retired Flash players: Flowplayer, which names its item only in the Flash config,
+// the XSPF audio player and the WordPress audio player swf an item hosts.
+export const archiveFlashEmbedResolver = createUrlEmbedResolver(hosts, archiveFlashResolveEmbed)
 
 export const archiveFieldCleaners: Array<FieldCleaner> = [
   { provider, field: 'title', drop: 'Embedded digital audio resource' },

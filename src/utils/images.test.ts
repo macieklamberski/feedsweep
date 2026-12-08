@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'bun:test'
+import type { Nullish } from 'trousse'
+import { baseContext, describeForEachParser, html } from '../tests.js'
+import type { TransformContext } from '../types.js'
 import {
   countSrcsetCandidates,
+  findPosterEvidence,
   getImageFingerprint,
   getSizeKeywordRank,
   getUrlDimensions,
   getUrlSizeHint,
+  getVideoThumbnail,
   parseSrcset,
   pickLargerImageUrl,
   sizeKeywordLiterals,
@@ -77,61 +82,147 @@ describe('widestSrcsetUrl', () => {
     expect(widestSrcsetUrl(value)).toBeUndefined()
   })
 
-  it.each([[''], [null], [undefined]])('should return undefined for %p', (value) => {
+  const emptyValues: Array<[Nullish<string>]> = [[''], [null], [undefined]]
+
+  it.each(emptyValues)('should return undefined for %p', (value) => {
     expect(widestSrcsetUrl(value)).toBeUndefined()
   })
 })
 
-// Each case is [CDN label, wrapped input URL, expected inner-source key].
-const imageProxyCases: Array<[string, string, string]> = [
+// Each case is [wrapped input URL, expected inner-source key], with its CDN beside the row.
+const identityQueryCases: Array<[string, string]> = [
   [
-    'Cloudflare image',
-    'https://files.zhedge.com/cdn-cgi/image/width=1080/https://assets.zerohedge.com/s3fs/photo.jpg',
-    'assets.zerohedge.com/s3fs/photo.jpg',
+    'http://media2.picsearch.com/is?7x-TvXUWzFuw0nuQvzQUkbFYJkCHdIan17jTrQmagWk&height=240',
+    'http://media2.picsearch.com/is?z0unyo8AzN3HLzOGN6RHLISbdrcMpurEHNoCg9P_SdY&height=233',
   ],
   [
-    'Cloudflare plain',
-    'https://assets.thelocal.com/cdn-cgi/plain/https://apiwp.thelocal.com/wp-content/uploads/photo.jpg',
-    'apiwp.thelocal.com/wp-content/uploads/photo.jpg',
+    'https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fichef-1.bbci.co.uk%2Fnews%2F1024%2Fmedia%2Fimages%2F63032000%2Fjpg%2F_63032028_jam_ap624.jpg&f=1&nofb=1&ipt=bbee0e301f0c2367d53ebf916c2b4a0fd530463273fddbf4a177e0d76fe2f455&ipo=images',
+    'https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fforum.mubi.pt%2Fuploads%2Fdefault%2Foriginal%2F2X%2F5%2F53ae2c44e97e9b971f646105e6daf88dad3ac75c.jpeg&f=1&nofb=1&ipt=e255c14e6cd5170513ce69e01061ef6293e0841ddad273d446de5c756f897413&ipo=images',
   ],
   [
-    'Next.js image',
-    'https://x.com.br/_next/image?url=https%3A%2F%2Fx.com.br%2Ffotos%2Fphoto.jpg&w=384',
-    'x.com.br/fotos/photo.jpg',
+    'http://docs.google.com/File?id=dhg5zdns_511hnhczncm_b',
+    'http://docs.google.com/File?id=dhg5zdns_507f8q6dqch_b',
   ],
   [
-    'Brightspot dims',
-    'https://npr.brightspotcdn.com/dims4/default/f008/resize/300x169!/quality/90/?url=https%3A%2F%2Fmedia.npr.org%2Fphoto.jpg',
-    'media.npr.org/photo.jpg',
+    'https://mail.google.com/mail/u/0/?ui=2&ik=82ae26b745&view=att&th=142725aba958efb6&attid=0.1&disp=thd&zw',
+    'https://mail.google.com/mail/u/0/?ui=2&ik=82ae26b745&view=att&th=142725aba958efb6&attid=0.5&disp=thd&zw',
   ],
   [
-    'ImageKit',
-    'https://ik.imagekit.io/demo/tr:w-200/https://cdn.example.com/photo.jpg',
-    'cdn.example.com/photo.jpg',
+    'https://hbb.afl.rakuten.co.jp/hgb/417daed0.873653ba.417daed1.7ad5b474/?me_id=1230409&item_id=10042845&pc=https%3A%2F%2Fimage.rakuten.co.jp%2Fgbt-dko%2Fcabinet%2Fxmas%2F25494_f2.jpg%3F_ex%3D240x240&s=240x240&t=pict',
+    'https://hbb.afl.rakuten.co.jp/hgb/417daed0.873653ba.417daed1.7ad5b474/?me_id=1230409&item_id=10042845&pc=https%3A%2F%2Fimage.rakuten.co.jp%2Fgbt-dko%2Fcabinet%2Fxmas%2F25494_f5.jpg%3F_ex%3D240x240&s=240x240&t=pict',
   ],
   [
-    'dev.to',
-    'https://media2.dev.to/dynamic/image/width=800/https%3A%2F%2Fdev-to-uploads.s3.amazonaws.com%2Fphoto.png',
-    'dev-to-uploads.s3.amazonaws.com/photo.png',
+    'https://placehold.co/1200x675/png?text=ZK5%20article-052%20A',
+    'https://placehold.co/1200x675/png?text=ZK5%20article-052%20B',
+  ],
+]
+
+const renditionQueryCases: Array<[string, string]> = [
+  [
+    'https://storage.ning.com/topology/rest/1.0/file/get/7953002865?profile=RESIZE_64x64&width=64&height=64&crop=1%3A1',
+    'https://storage.ning.com/topology/rest/1.0/file/get/7953002865?profile=RESIZE_64x64&width=64&height=64',
   ],
   [
-    'Yahoo image API',
-    'https://s.yimg.com/ny/api/res/1.2/As60/YXBw/https://d29szjachogqwa.cloudfront.net/images/photo.jpg',
-    'd29szjachogqwa.cloudfront.net/images/photo.jpg',
+    'https://live-production.wcms.abc-cdn.net.au/815171110d9baee43a7fbe22bebd846d?impolicy=wcms_crop_resize&cropH=1688&cropW=3000&xPos=0&yPos=0&width=862&height=485',
+    'https://live-production.wcms.abc-cdn.net.au/815171110d9baee43a7fbe22bebd846d?impolicy=wcms_crop_resize&cropH=2001&cropW=3000&xPos=0&yPos=0&width=862&height=485',
   ],
   [
-    'podigee',
-    'https://images.podigee-cdn.net/0x,siN6/https://main.podigee-cdn.net/uploads/u17132/photo.jpg',
-    'main.podigee-cdn.net/uploads/u17132/photo.jpg',
+    'https://live-production.wcms.abc-cdn.net.au/1ba7c3540a06ee7afc3e51db0e1f8e01?impolicy=wcms_crop_resize&cropH=3024&cropW=3024&xPos=0&yPos=0&width=862&height=862',
+    'https://live-production.wcms.abc-cdn.net.au/1ba7c3540a06ee7afc3e51db0e1f8e01?impolicy=wcms_crop_resize&cropH=3024&cropW=4032&xPos=0&yPos=0&width=862&height=862',
+  ],
+  [
+    'https://images.squarespace-cdn.com/content/v1/54218c87e4b0004bfbd4955a/a45da8d6-e668-4f8b-b1f3-58ba4137a68f/Noble+and+Daughter+Richmond+Coat?format=1000w',
+    'https://images.squarespace-cdn.com/content/v1/54218c87e4b0004bfbd4955a/a45da8d6-e668-4f8b-b1f3-58ba4137a68f/Noble+and+Daughter+Richmond+Coat?format=100w',
+  ],
+  [
+    'https://img.rts.ch/articles/2018/image/onpcfr-26138013.image?w=1400&h=144&extension=.jpg',
+    'https://img.rts.ch/articles/2018/image/onpcfr-26138013.image?w=1400&h=1400&extension=.jpg',
+  ],
+  [
+    'https://storage.ning.com/topology/rest/1.0/file/get/2114636883?profile=RESIZE_710x&height=240&format=jpg',
+    'https://storage.ning.com/topology/rest/1.0/file/get/2114636883?profile=RESIZE_710x&height=249&format=jpg',
+  ],
+  [
+    'http://storage.ning.com/topology/rest/1.0/file/get/141439415?profile=RESIZE_710x&width=240&format=jpg',
+    'http://storage.ning.com/topology/rest/1.0/file/get/141439415?profile=RESIZE_930x&width=240&format=jpg',
+  ],
+  [
+    'https://2.gravatar.com/avatar/2c3548793b36b8b01e2704899360caaa449026b46dfeb7aa52a0ace5252061e6?s=96&d=identicon&r=G',
+    'https://2.gravatar.com/avatar/2c3548793b36b8b01e2704899360caaa449026b46dfeb7aa52a0ace5252061e6?s=48&d=identicon&r=G',
+  ],
+  [
+    'https://images.unsplash.com/photo-1610311213453-e1a8e0ca6e18?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3wxMTc3M3wwfDF8c2VhcmNofDIzfHxmYWlsfGVufDB8fHx8MTc2MTMxNjk5M3ww&ixlib=rb-4.1.0&q=80&w=2000',
+    'https://images.unsplash.com/photo-1610311213453-e1a8e0ca6e18?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3wxMTc3M3wwfDF8c2VhcmNofDIzfHxmYWlsfGVufDB8fHx8MTc2MTMxNjk5M3ww&ixlib=rb-4.1.0&q=80&w=600',
+  ],
+  [
+    'https://storage.ning.com/topology/rest/1.0/file/get/2114616514?profile=RESIZE_710x&width=240&format=jpg',
+    'https://storage.ning.com/topology/rest/1.0/file/get/2114616514?profile=RESIZE_710x&width=623&format=jpg',
+  ],
+  [
+    'https://live-production.wcms.abc-cdn.net.au/2ab23815a4e762f328fc8f072e3fc690?impolicy=wcms_crop_resize&cropH=576&cropW=576&xPos=0&yPos=0&width=862&height=862',
+    'https://live-production.wcms.abc-cdn.net.au/2ab23815a4e762f328fc8f072e3fc690?impolicy=wcms_crop_resize&cropH=576&cropW=576&xPos=224&yPos=0&width=862&height=862',
+  ],
+  [
+    'https://live-production.wcms.abc-cdn.net.au/b9de9574e7961aaf873cf804db733bcd?impolicy=wcms_crop_resize&cropH=2416&cropW=3624&xPos=0&yPos=298&width=862&height=575',
+    'https://live-production.wcms.abc-cdn.net.au/b9de9574e7961aaf873cf804db733bcd?impolicy=wcms_crop_resize&cropH=2416&cropW=3624&xPos=0&yPos=117&width=862&height=575',
   ],
 ]
 
 describe('getImageFingerprint', () => {
+  it('should repair a query glued onto the path before the cleaner keys it', () => {
+    const context = {
+      ...baseContext,
+      cleanUrlFn: (url: string) => url,
+    }
+    const glued = getImageFingerprint('https://example.com/photo.jpg&w=100', context)
+    const bare = getImageFingerprint('https://example.com/photo.jpg', context)
+
+    expect(glued).toBe(bare)
+  })
+
+  it('should clean through matchUrlFn in place of cleanUrlFn', () => {
+    const matchUrlFn = (url: string) => {
+      return url === 'https://cdn.example.org/proxy/example.com/cover.jpg'
+        ? 'https://example.com/cover.jpg'
+        : url
+    }
+    const context: TransformContext = {
+      ...baseContext,
+      cleanUrlFn: (url) => url,
+      matchUrlFn,
+    }
+    const wrapped = getImageFingerprint(
+      'https://cdn.example.org/proxy/example.com/cover.jpg',
+      context,
+    )
+    const bare = getImageFingerprint('https://example.com/cover.jpg', context)
+
+    expect(wrapped).toBe(bare)
+  })
+
+  it('should repair a glued query before keying it when there is no cleaner', () => {
+    const glued = getImageFingerprint('https://example.com/photo.jpg&w=100')
+    const bare = getImageFingerprint('https://example.com/photo.jpg')
+
+    expect(glued).toBe(bare)
+  })
+
   it('should drop the query so resize variants collapse', () => {
     const bare = getImageFingerprint('https://example.com/cover.jpg')
     const sized = getImageFingerprint('https://example.com/cover.jpg?w=300')
 
     expect(sized).toBe(bare)
+  })
+
+  it('should drop the whole query of a media file name', () => {
+    const bare = getImageFingerprint(
+      'https://nypost.com/wp-content/uploads/sites/2/2026/04/joe-kent-promotes-disturbing-iranian-125122949.jpg?quality=75&strip=all',
+    )
+    const resized = getImageFingerprint(
+      'https://nypost.com/wp-content/uploads/sites/2/2026/04/joe-kent-promotes-disturbing-iranian-125122949.jpg?resize=300,198&quality=75&strip=all',
+    )
+
+    expect(resized).toBe(bare)
   })
 
   it('should keep the query on a script endpoint so distinct images stay distinct', () => {
@@ -162,6 +253,14 @@ describe('getImageFingerprint', () => {
     const sized = getImageFingerprint('https://example.com/images/cover?w=300')
 
     expect(sized).toBe(bare)
+  })
+
+  it.each(identityQueryCases)('should keep %s apart from %s', (first, second) => {
+    expect(getImageFingerprint(first)).not.toBe(getImageFingerprint(second))
+  })
+
+  it.each(renditionQueryCases)('should collapse %s and %s', (first, second) => {
+    expect(getImageFingerprint(first)).toBe(getImageFingerprint(second))
   })
 
   it('should collapse a hyphen -WxH dimension suffix to the base filename', () => {
@@ -218,31 +317,24 @@ describe('getImageFingerprint', () => {
     expect(insecure).toBe(secure)
   })
 
-  it('should unwrap an image-proxy URL to its inner source', () => {
+  it('should key an image-proxy url apart from its source when there is no matchUrlFn', () => {
     const direct = getImageFingerprint('https://cdn.example.com/photo.jpg')
     const proxied = getImageFingerprint(
       'https://images.weserv.nl/?url=https%3A%2F%2Fcdn.example.com%2Fphoto.jpg&w=200',
     )
 
-    expect(proxied).toBe(direct)
+    expect(proxied).not.toBe(direct)
   })
 
-  it('should keep the raw capture when the proxied source is malformed', () => {
-    // `%E0%A4%A` is an incomplete percent-escape. Decoding throws and the raw value is kept.
-    expect(() =>
-      getImageFingerprint('https://images.weserv.nl/?url=https%3A%2F%2F%E0%A4%A'),
-    ).not.toThrow()
+  it('should not throw on a malformed percent-escape', () => {
+    const throwing = () =>
+      getImageFingerprint('https://images.weserv.nl/?url=https%3A%2F%2F%E0%A4%A')
+
+    expect(throwing).not.toThrow()
   })
 
   it('should return the input unchanged when it is not a parseable URL', () => {
     expect(getImageFingerprint('not-a-url')).toBe('not-a-url')
-  })
-
-  it('should unwrap a WordPress Photon URL, re-adding the stripped scheme', () => {
-    const value = 'https://i0.wp.com/cdn.example.com/photo.jpg'
-    const expected = 'cdn.example.com/photo.jpg'
-
-    expect(getImageFingerprint(value)).toBe(expected)
   })
 
   it('should drop a whole leaf that is only dimensions', () => {
@@ -254,37 +346,21 @@ describe('getImageFingerprint', () => {
     expect(getImageFingerprint(two)).toBe(expected)
   })
 
-  it('should unwrap the Blogger opensocial proxy, keeping distinct images distinct', () => {
-    const first =
-      'https://images-blogger-opensocial.googleusercontent.com/gadgets/proxy?url=https%3A%2F%2Fcdn.example.com%2Fa.jpg'
-    const second =
-      'https://images-blogger-opensocial.googleusercontent.com/gadgets/proxy?url=https%3A%2F%2Fcdn.example.com%2Fb.jpg'
-
-    expect(getImageFingerprint(first)).toBe('cdn.example.com/a.jpg')
-    expect(getImageFingerprint(second)).toBe('cdn.example.com/b.jpg')
-  })
-
-  it('should unwrap the Hatena image scaler to its inner source', () => {
+  it('should fold the rendition of the url matchUrlFn returns', () => {
     const value =
-      'https://cdn.image.st-hatena.com/image/scale/abc/width=1300/https%3A%2F%2Fcdn.example.com%2Fphoto.jpg'
-    const expected = 'cdn.example.com/photo.jpg'
-
-    expect(getImageFingerprint(value)).toBe(expected)
-  })
-
-  it.each(imageProxyCases)(
-    'should unwrap the %s image proxy to its inner source',
-    (_name, url, expected) => {
-      expect(getImageFingerprint(url)).toBe(expected)
-    },
-  )
-
-  it('should unwrap then strip a Cloudinary fetch of an upload URL', () => {
-    const value =
-      'https://assets.example.com/x/image/fetch/c_fill,q_75/https://res.cloudinary.com/y/image/upload/v161/clients/a/DSC_0326.jpg'
+      'https://assets.example.com/x/image/fetch/c_fill,q_75/https://res.cloudinary.com/y/image/upload/c_fill,w_300/v161/clients/a/DSC_0326.jpg'
+    const matchUrlFn = (url: string) => {
+      return url === value
+        ? 'https://res.cloudinary.com/y/image/upload/c_fill,w_300/v161/clients/a/DSC_0326.jpg'
+        : url
+    }
+    const context: TransformContext = {
+      ...baseContext,
+      matchUrlFn,
+    }
     const expected = 'res.cloudinary.com/y/image/upload/v161/clients/a/DSC_0326.jpg'
 
-    expect(getImageFingerprint(value)).toBe(expected)
+    expect(getImageFingerprint(value, context)).toBe(expected)
   })
 
   it('should collapse Blogger size segments to the base image', () => {
@@ -351,36 +427,6 @@ describe('getImageFingerprint', () => {
     )
   })
 
-  it('should unwrap a Cloudinary fetch URL to its inner source', () => {
-    const value =
-      'https://res.cloudinary.com/demo/image/fetch/w_200/https://cdn.example.com/photo.jpg'
-    const expected = 'cdn.example.com/photo.jpg'
-
-    expect(getImageFingerprint(value)).toBe(expected)
-  })
-
-  it('should unwrap a Cloudflare cdn-cgi image URL relative to the proxy host', () => {
-    const value = 'https://example.com/cdn-cgi/image/width=200/uploads/photo.jpg'
-    const expected = 'example.com/uploads/photo.jpg'
-
-    expect(getImageFingerprint(value)).toBe(expected)
-  })
-
-  it('should unwrap an ImageKit URL to its inner source', () => {
-    const value = 'https://ik.imagekit.io/demo/tr:w-200/https://cdn.example.com/photo.jpg'
-    const expected = 'cdn.example.com/photo.jpg'
-
-    expect(getImageFingerprint(value)).toBe(expected)
-  })
-
-  it('should unwrap a Next.js image optimizer URL to its inner source', () => {
-    const value =
-      'https://example.com/_next/image?url=https%3A%2F%2Fcdn.example.com%2Fphoto.jpg&w=200'
-    const expected = 'cdn.example.com/photo.jpg'
-
-    expect(getImageFingerprint(value)).toBe(expected)
-  })
-
   it('should drop a whole leaf that is a crop name plus dimensions', () => {
     const value = 'https://example.com/gallery/original__640x360.jpg'
     const expected = 'example.com/gallery'
@@ -429,28 +475,40 @@ describe('getImageFingerprint', () => {
 describe('getUrlDimensions', () => {
   it('should read width and height query params', () => {
     const value = 'https://example.com/photo.jpg?width=800&height=600'
-    const expected = { width: 800, height: 600 }
+    const expected = {
+      width: 800,
+      height: 600,
+    }
 
     expect(getUrlDimensions(value)).toEqual(expected)
   })
 
   it('should read a WxH pair from the path', () => {
     const value = 'https://example.com/photo-1280x720.jpg'
-    const expected = { width: 1280, height: 720 }
+    const expected = {
+      width: 1280,
+      height: 720,
+    }
 
     expect(getUrlDimensions(value)).toEqual(expected)
   })
 
   it('should read a WxH pair from a path segment', () => {
     const value = 'https://a.storyblok.com/f/88751/1280x1280/hash/logo.png'
-    const expected = { width: 1280, height: 1280 }
+    const expected = {
+      width: 1280,
+      height: 1280,
+    }
 
     expect(getUrlDimensions(value)).toEqual(expected)
   })
 
   it('should prefer the last WxH pair when the path carries several', () => {
     const value = 'https://a.storyblok.com/f/88751/1280x1280/hash/logo.png/m/300x300/'
-    const expected = { width: 300, height: 300 }
+    const expected = {
+      width: 300,
+      height: 300,
+    }
 
     expect(getUrlDimensions(value)).toEqual(expected)
   })
@@ -559,7 +617,7 @@ describe('getSizeKeywordRank', () => {
 
   it('should prefer the file name keyword over a directory one', () => {
     const value = 'https://cdn.example.com/photos/small/large.jpg'
-    const expected = getSizeKeywordRank('https://cdn.example.com/photos/123/large.jpg')
+    const expected = 5
 
     expect(getSizeKeywordRank(value)).toBe(expected)
   })
@@ -715,5 +773,85 @@ describe('pickLargerImageUrl', () => {
     const value2 = '/uploads/photo-150x150.jpg'
 
     expect(pickLargerImageUrl(value1, value2)).toBe(value1)
+  })
+})
+
+describeForEachParser('findPosterEvidence', (parseHtml) => {
+  it('should read the player id from a twice-encoded proxy url', () => {
+    const document = parseHtml(
+      '<div data-embed-id="dQw4w9WgXcQ" data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"></div>',
+    )
+    const video = document.querySelector('div') as Element
+    const value =
+      'https://proxy.example.com/?url=https%253A%252F%252Fi.ytimg.com%252Fvi%252FdQw4w9WgXcQ%252Fhqdefault.jpg'
+
+    expect(findPosterEvidence(value, video)).toBe('id')
+  })
+
+  it('should read the player id from a proxy url with a malformed escape', () => {
+    const document = parseHtml(
+      '<div data-embed-id="dQw4w9WgXcQ" data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"></div>',
+    )
+    const video = document.querySelector('div') as Element
+    const value =
+      'https://proxy.example.com/?url=https%3A%2F%2Fi.ytimg.com%2Fvi%2FdQw4w9WgXcQ%2Fhqdefault.jpg&q=100%'
+
+    expect(findPosterEvidence(value, video)).toBe('id')
+  })
+
+  it('should keep a malformed percent sequence as written', () => {
+    const document = parseHtml('<video src="https://example.com/media/interview.mp4"></video>')
+    const video = document.querySelector('video') as Element
+    const value = 'https://example.com/media/interview%E0%A4%A.jpg'
+
+    expect(findPosterEvidence(value, video)).toBeUndefined()
+  })
+
+  it('should not match by name when the image url does not parse', () => {
+    const document = parseHtml(
+      '<video src="https://example.com/media/interview.mp4" poster="https://example.com/media/interview.jpg"></video>',
+    )
+    const video = document.querySelector('video') as Element
+
+    expect(findPosterEvidence('interview-1280.jpg', video)).toBeUndefined()
+  })
+})
+
+describeForEachParser('getVideoThumbnail', (parseHtml) => {
+  it('should read the poster', () => {
+    const value = html`
+      <video
+        src="https://example.com/media/interview.mp4"
+        poster="https://example.com/media/interview.jpg"
+      ></video>
+    `
+    const video = parseHtml(value).querySelector('video') as Element
+
+    expect(getVideoThumbnail(video)).toBe('https://example.com/media/interview.jpg')
+  })
+
+  it('should read the placeholder thumbnail when the poster is only whitespace', () => {
+    const value = html`
+      <video
+        src="https://example.com/media/interview.mp4"
+        poster=" "
+        data-embed-thumbnail="https://example.com/media/interview.jpg"
+      ></video>
+    `
+    const video = parseHtml(value).querySelector('video') as Element
+
+    expect(getVideoThumbnail(video)).toBe('https://example.com/media/interview.jpg')
+  })
+
+  it('should return undefined for an about:blank poster', () => {
+    const value = html`
+      <video
+        src="https://example.com/media/interview.mp4"
+        poster="about:blank"
+      ></video>
+    `
+    const video = parseHtml(value).querySelector('video') as Element
+
+    expect(getVideoThumbnail(video)).toBeUndefined()
   })
 })

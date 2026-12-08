@@ -1,0 +1,48 @@
+import { encodePathSegment, getQueryParam, isAnyOf, isHostOf, type Nullish } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
+import { createUrlEmbedResolver } from '../utils/widgets.js'
+
+const provider = 'allocine'
+
+const sizes = {
+  player: { ratio: '16/9' },
+}
+
+const hosts = ['allocine.fr']
+
+// The server answers every route in lowercase only, so `src` mints the route words that way.
+const flashPlayerPathRegex = /^\/blogvision\/([^/]+)$/i
+const playerPathRegex = /^\/([^/]+)\.html$/i
+
+// Every route names the trailer by the same `cmedia` id, in the path or in the query.
+const readCmedia = (parsed: URL): Nullish<string> => {
+  if (isHostOf(parsed, 'player.allocine.fr')) {
+    return playerPathRegex.exec(parsed.pathname)?.[1]
+  }
+
+  if (isAnyOf(parsed.pathname, '/_video/iblogvision.aspx')) {
+    return getQueryParam(parsed.searchParams, 'cmedia')
+  }
+
+  return flashPlayerPathRegex.exec(parsed.pathname)?.[1]
+}
+
+// AlloCiné's trailer player, `player.allocine.fr/{cmedia}.html`, the embed the video page names.
+// The blog player, `/_video/iblogvision.aspx?cmedia={cmedia}`, and the retired Flash player,
+// `/blogvision/{cmedia}`, take the same id. The video page also needs the film's id, so no `url`.
+export const allocineResolveEmbed: ResolveUrlEmbed = (url) => {
+  const cmedia = readCmedia(url)
+
+  if (!cmedia) {
+    return
+  }
+
+  return {
+    provider,
+    id: cmedia,
+    src: `https://player.allocine.fr/${encodePathSegment(cmedia)}.html`,
+    ...sizes.player,
+  }
+}
+
+export const allocineEmbedResolver = createUrlEmbedResolver(hosts, allocineResolveEmbed)

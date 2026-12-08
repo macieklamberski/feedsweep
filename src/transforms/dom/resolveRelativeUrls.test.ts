@@ -6,6 +6,47 @@ import { resolveRelativeUrls } from './resolveRelativeUrls.js'
 
 const baseContext: TransformContext = { ...defaultContext, baseUrl: 'https://example.com' }
 
+const hostPrefixedSrcs: Array<[string, string]> = [
+  [
+    'https://karmelitanki.at.ua//www.youtube.com/embed/4_VzRdCCGXo',
+    'https://www.youtube.com/embed/4_VzRdCCGXo',
+  ], // at.ua
+  [
+    'http://www.auxerretv.com//www.dailymotion.com/embed/video/x152g3f',
+    'http://www.dailymotion.com/embed/video/x152g3f',
+  ], // auxerretv.com
+  [
+    'http://www.znamya.clan.su//www.youtube.com/embed/NHSO_XO4dtE',
+    'http://www.youtube.com/embed/NHSO_XO4dtE',
+  ], // clan.su
+  [
+    'http://bernikay.ppcp.de//www.youtube.com/v/Bpt56ZueM-M?version=3&hl=en_US&rel=0',
+    'http://www.youtube.com/v/Bpt56ZueM-M?version=3&hl=en_US&rel=0',
+  ], // ppcp.de
+  [
+    'https://smart-lab.ru//www.youtube.com/embed/3vqldCtBlqM?si=yzn8_ivf_5ebnKCn',
+    'https://www.youtube.com/embed/3vqldCtBlqM?si=yzn8_ivf_5ebnKCn',
+  ], // smart-lab.ru
+  ['https://tsubasa.ucoz.org//yandex.st/share/share.js', 'https://yandex.st/share/share.js'], // ucoz.org
+  [
+    'https://stalker-living.ucoz.ru//www.youtube.com/embed/Pa1sl7mJtP8?rel=0',
+    'https://www.youtube.com/embed/Pa1sl7mJtP8?rel=0',
+  ], // ucoz.ru
+  [
+    'http://asabrownell834.wikidot.com//www.youtube.com/embed/0fxXu5p1wUE',
+    'http://www.youtube.com/embed/0fxXu5p1wUE',
+  ], // wikidot.com
+]
+
+const hostPrefixedKeptCarriers: Array<string> = [
+  '<img src="https://example.com//www.youtube.com/embed/MLANv9VJ5Ws">', // img src
+  '<a href="https://example.com//www.youtube.com/embed/MLANv9VJ5Ws">link</a>', // anchor href
+  '<video src="https://example.com//cdn.example.org/clip.mp4"></video>', // video src
+  '<video poster="https://example.com//cdn.example.org/poster.jpg"></video>', // video poster
+  '<object data="https://example.com//www.youtube.com/v/MLANv9VJ5Ws"></object>', // object data
+  '<blockquote cite="https://example.com//www.example.org/post">quote</blockquote>', // blockquote cite
+]
+
 describeForEachParser('resolveRelativeUrls', (parseHtml) => {
   const transform = (value: string, context: TransformContext = baseContext) => {
     return applyDomTransforms(parseHtml(value), [resolveRelativeUrls(context)])
@@ -29,6 +70,21 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
     const value = '<map name="m"><area href="#section" alt="x"></map>'
 
     expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should resolve a relative form action', async () => {
+    const value = '<form action="/search"><input name="q"></form>'
+    const expected = '<form action="https://example.com/search"><input name="q"></form>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should resolve a relative formaction on a button', async () => {
+    const value = '<form><button formaction="/subscribe">Subscribe</button></form>'
+    const expected =
+      '<form><button formaction="https://example.com/subscribe">Subscribe</button></form>'
+
+    expect(await transform(value)).toEqualHtml(expected)
   })
 
   it('should resolve through the configured resolveUrlFn', async () => {
@@ -59,6 +115,43 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
   it('should resolve relative data on object elements', async () => {
     const value = '<object data="/player.swf"></object>'
     const expected = '<object data="https://example.com/player.swf"></object>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should resolve the movie param of an object without data', async () => {
+    const value = '<object><param name="Movie" value="//www.youtube.com/v/oq4-7rK3dUM"></object>'
+    const expected =
+      '<object><param name="Movie" value="https://www.youtube.com/v/oq4-7rK3dUM"></object>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should leave the movie param of an object with data as written', async () => {
+    const value = '<object data="/player.swf"><param name="movie" value="/player.swf"></object>'
+    const expected =
+      '<object data="https://example.com/player.swf"><param name="movie" value="/player.swf"></object>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should leave the movie param of an object holding another player as written', async () => {
+    const value = html`
+      <object classid="clsid:D27CDB6E-AE6D-11cf-96B8-444553540000" width="780" height="420">
+        <param name="movie" value="myContent.swf">
+        <object type="application/x-shockwave-flash" data="myContent.swf" width="780" height="420">
+          <p>Alternative content</p>
+        </object>
+      </object>
+    `
+    const expected = html`
+      <object classid="clsid:D27CDB6E-AE6D-11cf-96B8-444553540000" width="780" height="420">
+        <param name="movie" value="myContent.swf">
+        <object type="application/x-shockwave-flash" data="https://example.com/myContent.swf" width="780" height="420">
+          <p>Alternative content</p>
+        </object>
+      </object>
+    `
 
     expect(await transform(value)).toEqualHtml(expected)
   })
@@ -273,6 +366,25 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
     expect(await transform(value, defaultContext)).toEqualHtml(expected)
   })
 
+  it('should leave a relative srcset untouched when baseUrl is missing', async () => {
+    const value = '<img srcset="/small.jpg 300w, /large.jpg 600w">'
+
+    expect(await transform(value, defaultContext)).toEqualHtml(value)
+  })
+
+  it('should leave an absolute srcset byte-identical', async () => {
+    const value =
+      '<img srcset="https://cdn.example.com/a.jpg 300w,https://cdn.example.com/b.jpg 600w">'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should leave an empty src untouched', async () => {
+    const value = '<img src="">'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
   it('should not modify html with no resolvable attributes', async () => {
     const value = '<p>No links or images</p>'
 
@@ -339,6 +451,217 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
       '<svg><image href="https://example.com/img.png" xlink:href="/legacy.png"></image></svg>'
 
     expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it.each(hostPrefixedSrcs)('should strip the site host from %s', async (src, expectedSrc) => {
+    const value = `<iframe src="${src}"></iframe>`
+    const expected = `<iframe src="${expectedSrc}"></iframe>`
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should strip the site host from a host-prefixed script src', async () => {
+    const value = html`
+      <script
+        src="https://needlework.ucoz.ua//api-maps.yandex.ru/services/constructor/1.0/js/?sid=qMkqdbHN9XKYsSEK"
+      ></script>
+    `
+    const expected = html`
+      <script
+        src="https://api-maps.yandex.ru/services/constructor/1.0/js/?sid=qMkqdbHN9XKYsSEK"
+      ></script>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should strip the site host from a host-prefixed src whose host label holds a digit', async () => {
+    const value = html`
+      <script
+        src="https://foto2004.ucoz.ru//pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"
+      ></script>
+    `
+    const expected = html`
+      <script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep the site host before a double slash followed by path segments that only hold a dot', async () => {
+    const value = '<script src="https://example.com//assets/vendor.bundle/main.js"></script>'
+    const expected = '<script src="https://example.com/assets/vendor.bundle/main.js"></script>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep the site host before a double slash followed by a file name with a hash route', async () => {
+    const value = '<iframe src="https://example.com//widget.html#/player"></iframe>'
+    const expected = '<iframe src="https://example.com/widget.html#/player"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep the site host before a double slash followed by a segment whose last label is not letters', async () => {
+    const value = '<iframe src="https://api.site.com//v1.0/x"></iframe>'
+    const expected = '<iframe src="https://api.site.com/v1.0/x"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep the site host before a double slash followed by a segment whose last label holds a digit', async () => {
+    const value = '<iframe src="https://api.site.com//v1.10/x"></iframe>'
+    const expected = '<iframe src="https://api.site.com/v1.10/x"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should strip the site host from a host-prefixed embed src', async () => {
+    const value = '<embed src="https://ahtary-city.ucoz.com//www.youtube.com/v/MLANv9VJ5Ws">'
+    const expected = '<embed src="https://www.youtube.com/v/MLANv9VJ5Ws">'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should strip the site host from a src prefixed with three slashes', async () => {
+    const value =
+      '<iframe src="https://www.example.com///e.issuu.com/embed.html?d=catalogue"></iframe>'
+    const expected = '<iframe src="https://e.issuu.com/embed.html?d=catalogue"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should collapse a leading double slash in an iframe src path', async () => {
+    const value = '<iframe src="https://video.example.com//embed/player/?id=20210101abc"></iframe>'
+    const expected =
+      '<iframe src="https://video.example.com/embed/player/?id=20210101abc"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should collapse a leading run of three slashes in an iframe src path', async () => {
+    const value = '<iframe src="https://video.example.com///embed/player/?id=20210101abc"></iframe>'
+    const expected =
+      '<iframe src="https://video.example.com/embed/player/?id=20210101abc"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should collapse a leading double slash in a script src path', async () => {
+    const value = '<script src="https://video.example.com//embed/player.js"></script>'
+    const expected = '<script src="https://video.example.com/embed/player.js"></script>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should collapse an inner double slash in an iframe src path', async () => {
+    const value = '<iframe src="https://video.example.com/embed//player/?id=20210101abc"></iframe>'
+    const expected =
+      '<iframe src="https://video.example.com/embed/player/?id=20210101abc"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep a url embedded in an iframe src path', async () => {
+    const value = '<iframe src="https://video.example.com/embed/https://example.org/clip"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should keep a leading double slash in an img src path', async () => {
+    const value = '<img src="https://cdn.example.com//images/photo.jpg">'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should keep a leading double slash in an anchor href path', async () => {
+    const value = '<a href="https://www.example.com//p/662741/post">link</a>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it.each(hostPrefixedKeptCarriers)('should keep the host-prefixed url in %s', async (value) => {
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should keep a Jetpack Photon img src that names its origin after a double slash', async () => {
+    const value =
+      '<img src="https://i0.wp.com//s.w.org/style/images/about/WordPress-logotype-wmark.png">'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should keep a host-prefixed tracking pixel img src', async () => {
+    const value =
+      '<img src="https://example.com//www.google-analytics.com/collect?v=1&amp;tid=UA-1">'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should keep the site host before a double slash followed by a path segment', async () => {
+    const value = '<iframe src="https://ahtary-city.ucoz.com//load/1-1-0-15"></iframe>'
+    const expected = '<iframe src="https://ahtary-city.ucoz.com/load/1-1-0-15"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep the site host before a double slash followed by a file name', async () => {
+    const value = '<iframe src="https://ahtary-city.ucoz.com//index.php?id=1"></iframe>'
+    const expected = '<iframe src="https://ahtary-city.ucoz.com/index.php?id=1"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep a host-prefixed url nested in the query', async () => {
+    const value =
+      '<iframe src="https://example.com/share?url=https://smart-lab.ru//www.youtube.com/embed/32KQbCEsCBA"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should strip the site host and directory from a host-prefixed src', async () => {
+    const value =
+      '<iframe src="https://ahtary-city.ucoz.com/news//www.youtube.com/embed/MLANv9VJ5Ws"></iframe>'
+    const expected = '<iframe src="https://www.youtube.com/embed/MLANv9VJ5Ws"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should strip the site host and directory from a src prefixed with three slashes', async () => {
+    const value =
+      '<iframe src="https://crfm.int/~uwohxjxf///www.youtube.com/embed/Rh_syZg2Pts?rel=0"></iframe>'
+    const expected = '<iframe src="https://www.youtube.com/embed/Rh_syZg2Pts?rel=0"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should strip a site host behind several directories', async () => {
+    const value =
+      '<iframe src="https://ubenet.com/JavaBridge/joomla15///www.facebook.com/plugins/likebox.php"></iframe>'
+    const expected = '<iframe src="https://www.facebook.com/plugins/likebox.php"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep a url carried in a web archive path', async () => {
+    const value =
+      '<iframe src="https://web.archive.org/web/20140327055211oe_/http://www.youtube.com/v/ogzjfJtg3TA"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should keep a percent-encoded url carried in the path', async () => {
+    const value =
+      '<iframe src="https://example.com/p/https%3A//www.youtube.com/embed/MLANv9VJ5Ws"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should keep a directory naming a host after a single slash', async () => {
+    const value =
+      '<iframe src="https://example.com/news/www.youtube.com/embed/MLANv9VJ5Ws"></iframe>'
+
+    expect(await transform(value)).toEqualHtml(value)
   })
 
   it('should be idempotent', async () => {

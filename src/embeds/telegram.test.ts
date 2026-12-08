@@ -4,6 +4,7 @@ import type { EmbedResolverResult } from '../types.js'
 import {
   readTelegramHeight,
   telegramIframeEmbedResolver,
+  telegramS9eEmbedResolver,
   telegramScriptEmbedResolver,
 } from './telegram.js'
 
@@ -27,6 +28,19 @@ describeForEachParser('telegramScriptEmbedResolver', (parseHtml) => {
         src: 'https://t.me/tochkapress/111424?embed=1',
         url: 'https://t.me/tochkapress/111424',
         author: '@tochkapress',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a channel and a message id holding url separators inside one path segment each', async () => {
+      const value = '<script data-telegram-post="tochkapress?x/111424#y"></script>'
+      const expected: EmbedResolverResult = {
+        provider: 'telegram',
+        id: 'tochkapress%3Fx/111424%23y',
+        src: 'https://t.me/tochkapress%3Fx/111424%23y?embed=1',
+        url: 'https://t.me/tochkapress%3Fx/111424%23y',
+        author: '@tochkapress%3Fx',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -96,57 +110,15 @@ describeForEachParser('telegramScriptEmbedResolver', (parseHtml) => {
   })
 
   describe('the width the snippet states', () => {
-    it('should read a pixel width', async () => {
+    // The widget sizes itself from the post, and `data-width` is the carrier's size, which
+    // shallow handling does not read.
+    it('should state no size over a pixel width', async () => {
       const value = html`
         <script
           async
           src="https://telegram.org/js/telegram-widget.js?22"
           data-telegram-post="tochkapress/111424"
           data-width="480"
-        ></script>
-      `
-      const expected: EmbedResolverResult = {
-        provider: 'telegram',
-        id: 'tochkapress/111424',
-        src: 'https://t.me/tochkapress/111424?embed=1',
-        url: 'https://t.me/tochkapress/111424',
-        width: 480,
-        author: '@tochkapress',
-      }
-
-      expect(await extract(value)).toEqual(expected)
-    })
-
-    it('should read a width spelled in px', async () => {
-      const value = html`
-        <script
-          async
-          src="https://telegram.org/js/telegram-widget.js?22"
-          data-telegram-post="tochkapress/111424"
-          data-width="480px"
-        ></script>
-      `
-      const expected: EmbedResolverResult = {
-        provider: 'telegram',
-        id: 'tochkapress/111424',
-        src: 'https://t.me/tochkapress/111424?embed=1',
-        url: 'https://t.me/tochkapress/111424',
-        width: 480,
-        author: '@tochkapress',
-      }
-
-      expect(await extract(value)).toEqual(expected)
-    })
-
-    // The post resolves without a size either way, so the whole result is stated: a percentage
-    // is not a pixel width, and the widget states no height at all.
-    it('should drop a percentage width', async () => {
-      const value = html`
-        <script
-          async
-          src="https://telegram.org/js/telegram-widget.js?22"
-          data-telegram-post="tochkapress/111424"
-          data-width="100%"
         ></script>
       `
       const expected: EmbedResolverResult = {
@@ -190,16 +162,30 @@ describeForEachParser('telegramScriptEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should return undefined for a non-numeric message id', async () => {
+    it('should use a malformed message id as written, even if the player answers an error', async () => {
       const value = '<script data-telegram-post="tochkapress/latest"></script>'
+      const expected: EmbedResolverResult = {
+        provider: 'telegram',
+        id: 'tochkapress/latest',
+        src: 'https://t.me/tochkapress/latest?embed=1',
+        url: 'https://t.me/tochkapress/latest',
+        author: '@tochkapress',
+      }
 
-      expect(await extract(value)).toBeUndefined()
+      expect(await extract(value)).toEqual(expected)
     })
 
-    it('should return undefined for a two-character channel', async () => {
+    it('should use a malformed channel as written, even if the player answers an error', async () => {
       const value = '<script data-telegram-post="ab/111424"></script>'
+      const expected: EmbedResolverResult = {
+        provider: 'telegram',
+        id: 'ab/111424',
+        src: 'https://t.me/ab/111424?embed=1',
+        url: 'https://t.me/ab/111424',
+        author: '@ab',
+      }
 
-      expect(await extract(value)).toBeUndefined()
+      expect(await extract(value)).toEqual(expected)
     })
 
     it('should return undefined for a traversal in the attribute', async () => {
@@ -210,6 +196,29 @@ describeForEachParser('telegramScriptEmbedResolver', (parseHtml) => {
 
     it('should return undefined for an empty attribute', async () => {
       const value = '<script data-telegram-post=""></script>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should return undefined for a message id with no channel', async () => {
+      const value = '<script data-telegram-post="/111424"></script>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should return undefined for a post led by a slash', async () => {
+      const value = '<script data-telegram-post="/tochkapress/111424"></script>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should return undefined for a channel with no message id beside a pixel width', async () => {
+      const value = html`
+        <script
+          data-telegram-post="tochkapress"
+          data-width="480"
+        ></script>
+      `
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -259,7 +268,7 @@ describeForEachParser('telegramIframeEmbedResolver', (parseHtml) => {
 
   describe('the rendered widget iframe', () => {
     // What the widget script builds, saved into the feed by a CMS that ran it: 34 corpus feeds
-    // carry a t.me iframe. `width="100%"` is not a pixel size, so only the height survives.
+    // carry a t.me iframe. Its box is not read: the post is sized from its height message.
     it('should claim the iframe the widget builds', async () => {
       const value = html`
         <iframe
@@ -275,7 +284,6 @@ describeForEachParser('telegramIframeEmbedResolver', (parseHtml) => {
         id: 'rvvoenkor/12345',
         src: 'https://t.me/rvvoenkor/12345?embed=1',
         url: 'https://t.me/rvvoenkor/12345',
-        height: 500,
         author: '@rvvoenkor',
       }
 
@@ -324,6 +332,45 @@ describeForEachParser('telegramIframeEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+
+    it('should claim an iframe whose channel holds digits and underscores', async () => {
+      const value = '<iframe src="https://t.me/letletlet_warplanes2/9?embed=1"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'telegram',
+        id: 'letletlet_warplanes2/9',
+        src: 'https://t.me/letletlet_warplanes2/9?embed=1',
+        url: 'https://t.me/letletlet_warplanes2/9',
+        author: '@letletlet_warplanes2',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should use a two-character channel as written', async () => {
+      const value = '<iframe src="https://t.me/ab/111424?embed=1"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'telegram',
+        id: 'ab/111424',
+        src: 'https://t.me/ab/111424?embed=1',
+        url: 'https://t.me/ab/111424',
+        author: '@ab',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should use a channel led by a digit as written', async () => {
+      const value = '<iframe src="https://t.me/1rvvoenkor/12345?embed=1"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'telegram',
+        id: '1rvvoenkor/12345',
+        src: 'https://t.me/1rvvoenkor/12345?embed=1',
+        url: 'https://t.me/1rvvoenkor/12345',
+        author: '@1rvvoenkor',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
   })
 
   describe('sad paths', () => {
@@ -335,6 +382,18 @@ describeForEachParser('telegramIframeEmbedResolver', (parseHtml) => {
 
     it('should return undefined for the channel preview path', async () => {
       const value = '<iframe src="https://t.me/s/rvvoenkor"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should leave a forum topic post unresolved', async () => {
+      const value = '<iframe src="https://t.me/tochkapress/45/111424?embed=1"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should return undefined for the channel preview of a numeric channel name', async () => {
+      const value = '<iframe src="https://t.me/s/12345"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -360,7 +419,7 @@ describeForEachParser('telegramIframeEmbedResolver', (parseHtml) => {
     })
 
     // The same route without the message is the shape the two-segment pattern could claim, and
-    // the only thing refusing it is that `c` sits under the channel floor.
+    // the only thing refusing it is that `c` is a reserved route.
     it('should return undefined for a private channel id', async () => {
       const value = '<iframe src="https://t.me/c/1234567"></iframe>'
 
@@ -368,9 +427,66 @@ describeForEachParser('telegramIframeEmbedResolver', (parseHtml) => {
     })
 
     it('should not claim another host spelling t.me in its path', async () => {
-      const value = '<iframe src="https://evil.test/t.me/rvvoenkor/12345?embed=1"></iframe>'
+      const value = '<iframe src="https://evil.test/rvvoenkor/12345?embed=1"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
+    })
+  })
+})
+
+describeForEachParser('telegramS9eEmbedResolver', (parseHtml) => {
+  const extract = resolverExtractor(parseHtml, telegramS9eEmbedResolver)
+
+  describe('happy paths', () => {
+    it('should read the post out of the helper frame', async () => {
+      const value = html`
+        <iframe
+          data-s9e-mediaembed="telegram"
+          src="https://s9e.github.io/iframe/2/telegram.min.html#UkrzalInfo/8220"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'telegram',
+        id: 'UkrzalInfo/8220',
+        src: 'https://t.me/UkrzalInfo/8220?embed=1',
+        url: 'https://t.me/UkrzalInfo/8220',
+        author: '@UkrzalInfo',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('sad paths', () => {
+    it('should ignore a fragment naming a channel alone', async () => {
+      const value = html`
+        <iframe
+          data-s9e-mediaembed="telegram"
+          src="https://s9e.github.io/iframe/2/telegram.min.html#UkrzalInfo"
+        ></iframe>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+  })
+
+  describe('edge cases', () => {
+    it('should resolve dot segments in the fragment as a browser does', async () => {
+      const value = html`
+        <iframe
+          data-s9e-mediaembed="telegram"
+          src="https://s9e.github.io/iframe/2/telegram.min.html#x/../../durov/1"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'telegram',
+        id: 'durov/1',
+        src: 'https://t.me/durov/1?embed=1',
+        url: 'https://t.me/durov/1',
+        author: '@durov',
+      }
+
+      expect(await extract(value)).toEqual(expected)
     })
   })
 })

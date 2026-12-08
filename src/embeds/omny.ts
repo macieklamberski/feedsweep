@@ -1,66 +1,80 @@
-import { getPathSegments, parseUrl, trimObject } from 'trousse'
-import type { EmbedRenderHint, ResolveEmbed } from '../types.js'
+import {
+  composeQuery,
+  getPathSegments,
+  getQueryParams,
+  includesAnyOf,
+  isAnyOf,
+  trimObject,
+} from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { composeQuery, pickQueryParams, placeholderBaseUrl } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'omny'
 
-const safeSegmentRegex = /^[A-Za-z0-9._-]+$/
+const hosts = ['omny.fm']
 
-const omnyHosts = ['omny.fm']
-
-// Carriers state 180 with and without style=cover and Omny's oEmbed agrees, but neither shape was
-// measured in a browser.
-const playerHeight = 180
+// The boxes Omny's embed dialog writes: 180 tall for the wide audio player, 560 by 315 for the
+// video one, and 500 tall for a playlist, which scrolls its list inside the frame. The square
+// layout and the artwork style are dropped with the query that picked them.
+const sizes = {
+  audio: { height: 180 },
+  playlist: { height: 500 },
+  video: { ratio: '16/9' },
+}
 
 // `/shows/{show}/{clip}/embed` is a clip and `/shows/{show}/playlists/{slug}/embed` a playlist.
 // White-label customers serve the same paths from their own domain, which host matching cannot
 // reach: those keep the generic placeholder.
-export const extractOmnyClip = (link: string): string | undefined => {
-  const segments = getPathSegments(link)
+export const extractOmnyClip = (link: URL): string | undefined => {
+  const [route, ...rest] = getPathSegments(link)
 
-  if (segments[0] !== 'shows' || segments[segments.length - 1] !== 'embed') {
+  if (!isAnyOf(route, 'shows') || !isAnyOf(rest.at(-1), 'embed')) {
     return
   }
 
-  const path = segments.slice(1, -1)
+  const path = rest.slice(0, -1)
 
-  if (path.length < 2 || !path.every((segment) => safeSegmentRegex.test(segment))) {
+  if (path.length < 2) {
     return
   }
 
   return path.join('/')
 }
 
-// A publisher's autoplay is left out: minted here it would start playback for every consumer.
-// style and size pick the player's shape, media the audio rendering of a show that also serves
-// video, and t a position in the episode.
-const omnyEmbedParams = ['media', 'size', 'style', 't']
+// media picks the audio or the video rendering of the clip, and t a position in it. style, size,
+// the colours and a publisher's autoplay are display and are left out. `Audio` is the default
+// rendering, so only `Video` is written.
+const omnyEmbedParams = ['media', 't']
 
-export const omnyResolveEmbed: ResolveEmbed = (url, element) => {
+export const omnyResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const clip = extractOmnyClip(url)
 
   if (!clip) {
     return
   }
 
-  const query = composeQuery(
-    pickQueryParams(parseUrl(url, placeholderBaseUrl)?.search ?? '', omnyEmbedParams),
-  )
+  const { media, t } = getQueryParams(url, omnyEmbedParams)
+  // The player reads the value in any case.
+  const isVideo = isAnyOf(media, 'video')
+  const isPlaylist = includesAnyOf(clip, '/playlists/')
+  const isVideoClip = isVideo && !isPlaylist
+  const audioSize = isPlaylist ? sizes.playlist : sizes.audio
+  const query = composeQuery(trimObject({ media: isVideo ? media : undefined, t }))
   const title = attr(element, 'title')
 
   return {
     provider,
     id: clip,
     src: `https://omny.fm/shows/${clip}/embed${query}`,
-    height: playerHeight,
-    ...trimObject({ title }, Boolean),
+    thumbnail: isPlaylist ? undefined : `https://omny.fm/shows/${clip}/image.jpg`,
+    ...(isVideoClip ? sizes.video : audioSize),
+    title,
   }
 }
 
 // The omny.fm/shows/{show}/{clip}/embed player iframe, often pasted without a height.
-export const omnyEmbedResolver = createUrlEmbedResolver(omnyHosts, omnyResolveEmbed)
+export const omnyEmbedResolver = createUrlEmbedResolver(hosts, omnyResolveEmbed)
 
 // Starts playback on the click that loads the player.
 export const omnyRenderHint: EmbedRenderHint = {

@@ -15,10 +15,9 @@ describe('extractMegaphoneEmbed', () => {
       param: 'e',
       kind: 'episode',
       id: 'AUDD4761726018',
-      height: 200,
     }
 
-    expect(extractMegaphoneEmbed(value)).toEqual(expected)
+    expect(extractMegaphoneEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should read a playlist embed', () => {
@@ -27,22 +26,15 @@ describe('extractMegaphoneEmbed', () => {
       param: 'p',
       kind: 'playlist',
       id: 'NSM7546490835',
-      height: 482,
     }
 
-    expect(extractMegaphoneEmbed(value)).toEqual(expected)
+    expect(extractMegaphoneEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined when nothing is named', () => {
     const value = 'https://playlist.megaphone.fm/?light=true'
 
-    expect(extractMegaphoneEmbed(value)).toBeUndefined()
-  })
-
-  it('should return undefined for a url that cannot be parsed', () => {
-    const value = 'https://['
-
-    expect(extractMegaphoneEmbed(value)).toBeUndefined()
+    expect(extractMegaphoneEmbed(new URL(value))).toBeUndefined()
   })
 
   // The parameters on a media url belong to the publisher, not to Megaphone. NPR names its own
@@ -51,43 +43,66 @@ describe('extractMegaphoneEmbed', () => {
   it('should not read a publisher parameter off the episode audio', () => {
     const value = 'https://dcs.megaphone.fm/NPR9963319425.mp3?e=nx-s1-5501163&p=510310'
 
-    expect(extractMegaphoneEmbed(value)).toBeUndefined()
+    expect(extractMegaphoneEmbed(new URL(value))).toBeUndefined()
   })
 
   it('should not read a media url that names no parameter at all', () => {
     const value = 'https://dcs.megaphone.fm/NPR9963319425.mp3'
 
-    expect(extractMegaphoneEmbed(value)).toBeUndefined()
+    expect(extractMegaphoneEmbed(new URL(value))).toBeUndefined()
   })
 
   // The refusal covers every file the reader can already show and not only the playable ones. A
   // picture or a document carrying one of these parameters pays the price audio does: the
   // attachment becomes a click-to-load player box and the file itself never renders.
-  it.each([
+  const fileUrls: Array<string> = [
     'https://dcs.megaphone.fm/ART9963319425.jpg?e=AUDD4761726018',
     'https://traffic.megaphone.fm/cover.png?p=NSM7546490835',
     'https://dcs.megaphone.fm/transcript.pdf?e=AUDD4761726018',
     'https://dcs.megaphone.fm/shownotes.docx?e=AUDD4761726018',
-  ])('should not read a publisher parameter off a file url (%s)', (url) => {
-    expect(extractMegaphoneEmbed(url)).toBeUndefined()
+  ]
+
+  it.each(fileUrls)('should not read a publisher parameter off a file url (%s)', (url) => {
+    expect(extractMegaphoneEmbed(new URL(url))).toBeUndefined()
   })
 
-  // An episode id is letters followed by exactly ten digits, so a bare number is not one.
+  // NPR writes its bare story number into ?e=, and an episode id opens with letters.
   it('should not read a bare number as an episode id', () => {
     const value = 'https://playlist.megaphone.fm/?e=510310'
 
-    expect(extractMegaphoneEmbed(value)).toBeUndefined()
+    expect(extractMegaphoneEmbed(new URL(value))).toBeUndefined()
+  })
+
+  it('should not read a lowercase episode id', () => {
+    const value = 'https://playlist.megaphone.fm/?e=glt2131296942'
+
+    expect(extractMegaphoneEmbed(new URL(value))).toBeUndefined()
+  })
+
+  it('should not read an episode id with a character outside the format', () => {
+    const value = 'https://playlist.megaphone.fm/?e=AUDD4761726018%26autoplay%3D1'
+
+    expect(extractMegaphoneEmbed(new URL(value))).toBeUndefined()
   })
 
   // The prefix is the publisher's own name, so it has no length anyone controls. Both of these
   // are real episodes, confirmed against Megaphone's oEmbed, and a cap at eleven refused them.
-  it.each(['NEXOJORNALLTDA1003659364', 'ADSMOVILESPAASL1044003821'])(
+  const longPublisherPrefixIds: Array<string> = [
+    'NEXOJORNALLTDA1003659364',
+    'ADSMOVILESPAASL1044003821',
+  ]
+
+  it.each(longPublisherPrefixIds)(
     'should read an episode id with a long publisher prefix (%s)',
     (id) => {
       const value = `https://playlist.megaphone.fm/?e=${id}`
-      const expected = { param: 'e', kind: 'episode', id, height: 200 }
+      const expected = {
+        param: 'e',
+        kind: 'episode',
+        id,
+      }
 
-      expect(extractMegaphoneEmbed(value)).toEqual(expected)
+      expect(extractMegaphoneEmbed(new URL(value))).toEqual(expected)
     },
   )
 
@@ -99,10 +114,9 @@ describe('extractMegaphoneEmbed', () => {
       param: 'e',
       kind: 'episode',
       id: 'GLT46534611423',
-      height: 200,
     }
 
-    expect(extractMegaphoneEmbed(value)).toEqual(expected)
+    expect(extractMegaphoneEmbed(new URL(value))).toEqual(expected)
   })
 
   // A playlist is named by a slug, which has no digit grammar to check.
@@ -112,10 +126,75 @@ describe('extractMegaphoneEmbed', () => {
       param: 'p',
       kind: 'playlist',
       id: 'sciencevs',
-      height: 482,
     }
 
-    expect(extractMegaphoneEmbed(value)).toEqual(expected)
+    expect(extractMegaphoneEmbed(new URL(value))).toEqual(expected)
+  })
+})
+
+describe('extractMegaphoneEmbed on the legacy episode player', () => {
+  it('should read the episode the path names', () => {
+    const value = 'https://player.megaphone.fm/VMP9785445903'
+    const expected = {
+      param: 'e',
+      kind: 'episode',
+      id: 'VMP9785445903',
+    }
+
+    expect(extractMegaphoneEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should read the episode with a trailing slash', () => {
+    const value = 'https://player.megaphone.fm/ATL3525134210/'
+    const expected = {
+      param: 'e',
+      kind: 'episode',
+      id: 'ATL3525134210',
+    }
+
+    expect(extractMegaphoneEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should read the episode on the host spelled with a trailing dot', () => {
+    const value = 'https://player.megaphone.fm./VMP9785445903'
+    const expected = {
+      param: 'e',
+      kind: 'episode',
+      id: 'VMP9785445903',
+    }
+
+    expect(extractMegaphoneEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should ignore the same path on the current player host', () => {
+    const value = 'https://playlist.megaphone.fm/VMP9785445903'
+
+    expect(extractMegaphoneEmbed(new URL(value))).toBeUndefined()
+  })
+
+  it('should ignore a path segment outside the episode format', () => {
+    const value = 'https://player.megaphone.fm/settings'
+
+    expect(extractMegaphoneEmbed(new URL(value))).toBeUndefined()
+  })
+
+  it('should ignore the episode nested under another segment', () => {
+    const value = 'https://player.megaphone.fm/x/VMP9785445903'
+
+    expect(extractMegaphoneEmbed(new URL(value))).toBeUndefined()
+  })
+
+  it('should ignore a segment after the episode', () => {
+    const value = 'https://player.megaphone.fm/VMP9785445903/extra'
+
+    expect(extractMegaphoneEmbed(new URL(value))).toBeUndefined()
+  })
+
+  // Constructed: no lab carrier writes anything but letters before the episode digits.
+  it('should ignore a percent sign inside the episode prefix', () => {
+    const value = 'https://player.megaphone.fm/VMP%9785445903'
+
+    expect(extractMegaphoneEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -129,7 +208,7 @@ describe('megaphoneResolveEmbed', () => {
       height: 200,
     }
 
-    expect(megaphoneResolveEmbed(value)).toEqual(expected)
+    expect(megaphoneResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   // A playlist squeezed into the episode height is the visible failure this separation avoids.
@@ -142,13 +221,49 @@ describe('megaphoneResolveEmbed', () => {
       height: 482,
     }
 
-    expect(megaphoneResolveEmbed(value)).toEqual(expected)
+    expect(megaphoneResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should keep the start position and drop a tracker', () => {
+    const value = 'https://playlist.megaphone.fm?e=FOXM4466927623&start=4580&utm_source=newsletter'
+    const expected: EmbedResolverResult = {
+      provider: 'megaphone',
+      id: 'episode/FOXM4466927623',
+      src: 'https://playlist.megaphone.fm/?e=FOXM4466927623&start=4580',
+      height: 200,
+    }
+
+    expect(megaphoneResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should keep a start position of zero as written', () => {
+    const value = 'https://playlist.megaphone.fm/?e=FOXM4466927623&start=0'
+    const expected: EmbedResolverResult = {
+      provider: 'megaphone',
+      id: 'episode/FOXM4466927623',
+      src: 'https://playlist.megaphone.fm/?e=FOXM4466927623&start=0',
+      height: 200,
+    }
+
+    expect(megaphoneResolveEmbed(new URL(value))).toEqual(expected)
+  })
+
+  it('should use a malformed playlist id as written, even if the player answers an error', () => {
+    const value = 'https://playlist.megaphone.fm/?p=NSM7546490835%26light%3Dtrue'
+    const expected: EmbedResolverResult = {
+      provider: 'megaphone',
+      id: 'playlist/NSM7546490835&light=true',
+      src: 'https://playlist.megaphone.fm/?p=NSM7546490835%26light=true',
+      height: 482,
+    }
+
+    expect(megaphoneResolveEmbed(new URL(value))).toEqual(expected)
   })
 
   it('should return undefined for a megaphone url naming no episode', () => {
     const value = 'https://playlist.megaphone.fm/?x=ABC123'
 
-    expect(megaphoneResolveEmbed(value)).toBeUndefined()
+    expect(megaphoneResolveEmbed(new URL(value))).toBeUndefined()
   })
 })
 
@@ -167,6 +282,18 @@ describeForEachParser('megaphoneEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+
+    it('should rebuild the legacy episode player onto the current one', async () => {
+      const value = '<iframe src="https://player.megaphone.fm/VMP9785445903"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'megaphone',
+        id: 'episode/VMP9785445903',
+        src: 'https://playlist.megaphone.fm/?e=VMP9785445903',
+        height: 200,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
   })
 
   describe('sad paths', () => {
@@ -180,9 +307,8 @@ describeForEachParser('megaphoneEmbedResolver', (parseHtml) => {
   })
 
   describe('edge cases', () => {
-    // The two kinds are separated so a playlist is not squeezed into the episode height, but a
-    // publisher who stated a box of their own outranks that measurement.
-    it('should take the size the carrier states over the height the kind implies', async () => {
+    // The two kinds are separated so a playlist is not squeezed into the episode height.
+    it('should keep the height the kind implies over the size the carrier states', async () => {
       const value = html`
         <iframe
           src="https://playlist.megaphone.fm/?p=NSM7546490835"
@@ -194,8 +320,7 @@ describeForEachParser('megaphoneEmbedResolver', (parseHtml) => {
         provider: 'megaphone',
         id: 'playlist/NSM7546490835',
         src: 'https://playlist.megaphone.fm/?p=NSM7546490835',
-        width: 640,
-        height: 200,
+        height: 482,
       }
 
       expect(await extract(value)).toEqual(expected)

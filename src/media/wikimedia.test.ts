@@ -30,7 +30,7 @@ describeForEachParser('wikimediaMediaResolver', (parseHtml) => {
         '<iframe src="http://commons.wikimedia.org/wiki/File%3AFennec_Singing.ogg?embedplayer=yes"></iframe>'
       const expected: MediaResolverResult = {
         tag: 'audio',
-        src: 'http://commons.wikimedia.org/wiki/Special:FilePath/Fennec_Singing.ogg',
+        src: 'https://commons.wikimedia.org/wiki/Special:FilePath/Fennec_Singing.ogg',
         title: 'Fennec Singing',
       }
 
@@ -71,6 +71,12 @@ describeForEachParser('wikimediaMediaResolver', (parseHtml) => {
     it('should skip a file page named by a title parameter', async () => {
       const value =
         '<iframe src="https://commons.wikimedia.org/w/index.php?title=File:Song.ogg"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should skip a file page path on a url with no host', async () => {
+      const value = '<iframe src="javascript:/wiki/File:Song.ogg"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })

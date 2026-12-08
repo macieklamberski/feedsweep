@@ -7,7 +7,7 @@ describeForEachParser('videopressIframeEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, videopressIframeEmbedResolver)
 
   describe('happy paths', () => {
-    it('should resolve the block editor embed and drop the player styling query', async () => {
+    it('should resolve the block editor embed and drop its rendition and styling query', async () => {
       const value = html`
         <iframe
           title="VideoPress Video Player"
@@ -23,16 +23,15 @@ describeForEachParser('videopressIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'videopress',
         id: 'FLEAXUMB',
-        src: 'https://videopress.com/embed/FLEAXUMB?hd=0',
+        src: 'https://video.wordpress.com/embed/FLEAXUMB',
         url: 'https://videopress.com/v/FLEAXUMB',
-        width: 800,
-        height: 450,
+        ratio: '16/9',
       }
 
       expect(await extract(value)).toEqual(expected)
     })
 
-    it('should resolve the shortcode iframe on the videopress host', async () => {
+    it('should mint the documented player host for the shortcode iframe on the videopress host', async () => {
       const value = html`
         <iframe
           width="640"
@@ -45,10 +44,35 @@ describeForEachParser('videopressIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'videopress',
         id: 'bDC13L49',
-        src: 'https://videopress.com/embed/bDC13L49?hd=1',
+        src: 'https://video.wordpress.com/embed/bDC13L49',
         url: 'https://videopress.com/v/bDC13L49',
-        width: 640,
-        height: 360,
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep the loop flag and drop the rendition and styling the block editor writes', async () => {
+      const value = html`
+        <iframe
+          loading="lazy"
+          title="VideoPress Video Player"
+          aria-label="VideoPress Video Player"
+          width="500"
+          height="375"
+          src="https://videopress.com/embed/xcCfesgJ?cover=1&amp;autoPlay=0&amp;controls=1&amp;loop=1&amp;muted=1&amp;persistVolume=0&amp;playsinline=0&amp;preloadContent=metadata&amp;useAverageColor=1&amp;hd=0"
+          frameborder="0"
+          allowfullscreen
+          data-resize-to-parent="true"
+          allow="clipboard-write"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'videopress',
+        id: 'xcCfesgJ',
+        src: 'https://video.wordpress.com/embed/xcCfesgJ?loop=1',
+        url: 'https://videopress.com/v/xcCfesgJ',
+        ratio: '16/9',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -61,8 +85,9 @@ describeForEachParser('videopressIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'videopress',
         id: 'FLEAXUMB',
-        src: 'https://videopress.com/embed/FLEAXUMB?at=42&loop=1',
+        src: 'https://video.wordpress.com/embed/FLEAXUMB?at=42&loop=1',
         url: 'https://videopress.com/v/FLEAXUMB',
+        ratio: '16/9',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -73,8 +98,9 @@ describeForEachParser('videopressIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'videopress',
         id: 'bDC13L49x',
-        src: 'https://videopress.com/embed/bDC13L49x',
+        src: 'https://video.wordpress.com/embed/bDC13L49x',
         url: 'https://videopress.com/v/bDC13L49x',
+        ratio: '16/9',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -85,8 +111,9 @@ describeForEachParser('videopressIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'videopress',
         id: 'FLEAXUMB',
-        src: 'https://videopress.com/embed/FLEAXUMB',
+        src: 'https://video.wordpress.com/embed/FLEAXUMB',
         url: 'https://videopress.com/v/FLEAXUMB',
+        ratio: '16/9',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -94,10 +121,17 @@ describeForEachParser('videopressIframeEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
-    it('should ignore a guid holding a separator', async () => {
+    it('should use a malformed guid as written, even if the player answers an error', async () => {
       const value = '<iframe src="https://videopress.com/embed/FLEAXUMB-extra"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'videopress',
+        id: 'FLEAXUMB-extra',
+        src: 'https://video.wordpress.com/embed/FLEAXUMB-extra',
+        url: 'https://videopress.com/v/FLEAXUMB-extra',
+        ratio: '16/9',
+      }
 
-      expect(await extract(value)).toBeUndefined()
+      expect(await extract(value)).toEqual(expected)
     })
 
     it('should ignore a videopress path that is not the player or the page', async () => {
@@ -115,7 +149,7 @@ describeForEachParser('videopressIframeEmbedResolver', (parseHtml) => {
     })
 
     it('should ignore a foreign host carrying the same path', async () => {
-      const value = '<iframe src="https://evil.test/videopress.com/embed/FLEAXUMB"></iframe>'
+      const value = '<iframe src="https://evil.test/embed/FLEAXUMB"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -132,8 +166,32 @@ describeForEachParser('videopressIframeEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'videopress',
         id: 'FLEAXUMB',
-        src: 'https://videopress.com/embed/FLEAXUMB',
+        src: 'https://video.wordpress.com/embed/FLEAXUMB',
         url: 'https://videopress.com/v/FLEAXUMB',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('the poster the publisher chose', () => {
+    it('should copy the poster the block editor writes into the player url', async () => {
+      const value = html`
+        <iframe
+          title="VideoPress Video Player"
+          width="560"
+          height="315"
+          src="https://video.wordpress.com/embed/atTeBVcs?cover=1&amp;posterUrl=https%3A%2F%2Fvideos.files.wordpress.com%2FatTeBVcs%2Fimg_3869_mov_std.original.jpg&amp;preloadContent=metadata&amp;useAverageColor=1&amp;hd=0"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'videopress',
+        id: 'atTeBVcs',
+        src: 'https://video.wordpress.com/embed/atTeBVcs',
+        url: 'https://videopress.com/v/atTeBVcs',
+        thumbnail: 'https://videos.files.wordpress.com/atTeBVcs/img_3869_mov_std.original.jpg',
+        ratio: '16/9',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -163,10 +221,9 @@ describeForEachParser('videopressFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'videopress',
         id: 'TxdSIdpO',
-        src: 'https://videopress.com/embed/TxdSIdpO',
+        src: 'https://video.wordpress.com/embed/TxdSIdpO',
         url: 'https://videopress.com/v/TxdSIdpO',
-        width: 450,
-        height: 274,
+        ratio: '16/9',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -184,10 +241,9 @@ describeForEachParser('videopressFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'videopress',
         id: 'TxdSIdpO',
-        src: 'https://videopress.com/embed/TxdSIdpO',
+        src: 'https://video.wordpress.com/embed/TxdSIdpO',
         url: 'https://videopress.com/v/TxdSIdpO',
-        width: 400,
-        height: 224,
+        ratio: '16/9',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -208,10 +264,9 @@ describeForEachParser('videopressFlashEmbedResolver', (parseHtml) => {
       const expected: EmbedResolverResult = {
         provider: 'videopress',
         id: 'TxdSIdpO',
-        src: 'https://videopress.com/embed/TxdSIdpO',
+        src: 'https://video.wordpress.com/embed/TxdSIdpO',
         url: 'https://videopress.com/v/TxdSIdpO',
-        width: 450,
-        height: 274,
+        ratio: '16/9',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -225,20 +280,7 @@ describeForEachParser('videopressFlashEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should ignore a guid of the wrong shape', async () => {
-      const value = html`
-        <embed
-          src="http://s0.videopress.com/player.swf?v=1"
-          flashvars="guid=../etc&isDynamicSeeking=false"
-        ></embed>
-      `
-
-      expect(await extract(value)).toBeUndefined()
-    })
-
-    // The carrier states a guid in two places and they disagree, so each is validated rather
-    // than the flashvars one winning merely by being present.
-    it('should read the src guid when the flashvars guid is malformed', async () => {
+    it('should keep a flashvars guid holding a slash inside one path segment over the src guid', async () => {
       const value = html`
         <embed
           src="http://s0.videopress.com/player.swf?guid=kUJmAcSf&v=1"
@@ -247,12 +289,42 @@ describeForEachParser('videopressFlashEmbedResolver', (parseHtml) => {
       `
       const expected: EmbedResolverResult = {
         provider: 'videopress',
-        id: 'kUJmAcSf',
-        src: 'https://videopress.com/embed/kUJmAcSf',
-        url: 'https://videopress.com/v/kUJmAcSf',
+        id: '..%2Fetc',
+        src: 'https://video.wordpress.com/embed/..%2Fetc',
+        url: 'https://videopress.com/v/..%2Fetc',
+        ratio: '16/9',
       }
 
       expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the flashvars guid when the src names a different one', async () => {
+      const value = html`
+        <embed
+          src="http://s0.videopress.com/player.swf?guid=kUJmAcSf&v=1"
+          flashvars="guid=TxdSIdpO&isDynamicSeeking=false"
+        ></embed>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'videopress',
+        id: 'TxdSIdpO',
+        src: 'https://video.wordpress.com/embed/TxdSIdpO',
+        url: 'https://videopress.com/v/TxdSIdpO',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should ignore a path that only starts with the player file', async () => {
+      const value = html`
+        <embed
+          src="http://s0.videopress.com/player.swf/extra"
+          flashvars="guid=TxdSIdpO"
+        ></embed>
+      `
+
+      expect(await extract(value)).toBeUndefined()
     })
 
     it('should ignore a swf that is not the player', async () => {
@@ -262,6 +334,109 @@ describeForEachParser('videopressFlashEmbedResolver', (parseHtml) => {
           flashvars="guid=TxdSIdpO"
         ></embed>
       `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+  })
+
+  describe('the first WordPress.com snippet on v.wordpress.com', () => {
+    it('should read the guid that is the whole path', async () => {
+      const value = html`
+        <embed
+          src="http://v.wordpress.com/hrPKeL5t"
+          type="application/x-shockwave-flash"
+          width="500"
+          height="281"
+          allowscriptaccess="always"
+          allowfullscreen="true"
+          wmode="transparent"
+        ></embed>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'videopress',
+        id: 'hrPKeL5t',
+        src: 'https://video.wordpress.com/embed/hrPKeL5t',
+        url: 'https://videopress.com/v/hrPKeL5t',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the guid path when the object carries the player', async () => {
+      const value = html`
+        <object
+          width="400"
+          height="224"
+          data="http://v.wordpress.com/hFr8Nyar"
+          type="application/x-shockwave-flash"
+        >
+          <param name="src" value="http://v.wordpress.com/hFr8Nyar" />
+          <param name="allowfullscreen" value="true" />
+        </object>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'videopress',
+        id: 'hFr8Nyar',
+        src: 'https://video.wordpress.com/embed/hFr8Nyar',
+        url: 'https://videopress.com/v/hFr8Nyar',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read the guid out of the flashvars on the video plugin player', async () => {
+      const value = html`
+        <embed
+          src="http://v.wordpress.com/wp-content/plugins/video/flvplayer.swf?ver=1.21"
+          type="application/x-shockwave-flash"
+          width="500"
+          height="280"
+          wmode="transparent"
+          seamlesstabbing="true"
+          allowfullscreen="true"
+          allowscriptaccess="always"
+          overstretch="true"
+          flashvars="guid=BQtfIEY1&width=500&height=280&locksize=no&dynamicseek=false&qc_publisherId=p-18-mFEk4J448M"
+        ></embed>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'videopress',
+        id: 'BQtfIEY1',
+        src: 'https://video.wordpress.com/embed/BQtfIEY1',
+        url: 'https://videopress.com/v/BQtfIEY1',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should ignore the host root, which names no guid', async () => {
+      const value = html`
+        <embed
+          src="http://v.wordpress.com/"
+          type="application/x-shockwave-flash"
+        ></embed>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a deeper path that is not the player', async () => {
+      const value = '<embed src="http://v.wordpress.com/hrPKeL5t/extra"></embed>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a file at the root, which names no guid', async () => {
+      const value = '<embed src="http://v.wordpress.com/intro.swf"></embed>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a bare guid path on a host that never served one', async () => {
+      const value = '<embed src="http://v0.wordpress.com/hrPKeL5t"></embed>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -278,8 +453,9 @@ describeForEachParser('videopressIframeEmbedResolver carrier title', (parseHtml)
     const expected: EmbedResolverResult = {
       provider: 'videopress',
       id: 'TxdSIdpO',
-      src: 'https://videopress.com/embed/TxdSIdpO',
+      src: 'https://video.wordpress.com/embed/TxdSIdpO',
       url: 'https://videopress.com/v/TxdSIdpO',
+      ratio: '16/9',
     }
 
     expect(await extract(value)).toEqual(expected)
@@ -292,9 +468,30 @@ describeForEachParser('videopressIframeEmbedResolver carrier title', (parseHtml)
     const expected: EmbedResolverResult = {
       provider: 'videopress',
       id: 'TxdSIdpO',
-      src: 'https://videopress.com/embed/TxdSIdpO',
+      src: 'https://video.wordpress.com/embed/TxdSIdpO',
       url: 'https://videopress.com/v/TxdSIdpO',
+      ratio: '16/9',
       title: 'WordPress Category Hierarchy',
+    }
+
+    expect(await extract(value)).toEqual(expected)
+  })
+
+  const localisedLabels: Array<string> = ['VideoPress videospiller', 'Trình phát video VideoPress']
+
+  it.each(localisedLabels)('should drop the %s label', async (label) => {
+    const value = html`
+      <iframe
+        title="${label}"
+        src="https://video.wordpress.com/embed/ye8c1tJY?hd=0&amp;autoPlay=0&amp;cover=1"
+      ></iframe>
+    `
+    const expected: EmbedResolverResult = {
+      provider: 'videopress',
+      id: 'ye8c1tJY',
+      src: 'https://video.wordpress.com/embed/ye8c1tJY',
+      url: 'https://videopress.com/v/ye8c1tJY',
+      ratio: '16/9',
     }
 
     expect(await extract(value)).toEqual(expected)

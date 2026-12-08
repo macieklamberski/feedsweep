@@ -47,26 +47,29 @@ describeForEachParser('convertSmartframeEmbeds', (parseHtml) => {
 
   // Both halves go straight into a path, so a value that is not the shape the platform issues
   // is left where it is.
-  it('should leave a customer id that is not a hash alone', async () => {
+  it('should keep a customer id holding slashes inside one path segment', async () => {
     const value = html`
       <smartframe-embed
         customer-id="../../evil"
         image-id="WmOBDE33lTbF"
       ></smartframe-embed>
     `
+    const expected = '<img src="https://thumbs.smartframe.io/..%2F..%2Fevil/WmOBDE33lTbF.webp">'
 
-    expect(await transform(value)).toEqualHtml(value)
+    expect(await transform(value)).toEqualHtml(expected)
   })
 
-  it('should leave an image id carrying a path alone', async () => {
+  it('should keep an image id holding a slash inside one path segment', async () => {
     const value = html`
       <smartframe-embed
         customer-id="b0c95bc04383cef69c6b47df872135cf"
         image-id="a/b"
       ></smartframe-embed>
     `
+    const expected =
+      '<img src="https://thumbs.smartframe.io/b0c95bc04383cef69c6b47df872135cf/a%2Fb.webp">'
 
-    expect(await transform(value)).toEqualHtml(value)
+    expect(await transform(value)).toEqualHtml(expected)
   })
 
   // The element arrives inside the paragraph the plugin wraps it in, and the picture has to

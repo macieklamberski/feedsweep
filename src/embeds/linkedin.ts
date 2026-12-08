@@ -1,40 +1,45 @@
-import { decodeSegment, getPathSegments } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
-import { keepIfMatches } from '../utils/dom.js'
+import { decodeSegment, encodePathSegment, getPathSegments, isAnyOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
-// The urn LinkedIn writes into the embed path. Feeds carry `share`, `ugcPost` and `activity`.
-const safeUrnRegex = /^urn:li:[a-zA-Z]+:\d+$/
+const provider = 'linkedin'
 
-const linkedinHosts = ['linkedin.com']
+const hosts = ['linkedin.com']
+
+const sizes = {
+  // The post fills the frame's width and grows with its text and images, and neither scrolls
+  // inside the frame nor reports its height. 800 fits the header, the text and most images, and
+  // cuts the reactions under a long post.
+  post: { height: 800 },
+}
 
 // A post has no name, and the frame titles itself `Embedded post` in the reader's language.
-const linkedinResolveEmbed: ResolveEmbed = (url) => {
+const linkedinResolveEmbed: ResolveUrlEmbed = (url) => {
   const [route, section, action, urn] = getPathSegments(url)
 
-  if (route !== 'embed' || section !== 'feed' || action !== 'update') {
+  if (!isAnyOf(route, 'embed') || !isAnyOf(section, 'feed') || !isAnyOf(action, 'update')) {
     return
   }
 
   // Some carriers escape the colons, `urn%3Ali%3Ashare%3A…`, and LinkedIn serves both alike.
-  const postUrn = keepIfMatches(decodeSegment(urn), safeUrnRegex)
+  const postUrn = decodeSegment(urn)
 
   if (!postUrn) {
     return
   }
 
-  // No size: the height is the post's, not the player's, and the embed posts its measured height
-  // only to LinkedIn's own origins. No title: carriers state the boilerplate "Embedded post" in
-  // eight languages.
+  const urnSegment = encodePathSegment(postUrn)
+
+  // No title: carriers state the boilerplate "Embedded post" in eight languages.
   return {
-    provider: 'linkedin',
+    provider,
     id: postUrn,
-    // Kept as written: `collapsed` and `compact` pick the layout the stated height belongs to.
-    src: url,
+    src: `https://www.linkedin.com/embed/feed/update/${urnSegment}`,
     // The activity urn is assigned server-side, so a share urn cannot be rewritten to it.
-    url: `https://www.linkedin.com/feed/update/${postUrn}`,
+    url: `https://www.linkedin.com/feed/update/${urnSegment}`,
+    ...sizes.post,
   }
 }
 
 // LinkedIn's post iframe, linkedin.com/embed/feed/update/{urn}, the platform's only embed form.
-export const linkedinEmbedResolver = createUrlEmbedResolver(linkedinHosts, linkedinResolveEmbed)
+export const linkedinEmbedResolver = createUrlEmbedResolver(hosts, linkedinResolveEmbed)

@@ -1,0 +1,68 @@
+import { composeQuery, decodeSegment, getPathSegments, isAnyOf } from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
+import { createUrlEmbedResolver } from '../utils/widgets.js'
+
+const provider = 'channel9'
+
+const sizes = {
+  player: { ratio: '16/9' },
+}
+
+const hosts = ['channel9.msdn.com']
+
+const embedUrl =
+  'https://learn.microsoft.com/_themes/docs.theme/master/en-us/_themes/global/video-embed-one-stream.html'
+
+// Channel 9 is retired and cannot mint a new section.
+const episodeSections = ['shows', 'blogs', 'series']
+
+const channel9ResolveEmbed: ResolveUrlEmbed = (url) => {
+  const segments = getPathSegments(url)
+  const [section] = segments
+  const route = segments.at(-1)
+
+  if (!isAnyOf(route, 'player')) {
+    return
+  }
+
+  // The names move from path segments into the query, so they are decoded first and composed as
+  // one parameter each.
+  const names = segments.slice(1, -1).map((name) => decodeSegment(name) ?? name)
+
+  if (isAnyOf(section, episodeSections) && names.length === 2) {
+    const [show, episode] = names
+
+    // Learn serves an episode page in every locale, so there is no one `url` to mint.
+    return {
+      provider,
+      id: `${show}/${episode}`,
+      src: `${embedUrl}${composeQuery({ show, ep: episode })}`,
+      ...sizes.player,
+    }
+  }
+
+  if (isAnyOf(section, 'events') && names.length === 3) {
+    const [event, edition, session] = names
+
+    // Learn serves no page for an event session, so there is no `url` to mint.
+    return {
+      provider,
+      id: `events/${event}-${edition}/${session}`,
+      src: `${embedUrl}${composeQuery({ ev: `${event}-${edition}`, session })}`,
+      ...sizes.player,
+    }
+  }
+}
+
+// Channel 9's player iframe renders a blank blocked frame: every hop of its redirect chain to
+// Microsoft Learn carries `x-frame-options: SAMEORIGIN`, while the embed page it ends on carries
+// neither that nor a `frame-ancestors` list.
+export const channel9EmbedResolver = createUrlEmbedResolver(hosts, channel9ResolveEmbed)
+
+// The embed page starts the video only on an `autoplay-request` message, and only when
+// `autoplay=true` is on its url. It posts nothing to say it is ready, so the message goes on load.
+export const channel9RenderHint: EmbedRenderHint = {
+  provider,
+  autoplayParams: { autoplay: 'true' },
+  requestPlay: { type: 'autoplay-request' },
+}

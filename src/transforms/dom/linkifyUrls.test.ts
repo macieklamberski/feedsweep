@@ -26,6 +26,21 @@ describeForEachParser('linkifyUrls', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should repair a bare url before the cleaner and show the repaired one', async () => {
+    const value = '<p>See https://example.com/album/title&source=gmail now</p>'
+    const context = {
+      ...baseContext,
+      cleanUrlFn: (url: string) => url,
+    }
+    const expected = html`
+      <p>See
+        <a href="https://example.com/album/title?source=gmail">https://example.com/album/title?source=gmail</a>
+        now</p>
+    `
+
+    expect(await transform(value, context)).toEqualHtml(expected)
+  })
+
   it('should link URL with path and query', async () => {
     const value = '<p>See https://example.com/path?key=value&other=1#hash for details</p>'
     const expected = html`
@@ -125,13 +140,41 @@ describeForEachParser('linkifyUrls', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
+  it('should not link protocol-less URL beside a linked one', async () => {
+    const value = '<p>Visit example.com or https://example.org</p>'
+    const expected = html`
+      <p>Visit example.com or <a href="https://example.org">https://example.org</a></p>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should not link ftp URL', async () => {
+    const value = '<p>Mirror at ftp://example.com/file.zip</p>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
   it('should not link email address', async () => {
     const value = '<p>Contact user@example.com</p>'
 
     expect(await transform(value)).toEqualHtml(value)
   })
 
-  const unlinkableTags: Array<string> = ['pre', 'code', 'kbd', 'samp', 'var', 'script']
+  const unlinkableTags: Array<string> = [
+    'pre',
+    'code',
+    'kbd',
+    'samp',
+    'var',
+    'noembed',
+    'noframes',
+    'noscript',
+    'script',
+    'textarea',
+    'title',
+    'xmp',
+  ]
 
   it.each(unlinkableTags)('should not link URL inside %s tag', async (tag) => {
     const value = `<${tag}>https://example.com</${tag}>`
@@ -142,6 +185,16 @@ describeForEachParser('linkifyUrls', (parseHtml) => {
   it('should not link URL inside style tag', async () => {
     // Valid CSS (a comment) so jsdom's stylesheet parser stays quiet.
     const value = '<style>/*\nhttps://example.com\n*/</style>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  // jsdom keeps an iframe's content as one text node holding the markup, so a link here would
+  // nest an anchor inside the href of the one already written.
+  it('should not link URL inside an iframe fallback', async () => {
+    const value = html`
+      <iframe src="https://example.com/player">Listen to <a href="https://example.com/track/1">a track</a></iframe>
+    `
 
     expect(await transform(value)).toEqualHtml(value)
   })
@@ -170,14 +223,6 @@ describeForEachParser('linkifyUrls', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
-  it('should be idempotent', async () => {
-    const value = '<p>Visit https://example.com for more</p>'
-    const once = await transform(value)
-    const twice = await transform(once)
-
-    expect(twice).toEqualHtml(once)
-  })
-
   describe('cleanUrlFn', () => {
     const withCleanUrlFn: TransformContext = {
       ...baseContext,
@@ -201,6 +246,14 @@ describeForEachParser('linkifyUrls', (parseHtml) => {
 
       expect(await transform(value, withCleanUrlFn)).toEqualHtml(expected)
     })
+  })
+
+  it('should be idempotent', async () => {
+    const value = '<p>Visit https://example.com for more</p>'
+    const once = await transform(value)
+    const twice = await transform(once)
+
+    expect(twice).toEqualHtml(once)
   })
 })
 

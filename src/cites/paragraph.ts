@@ -1,6 +1,8 @@
-import type { CiteResolver } from '../types.js'
+import type { WidgetResolver } from '../types.js'
 import { buildCite } from '../utils/cites.js'
 import { attr, jsonAttr } from '../utils/dom.js'
+
+const provider = 'paragraph'
 
 type EmbedlyData = {
   type?: string
@@ -15,7 +17,8 @@ type EmbedlyData = {
 // Paragraph's link card: a div its client renders from the Embedly JSON blob the div carries.
 // The inner DOM has shipped as an older .twitter-summary and today's .link-embed, and the JSON
 // keys are Embedly's.
-export const paragraphCiteResolver: CiteResolver = {
+export const paragraphCiteResolver: WidgetResolver = {
+  step: 'block',
   kind: 'cite',
   selector: 'div[data-type="embedly"]',
   extract: (element) => {
@@ -32,7 +35,7 @@ export const paragraphCiteResolver: CiteResolver = {
     }
 
     return buildCite({
-      provider: 'paragraph',
+      provider,
       // src is what the author typed, a bare host or another slug, so it is only the fallback.
       url: data.url ?? attr(element, 'src'),
       title: data.title,

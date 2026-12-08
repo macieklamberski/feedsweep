@@ -15,7 +15,7 @@ describe('standfmResolveEmbed', () => {
         height: 190,
       }
 
-      expect(standfmResolveEmbed(value)).toEqual(expected)
+      expect(standfmResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // A channel is a scrolling list with no height of its own, so it states none, and the kind
@@ -27,9 +27,10 @@ describe('standfmResolveEmbed', () => {
         id: 'channels/645af1b90b5e6b2d87ce1dc9',
         src: 'https://stand.fm/embed/channels/645af1b90b5e6b2d87ce1dc9',
         url: 'https://stand.fm/channels/645af1b90b5e6b2d87ce1dc9',
+        height: 390,
       }
 
-      expect(standfmResolveEmbed(value)).toEqual(expected)
+      expect(standfmResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // A kind stand.fm has not published yet still gets the prefix, which is the whole point of
@@ -44,7 +45,7 @@ describe('standfmResolveEmbed', () => {
         url: 'https://stand.fm/lives/645af1b90b5e6b2d87ce1dc9',
       }
 
-      expect(standfmResolveEmbed(value)).toEqual(expected)
+      expect(standfmResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     // The player url is what a CMS saves once it has run note.com's client, so it arrives too.
@@ -58,7 +59,33 @@ describe('standfmResolveEmbed', () => {
         height: 190,
       }
 
-      expect(standfmResolveEmbed(value)).toEqual(expected)
+      expect(standfmResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should pass an id of another length inside the hex alphabet as written', () => {
+      const value = 'https://stand.fm/embed/episodes/6a8065825e9572e804f8a5'
+      const expected: EmbedResolverResult = {
+        provider: 'standfm',
+        id: 'episodes/6a8065825e9572e804f8a5',
+        src: 'https://stand.fm/embed/episodes/6a8065825e9572e804f8a5',
+        url: 'https://stand.fm/episodes/6a8065825e9572e804f8a5',
+        height: 190,
+      }
+
+      expect(standfmResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should use an uppercase hex id as written, even if the player answers an error', () => {
+      const value = 'https://stand.fm/embed/episodes/6A8065825E9572E804F8A5'
+      const expected: EmbedResolverResult = {
+        provider: 'standfm',
+        id: 'episodes/6A8065825E9572E804F8A5',
+        src: 'https://stand.fm/embed/episodes/6A8065825E9572E804F8A5',
+        url: 'https://stand.fm/episodes/6A8065825E9572E804F8A5',
+        height: 190,
+      }
+
+      expect(standfmResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -66,19 +93,49 @@ describe('standfmResolveEmbed', () => {
     it('should state nothing for a first segment that is not a route word', () => {
       const value = 'https://stand.fm/2024/6a8065825e9572e804f8a5cb'
 
-      expect(standfmResolveEmbed(value)).toBeUndefined()
+      expect(standfmResolveEmbed(new URL(value))).toBeUndefined()
     })
 
-    it('should state nothing for an id that is not a 24-character hex', () => {
+    it('should state nothing for an id outside the hex alphabet', () => {
       const value = 'https://stand.fm/episodes/not-an-object-id'
 
-      expect(standfmResolveEmbed(value)).toBeUndefined()
+      expect(standfmResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should state nothing for the route word in the id slot of the episode page', () => {
+      const value = 'https://stand.fm/episodes/new'
+
+      expect(standfmResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should state nothing for a kind led by an encoded slash', () => {
+      const value = 'https://stand.fm/%2Fepisodes/6a8065825e9572e804f8a5cb'
+
+      expect(standfmResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should state nothing for a kind followed by an encoded slash', () => {
+      const value = 'https://stand.fm/episodes%2F..%2Fx/6a8065825e9572e804f8a5cb'
+
+      expect(standfmResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should state nothing for an id led by an encoded slash', () => {
+      const value = 'https://stand.fm/episodes/%2F6a8065825e9572e804f8a5cb'
+
+      expect(standfmResolveEmbed(new URL(value))).toBeUndefined()
+    })
+
+    it('should state nothing for an id followed by an encoded slash', () => {
+      const value = 'https://stand.fm/episodes/6a8065825e9572e804f8a5cb%2f'
+
+      expect(standfmResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should state nothing for the site root', () => {
       const value = 'https://stand.fm/'
 
-      expect(standfmResolveEmbed(value)).toBeUndefined()
+      expect(standfmResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 })
@@ -101,12 +158,8 @@ describeForEachParser('standfmEmbedResolver', (parseHtml) => {
     expect(await extract(value)).toEqual(expected)
   })
 
-  // The host gate is what rejects this: the path carries the host as a substring so the
-  // selector still matches, and only the gate can turn it away.
   it('should not resolve a foreign host carrying the path', async () => {
-    const value = html`
-      <iframe src="https://evil.test/stand.fm/episodes/6a8065825e9572e804f8a5cb"></iframe>
-    `
+    const value = '<iframe src="https://evil.test/episodes/6a8065825e9572e804f8a5cb"></iframe>'
 
     expect(await extract(value)).toBeUndefined()
   })

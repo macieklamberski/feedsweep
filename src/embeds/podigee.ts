@@ -1,38 +1,51 @@
-import { isPlainObject } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveEmbed } from '../types.js'
+import {
+  getPathSegments,
+  isAnyOf,
+  isHostOf,
+  isPlainObject,
+  isString,
+  parseJson,
+  parseUrl,
+} from 'trousse'
+import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { isPlayerJsReady, playerJsPlayRequest, readPixels } from '../utils/hints.js'
-import { parseUrlOnHosts } from '../utils/urls.js'
+import { placeholderBaseUrl, repairUrl } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'podigee'
 
-const podigeeHosts = ['podigee.io', 'podigee.com', 'podigee-cdn.net']
+const hosts = ['podigee.io']
 
-// A show is a subdomain of podigee.io, and podigee-cdn.net serves the player's assets and the
-// episode audio.
+// A show is a subdomain of podigee.io, and `www.podigee.io` is the company site, whose paths can
+// open with a number.
 const showHostRegex = /^(?!www\.)[a-z0-9-]+\.podigee\.io$/i
 
-// An episode is always numbered, which separates it from the two other paths a show serves:
-// `/feed` and the show root. Every episode segment carries the number and neither of the other
-// two does. A url already ending in `/embed` names the player outright and needs no such guess.
-const safeEpisodeRegex = /^\d+-/
+// An episode is numbered, behind a letter on a trailer such as `t97-`, which separates it from
+// the two other paths a show serves: `/feed` and the show root. A url already ending in `/embed`
+// names the player outright and needs no such guess.
+const safeEpisodeRegex = /^[a-z]?\d+-/
 
-// Fluid in width and fixed in height: 145 at 400 and 900 pixels wide (2026-09-05), matching
-// the 144.8 the player reports once rendered.
-const playerHeight = 145
+const sizes = {
+  // Fluid in width and fixed in height: 145 at 400 and 900 pixels wide (2026-09-05), matching
+  // the 144.8 the player reports once rendered.
+  player: { height: 145 },
+}
 
 // The show is the subdomain and the episode the first path segment, which together make a
-// stable id without parsing the query.
-const composeEmbed = (parsed: URL, src: string): EmbedResolverResult | undefined => {
+// stable id without parsing the query. The player url is the one Podigee's embed code writes.
+// A show's own `/embed`, with no episode, plays its latest one and is keyed `{show}/embed`.
+const composeEmbed = (parsed: URL, episode?: string): EmbedResolverResult => {
   const show = parsed.hostname.split('.')[0]
-  const episode = parsed.pathname.split('/').find(Boolean)
+  const path = episode ? `${episode}/embed` : 'embed'
 
-  if (!show || !episode) {
-    return
+  return {
+    provider,
+    id: `${show}/${episode ?? 'embed'}`,
+    src: `https://${parsed.hostname}/${path}?context=external`,
+    url: `https://${parsed.hostname}/${episode ?? ''}`,
+    ...sizes.player,
   }
-
-  return { provider, id: `${show}/${episode}`, src, height: playerHeight }
 }
 
 // Podigee's loader script names the player url in data-configuration, and a reader never runs it.
@@ -41,62 +54,74 @@ const composeEmbed = (parsed: URL, src: string): EmbedResolverResult | undefined
 export const podigeeScriptEmbedResolver = createMarkupEmbedResolver(
   'script.podigee-podcast-player[data-configuration]',
   (element) => {
-    const configuration = attr(element, 'data-configuration')
-    const parsed = parseUrlOnHosts(configuration, podigeeHosts)
+    // The inline spellings, data-configuration="podigee" or "playerConfiguration", are not urls,
+    // so they resolve against the placeholder host and fail the show host shape. The repair is
+    // the one every carrier url gets: a glued query fixed and whitespace trimmed off each value.
+    const configuration = repairUrl(attr(element, 'data-configuration') ?? '')
+    const parsed = parseUrl(configuration, placeholderBaseUrl)
 
-    // Only a real player url counts, which the host check is enough to decide: the inline-config
-    // spellings are not urls, so they resolve against the placeholder host and fail it.
-    // The inline spellings are data-configuration="podigee" or "playerConfiguration".
     if (!parsed) {
       return
     }
 
-    return composeEmbed(parsed, parsed.href)
+    return podigeeResolveEmbed(parsed, element)
   },
 )
 
-export const podigeeResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrlOnHosts(url, podigeeHosts)
-
-  // An enclosure on the CDN, {n}-{hash}.mp3, reads as an episode and would lose its audio.
-  if (!parsed || !showHostRegex.test(parsed.hostname)) {
+export const podigeeResolveEmbed: ResolveUrlEmbed = (url) => {
+  if (!isHostOf(url, showHostRegex)) {
     return
   }
 
-  const [episode, ...rest] = parsed.pathname.split('/').filter(Boolean)
+  const [episode, ...rest] = getPathSegments(url)
 
   if (!episode) {
     return
   }
 
-  // Rebuilding the src would drop the context=external Podigee's own redirect carries, and embed
-  // has to be the last segment: with anything after it the show serves its website page.
-  if (rest[0] === 'embed' && rest.length === 1) {
-    return composeEmbed(parsed, parsed.href)
+  // A show's own `/embed` answers 302 to the player for a real show and 404 for an invented one.
+  if (isAnyOf(episode, 'embed') && !rest.length) {
+    return composeEmbed(url)
+  }
+
+  // With anything after `embed` the show serves its website page.
+  if (isAnyOf(rest[0], 'embed') && rest.length === 1) {
+    return composeEmbed(url, episode)
   }
 
   // {episode}/embed answers 302 to player.podigee-cdn.net/podcast-player/podigee-podcast-player
   // .html for a real episode and 404 for an invented one.
-  return safeEpisodeRegex.test(episode)
-    ? composeEmbed(parsed, `https://${parsed.hostname}/${episode}/embed`)
-    : undefined
+  if (!safeEpisodeRegex.test(episode)) {
+    return
+  }
+
+  return composeEmbed(url, episode)
 }
 
 // An iframe framing a Podigee episode page rather than the player, so the reader gets an article.
-export const podigeeIframeEmbedResolver = createUrlEmbedResolver(podigeeHosts, podigeeResolveEmbed)
+export const podigeeIframeEmbedResolver = createUrlEmbedResolver(hosts, podigeeResolveEmbed)
 
-// The player reports its height under a configurePlayer message, 0 before it has rendered and the
-// real value after, from the show's own subdomain.
+// The player reports its height under a configurePlayer message serialised to a JSON string, 0
+// before it has rendered and the real value after.
 export const readPodigeeHeight = (data: unknown): number | undefined => {
-  return isPlainObject(data) && data.listenTo === 'configurePlayer'
-    ? readPixels(data.height)
-    : undefined
+  if (!isString(data)) {
+    return
+  }
+
+  const message = parseJson(data)
+
+  if (isPlainObject(message) && message.listenTo === 'configurePlayer') {
+    return readPixels(message.height)
+  }
 }
 
 // The player takes no query to start and speaks player.js, and Podigee's help says playback waits
 // for a click.
 export const podigeeRenderHint: EmbedRenderHint = {
   provider,
+  // Spelled out: every show's `/embed` 302s to the player on this host, so its messages come
+  // from here.
+  origin: 'https://player.podigee-cdn.net',
   isReady: isPlayerJsReady,
   requestPlay: playerJsPlayRequest,
   readHeight: readPodigeeHeight,

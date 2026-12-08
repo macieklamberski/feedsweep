@@ -1,9 +1,33 @@
-import { isHostOrSubdomainOf, isPlainObject, parseUrl } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveEmbed } from '../types.js'
-import { attr, find, jsonAttr, text } from '../utils/dom.js'
+import {
+  composeQuery,
+  getQueryParam,
+  isAnyOf,
+  isHostOf,
+  isHostOrSubdomainOf,
+  isPlainObject,
+  parseUrl,
+  trimString,
+} from 'trousse'
+import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import {
+  attr,
+  collectParagraphs,
+  find,
+  isBr,
+  jsonAttr,
+  keepIfMatches,
+  setInnerHtml,
+  text,
+} from '../utils/dom.js'
+import { readEmojiText } from '../utils/emojis.js'
 import { readPixels } from '../utils/hints.js'
-import { placeholderBaseUrl } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { digitsRegex, parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
+import {
+  atUsername,
+  createMarkupEmbedResolver,
+  createS9eEmbedResolver,
+  createUrlEmbedResolver,
+} from '../utils/widgets.js'
 
 const provider = 'twitter'
 
@@ -21,63 +45,67 @@ const tweetHosts = [
   'twittpr.com',
 ]
 
+// `platform.twitter.com` and `platform.x.com`, which serve the player, are subdomains of these.
+const frameHosts = ['twitter.com', 'x.com']
+
 // nitter as a whole host label only: a substring match claims theordinaryknitter.net.
 // Nitter is self-hosted, so its instances cannot be listed, and xcancel.com is one more under a
 // name of its own.
 const nitterHostRegex = /(^|\.)nitter\./
 
-const isTweetUrl = (url: URL): boolean => {
-  const isKnownHost = isHostOrSubdomainOf(url, tweetHosts)
-
-  return isKnownHost || nitterHostRegex.test(url.hostname)
+const isTweetUrl = (url: URL, hosts: string | ReadonlyArray<string>): boolean => {
+  return isHostOrSubdomainOf(url, hosts) || isHostOf(url, nitterHostRegex)
 }
 
-// `/{handle}/status/{id}`, with the plural `statuses` form from the earliest era.
-const statusPathRegex = /^\/([a-zA-Z0-9_]+)\/status(?:es)?\/(\d+)/
+// `/{handle}/status/{id}`, with the plural `statuses` form from the earliest era. The id is its
+// digit run: feeds cut the query into it, as in `{id}_src=twsrc%5Etfw`, and the tweet still plays.
+const statusPathRegex = /^\/([a-zA-Z0-9_]+)\/status(?:es)?\/(\d+)/i
 
 // The paths that name a status and carry no handle: the web client's permalink, the 2015-2017
 // video frames, and the card frame before them. The frames are dead, answering 404 or a stub
 // for a real id and a fabricated one alike, so the id in them is worth more than the url.
 const handlelessPathRegex =
-  /^\/(?:i\/(?:web\/status|videos\/tweet|videos|cards\/tfw\/v\d+)|status(?:es)?)\/(\d+)/
+  /^\/(?:i\/(?:web\/status|videos\/tweet|videos|cards\/tfw\/v\d+)|status(?:es)?)\/(\d+)/i
 
 // Twitter takes `i` where a handle belongs and redirects to the real one, so a status recovered
 // without a handle still yields a url a reader can follow.
 const handleStandIn = 'i'
-// The dash class is an em dash, an en dash and a hyphen.
-// The byline reads "— Display Name (@user)" beside a dated anchor to the status. A skeleton
-// blockquote keeps the byline's punctuation and fills in neither half, so it holds `—  (@)`.
-const bylineRegex = /^[—–-]\s*(.*?)\s*\(@[a-zA-Z0-9_]*\)\s*$/
-const safeStatusIdRegex = /^\d+$/
 
 type Status = { handle: string; id: string }
 
-const readStatusUrl = (value: string | undefined): Status | undefined => {
-  const parsed = parseUrl(value ?? '', placeholderBaseUrl)
-
-  if (!parsed || !isTweetUrl(parsed)) {
+const readStatusUrl = (parsed: URL | undefined): Status | undefined => {
+  if (!parsed) {
     return
   }
 
-  const match = parsed.pathname.match(statusPathRegex)
+  const match = statusPathRegex.exec(parsed.pathname)
 
   if (match) {
     return { handle: match[1], id: match[2] }
   }
 
-  const handleless = parsed.pathname.match(handlelessPathRegex)
+  const handleless = handlelessPathRegex.exec(parsed.pathname)
 
-  return handleless ? { handle: handleStandIn, id: handleless[1] } : undefined
+  if (!handleless) {
+    return
+  }
+
+  return {
+    handle: handleStandIn,
+    id: handleless[1],
+  }
 }
 
 // Where the tweet is named, in the order the shapes provide it. The dated anchor is the usual
 // answer. A skeleton blockquote that carries no text names the tweet in an attribute instead,
 // and a stored-after-render copy names it in the player it already built.
 const findStatus = (element: Element): { status: Status; anchor?: Element } | undefined => {
-  const anchors = Array.from(element.querySelectorAll('a[href]')).reverse()
+  const links = element.querySelectorAll('a[href]')
+  const anchors = Array.from(links).reverse()
 
   for (const anchor of anchors) {
-    const status = readStatusUrl(attr(anchor, 'href'))
+    const href = attr(anchor, 'href')
+    const status = readStatusUrl(parseUrlOnHosts(href, tweetHosts, isTweetUrl))
 
     if (status) {
       return { status, anchor }
@@ -86,57 +114,76 @@ const findStatus = (element: Element): { status: Status; anchor?: Element } | un
 
   // The frame has to be the platform's own: `id` is an ordinary parameter name, so any other
   // iframe a publisher nested in the quote would otherwise name the tweet.
-  const frame = parseUrl(attr(find(element, 'iframe[src]'), 'src') ?? '', placeholderBaseUrl)
-  const framed = frame && isTweetUrl(frame) ? frame.searchParams.get('id') : undefined
-  // Each id is validated on its own, because the attributes disagree: a block copied between
-  // platforms carries several generations of them and only one is guaranteed to be intact.
-  const declared = [
-    attr(element, 'data-twitter-tweet-id'),
-    attr(element, 'data-tweet-id'),
-    attr(element, 'data-tweetid'),
-    framed,
-  ].find((id) => id && safeStatusIdRegex.test(id))
+  const frameSrc = attr(find(element, 'iframe[src]'), 'src')
+  const frame = parseUrlOnHosts(frameSrc, tweetHosts, isTweetUrl)
+  const framed = getQueryParam(frame?.searchParams, 'id')
+  const declared =
+    attr(element, 'data-twitter-tweet-id') ??
+    attr(element, 'data-tweet-id') ??
+    attr(element, 'data-tweetid') ??
+    framed
+  // A status id is digits, the same alphabet the status path takes.
+  const id = keepIfMatches(declared, digitsRegex)
 
-  return declared ? { status: { handle: '', id: declared } } : undefined
+  if (!id) {
+    return
+  }
+
+  return { status: { handle: '', id } }
 }
 
-// A byline the embed dialog wrote gives up its display name. Anything else is taken whole, since
-// a publisher who hand-wrote the line still named someone.
-const readAuthor = (bylineText: string | undefined): string | undefined => {
-  const byline = bylineText?.match(bylineRegex)
+// The handle in the status url. The byline and the dated anchor are display text the embed
+// dialog writes in the page's language, such as `13. Februar 2016`.
+const readAuthor = (status: Status): string | undefined => {
+  if (!status.handle || isAnyOf(status.handle, handleStandIn)) {
+    return
+  }
 
-  return byline ? byline[1] || undefined : bylineText || undefined
+  return atUsername(status.handle)
 }
 
-// The tweet text and the byline, which by this point are sibling paragraphs: whatever shape
-// the source used, the bare byline has been wrapped into a paragraph of its own upstream.
-// A long tweet spans several paragraphs, so every one that is not the byline is tweet text.
-const readContent = (element: Element, anchor: Element | undefined) => {
-  const byline = anchor?.parentElement
-  const bylineText = byline
-    ? text(byline)
-        ?.replace(text(anchor) ?? '', '')
-        .trim()
-    : undefined
-  const body = Array.from(element.querySelectorAll('p'))
+// A blockquote with no paragraph of its own keeps the tweet text in the byline's paragraph,
+// ahead of the line break before the byline.
+const readLeadText = (byline: ReadonlyArray<Node>): string | undefined => {
+  const parts: Array<Node> = []
+
+  for (const node of byline) {
+    if (isBr(node)) {
+      return readEmojiText(parts)
+    }
+
+    parts.push(node)
+  }
+}
+
+// The tweet text: every paragraph but the one holding the dated anchor, which is the byline.
+// A long tweet spans several paragraphs, and a paragraph is a loose text run as well as a <p>.
+const readContent = (element: Element, status: Status, anchor: Element | undefined) => {
+  const paragraphs = collectParagraphs(element)
+  const byline = anchor ? paragraphs.find((paragraph) => paragraph.includes(anchor)) : undefined
+  const body = paragraphs
     .filter((paragraph) => paragraph !== byline)
-    .map((paragraph) => text(paragraph))
+    .map((paragraph) => readEmojiText(paragraph))
     .filter((value) => !!value)
     .join('\n')
 
   return {
-    description: body || undefined,
-    author: readAuthor(bylineText),
-    date: text(anchor),
+    description:
+      body || readLeadText(byline ?? Array.from(anchor?.parentElement?.childNodes ?? [])),
+    author: readAuthor(status),
   }
+}
+
+export const composeTwitterStatusUrl = (handle: string, id: string): string => {
+  return `https://x.com/${handle}/status/${id}`
 }
 
 const composeEmbed = (status: Status, extra: Partial<EmbedResolverResult>): EmbedResolverResult => {
   return {
     provider,
     id: status.id,
-    src: `https://platform.twitter.com/embed/Tweet.html?id=${status.id}`,
-    url: status.handle ? `https://x.com/${status.handle}/status/${status.id}` : undefined,
+    src: `https://platform.twitter.com/embed/Tweet.html${composeQuery({ id: status.id })}`,
+    url: composeTwitterStatusUrl(status.handle || handleStandIn, status.id),
     ...extra,
   }
 }
@@ -150,7 +197,7 @@ const extractTweet = (element: Element): EmbedResolverResult | undefined => {
     return
   }
 
-  return composeEmbed(found.status, readContent(element, found.anchor))
+  return composeEmbed(found.status, readContent(element, found.status, found.anchor))
 }
 
 // Twitter's oEmbed blockquote: tweet text and a byline that only widgets.js turns into a player.
@@ -168,10 +215,30 @@ export const twitterAmpEmbedResolver = createMarkupEmbedResolver(
   extractTweet,
 )
 
+// Embetty's embetty-tweet names the tweet in `status` and renders nothing until its script
+// fetches the tweet from embetty's own server.
+// See: https://github.com/heiseonline/embetty/blob/master/embetty/src/embed/tweet.ts.
+export const twitterEmbettyEmbedResolver = createMarkupEmbedResolver(
+  'embetty-tweet[status]',
+  (element) => {
+    const id = keepIfMatches(attr(element, 'status'), digitsRegex)
+
+    if (!id) {
+      return
+    }
+
+    return composeEmbed({ handle: '', id }, {})
+  },
+)
+
+// The 2018 `TwitterToDOM` payload names its fields `html` and `author_name`, where the later ones
+// write `full_text` and `name`.
 type SubstackTweetAttrs = {
   url?: string
   full_text?: string
+  html?: string
   name?: string
+  author_name?: string
   username?: string
   profile_image_url?: string
   date?: string
@@ -186,7 +253,11 @@ const readTweetText = (element: Element, fullText: string | undefined): string |
   }
 
   const container = element.ownerDocument.createElement('div')
-  container.innerHTML = fullText
+  setInnerHtml(container, fullText)
+
+  for (const lineBreak of container.querySelectorAll('br')) {
+    lineBreak.replaceWith('\n')
+  }
 
   return text(container)
 }
@@ -203,7 +274,27 @@ const readPhotoUrl = (photos: SubstackTweetAttrs['photos']): string | undefined 
   const parsed = parseUrl(url, placeholderBaseUrl)
 
   // A query carries a signature or an expiry, and a stored url with one stops resolving.
-  return parsed?.search === '' ? url : undefined
+  if (parsed?.search !== '') {
+    return
+  }
+
+  return url
+}
+
+const readSubstackAuthor = (attrs: SubstackTweetAttrs): string | undefined => {
+  const name = (attrs.name ?? attrs.author_name)?.trim()
+
+  if (name) {
+    return name
+  }
+
+  const username = trimString(attrs.username)
+
+  if (!username) {
+    return
+  }
+
+  return atUsername(username)
 }
 
 const extractSubstackTweet = (element: Element): EmbedResolverResult | undefined => {
@@ -213,56 +304,67 @@ const extractSubstackTweet = (element: Element): EmbedResolverResult | undefined
     return
   }
 
-  const status = readStatusUrl(attrs.url)
+  const status = readStatusUrl(parseUrlOnHosts(attrs.url, tweetHosts, isTweetUrl))
 
   if (!status) {
     return
   }
 
   return composeEmbed(status, {
-    description: readTweetText(element, attrs.full_text),
-    author: attrs.name?.trim() || attrs.username?.trim() || undefined,
-    avatar: attrs.profile_image_url?.trim() || undefined,
-    date: attrs.date?.trim() || undefined,
+    description: readTweetText(element, attrs.full_text ?? attrs.html),
+    author: readSubstackAuthor(attrs),
+    avatar: trimString(attrs.profile_image_url),
+    date: trimString(attrs.date),
     thumbnail: readPhotoUrl(attrs.photos),
   })
 }
 
-// Substack's tweet component: an empty div whose data-attrs JSON carries the whole tweet.
+// Substack's tweet component: a div whose data-attrs JSON carries the whole tweet. The earlier
+// `div.tweet` holds a static copy of the tweet and no player.
 export const twitterSubstackEmbedResolver = createMarkupEmbedResolver(
   // Sanitizers that strip classes keep data attributes, so some feeds carry the div with the
   // component name alone.
-  'div.twitter-embed[data-attrs], div[data-component-name="Twitter2ToDOM"]',
+  'div.twitter-embed[data-attrs], div.tweet[data-attrs], div[data-component-name="Twitter2ToDOM"]',
   extractSubstackTweet,
 )
 
 // The player a stored-after-render copy already points at, and the one this resolver mints, so
 // a feed carrying the frame alone still names its provider. The player has two spellings with
 // the same `id` query, and both occur in real feeds.
-const playerPaths = new Set(['/embed/Tweet.html', '/embed/index.html'])
+const playerPaths = ['/embed/Tweet.html', '/embed/index.html']
 
 // A post has no name: its words go to `description`, and the frame titles itself `Twitter Tweet`
 // or `X Post`.
-export const twitterResolveEmbed: ResolveEmbed = (url) => {
-  const parsed = parseUrl(url)
-  const id = parsed && playerPaths.has(parsed.pathname) ? parsed.searchParams.get('id') : undefined
+export const twitterResolveEmbed: ResolveUrlEmbed = (url) => {
+  const framed = isAnyOf(url.pathname, playerPaths)
+    ? getQueryParam(url.searchParams, 'id')
+    : undefined
+  const id = keepIfMatches(framed, digitsRegex)
 
-  if (id && safeStatusIdRegex.test(id)) {
+  if (id) {
     return composeEmbed({ handle: '', id }, {})
   }
 
   const status = readStatusUrl(url)
 
-  return status ? composeEmbed(status, {}) : undefined
+  if (!status) {
+    return
+  }
+
+  return composeEmbed(status, { author: readAuthor(status) })
 }
 
 // A Twitter player iframe, or a frame of the status page, which refuses framing.
 // note.com puts `x.com/{handle}/status/{id}` in every one of its Twitter figures.
-// `platform.twitter.com` and `platform.x.com` are subdomains of these two hosts.
-export const twitterIframeEmbedResolver = createUrlEmbedResolver(
-  ['twitter.com', 'x.com'],
-  twitterResolveEmbed,
-)
+export const twitterIframeEmbedResolver = createUrlEmbedResolver(frameHosts, twitterResolveEmbed)
+
+// A forum's s9e MediaEmbed helper frame, naming the status id in its url fragment.
+export const twitterS9eEmbedResolver = createS9eEmbedResolver('twitter', (id) => {
+  // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
+  const playerUrl = new URL(`https://platform.twitter.com/embed/Tweet.html${composeQuery({ id })}`)
+
+  return twitterResolveEmbed(playerUrl)
+})
 
 // The player reports its rendered height in a JSON-RPC envelope, unprompted, once the frame is
 // in view, and again when a reader expands a truncated post. The other calls in the same
@@ -274,7 +376,11 @@ export const readTwitterHeight = (data: unknown): number | undefined => {
       ? call.params[0]
       : undefined
 
-  return isPlainObject(params) ? readPixels(params.height) : undefined
+  if (!isPlainObject(params)) {
+    return
+  }
+
+  return readPixels(params.height)
 }
 
 export const twitterRenderHint: EmbedRenderHint = {

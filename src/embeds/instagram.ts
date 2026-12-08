@@ -1,63 +1,72 @@
-import { decodeSegment, isPlainObject, parseUrl } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, FieldCleaner, ResolveEmbed } from '../types.js'
-import { attr, find, jsonAttr, parsePixelSize, text } from '../utils/dom.js'
+import {
+  decodeSegment,
+  encodePathSegment,
+  includesAnyOf,
+  isAnyOf,
+  isPlainObject,
+  type Nullish,
+  toMap,
+} from 'trousse'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  FieldCleaner,
+  ResolveUrlEmbed,
+  TransformContext,
+} from '../types.js'
+import { attr, collectParagraphs, find, isElement, jsonAttr, text } from '../utils/dom.js'
+import { readEmojiText } from '../utils/emojis.js'
 import { readPixels } from '../utils/hints.js'
-import { parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
-import { atUsername, createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
+import {
+  atUsername,
+  bareHandleRegex,
+  createMarkupEmbedResolver,
+  createS9eEmbedResolver,
+  createUrlEmbedResolver,
+  matchUrl,
+} from '../utils/widgets.js'
 
 const provider = 'instagram'
 
 // `instagr.am` is the short host the pre-2013 snippets still carry.
-const instagramHosts = ['instagram.com', 'instagr.am']
+const hosts = ['instagram.com', 'instagr.am']
 
 // `audio` sits where a shortcode does, under `/reels/audio/{id}`, and names a sound, not a post.
-const nonShortcodeSegments = new Set(['audio'])
+const nonShortcodeSegments = ['audio']
 
 // Instagram's own routes sit where an account does: `share/p/{token}` carries a redirect
-// token, not a shortcode, and reading it as one mints a frame that cannot load.
-const sitePathSegments = new Set([
-  'about',
-  'accounts',
-  'api',
-  'challenge',
-  'developer',
-  'direct',
-  'explore',
-  'legal',
-  'share',
-  'stories',
-  'web',
-])
+// token, not a shortcode, and reading it as one mints a frame that cannot load. `explore`,
+// `accounts` and the other routes redirect `{route}/p/{code}` to the post, so they read as one.
+const sitePathSegments = ['challenge', 'developer', 'share', 'stories']
 
 // The account names the poster, not the post, so it is matched and dropped.
 // `tv` is the retired IGTV route and `reels` the plural spelling of the reel.
-const postPathRegex = /^\/(?:([A-Za-z0-9_.]+)\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/
-const safeShortcodeRegex = /^[A-Za-z0-9_-]+$/
+const postPathRegex =
+  /^\/(?:(?<handle>[A-Za-z0-9_.]+)\/)?(?<kind>p|reel|reels|tv)\/(?<shortcode>[^/]+)/i
 
 type Post = { kind: string; shortcode: string }
 
-const readPostUrl = (value: string | undefined): Post | undefined => {
-  const parsed = parseUrlOnHosts(value, instagramHosts)
-
+const readPostUrl = (parsed: URL | undefined): Post | undefined => {
   if (!parsed) {
     return
   }
 
-  const match = parsed.pathname.match(postPathRegex)
+  const post = postPathRegex.exec(parsed.pathname)?.groups
 
-  if (!match) {
+  if (!post) {
     return
   }
 
-  if (match[1] && sitePathSegments.has(match[1])) {
+  if (post.handle && isAnyOf(post.handle, sitePathSegments)) {
     return
   }
 
-  if (nonShortcodeSegments.has(match[3])) {
+  if (isAnyOf(post.shortcode, nonShortcodeSegments)) {
     return
   }
 
-  return { kind: match[2] === 'reels' ? 'reel' : match[2], shortcode: match[3] }
+  return { kind: isAnyOf(post.kind, 'reels') ? 'reel' : post.kind, shortcode: post.shortcode }
 }
 
 // The captioned frame renders the post's text under the picture, so which of the two a
@@ -79,44 +88,38 @@ const composeEmbed = (
   }
 }
 
-// Tumblr wraps the quote in a figure that repeats the post url percent-encoded and states the
-// size the embed rendered at. That is the only size a blockquote ever comes with: the quote
-// itself declares a max-width and never a height, so the declared-size pass finds nothing on it.
+// Tumblr wraps the quote in a figure that repeats the post url percent-encoded.
 const wrapperSelector = 'figure[data-provider="instagram"]'
 
-const readWrapper = (
-  element: Element,
-): { post?: Post; size: { width?: number; height?: number } } => {
-  const figure = element.closest(wrapperSelector)
+const readWrapperPost = (element: Element, context: TransformContext): Post | undefined => {
+  const wrapper = element.closest(wrapperSelector)
+  const dataUrl = attr(wrapper, 'data-url')
 
-  if (!figure) {
-    return { size: {} }
+  if (!wrapper || !dataUrl) {
+    return
   }
 
-  const dataUrl = attr(figure, 'data-url')
-  const width = parsePixelSize(attr(figure, 'data-orig-width'))
-  const height = parsePixelSize(attr(figure, 'data-orig-height'))
+  const declared = matchUrl(decodeSegment(dataUrl) ?? dataUrl, context)
+  const link = parseUrlOnHosts(declared, hosts)
 
-  return {
-    post: readPostUrl(decodeSegment(dataUrl) ?? dataUrl),
-    // Stated together or not at all: a lone height would claim a fixed box the embed does
-    // not have.
-    size: width && height ? { width, height } : {},
-  }
+  return readPostUrl(link)
 }
 
 // Where the post is named, in the order the shapes provide it: the attribute the dialog writes,
 // then any anchor in the quote, which the pre-2018 versions and every sanitized copy leave as
 // the only trace.
-const findPost = (element: Element): Post | undefined => {
-  const declared = readPostUrl(attr(element, 'data-instgrm-permalink'))
+const findPost = (element: Element, context: TransformContext): Post | undefined => {
+  const declaredUrl = matchUrl(attr(element, 'data-instgrm-permalink'), context)
+  const permalink = parseUrlOnHosts(declaredUrl, hosts)
+  const declared = readPostUrl(permalink)
 
   if (declared) {
     return declared
   }
 
   for (const anchor of element.querySelectorAll('a[href]')) {
-    const post = readPostUrl(attr(anchor, 'href'))
+    const link = parseUrlOnHosts(attr(anchor, 'href'), hosts)
+    const post = readPostUrl(link)
 
     if (post) {
       return post
@@ -125,22 +128,21 @@ const findPost = (element: Element): Post | undefined => {
 }
 
 // `/{handle}/` on its own: the account page, as the dated byline links it.
-const profilePathRegex = /^\/([A-Za-z0-9_.]{1,30})\/?$/
+const profilePathRegex = /^\/([A-Za-z0-9_.]+)\/?$/
 // The handle as the byline spells it beside the display name, `(@handle)`. A sanitized copy
 // keeps only the bare `@handle`, which is read second: inside a quote that still carries its
 // caption, the first bare @token is as likely to be a mention as the author.
-const bylineHandleRegex = /\(@([A-Za-z0-9_.]{1,30})\)/
-const bareHandleRegex = /@([A-Za-z0-9_.]{1,30})/
+const bylineHandleRegex = /\(@([A-Za-z0-9_.]+)\)/
+
+const readAnchorHandle = (anchor: Element): string | undefined => {
+  const parsed = parseUrlOnHosts(attr(anchor, 'href'), hosts)
+
+  return profilePathRegex.exec(parsed?.pathname ?? '')?.[1]
+}
 
 const readProfileHandle = (element: Element): string | undefined => {
   for (const anchor of element.querySelectorAll('a[href]')) {
-    const parsed = parseUrlOnHosts(attr(anchor, 'href'), instagramHosts)
-
-    if (!parsed) {
-      continue
-    }
-
-    const handle = parsed.pathname.match(profilePathRegex)?.[1]
+    const handle = readAnchorHandle(anchor)
 
     if (handle) {
       return handle
@@ -149,49 +151,58 @@ const readProfileHandle = (element: Element): string | undefined => {
 }
 
 // The byline paragraph: the one that links the account or dates the post.
-const findByline = (element: Element): Element | undefined => {
-  return find(element, 'p', (paragraph) => {
-    return Boolean(find(paragraph, 'time') ?? readProfileHandle(paragraph))
+const isByline = (paragraph: ReadonlyArray<Node>): boolean => {
+  return paragraph.some((node) => {
+    if (!isElement(node)) {
+      return false
+    }
+
+    if (node.matches('time') || find(node, 'time')) {
+      return true
+    }
+
+    if (node.matches('a[href]') && readAnchorHandle(node)) {
+      return true
+    }
+
+    return Boolean(readProfileHandle(node))
   })
 }
 
 const readContent = (element: Element): Partial<EmbedResolverResult> => {
-  const byline = findByline(element)
+  const paragraphs = collectParagraphs(element)
+  const byline = paragraphs.find(isByline)
   // Only beside a byline: the modern skeleton's first paragraph is its own chrome.
   // The older dialog puts the caption in a paragraph above the byline "A post shared by {name}
   // (@handle) on {date}", and the current one writes neither.
-  const caption = byline ? find(element, 'p', (paragraph) => paragraph !== byline) : undefined
+  const caption = byline ? paragraphs.find((paragraph) => paragraph !== byline) : undefined
   const time = find(element, 'time')
   const quoted = text(element)
   const handle =
     readProfileHandle(element) ??
-    quoted?.match(bylineHandleRegex)?.[1] ??
-    (caption ? undefined : quoted?.match(bareHandleRegex)?.[1])
+    bylineHandleRegex.exec(quoted ?? '')?.[1] ??
+    (caption ? undefined : bareHandleRegex.exec(quoted ?? '')?.[1])
 
   return {
-    description: text(caption),
+    description: readEmojiText(caption),
     // The display name sits behind a localized "A post shared by" prefix in the shape that
     // still carries it, so the handle is the half every era spells the same way.
     author: handle ? atUsername(handle) : undefined,
-    date: attr(time, 'datetime') ?? text(time),
+    date: attr(time, 'datetime'),
   }
 }
 
 // Instagram's share dialog ships a post as a blockquote skeleton only its `embed.js` loader fills.
 export const instagramBlockquoteEmbedResolver = createMarkupEmbedResolver(
   'blockquote.instagram-media, blockquote[data-instgrm-permalink]',
-  (element) => {
-    const wrapper = readWrapper(element)
-    const post = findPost(element) ?? wrapper.post
+  (element, context) => {
+    const post = findPost(element, context) ?? readWrapperPost(element, context)
 
     if (!post) {
       return
     }
 
-    return composeEmbed(post, element.hasAttribute('data-instgrm-captioned'), {
-      ...readContent(element),
-      ...wrapper.size,
-    })
+    return composeEmbed(post, element.hasAttribute('data-instgrm-captioned'), readContent(element))
   },
 )
 
@@ -199,9 +210,11 @@ export const instagramBlockquoteEmbedResolver = createMarkupEmbedResolver(
 export const instagramAmpEmbedResolver = createMarkupEmbedResolver(
   'amp-instagram[data-shortcode], amp-instagram[shortcode]',
   (element) => {
-    const shortcode = attr(element, 'data-shortcode') ?? attr(element, 'shortcode')
+    const declared = attr(element, 'data-shortcode') ?? attr(element, 'shortcode')
+    // The shortcode comes out of its attribute decoded, and it goes into a path.
+    const shortcode = encodePathSegment(declared ?? '')
 
-    if (!shortcode || !safeShortcodeRegex.test(shortcode)) {
+    if (!shortcode) {
       return
     }
 
@@ -212,29 +225,49 @@ export const instagramAmpEmbedResolver = createMarkupEmbedResolver(
 
 type SubstackPostAttributes = {
   instagram_id?: string
-  title?: string | null
-  author_name?: string | null
-  thumbnail_url?: string | null
-  profile_pic_url?: string | null
-  timestamp?: string | null
+  title?: Nullish<string>
+  author_name?: Nullish<string>
+  thumbnail_url?: Nullish<string>
+  profile_pic_url?: Nullish<string>
+  timestamp?: Nullish<string>
 }
 
-// The current og:title quotes the caption behind the poster's name, and the payload carries no
-// field holding the caption on its own.
-const wrappedCaptionRegex = / on Instagram: ["\u201c]/
+// The og:title quotes the caption behind the poster's name, and the payload carries no field
+// holding the caption on its own. The quote mark follows the era of the post, not its language.
+const wrappedCaptionRegex = / on Instagram: (["\u201c\u201d])([\s\S]*)/
+
+const closingQuotes = toMap({ '"': '"', '\u201c': '\u201d', '\u201d': '\u201d' })
 
 // Instagram's og:title, which the payload carries in place of a caption field.
 const readPayloadCaption = (title: string | undefined): string | undefined => {
-  if (!title || wrappedCaptionRegex.test(title)) {
+  if (!title) {
     return
   }
 
-  return title
+  const wrapped = wrappedCaptionRegex.exec(title)
+
+  if (!wrapped) {
+    return title
+  }
+
+  const [, opening, rest] = wrapped
+  const closing = closingQuotes.get(opening)
+
+  // A title cut at 64 characters ends in `…` with no closing mark, so only a fragment is left.
+  if (!closing || !rest.endsWith(closing)) {
+    return
+  }
+
+  return rest.slice(0, -closing.length) || undefined
 }
 
 // Only a rehosted copy: the earliest payloads carry Instagram's signed CDN url, long expired.
-const readRehostedUrl = (url: string | null | undefined): string | undefined => {
-  return url?.includes('__ss-rehost__') ? url : undefined
+const readRehostedUrl = (url: Nullish<string>): string | undefined => {
+  if (!url || !includesAnyOf(url, '__ss-rehost__')) {
+    return
+  }
+
+  return url
 }
 
 // Substack ships an Instagram post as a childless div with the whole card as JSON in `data-attrs`.
@@ -242,9 +275,10 @@ export const instagramSubstackEmbedResolver = createMarkupEmbedResolver(
   'div.instagram-embed-wrap[data-attrs], div[data-component-name="InstagramToDOM"]',
   (element) => {
     const attributes = jsonAttr<SubstackPostAttributes>(element, 'data-attrs')
-    const shortcode = attributes?.instagram_id
+    // The payload's shortcode comes out decoded, and it goes into a path.
+    const shortcode = encodePathSegment(attributes?.instagram_id ?? '')
 
-    if (!shortcode || !safeShortcodeRegex.test(shortcode)) {
+    if (!attributes || !shortcode) {
       return
     }
 
@@ -267,29 +301,34 @@ export const instagramSubstackEmbedResolver = createMarkupEmbedResolver(
 // Its query and hash (`cr`, `wp`, `rd`, `rp`) describe the embedding page, not the player.
 // A post has no name: its words go to `description`, and the frame titles itself `Instagram`
 // or nothing.
-export const instagramResolveEmbed: ResolveEmbed = (url) => {
+export const instagramResolveEmbed: ResolveUrlEmbed = (url) => {
   const post = readPostUrl(url)
 
   if (!post) {
     return
   }
 
-  const parsed = parseUrl(url, placeholderBaseUrl)
-
-  return composeEmbed(post, parsed?.pathname.includes('/embed/captioned') === true)
+  return composeEmbed(post, includesAnyOf(url.pathname, '/embed/captioned'))
 }
 
-export const instagramIframeEmbedResolver = createUrlEmbedResolver(
-  instagramHosts,
-  instagramResolveEmbed,
-)
+export const instagramIframeEmbedResolver = createUrlEmbedResolver(hosts, instagramResolveEmbed)
+
+// A forum's s9e MediaEmbed helper frame, naming the post's shortcode in its url fragment.
+export const instagramS9eEmbedResolver = createS9eEmbedResolver('instagram', (shortcode) => {
+  // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
+  const postUrl = new URL(`https://www.instagram.com/p/${encodePathSegment(shortcode)}/`)
+
+  return instagramResolveEmbed(postUrl)
+})
 
 // The player measures itself once mounted and reports it under a `MEASURE` type. `LOADING`
 // and `MOUNTED` come through the same channel without a size.
 export const readInstagramHeight = (data: unknown): number | undefined => {
-  return isPlainObject(data) && data.type === 'MEASURE' && isPlainObject(data.details)
-    ? readPixels(data.details.height)
-    : undefined
+  if (!isPlainObject(data) || data.type !== 'MEASURE' || !isPlainObject(data.details)) {
+    return
+  }
+
+  return readPixels(data.details.height)
 }
 
 export const instagramFieldCleaners: Array<FieldCleaner> = [

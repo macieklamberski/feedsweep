@@ -1,7 +1,10 @@
-import type { CiteResolver } from '../types.js'
+import { trimString } from 'trousse'
+import type { WidgetResolver } from '../types.js'
 import { buildCite } from '../utils/cites.js'
 import { attr, find, jsonAttr, text } from '../utils/dom.js'
 import * as styles from '../utils/styles.js'
+
+const provider = 'tumblr'
 
 type TumblrLinkData = {
   type?: string
@@ -16,22 +19,23 @@ type TumblrLinkData = {
 
 // Comparable form of a URL, or of anchor text showing one: Tumblr drops the scheme and may
 // truncate with an ellipsis when it renders a link as its own label.
-const urlScheme = /^https?:\/\//
-const urlTail = /[…/]+$/ // Trailing ellipsis (U+2026) or slash characters
+const urlSchemeRegex = /^https?:\/\//
+const urlTailRegex = /[…/]+$/ // Trailing ellipsis (U+2026) or slash characters
 
 const bareUrl = (value: string): string => {
-  return value.replace(urlScheme, '').replace(urlTail, '')
+  return value.replace(urlSchemeRegex, '').replace(urlTailRegex, '')
 }
 
 // Tumblr's NPF link block: a bare anchor with the card as JSON, or a painted card, poster in CSS.
 // The url is usually wrapped in t.umblr.com/redirect or href.li, sometimes nested.
-export const tumblrCiteResolver: CiteResolver = {
+export const tumblrCiteResolver: WidgetResolver = {
+  step: 'block',
   kind: 'cite',
   selector: '.npf_link, .npf-link-block',
   extract: (element) => {
     if (element.matches('.npf-link-block')) {
       return buildCite({
-        provider: 'tumblr',
+        provider,
         url: attr(find(element, 'a'), 'href'),
         title: text(element, '.title'),
         description: text(element, '.description'),
@@ -47,25 +51,28 @@ export const tumblrCiteResolver: CiteResolver = {
     }
 
     const anchor = find(element, 'a')
-    const url = data.url?.trim() || attr(anchor, 'href')
+    const url = trimString(data.url) ?? attr(anchor, 'href')
 
     // The anchor repeats the title when there is one and shows the link itself when there is
     // not, so it only works as a fallback once it is checked against the link.
     const anchorText = text(anchor)
+    const displayUrl = trimString(data.display_url) ?? url
     const isLinkText =
-      !!url && !!anchorText && bareUrl(data.display_url ?? url).startsWith(bareUrl(anchorText))
+      !!url && !!anchorText && !!displayUrl && bareUrl(displayUrl).startsWith(bareUrl(anchorText))
+
+    const posters = Array.isArray(data.poster) ? data.poster : []
 
     return buildCite({
-      provider: 'tumblr',
+      provider,
       url,
       // The anchor shows the link itself when there is no title, so without the check that link
       // text becomes the title.
-      title: data.title?.trim() || (isLinkText ? undefined : anchorText),
+      title: trimString(data.title) ?? (isLinkText ? undefined : anchorText),
       description: data.description,
       author: data.author,
       publisher: data.site_name,
       // Recent posts list posters by media_key only, so the first entry can carry no url.
-      thumbnail: data.poster?.find((poster) => poster.url)?.url,
+      thumbnail: posters.find((poster) => poster.url)?.url,
     })
   },
 }

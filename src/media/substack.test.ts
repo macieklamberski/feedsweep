@@ -77,12 +77,14 @@ describeForEachParser('substackMediaResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    // The id is interpolated straight into a url, so a value that is not the shape Substack
-    // emits is dropped rather than used to build one.
-    it('should return undefined when mediaUploadId is not a uuid', async () => {
+    it('should keep an upload id holding slashes inside one path segment', async () => {
       const value = makeContainer('native-video-embed', { mediaUploadId: '../../etc/passwd' })
+      const expected: MediaResolverResult = {
+        tag: 'video',
+        src: 'https://api.substack.com/api/v1/video/upload/..%2F..%2Fetc%2Fpasswd/src',
+      }
 
-      expect(await extract(value)).toBeUndefined()
+      expect(await extract(value)).toEqual(expected)
     })
 
     it('should return undefined when mediaUploadId is empty', async () => {

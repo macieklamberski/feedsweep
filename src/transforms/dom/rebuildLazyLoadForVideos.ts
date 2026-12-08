@@ -1,23 +1,43 @@
-import { vimeoResolveEmbed } from '../../embeds/vimeo.js'
-import { youtubeResolveEmbed } from '../../embeds/youtube.js'
+import { resolveUrl } from 'trousse'
+import { hosts as vimeoHosts, vimeoResolveEmbed } from '../../embeds/vimeo.js'
+import { hosts as youtubeHosts, youtubeResolveEmbed } from '../../embeds/youtube.js'
 import type { DomTransform } from '../../types.js'
+import { attr } from '../../utils/dom.js'
+import { absoluteUrlRegex, parseUrlOnHosts } from '../../utils/urls.js'
 import { createIframe } from '../../utils/widgets.js'
 
-// A hand-built embed url drops the ?h= hash an unlisted Vimeo needs.
-const resolveEmbedSource = [youtubeResolveEmbed, vimeoResolveEmbed]
+const vimeoOrigin = 'https://vimeo.com'
+
+// The player src a facade url names, on either platform the plugin supports.
+const readPlayerSrc = (url: string | undefined): string | undefined => {
+  const youtube = parseUrlOnHosts(url, youtubeHosts)
+
+  if (youtube) {
+    return youtubeResolveEmbed(youtube)?.src
+  }
+
+  const vimeo = parseUrlOnHosts(url, vimeoHosts)
+
+  if (vimeo) {
+    return vimeoResolveEmbed(vimeo)?.src
+  }
+}
 
 // Lazy Load for Videos ships a facade anchor with the watch url and builds the iframe on click.
 export const rebuildLazyLoadForVideos: DomTransform = () => (document) => {
   for (const anchor of document.querySelectorAll('a.preview-lazyload')) {
-    const url = anchor.getAttribute('data-video-uri') ?? anchor.getAttribute('href')
+    let uri = attr(anchor, 'data-video-uri')
 
-    if (!url) {
-      continue
+    // The plugin writes Vimeo's api path, `/videos/{id}`, in data-video-uri, which names no host.
+    if (uri && !absoluteUrlRegex.test(uri)) {
+      uri = resolveUrl(uri, vimeoOrigin)
     }
 
     let source: string | undefined
-    for (const resolveEmbed of resolveEmbedSource) {
-      source = resolveEmbed(url)?.src
+
+    for (const url of [uri, attr(anchor, 'href')]) {
+      source = readPlayerSrc(url)
+
       if (source) {
         break
       }

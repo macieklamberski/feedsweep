@@ -1,0 +1,59 @@
+import { composeQuery, getQueryParam, getQueryParams, isAnyOf, isString } from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
+import { readPixels } from '../utils/hints.js'
+import { createUrlEmbedResolver } from '../utils/widgets.js'
+
+const provider = 'acuityscheduling'
+
+// The page host only, since `embed.acuityscheduling.com` serves the sizing script and the
+// "Book now" button script, which opens the scheduler in an overlay.
+const hosts = ['app.acuityscheduling.com']
+
+// Each picks what the scheduler offers: one appointment type or a category of them, one
+// calendar, one location.
+const schedulerParams = ['owner', 'appointmentType', 'calendarID', 'location']
+
+const sizingMessageRegex = /^sizing:(\d+)$/
+
+// The scheduler, `schedule.php?owner={id}`, as the embed code writes it. It redirects to a
+// `/schedule/{hash}` path that only the server can derive from the owner.
+export const acuityschedulingResolveEmbed: ResolveUrlEmbed = (url) => {
+  const owner = getQueryParam(url.searchParams, 'owner')
+
+  if (!isAnyOf(url.pathname, '/schedule.php') || !owner) {
+    return
+  }
+
+  // The embed code repeats `owner`, and the first one is kept.
+  const query = composeQuery(getQueryParams(url, schedulerParams))
+  const appointmentType = getQueryParam(url.searchParams, 'appointmentType')
+
+  return {
+    provider,
+    id: appointmentType ? `${owner}/${appointmentType}` : owner,
+    src: `https://app.acuityscheduling.com/schedule.php${query}`,
+    url: `https://app.acuityscheduling.com/schedule.php${query}`,
+  }
+}
+
+// Acuity Scheduling's inline scheduler iframe, sized by a script that feeds strip.
+export const acuityschedulingEmbedResolver = createUrlEmbedResolver(
+  hosts,
+  acuityschedulingResolveEmbed,
+)
+
+// The scheduler posts its rendered height unasked, as the string `sizing:{height}`, again on
+// each step it changes to.
+export const readAcuityschedulingHeight = (data: unknown): number | undefined => {
+  if (!isString(data)) {
+    return
+  }
+
+  return readPixels(sizingMessageRegex.exec(data)?.[1])
+}
+
+export const acuityschedulingRenderHint: EmbedRenderHint = {
+  provider,
+  origin: 'https://app.acuityscheduling.com',
+  readHeight: readAcuityschedulingHeight,
+}

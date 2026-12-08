@@ -1,18 +1,23 @@
-import { getPathSegments, isPlainObject } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveEmbed } from '../types.js'
-import { attr, parsePixelSize, text } from '../utils/dom.js'
+import { getPathSegments, isAnyOf, isPlainObject } from 'trousse'
+import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import { attr, text } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import {
+  createMarkupEmbedResolver,
+  createS9eEmbedResolver,
+  createUrlEmbedResolver,
+} from '../utils/widgets.js'
 
 const provider = 'reddit'
 
-const redditHosts = ['reddit.com', 'redditmedia.com']
+const hosts = ['reddit.com', 'redditmedia.com']
 
-const safeNameRegex = /^[A-Za-z0-9_-]+$/
-// The post counter started at one base36 character in 2005, and two-character permalinks are still
-// linked from real feeds.
-const safeThingIdRegex = /^[a-z0-9]+$/i
+// A removed account's byline links `/user/[deleted]/`, which names nobody.
+const deletedAccountNames = ['[deleted]', '%5Bdeleted%5D']
+
+// reddit.com spells an account `u` or `user`, and embed.reddit.com answers only `user`.
+const userScopes = ['user', 'u']
 
 // What a permalink names. A post carries a title, a comment does not, and a subreddit names
 // neither, so the kind decides which fields the widget can fill.
@@ -24,26 +29,35 @@ type RedditTarget = {
   publisher: string
 }
 
-const parseRedditPath = (value: string | undefined): Array<string> | undefined => {
-  const parsed = parseUrlOnHosts(value, redditHosts)
-
-  if (!parsed) {
+const parseRedditPath = (value: URL | undefined): Array<string> | undefined => {
+  if (!value) {
     return
   }
 
-  return getPathSegments(parsed)
+  return getPathSegments(value)
 }
 
-const parseTarget = (value: string | undefined): RedditTarget | undefined => {
+const readScope = (segment: string | undefined): 'r' | 'user' | undefined => {
+  if (isAnyOf(segment, 'r')) {
+    return 'r'
+  }
+
+  if (isAnyOf(segment, userScopes)) {
+    return 'user'
+  }
+}
+
+const parseTarget = (value: URL | undefined): RedditTarget | undefined => {
   const segments = parseRedditPath(value)
 
   if (!segments) {
     return
   }
 
-  const [scope, name, comments, postId] = segments
+  const [segment, name, comments, postId, , commentId] = segments
+  const scope = readScope(segment)
 
-  if ((scope !== 'r' && scope !== 'user') || !name || !safeNameRegex.test(name)) {
+  if (!scope || !name) {
     return
   }
 
@@ -52,10 +66,18 @@ const parseTarget = (value: string | undefined): RedditTarget | undefined => {
   // A bare profile is not a target: embed.reddit.com/user/{name}/ answers 404.
   // A profile post, /user/{name}/comments/{id}/, renders like any other.
   if (comments === undefined) {
-    return scope === 'r' ? { kind: 'subreddit', path: `r/${name}`, publisher } : undefined
+    if (scope !== 'r') {
+      return
+    }
+
+    return {
+      kind: 'subreddit',
+      path: `r/${name}`,
+      publisher,
+    }
   }
 
-  if (comments !== 'comments' || !postId || !safeThingIdRegex.test(postId)) {
+  if (!isAnyOf(comments, 'comments') || !postId) {
     return
   }
 
@@ -65,12 +87,8 @@ const parseTarget = (value: string | undefined): RedditTarget | undefined => {
   // A sixth segment is the comment the widget quotes, sitting behind the title slug. Reddit
   // writes `/comment/{id}/` in place of that slug on its own permalinks and serves both, so
   // the canonical form is the one minted and the slug itself never travels.
-  const commentId = segments[5]
-
   if (commentId) {
-    return safeThingIdRegex.test(commentId)
-      ? { kind: 'comment', path: `${post}/comment/${commentId}`, publisher }
-      : undefined
+    return { kind: 'comment', path: `${post}/comment/${commentId}`, publisher }
   }
 
   return { kind: 'post', path: post, publisher }
@@ -78,9 +96,14 @@ const parseTarget = (value: string | undefined): RedditTarget | undefined => {
 
 // A profile link, which names the poster and nothing embeddable.
 const parseAuthor = (value: string | undefined): string | undefined => {
-  const [scope, name, rest] = parseRedditPath(value) ?? []
+  const [segment, name, rest] = parseRedditPath(parseUrlOnHosts(value, hosts)) ?? []
 
-  if (scope !== 'user' || rest !== undefined || !name || !safeNameRegex.test(name)) {
+  if (
+    readScope(segment) !== 'user' ||
+    rest !== undefined ||
+    !name ||
+    isAnyOf(name, deletedAccountNames)
+  ) {
     return
   }
 
@@ -110,18 +133,22 @@ const readWidget = (element: Element): EmbedResolverResult | undefined => {
 
   for (const anchor of element.querySelectorAll('a[href]')) {
     const href = attr(anchor, 'href')
-    const anchorTarget = parseTarget(href)
+    const anchorTarget = parseTarget(parseUrlOnHosts(href, hosts))
 
-    target ??= anchorTarget
+    if (target === undefined) {
+      target = anchorTarget
+    }
 
     // A comment widget's first anchor reads "Comment" in the dialog's language, not the title.
     // A comment widget links the comment first and its discussion second, and only the second
     // carries the title.
-    if (anchorTarget?.kind === 'post') {
-      title ??= text(anchor)
+    if (anchorTarget?.kind === 'post' && title === undefined) {
+      title = text(anchor)
     }
 
-    author ??= parseAuthor(href)
+    if (author === undefined) {
+      author = parseAuthor(href)
+    }
   }
 
   if (!target) {
@@ -132,11 +159,7 @@ const readWidget = (element: Element): EmbedResolverResult | undefined => {
   // either into the player's `created` query beside `showedits`, which hides the edits made after
   // the embed code was generated. So both stamp the embed, and neither reaches `date`.
 
-  // data-embed-height is the height Reddit's dialog states, spelled as an inline style as well, and
-  // neither states a width.
-  const height = parsePixelSize(attr(element, 'data-embed-height'))
-
-  return composeEmbed(target, { title, author, height })
+  return composeEmbed(target, { title, author })
 }
 
 // Reddit's snippet: a blockquote of links that only the widgets.js loader turns into the card.
@@ -147,20 +170,37 @@ export const redditWidgetEmbedResolver = createMarkupEmbedResolver(
   readWidget,
 )
 
-export const redditResolveEmbed: ResolveEmbed = (url, element) => {
+export const redditResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const target = parseTarget(url)
 
-  return target ? composeEmbed(target, { title: attr(element, 'title') }) : undefined
+  if (!target) {
+    return
+  }
+
+  return composeEmbed(target, { title: attr(element, 'title') })
 }
 
 // The embed.reddit.com frame the loader builds, kept by exports that stored the rendered page.
 // redditmedia.com redirects to embed.reddit.com path for path.
-export const redditIframeEmbedResolver = createUrlEmbedResolver(redditHosts, redditResolveEmbed)
+export const redditIframeEmbedResolver = createUrlEmbedResolver(hosts, redditResolveEmbed)
+
+// A forum's s9e MediaEmbed helper frame, naming the post as `{subreddit}/comments/{id}` in its
+// url fragment.
+export const redditS9eEmbedResolver = createS9eEmbedResolver('reddit', (fragment) => {
+  // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
+  const postUrl = new URL(`https://www.reddit.com/r/${fragment}`)
+
+  return redditResolveEmbed(postUrl)
+})
 
 // The player reports its height under a `resize.embed` type, first as 0 and then as the rendered
 // value once the post is in, so the first message reads as nothing.
 export const readRedditHeight = (data: unknown): number | undefined => {
-  return isPlainObject(data) && data.type === 'resize.embed' ? readPixels(data.data) : undefined
+  if (!isPlainObject(data) || data.type !== 'resize.embed') {
+    return
+  }
+
+  return readPixels(data.data)
 }
 
 export const redditRenderHint: EmbedRenderHint = {
