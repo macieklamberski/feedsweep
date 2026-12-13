@@ -6,13 +6,10 @@ import {
   defaultStandardDomTransforms,
   defaultStringTransforms,
 } from './defaults.js'
-import type { TransformContentOptions, TransformContext } from './types.js'
+import type { TidyContentOptions, TransformContext } from './types.js'
 import { applyDomTransforms, applyStringTransforms } from './utils/transforms.js'
 
-export const transformContent = async (
-  html: string,
-  options: TransformContentOptions,
-): Promise<string> => {
+export const tidyContent = async (html: string, options: TidyContentOptions): Promise<string> => {
   const context: TransformContext = {
     ...defaultContext,
     baseUrl: options.baseUrl,
@@ -49,6 +46,9 @@ export const transformContent = async (
 
   return afterDom
 }
+
+/** @deprecated Use `tidyContent`. Removed in 3.0.0. */
+export const transformContent = tidyContent
 
 export {
   defaultAllDomTransforms,
@@ -197,6 +197,7 @@ export type {
   ResolveUrlFn,
   ScopedAttribute,
   StringTransform,
+  TidyContentOptions,
   TransformContentOptions,
   TransformContext,
   UrlPattern,
