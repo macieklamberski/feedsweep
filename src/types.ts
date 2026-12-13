@@ -262,7 +262,7 @@ export type StringTransform = (context: TransformContext) => (html: string) => M
 
 export type ParseHtmlFn = (html: string) => MaybePromise<Document>
 
-export type TransformContentOptions = {
+export type TidyContentOptions = {
   parseHtmlFn: ParseHtmlFn
   baseUrl?: string
   sameSiteUrls?: Array<string>
@@ -286,3 +286,6 @@ export type TransformContentOptions = {
   // enclosures and duplicate leading images). Ignored when `domTransforms` is set explicitly.
   heuristics?: boolean
 }
+
+/** @deprecated Use `TidyContentOptions`. Removed in 3.0.0. */
+export type TransformContentOptions = TidyContentOptions

@@ -19,10 +19,10 @@ npm install feedsweep linkedom
 ## Quick Start
 
 ```typescript
-import { transformContent } from 'feedsweep'
+import { tidyContent } from 'feedsweep'
 import { parseHtml } from 'feedsweep/linkedom'
 
-const result = await transformContent('<p>Check <img data-src="photo.jpg"> and visit /about</p>', {
+const result = await tidyContent('<p>Check <img data-src="photo.jpg"> and visit /about</p>', {
   parseHtmlFn: parseHtml,
   baseUrl: 'https://example.com/post/1',
 })
@@ -30,7 +30,7 @@ const result = await transformContent('<p>Check <img data-src="photo.jpg"> and v
 
 ## Transforms
 
-Inventory of every transform exported from the package. Most are enabled by default; pass a custom `stringTransforms` / `domTransforms` array via `transformContent` options to override. Transforms marked _Heuristic (opt-in)_ make a best-judgement guess and may drop content, so they are excluded from the standard pipeline — enable them with `heuristics: true` (see Options).
+Inventory of every transform exported from the package. Most are enabled by default; pass a custom `stringTransforms` / `domTransforms` array via `tidyContent` options to override. Transforms marked _Heuristic (opt-in)_ make a best-judgement guess and may drop content, so they are excluded from the standard pipeline. Enable them with `heuristics: true` (see Options).
 
 | Transform | Description |
 | --- | --- |
@@ -154,11 +154,11 @@ A placeholder may also carry `data-embed-params`: settings the publisher chose f
 ## Options
 
 ```typescript
-import { fixLazyImages, resolveRelativeUrls, stripControlChars, transformContent } from 'feedsweep'
+import { fixLazyImages, resolveRelativeUrls, stripControlChars, tidyContent } from 'feedsweep'
 import { parseHtml } from 'feedsweep/linkedom'
 import { cleanUrl, defaultUnwrappers, downloadMeasurementUnwrappers, imageProxyUnwrappers } from 'urlpurify'
 
-const result = transformContent(html, {
+const result = tidyContent(html, {
   // Required: function that turns an HTML string into a `Document`. See "DOM library".
   parseHtmlFn: parseHtml,
   // Base URL for resolving relative URLs.
@@ -208,7 +208,7 @@ const result = transformContent(html, {
 })
 ```
 
-All caller-provided functions (`parseHtmlFn`, `resolveUrlFn`, `cleanUrlFn`, `matchUrlFn`, `assetProxyFn`, `isSafeUrlFn`, `enrichEmbedFn`, `enrichCiteFn`, `parseDateFn`, `highlightFn`) must not throw — an exception is not caught and rejects the `transformContent` promise.
+All caller-provided functions (`parseHtmlFn`, `resolveUrlFn`, `cleanUrlFn`, `matchUrlFn`, `assetProxyFn`, `isSafeUrlFn`, `enrichEmbedFn`, `enrichCiteFn`, `parseDateFn`, `highlightFn`) must not throw: an exception is not caught and rejects the `tidyContent` promise.
 
 Code blocks are highlighted only when they declare a language (`language-*` class, `data-language`, Pandoc/Rouge/Expressive Code/etc.); unlabeled blocks are left plain rather than guessed at. The default highlighter is highlight.js (exported as `defaultHighlightFn` / `hljsHighlightFn`); replace it with `highlightFn`.
 
@@ -224,25 +224,25 @@ Feedsweep is parser-agnostic. You provide `parseHtmlFn` — a function that turn
 
 ```typescript
 // linkedom (recommended default)
-import { transformContent } from 'feedsweep'
+import { tidyContent } from 'feedsweep'
 import { parseHtml } from 'feedsweep/linkedom'
 
-await transformContent(html, { parseHtmlFn: parseHtml, baseUrl })
+await tidyContent(html, { parseHtmlFn: parseHtml, baseUrl })
 
 // jsdom
-import { transformContent } from 'feedsweep'
+import { tidyContent } from 'feedsweep'
 import { JSDOM } from 'jsdom'
 
-await transformContent(html, {
+await tidyContent(html, {
   parseHtmlFn: (raw) => new JSDOM(`<!doctype html><body>${raw}</body>`).window.document,
   baseUrl,
 })
 
 // happy-dom
-import { transformContent } from 'feedsweep'
+import { tidyContent } from 'feedsweep'
 import { Window } from 'happy-dom'
 
-await transformContent(html, {
+await tidyContent(html, {
   parseHtmlFn: (raw) => {
     const window = new Window()
     window.document.body.innerHTML = raw

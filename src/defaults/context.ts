@@ -17,7 +17,7 @@ import {
 } from './selectors.js'
 import { defaultHighlightFn, defaultResolveUrlFn } from './transforms.js'
 
-// The context transformContent builds before it applies the caller's options.
+// The context tidyContent builds before it applies the caller's options.
 export const defaultContext: TransformContext = {
   widgetResolvers: defaultWidgetResolvers,
   mediaSrcAttributes: defaultMediaSrcAttributes,
