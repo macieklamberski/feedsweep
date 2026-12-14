@@ -156,7 +156,7 @@ A placeholder may also carry `data-embed-params`: settings the publisher chose f
 ```typescript
 import { fixLazyImages, resolveRelativeUrls, stripControlChars, tidyContent } from 'feedsweep'
 import { parseHtml } from 'feedsweep/linkedom'
-import { cleanUrl, defaultUnwrappers, downloadMeasurementUnwrappers, imageProxyUnwrappers } from 'urlpurify'
+import { defaultUnwrappers, downloadMeasurementUnwrappers, imageProxyUnwrappers, purifyUrl } from 'urlpurifier'
 
 const result = tidyContent(html, {
   // Required: function that turns an HTML string into a `Document`. See "DOM library".
@@ -170,12 +170,13 @@ const result = tidyContent(html, {
   resolveUrlFn: (url, baseUrl) => resolve(url, baseUrl),
   // Rewrite anchor hrefs: unwrap redirects and strip tracking params, also on the url and the src of embed placeholders.
   // The resolvers read every carrier url through it too, so a cleaner that unwraps an embed proxy hands them the player.
-  cleanUrlFn: cleanUrl,
+  cleanUrlFn: purifyUrl,
   // Clean a url only to compare it with another, as every duplicate check and the emoji
   // recognition do. The output keeps the url cleanUrlFn gives. Defaults to cleanUrlFn. The image
-  // proxy unwrappers let a resized copy match its source and a proxied emoji be recognised.
+  // proxy unwrappers, such as Jetpack's, Blogger's, Gmail's and Invision Community's, let a resized
+  // copy match its source and a proxied emoji be recognised.
   matchUrlFn: (url) =>
-    cleanUrl(url, {
+    purifyUrl(url, {
       unwrappers: [...defaultUnwrappers, ...downloadMeasurementUnwrappers, ...imageProxyUnwrappers],
     }),
   // Feed item enclosures (audio/video/image), injected into the content.
