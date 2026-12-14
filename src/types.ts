@@ -268,7 +268,7 @@ export type TidyContentOptions = {
   sameSiteUrls?: Array<string>
   feedImageUrls?: Array<string>
   enclosures?: Array<Enclosure>
-  resolveUrlFn?: ResolveUrlFn
+  resolveUrlFn?: ResolveUrlFn // Gets the url trousse repairUrl repaired
   cleanUrlFn?: CleanUrlFn
   // Cleans a url only to compare it with another, as every duplicate check and the emoji
   // recognition do. Defaults to cleanUrlFn. The output keeps the url cleanUrlFn gives.

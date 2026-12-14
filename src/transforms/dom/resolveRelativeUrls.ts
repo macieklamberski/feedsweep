@@ -6,6 +6,7 @@ import { countSrcsetCandidates, parseSrcset } from '../../utils/images.js'
 import {
   absoluteUrlRegex,
   collapseSlashRuns,
+  getUrlHooks,
   resolveOrKeepUrl,
   urlAttributes,
 } from '../../utils/urls.js'
@@ -62,7 +63,7 @@ const resolveSrcset = (element: Element, context: TransformContext): void => {
 
   const resolved = entries.map((entry) => ({
     ...entry,
-    url: context.resolveUrlFn(entry.url, context.baseUrl) ?? entry.url,
+    url: getUrlHooks(context).repairAndResolveUrl(entry.url, context.baseUrl) ?? entry.url,
   }))
 
   element.setAttribute('srcset', stringifySrcset(resolved))

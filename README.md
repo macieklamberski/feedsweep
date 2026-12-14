@@ -165,7 +165,8 @@ const result = tidyContent(html, {
   baseUrl: 'https://example.com/post/1',
   // Other URLs of the same item, such as its guid. An in-page link written against one of them shortens to a fragment.
   sameSiteUrls: ['https://example.com/?p=1'],
-  // Resolve a relative URL against the base URL (defaults to standard URL resolution).
+  // Resolve a relative URL against the base URL (defaults to trousse `resolveUrl`). It gets the url
+  // trousse `repairUrl` repaired, and only an absolute http(s) answer is kept.
   resolveUrlFn: (url, baseUrl) => resolve(url, baseUrl),
   // Rewrite anchor hrefs: unwrap redirects and strip tracking params, also on the url and the src of embed placeholders.
   // The resolvers read every carrier url through it too, so a cleaner that unwraps an embed proxy hands them the player.
@@ -208,7 +209,7 @@ const result = tidyContent(html, {
 })
 ```
 
-All caller-provided functions (`parseHtmlFn`, `resolveUrlFn`, `cleanUrlFn`, `matchUrlFn`, `assetProxyFn`, `isSafeUrlFn`, `enrichEmbedFn`, `enrichCiteFn`, `parseDateFn`, `highlightFn`) must not throw: an exception is not caught and rejects the `tidyContent` promise.
+All caller-provided functions (`parseHtmlFn`, `resolveUrlFn`, `cleanUrlFn`, `matchUrlFn`, `assetProxyFn`, `isSafeUrlFn`, `enrichEmbedFn`, `enrichCiteFn`, `parseDateFn`, `highlightFn`) must not throw: an exception is not caught and rejects the `tidyContent` promise. The url hooks (`resolveUrlFn`, `cleanUrlFn`, `matchUrlFn`) are sync: one that returns a promise rejects it with a `TypeError`.
 
 Code blocks are highlighted only when they declare a language (`language-*` class, `data-language`, Pandoc/Rouge/Expressive Code/etc.); unlabeled blocks are left plain rather than guessed at. The default highlighter is highlight.js (exported as `defaultHighlightFn` / `hljsHighlightFn`); replace it with `highlightFn`.
 
