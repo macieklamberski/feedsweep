@@ -1,3 +1,4 @@
+import { setKey } from 'trousse'
 import { type EmojiGlyph, glyphFromCodepoints } from './emojis.js'
 
 export type EmojiCarrier = 'au' | 'docomo' | 'softbank' | 'google'
@@ -354,7 +355,7 @@ const getTable = (carrier: EmojiCarrier): Map<number, EmojiGlyph> => {
     }
   }
 
-  tables[carrier] = table
+  setKey(tables, carrier, table)
 
   return table
 }
