@@ -3,7 +3,6 @@ import { isHostOf } from 'trousse'
 import { baseContext } from '../tests.js'
 import {
   cleanUrl,
-  filterUrlQuery,
   parseUrlOnHosts,
   prepareUrl,
   repairCarrierUrl,
@@ -232,6 +231,13 @@ describe('repairUrl', () => {
     expect(repairUrl(valueUrl)).toBe(expectedUrl)
   })
 
+  it('should read a raw &#038; as the ampersand it escapes', () => {
+    const value = 'https://example.com/watch?a=1&#038;b=2'
+    const expected = 'https://example.com/watch?a=1&b=2'
+
+    expect(repairUrl(value)).toBe(expected)
+  })
+
   it('should keep a url on another scheme as written, an escaped ampersand included', () => {
     const valueUrl = 'mailto:x@example.com?subject=hi&amp;body=there'
 
@@ -337,41 +343,5 @@ describe('repairCarrierUrl', () => {
     const expected = 'https://platform.example/v/abc123?hl=en'
 
     expect(repairCarrierUrl(value)).toBe(expected)
-  })
-})
-
-describe('filterUrlQuery', () => {
-  const isKept = (name: string) => {
-    return name === 'file' || name.startsWith('pwc[')
-  }
-
-  it('should keep only the pairs the predicate accepts, in the order written', () => {
-    const value = new URL('https://example.com/e?utm_source=feed&file=a.ts&fbclid=abc')
-
-    expect(filterUrlQuery(value, isKept)).toBe('?file=a.ts')
-  })
-
-  it('should keep a repeated parameter once per pair', () => {
-    const value = new URL('https://example.com/e?file=a.ts&file=b.ts')
-
-    expect(filterUrlQuery(value, isKept)).toBe('?file=a.ts&file=b.ts')
-  })
-
-  it('should keep a bracketed name as written', () => {
-    const value = new URL('https://example.com/e?pwc[size]=fit')
-
-    expect(filterUrlQuery(value, isKept)).toBe('?pwc[size]=fit')
-  })
-
-  it('should return an empty string when nothing is kept', () => {
-    const value = new URL('https://example.com/e?utm_source=feed')
-
-    expect(filterUrlQuery(value, isKept)).toBe('')
-  })
-
-  it('should return an empty string for a url with no query', () => {
-    const value = new URL('https://example.com/e')
-
-    expect(filterUrlQuery(value, isKept)).toBe('')
   })
 })

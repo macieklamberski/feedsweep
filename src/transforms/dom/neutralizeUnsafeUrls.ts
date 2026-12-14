@@ -1,7 +1,8 @@
 import { parseSrcset, stringifySrcset } from 'srcset'
+import { stripUrlIgnorableChars } from 'trousse'
 import type { DomTransform, IsSafeUrlFn, UrlRole } from '../../types.js'
 import { svgHrefAttribute, walkElements } from '../../utils/dom.js'
-import { groupUrlAttributesByTag, stripUrlIgnorableChars, urlAttributes } from '../../utils/urls.js'
+import { groupUrlAttributesByTag, urlAttributes } from '../../utils/urls.js'
 
 // Inert replacements that keep the element but render nothing: a same-page no-op for
 // links, the empty document for media (about:blank loads nothing and runs nothing).

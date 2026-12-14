@@ -1,6 +1,5 @@
-import { type PartialNullish, trimString } from 'trousse'
+import { isDeadHref, type PartialNullish, trimString } from 'trousse'
 import type { CiteResolverResult } from '../types.js'
-import { isDeadHref } from './urls.js'
 
 // What a resolver scrapes: the result fields as the markup or the JSON blob carries them,
 // untrimmed and nullish wherever the field is absent.

@@ -1,6 +1,7 @@
 import {
   composeQuery,
   encodePathSegment,
+  filterQuery,
   getPathSegments,
   getQueryParam,
   isAnyOf,
@@ -8,7 +9,7 @@ import {
 } from 'trousse'
 import type { EmbedRenderHint, FieldCleaner, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { filterUrlQuery, repairUrl } from '../utils/urls.js'
+import { repairUrl } from '../utils/urls.js'
 import {
   createMarkupEmbedResolver,
   createUrlEmbedResolver,
@@ -61,7 +62,7 @@ export const extractBlubrryEmbed = (url: URL): BlubrryPlayer | undefined => {
 
   if (segments.length === 2 && keyword && route && isAnyOf(route, showRoutes)) {
     const position = isAnyOf(route, 'playlist')
-      ? filterUrlQuery(url, (name) => isAnyOf(name, playlistPositionParams))
+      ? filterQuery(url, (name) => isAnyOf(name, playlistPositionParams))
       : ''
 
     return { kind: 'show', id: keyword, route, position }
