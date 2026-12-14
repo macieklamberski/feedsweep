@@ -196,6 +196,13 @@ describeForEachParser('transformContent', (parseHtml) => {
     expect(result).toMatch(lineBreakAfterBraceRegex)
   })
 
+  it('should decode a fragment whose tags and entities are both doubled', async () => {
+    const value = '<div>&amp;lt;p&amp;gt;Tom&amp;lt;/p&amp;gt;</div>'
+    const expected = '<p>Tom</p>'
+
+    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+  })
+
   it('should label a Tistory code block with its data-ke-language language', async () => {
     const value = html`
       <pre

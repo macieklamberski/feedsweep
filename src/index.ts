@@ -79,6 +79,7 @@ export { convertSmartframeEmbeds } from './transforms/dom/convertSmartframeEmbed
 export { convertTradingEconomicsEmbeds } from './transforms/dom/convertTradingEconomicsEmbeds.js'
 export { convertUcozSpoilerButtons } from './transforms/dom/convertUcozSpoilerButtons.js'
 export { convertWidgets } from './transforms/dom/convertWidgets.js'
+export { decodeDoubleEncodedEntities } from './transforms/dom/decodeDoubleEncodedEntities.js'
 export { decodeDoubleEncodedTags } from './transforms/dom/decodeDoubleEncodedTags.js'
 export { demoteHeadings } from './transforms/dom/demoteHeadings.js'
 export { enrichCitePlaceholders } from './transforms/dom/enrichCitePlaceholders.js'
