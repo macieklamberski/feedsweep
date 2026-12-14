@@ -1,5 +1,7 @@
 import {
   audioExtensions,
+  type ComposedUrlHooks,
+  composeUrlHooks,
   documentExtensions,
   endsWithAnyOf,
   fixMalformedQuery,
@@ -10,7 +12,6 @@ import {
   type Nullish,
   normalizeUrl,
   parseUrl,
-  trimString,
   trimUrlValues,
   videoExtensions,
   webAudioExtensions,
@@ -321,6 +322,25 @@ export const filterUrlQuery = (url: URL, isKept: (name: string) => boolean): str
   return pairs.length > 0 ? `?${pairs.join('&')}` : ''
 }
 
+const urlHooksByContext = new WeakMap<TransformContext, ComposedUrlHooks>()
+
+// The context's url hooks composed once per context: the default repair, then its resolveUrlFn
+// and the http(s) guard, and its matchUrlFn, which falls back to its cleanUrlFn.
+export const getUrlHooks = (context: TransformContext): ComposedUrlHooks => {
+  let hooks = urlHooksByContext.get(context)
+
+  if (!hooks) {
+    hooks = composeUrlHooks({
+      resolveUrlFn: context.resolveUrlFn,
+      matchUrlFn: context.matchUrlFn ?? context.cleanUrlFn,
+      cleanUrlFn: context.cleanUrlFn,
+    })
+    urlHooksByContext.set(context, hooks)
+  }
+
+  return hooks
+}
+
 // Overloaded so a definite URL returns a string, with no undefined fallback needed at the call
 // site. Only a possibly-undefined input widens the result.
 type ResolveOrKeepUrl = {
@@ -333,21 +353,18 @@ export const resolveOrKeepUrl: ResolveOrKeepUrl = ((url, context: TransformConte
     return url || undefined
   }
 
-  return context.resolveUrlFn(url, context.baseUrl) ?? url
+  return getUrlHooks(context).repairAndResolveUrl(url, context.baseUrl) ?? url
 }) as ResolveOrKeepUrl
 
-// Untrimmed, a whitespace-only url resolves to the base url itself.
 export const resolveOrDropUrl = (
   url: string | undefined,
   context: TransformContext,
 ): string | undefined => {
-  const trimmed = trimString(url)
-
-  if (!trimmed) {
+  if (!url) {
     return
   }
 
-  return context.resolveUrlFn(trimmed, context.baseUrl)
+  return getUrlHooks(context).repairAndResolveUrl(url, context.baseUrl)
 }
 
 // Overloaded the same way and for the same reason as resolveOrKeepUrl: cleaning a definite url
@@ -362,7 +379,7 @@ const applyCleaner = (url: string, isRepaired: boolean, context?: TransformConte
     return url
   }
 
-  const cleaned = context.cleanUrlFn(isRepaired ? repairUrl(url) : url)
+  const cleaned = getUrlHooks(context).cleanUrl(isRepaired ? repairUrl(url) : url)
 
   // An empty cleaned url keeps the input url.
   if (!cleaned) {
@@ -391,20 +408,19 @@ export const cleanMatchUrl: CleanUrl = ((url, context?: TransformContext) => {
   }
 
   const repaired = repairUrl(url)
-  const matchUrlFn = context?.matchUrlFn ?? context?.cleanUrlFn
 
-  if (!matchUrlFn) {
+  if (!context) {
     return repaired
   }
 
-  const cleaned = matchUrlFn(repaired)
+  const matched = getUrlHooks(context).matchUrl(repaired)
 
-  // An empty cleaned url keeps the repaired url.
-  if (!cleaned) {
+  // An empty matched url keeps the repaired url.
+  if (!matched) {
     return repaired
   }
 
-  return cleaned
+  return matched
 }) as CleanUrl
 
 // The src of a frame no resolver claims reaches the cleaner as written. The repairs read a url's

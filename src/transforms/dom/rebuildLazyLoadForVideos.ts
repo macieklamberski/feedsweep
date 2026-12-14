@@ -1,4 +1,4 @@
-import { resolveUrl } from 'trousse'
+import { composeUrlHooks } from 'trousse'
 import { hosts as vimeoHosts, vimeoResolveEmbed } from '../../embeds/vimeo.js'
 import { hosts as youtubeHosts, youtubeResolveEmbed } from '../../embeds/youtube.js'
 import type { DomTransform } from '../../types.js'
@@ -7,6 +7,7 @@ import { absoluteUrlRegex, parseUrlOnHosts } from '../../utils/urls.js'
 import { createIframe } from '../../utils/widgets.js'
 
 const vimeoOrigin = 'https://vimeo.com'
+const { repairAndResolveUrl } = composeUrlHooks()
 
 // The player src a facade url names, on either platform the plugin supports.
 const readPlayerSrc = (url: string | undefined): string | undefined => {
@@ -30,7 +31,7 @@ export const rebuildLazyLoadForVideos: DomTransform = () => (document) => {
 
     // The plugin writes Vimeo's api path, `/videos/{id}`, in data-video-uri, which names no host.
     if (uri && !absoluteUrlRegex.test(uri)) {
-      uri = resolveUrl(uri, vimeoOrigin)
+      uri = repairAndResolveUrl(uri, vimeoOrigin)
     }
 
     let source: string | undefined

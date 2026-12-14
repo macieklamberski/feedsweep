@@ -5,6 +5,7 @@ import {
   unwrapProxiedEmoji,
   withEmojiPresentation,
 } from '../../utils/emojis.js'
+import { getUrlHooks } from '../../utils/urls.js'
 import { createImage } from '../../utils/widgets.js'
 
 const wrapFallbackText = (document: Document, text: string): Element => {
@@ -26,7 +27,8 @@ const createEmojiImage = (document: Document, src: string, alt: string | undefin
 
 // Emoji images and wrappers, which render oversized or as nothing without the site's CSS.
 export const convertEmojis: DomTransform = (context) => {
-  const { emojiResolvers, resolveUrlFn, baseUrl } = context
+  const { emojiResolvers, baseUrl } = context
+  const { repairAndResolveUrl } = getUrlHooks(context)
   const selectors = batchSelectors(emojiResolvers.map((resolver) => resolver.selector))
 
   return (document) => {
@@ -96,7 +98,7 @@ export const convertEmojis: DomTransform = (context) => {
 
         // The url comes from an attribute resolveRelativeUrls does not read.
         if ('image' in result) {
-          const src = resolveUrlFn(result.image, baseUrl) ?? result.image
+          const src = repairAndResolveUrl(result.image, baseUrl) ?? result.image
           element.replaceWith(createEmojiImage(document, src, result.alt))
           return
         }

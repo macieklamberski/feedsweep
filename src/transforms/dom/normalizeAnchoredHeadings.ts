@@ -10,7 +10,7 @@ import {
   placeholderSelector,
   text,
 } from '../../utils/dom.js'
-import { isSamePage } from '../../utils/urls.js'
+import { getUrlHooks, isSamePage } from '../../utils/urls.js'
 import { createLink } from '../../utils/widgets.js'
 
 const supTags = new Set(['sup'])
@@ -70,7 +70,10 @@ const slugify = (value: string): string => {
 }
 
 // A heading permalink shipped as a wrapping #fragment link, a stray glyph or a bare <a name>.
-export const normalizeAnchoredHeadings: DomTransform = ({ baseUrl, resolveUrlFn }) => {
+export const normalizeAnchoredHeadings: DomTransform = (context) => {
+  const { baseUrl } = context
+  const { repairAndResolveUrl } = getUrlHooks(context)
+
   return (document) => {
     const headings = document.querySelectorAll(headingSelector)
 
@@ -145,7 +148,7 @@ export const normalizeAnchoredHeadings: DomTransform = ({ baseUrl, resolveUrlFn 
         const qualifies =
           isSymbolOnly ||
           hasKnownClass ||
-          (slugMatch && isSamePage(href ?? '', baseUrl, resolveUrlFn))
+          (slugMatch && isSamePage(href ?? '', baseUrl, repairAndResolveUrl))
 
         if (!qualifies) {
           continue
