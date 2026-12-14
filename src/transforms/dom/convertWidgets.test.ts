@@ -797,16 +797,14 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     expect(await transform(value, customContext)).toEqualHtml(expected)
   })
 
-  it('should let consumer override resolveUrlFn to allow non-default schemes', async () => {
+  it('should keep a frame whose resolveUrlFn answers a non-http(s) scheme', async () => {
     const customContext: TransformContext = {
       ...baseContext,
       widgetResolvers: [],
       resolveUrlFn: (url) => url,
     }
     const value = '<iframe src="custom-scheme://payload"></iframe>'
-    const expected = html`
-      <div data-embed-src="custom-scheme://payload"></div>
-    `
+    const expected = '<iframe src="custom-scheme://payload"></iframe>'
 
     expect(await transform(value, customContext)).toEqualHtml(expected)
   })
