@@ -66,6 +66,19 @@ describeForEachParser('stripDeadAnchors', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should unwrap anchor with bare hash href after a control character', async () => {
+    const value = '<p><a href="&#x01;#">jump</a></p>'
+    const expected = '<p>jump</p>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should preserve anchor with a non-breaking space href, a relative path', async () => {
+    const value = '<p><a href="&#xa0;">guide</a></p>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
   it('should preserve anchor with relative href that has a space inside javascript:', async () => {
     const value = '<p><a href="java script:void(0)">guide</a></p>'
 

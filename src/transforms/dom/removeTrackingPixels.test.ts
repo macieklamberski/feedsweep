@@ -257,6 +257,13 @@ describeForEachParser('removeTrackingPixels', (parseHtml) => {
       expect(await transform(value)).toEqualHtml('')
     })
 
+    it('should keep a relative image when a tracking host is example.com', async () => {
+      const value = '<img src="/t.gif?id=abc">'
+      const context: TransformContext = { ...baseContext, trackingUrls: [{ host: 'example.com' }] }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
     it('should not remove The Conversation content images on other subdomains', async () => {
       const value = '<img src="https://images.theconversation.com/files/1/photo.jpg" alt="Photo">'
 

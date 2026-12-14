@@ -1,6 +1,5 @@
-import { getPathSegments, getQueryParam, isAnyOf, startsWithAnyOf } from 'trousse'
+import { filterQuery, getPathSegments, getQueryParam, isAnyOf, startsWithAnyOf } from 'trousse'
 import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
-import { filterUrlQuery } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'reverbnation'
@@ -74,7 +73,7 @@ export const reverbnationResolveEmbed: ResolveUrlEmbed = (url) => {
   return {
     provider,
     id,
-    src: composeSource(id, widget ? filterUrlQuery(url, isWidgetParam) : ''),
+    src: composeSource(id, widget ? filterQuery(url, isWidgetParam) : ''),
     ...sizes.widget,
   }
 }
