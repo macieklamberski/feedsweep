@@ -1,4 +1,4 @@
-import { coerceArray, type Nullish, t, toMap, trimString } from 'trousse'
+import { coerceArray, type Nullish, setKey, t, toMap, trimString } from 'trousse'
 import locales from '../locales.json' with { type: 'json' }
 import type { EmojiResolverResult, TransformContext } from '../types.js'
 import { attr, isElement, isText } from './dom.js'
@@ -95,7 +95,7 @@ export const mergeEmojiNames = (tables: Array<EmojiNameTable>): Record<string, E
         )
       }
 
-      merged[name] = glyph
+      setKey(merged, name, glyph)
     }
   }
 

@@ -8,6 +8,7 @@ import {
   isHostOf,
   isHostOrSubdomainOf,
   parseUrl,
+  setKey,
   trimObject,
 } from 'trousse'
 import type { ResolveUrlEmbed } from '../types.js'
@@ -238,7 +239,7 @@ export const arcgisWidgetEmbedResolver = createMarkupEmbedResolver(
       const value = attr(element, name)
 
       if (value) {
-        params[name] = value
+        setKey(params, name, value)
       }
     }
 
