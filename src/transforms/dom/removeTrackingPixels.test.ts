@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { defaultTrackingUrls } from '../../defaults.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { baseContext, createProxyUnwrapFn, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { removeTrackingPixels } from './removeTrackingPixels.js'
@@ -339,6 +339,29 @@ describeForEachParser('removeTrackingPixels', (parseHtml) => {
       const value = '<img src="https://notfeedsportal.com/photo.jpg">'
 
       expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should remove an image the matcher unwraps to a tracking host', async () => {
+      const value =
+        '<img src="https://images.example.com/proxy?url=https%3A%2F%2Fda.feedsportal.com%2Fc%2F12345%2Fabc.gif">'
+      const context: TransformContext = {
+        ...baseContext,
+        matchUrlFn: createProxyUnwrapFn('images.example.com', 'url'),
+      }
+
+      expect(await transform(value, context)).toEqualHtml('')
+    })
+
+    it('should keep an image the cleaner unwraps when the matcher keeps it', async () => {
+      const value =
+        '<img src="https://images.example.com/proxy?url=https%3A%2F%2Fda.feedsportal.com%2Fc%2F12345%2Fabc.gif">'
+      const context: TransformContext = {
+        ...baseContext,
+        cleanUrlFn: createProxyUnwrapFn('images.example.com', 'url'),
+        matchUrlFn: (url) => url,
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
     })
   })
 
