@@ -47,6 +47,15 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
 
       expect(await transform(value)).toEqualHtml(expected)
     })
+
+    it('should shorten a link the matcher unwraps to the same page', async () => {
+      const value =
+        '<p><a href="https://redirect.example.org/?u=https%3A%2F%2Fexample.com%2Fblog%2Fpost#sec">jump</a></p>'
+      const context: TransformContext = { ...pageContext, matchUrlFn: unwrapRedirect }
+      const expected = '<p><a href="#sec">jump</a></p>'
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
   })
 
   describe('leaves untouched', () => {

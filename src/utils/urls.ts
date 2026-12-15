@@ -25,7 +25,7 @@ import {
   webImageExtensions,
   webVideoExtensions,
 } from 'trousse'
-import type { AssetType, ResolveUrlFn, TransformContext, UrlRole } from '../types.js'
+import type { AssetType, TransformContext, UrlRole } from '../types.js'
 
 // A url read out of a query value or a JSON attribute often names no host of its own.
 export const placeholderBaseUrl = 'https://example.com'
@@ -462,7 +462,7 @@ export const prepareUrl: PrepareUrl = ((url: string | undefined, context: Transf
 export const isSamePage = (
   href: string,
   baseUrl: string | undefined,
-  resolveUrlFn: ResolveUrlFn,
+  context: TransformContext,
 ): boolean => {
   if (href.startsWith('#')) {
     return true
@@ -472,15 +472,16 @@ export const isSamePage = (
     return false
   }
 
-  const resolvedHref = resolveUrlFn(href, baseUrl)
-  const resolvedBase = resolveUrlFn(baseUrl, undefined)
+  const { repairAndResolveUrl, matchUrl } = getUrlHooks(context)
+  const resolvedHref = repairAndResolveUrl(href, baseUrl)
+  const resolvedBase = repairAndResolveUrl(baseUrl)
 
   if (!resolvedHref || !resolvedBase) {
     return false
   }
 
-  const target = parseUrl(resolvedHref)
-  const base = parseUrl(resolvedBase)
+  const target = parseUrl(matchUrl(resolvedHref))
+  const base = parseUrl(matchUrl(resolvedBase))
 
   if (!target || !base) {
     return false
