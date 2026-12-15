@@ -383,7 +383,7 @@ const isSameStem = (left: string, right: string): boolean => {
 }
 
 // The ids a player names: a placeholder carries data-embed-*, a raw iframe carries src.
-const getVideoIds = (video: Element): Array<string> => {
+const getVideoIds = (video: Element, context?: TransformContext): Array<string> => {
   const ids = new Set<string>()
   const dataId = video.getAttribute('data-embed-id')
 
@@ -392,7 +392,7 @@ const getVideoIds = (video: Element): Array<string> => {
   }
 
   for (const attribute of ['data-embed-src', 'data-embed-url', 'src']) {
-    const href = video.getAttribute(attribute)
+    const href = cleanMatchUrl(video.getAttribute(attribute) ?? undefined, context)
     const id = extractVideoId(parseUrlOnHosts(href, youtubeHosts))
 
     if (id) {
@@ -403,7 +403,7 @@ const getVideoIds = (video: Element): Array<string> => {
   return [...ids].filter((id) => id.length >= minimumKeyLength)
 }
 
-const getVideoFileStems = (video: Element): Array<string> => {
+const getVideoFileStems = (video: Element, context?: TransformContext): Array<string> => {
   if (video.localName !== 'video') {
     return []
   }
@@ -411,7 +411,7 @@ const getVideoFileStems = (video: Element): Array<string> => {
   const stems: Array<string> = []
 
   for (const file of [video, ...video.querySelectorAll('source')]) {
-    const stem = getFileStem(file.getAttribute('src') ?? '')
+    const stem = getFileStem(cleanMatchUrl(file.getAttribute('src') ?? '', context))
 
     if (stem && stem.length >= minimumKeyLength) {
       stems.push(stem)
@@ -445,7 +445,7 @@ export const findPosterEvidence = (
 ): PosterEvidence | undefined => {
   const decoded = decodeUrl(src)
 
-  for (const id of getVideoIds(video)) {
+  for (const id of getVideoIds(video, context)) {
     if (createIdRegex(id).exec(decoded)) {
       return 'id'
     }
@@ -456,9 +456,12 @@ export const findPosterEvidence = (
   if (thumbnail) {
     // A generic name like YouTube's `hqdefault.jpg` repeats across videos, so only a file beside
     // the poster counts by name.
-    const stem = getFileStem(src) ?? ''
+    const matchedSrc = cleanMatchUrl(src, context)
+    const matchedThumbnail = cleanMatchUrl(thumbnail, context)
+    const stem = getFileStem(matchedSrc) ?? ''
     const isSameName =
-      getFolder(src) === getFolder(thumbnail) && isSameStem(stem, getFileStem(thumbnail) ?? '')
+      getFolder(matchedSrc) === getFolder(matchedThumbnail) &&
+      isSameStem(stem, getFileStem(matchedThumbnail) ?? '')
 
     if (
       isSameName ||
@@ -470,9 +473,9 @@ export const findPosterEvidence = (
     return
   }
 
-  const stem = getFileStem(src) ?? ''
+  const stem = getFileStem(cleanMatchUrl(src, context)) ?? ''
 
-  if (getVideoFileStems(video).some((videoStem) => isSameStem(stem, videoStem))) {
+  if (getVideoFileStems(video, context).some((videoStem) => isSameStem(stem, videoStem))) {
     return 'stem'
   }
 }

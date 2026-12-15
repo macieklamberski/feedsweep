@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
 import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { baseContext, createProxyUnwrapFn, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { assignVideoPosters } from './assignVideoPosters.js'
@@ -476,6 +476,65 @@ describeForEachParser('assignVideoPosters', (parseHtml) => {
     `
 
     expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should drop a proxied image the matcher reads as the video poster in another size', async () => {
+    const value = html`
+      <img src="https://images.example.com/proxy?url=https%3A%2F%2Fexample.org%2Fvideo%2Fwu_1js1kiblr%2Fwu_1js1kiblr-1280.jpg">
+      <video poster="https://example.org/video/wu_1js1kiblr/wu_1js1kiblr.jpg">
+        <source src="https://example.org/video/wu_1js1kiblr/wu_1js1kiblr.m3u8">
+      </video>
+    `
+    const context: TransformContext = {
+      ...baseContext,
+      matchUrlFn: createProxyUnwrapFn('images.example.com', 'url'),
+    }
+    const expected = html`
+      <video poster="https://example.org/video/wu_1js1kiblr/wu_1js1kiblr.jpg">
+        <source src="https://example.org/video/wu_1js1kiblr/wu_1js1kiblr.m3u8">
+      </video>
+    `
+
+    expect(await transform(value, context)).toEqualHtml(expected)
+  })
+
+  it('should move a thumbnail naming the id of a player the matcher unwraps', async () => {
+    const value = html`
+      <img src="https://img.youtube.com/vi/SeDnERmDjms/maxresdefault.jpg">
+      <div data-embed-src="https://example.com/cookiebar/block/de/6?redirect=https%3A%2F%2Fwww.youtube.com%2Fembed%2FSeDnERmDjms"></div>
+    `
+    const context: TransformContext = {
+      ...baseContext,
+      matchUrlFn: createProxyUnwrapFn('example.com', 'redirect'),
+    }
+    const expected = html`
+      <div
+        data-embed-src="https://example.com/cookiebar/block/de/6?redirect=https%3A%2F%2Fwww.youtube.com%2Fembed%2FSeDnERmDjms"
+        data-embed-thumbnail="https://img.youtube.com/vi/SeDnERmDjms/maxresdefault.jpg"
+      ></div>
+    `
+
+    expect(await transform(value, context)).toEqualHtml(expected)
+  })
+
+  it('should move a proxied image the matcher reads as named after the video file', async () => {
+    const value = html`
+      <img src="https://example.org/uploads/com-sona-150x150.png">
+      <video>
+        <source src="https://images.example.com/proxy?url=https%3A%2F%2Fexample.org%2Fuploads%2Fcom-sona.mp4">
+      </video>
+    `
+    const context: TransformContext = {
+      ...baseContext,
+      matchUrlFn: createProxyUnwrapFn('images.example.com', 'url'),
+    }
+    const expected = html`
+      <video poster="https://example.org/uploads/com-sona-150x150.png">
+        <source src="https://images.example.com/proxy?url=https%3A%2F%2Fexample.org%2Fuploads%2Fcom-sona.mp4">
+      </video>
+    `
+
+    expect(await transform(value, context)).toEqualHtml(expected)
   })
 
   it("should keep another video's thumbnail with the same generic file name", async () => {
