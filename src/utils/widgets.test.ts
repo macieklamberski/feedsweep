@@ -1882,6 +1882,13 @@ describe('matchUrl', () => {
 
       expect(matchUrl(rewritten, context)).toBe('https://www.youtube.com/embed/M7lc1UVf-VE')
     })
+
+    it('should hand the matcher a relative url repaired once', () => {
+      const value = '/embed/123?q=&amp;lt;b&utm_source=feed'
+      const expected = 'https://example.com/embed/123?q=&lt;b'
+
+      expect(clean(value, stripUtmSourceFn)).toBe(expected)
+    })
   })
 })
 

@@ -281,6 +281,16 @@ export const resolveOrKeepUrl: ResolveOrKeepUrl = ((url, context: TransformConte
   return getUrlHooks(context).repairAndResolveUrl(url, context.baseUrl) ?? url
 }) as ResolveOrKeepUrl
 
+// A url a caller already repaired resolves with no second repair, and one that will not resolve
+// stays as given.
+export const resolveRepairedUrl = (url: string, context: TransformContext): string => {
+  if (absoluteUrlRegex.test(url)) {
+    return url
+  }
+
+  return getUrlHooks(context).resolveUrl(url, context.baseUrl) ?? url
+}
+
 export const resolveOrDropUrl = (
   url: string | undefined,
   context: TransformContext,

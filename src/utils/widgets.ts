@@ -37,14 +37,14 @@ import {
 } from './dom.js'
 import {
   audioFileRegex,
-  cleanMatchUrl,
   cleanResolvedUrl,
+  getUrlHooks,
   isMediaWikiFilePage,
   parseUrlOnHosts,
   prepareUrl,
   repairUrl,
   resolveOrDropUrl,
-  resolveOrKeepUrl,
+  resolveRepairedUrl,
   videoFileRegex,
 } from './urls.js'
 
@@ -152,12 +152,12 @@ const applyMatcher = (url: string, context: TransformContext): string => {
 
   // A matcher reads the host, which a protocol-relative or site-relative url names only once
   // resolved.
-  const resolved = resolveOrKeepUrl(repairUrl(url), context)
-  const matched = cleanMatchUrl(resolved, context)
+  const resolved = resolveRepairedUrl(repairUrl(url), context)
+  const matched = getUrlHooks(context).matchUrl(resolved)
 
-  // A matcher that changes nothing past the repairs leaves the url as written, which is what a
-  // resolver reads with no matcher.
-  if (matched === repairUrl(resolved)) {
+  // A matcher that changes nothing past the repairs, or answers with nothing, leaves the url as
+  // written, which is what a resolver reads with no matcher.
+  if (!matched || matched === resolved) {
     return url
   }
 

@@ -10,6 +10,7 @@ import {
   repairUrl,
   resolveOrDropUrl,
   resolveOrKeepUrl,
+  resolveRepairedUrl,
 } from './urls.js'
 
 describe('parseUrlOnHosts', () => {
@@ -183,6 +184,29 @@ describe('resolveOrKeepUrl', () => {
     const baseUrl = 'https://example.com'
 
     expect(resolveOrKeepUrl(undefined, { ...baseContext, baseUrl })).toBeUndefined()
+  })
+})
+
+describe('resolveRepairedUrl', () => {
+  it('should resolve a relative url against the base with no second repair', () => {
+    const valueUrl = '/search?q=&lt;b'
+    const baseUrl = 'https://example.com/post/'
+    const expectedUrl = 'https://example.com/search?q=&lt;b'
+
+    expect(resolveRepairedUrl(valueUrl, { ...baseContext, baseUrl })).toBe(expectedUrl)
+  })
+
+  it('should keep a relative url when there is no base', () => {
+    const valueUrl = '/img.jpg'
+
+    expect(resolveRepairedUrl(valueUrl, { ...baseContext, baseUrl: undefined })).toBe(valueUrl)
+  })
+
+  it('should keep an absolute url as given', () => {
+    const valueUrl = 'https://cdn.example.com/search?q=&lt;b'
+    const baseUrl = 'https://example.com/post/'
+
+    expect(resolveRepairedUrl(valueUrl, { ...baseContext, baseUrl })).toBe(valueUrl)
   })
 })
 
