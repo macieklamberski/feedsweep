@@ -26,6 +26,7 @@ import {
 } from '../../utils/enclosures.js'
 import { findPosterEvidence, getImageFingerprint } from '../../utils/images.js'
 import {
+  absoluteUrlRegex,
   cleanResolvedUrl,
   flashFileRegex,
   getUrlHooks,
@@ -228,8 +229,10 @@ export const injectEnclosures: DomTransform = (context) => {
         continue
       }
 
+      // A relative url is read resolved, as resolveRelativeUrls hands the resolvers a frame's.
+      const readSource = absoluteUrlRegex.test(embedSource) ? embedSource : src
       const resolved = await resolveEnclosure(
-        embedSource,
+        readSource,
         enclosure,
         context.widgetResolvers,
         document,
@@ -296,7 +299,7 @@ export const injectEnclosures: DomTransform = (context) => {
       // fills the enclosure of a post with no cover with the publication logo.
       if (
         isHostOrSubdomainOf(getUrlHooks(context).matchUrl(mediaSource), context.avatarImageHosts) ||
-        feedImageFingerprints.has(getImageFingerprint(embedSource, context))
+        feedImageFingerprints.has(getImageFingerprint(readSource, context))
       ) {
         continue
       }

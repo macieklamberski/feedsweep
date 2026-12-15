@@ -66,6 +66,28 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
     expect(await transform(value, context)).toEqualHtml(expected)
   })
 
+  it('should hand the resolvers a relative enclosure url resolved against the base', async () => {
+    const value = '<p>Episode notes</p>'
+    const context: TransformContext = {
+      ...baseContext,
+      baseUrl: 'https://feeds.soundcloud.com/users/soundcloud:users:1234/sounds.rss',
+      widgetResolvers: [soundcloudEmbedResolver],
+      enclosures: [{ url: '/stream/2386923495-linear-digressions-ai.mp3', type: 'audio/mpeg' }],
+    }
+    const expected = html`
+      <div
+        data-enclosure=""
+        data-embed-provider="soundcloud"
+        data-embed-id="tracks/2386923495"
+        data-embed-src="https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/2386923495"
+        data-embed-height="166"
+      ></div>
+      <p>Episode notes</p>
+    `
+
+    expect(await transform(value, context)).toEqualHtml(expected)
+  })
+
   it('should inject a soundcloud audio enclosure naming no track as a native audio element', async () => {
     const value = '<p>Episode notes</p>'
     const context: TransformContext = {
@@ -967,6 +989,17 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(value)
     })
 
+    it('should not inject a relative image enclosure that resolves to the feed image', async () => {
+      const value = '<p>Content</p>'
+      const context: TransformContext = {
+        ...withEnclosures([{ url: '/logo.png', type: 'image/jpeg' }]),
+        baseUrl: 'https://example.com',
+        feedImageUrls: ['https://example.com/logo.png'],
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
     it('should not inject an image enclosure that matchUrlFn maps to the feed image', async () => {
       const value = '<p>Content</p>'
       const matchUrlFn = (url: string) => {
@@ -1530,6 +1563,20 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
 
     await injectEnclosures(context)(document)
     const src = document.querySelector('[data-embed-src]')?.getAttribute('data-embed-src')
+
+    expect(src).toBe(expected)
+  })
+
+  it('should repair and resolve a relative enclosure url once', async () => {
+    const document = parseHtml('<p>Content</p>')
+    const context: TransformContext = {
+      ...withEnclosures([{ url: '/clip.mp4?q=&amp;lt;b', type: 'video/mp4' }]),
+      baseUrl: 'https://example.com',
+    }
+    const expected = 'https://example.com/clip.mp4?q=&lt;b'
+
+    await injectEnclosures(context)(document)
+    const src = document.querySelector('video')?.getAttribute('src')
 
     expect(src).toBe(expected)
   })

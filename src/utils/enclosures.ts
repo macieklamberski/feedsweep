@@ -35,6 +35,12 @@ export const isFileElement = (element: Element): boolean => {
   return fileElements.includes(element.localName)
 }
 
+// An enclosure keeps its url as the feed wrote it, and injectEnclosures resolves it once. A key
+// reads it resolved, so a relative url and its absolute twin name one file.
+const readComparableUrl = (url: string, context: TransformContext): string => {
+  return resolveOrKeepUrl(url, context)
+}
+
 // One file written over `http` and `https` is one fingerprint, and the output keeps what the feed
 // wrote.
 export const buildUrlFingerprint = (
@@ -129,7 +135,7 @@ const dedupeImageEnclosures = (
       continue
     }
 
-    const key = getImageFingerprint(enclosure.url, context)
+    const key = getImageFingerprint(readComparableUrl(enclosure.url, context), context)
     const existingIndex = indexByKey.get(key)
 
     if (existingIndex === undefined) {
@@ -223,7 +229,11 @@ const foldEqualMembers = (
 
   for (const enclosure of enclosures) {
     if (enclosure.groupIndex !== undefined && isString(enclosure.url)) {
-      const fingerprint = buildUrlFingerprint(enclosure.url, isFileEnclosure(enclosure), context)
+      const fingerprint = buildUrlFingerprint(
+        readComparableUrl(enclosure.url, context),
+        isFileEnclosure(enclosure),
+        context,
+      )
 
       members.set(fingerprint, enclosure)
     }
@@ -251,7 +261,11 @@ const foldEqualMembers = (
       continue
     }
 
-    const fingerprint = buildUrlFingerprint(enclosure.url, isFileEnclosure(enclosure), context)
+    const fingerprint = buildUrlFingerprint(
+      readComparableUrl(enclosure.url, context),
+      isFileEnclosure(enclosure),
+      context,
+    )
     const member = members.get(fingerprint)
 
     if (!member) {
@@ -362,11 +376,7 @@ const extractEnclosureFromEmbed = (enclosure: Enclosure, document: Document): En
   }
 }
 
-const readEnclosure = (
-  enclosure: Enclosure,
-  document: Document,
-  context: TransformContext,
-): Enclosure => {
+const readEnclosure = (enclosure: Enclosure, document: Document): Enclosure => {
   const extracted = extractEnclosureFromEmbed(enclosure, document)
   let url = extracted.url
 
@@ -376,8 +386,7 @@ const readEnclosure = (
 
   return {
     ...extracted,
-    url: resolveOrKeepUrl(url, context),
-    playerUrl: resolveOrKeepUrl(extracted.playerUrl, context),
+    url,
   }
 }
 
@@ -397,7 +406,11 @@ const mergePlayerEnclosures = (
       }
 
       // A url read out of a player page's query may name a page, so both keep their hash.
-      const fingerprint = buildUrlFingerprint(candidate.url, false, context)
+      const fingerprint = buildUrlFingerprint(
+        readComparableUrl(candidate.url, context),
+        false,
+        context,
+      )
 
       return fingerprint === buildUrlFingerprint(nestedUrl, false, context)
     })
@@ -410,7 +423,7 @@ const mergePlayerEnclosures = (
       continue
     }
 
-    for (const nested of extractNestedUrls(player.url)) {
+    for (const nested of extractNestedUrls(readComparableUrl(player.url, context))) {
       const fileIndex = findFileIndex(nested, playerIndex)
 
       if (fileIndex === -1) {
@@ -437,8 +450,8 @@ export const prepareEnclosures = (
   document: Document,
   context: TransformContext,
 ): Array<Enclosure> => {
-  const resolved = enclosures.map((enclosure) => readEnclosure(enclosure, document, context))
-  const collapsed = collapseGroups(resolved, context)
+  const read = enclosures.map((enclosure) => readEnclosure(enclosure, document))
+  const collapsed = collapseGroups(read, context)
   const deduped = dedupeImageEnclosures(collapsed, context)
 
   return mergePlayerEnclosures(deduped, context)
