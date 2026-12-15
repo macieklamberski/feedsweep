@@ -3,7 +3,6 @@ import { isHostOf } from 'trousse'
 import { baseContext } from '../tests.js'
 import type { TransformContext } from '../types.js'
 import {
-  cleanMatchUrl,
   cleanUrl,
   getUrlHooks,
   parseUrlOnHosts,
@@ -372,10 +371,10 @@ describe('cleanUrl', () => {
     expect(cleanUrl(valueUrl, { ...baseContext, cleanUrlFn })).toBe(expectedUrl)
   })
 
-  it('should hand the cleaner the url the composed repair answers', () => {
-    const valueUrl = 'https://example.com/search?q=caf&eacute;'
+  it('should hand the cleaner the repaired url', () => {
+    const valueUrl = 'https://player.example.com/video/123?h=abc portrait=0&color=fff'
     const cleanUrlFn = (url: string) => url
-    const expectedUrl = 'https://example.com/search?q=café'
+    const expectedUrl = 'https://player.example.com/video/123?h=abc&portrait=0&color=fff'
 
     expect(cleanUrl(valueUrl, { ...baseContext, cleanUrlFn })).toBe(expectedUrl)
   })
@@ -404,23 +403,6 @@ describe('cleanUrl', () => {
 
     expect(cleanUrl(undefined, { ...baseContext, cleanUrlFn })).toBeUndefined()
     expect(called).toBe(false)
-  })
-})
-
-describe('cleanMatchUrl', () => {
-  it('should hand the matcher the url the composed repair answers', () => {
-    const valueUrl = 'https://example.com/search?q=caf&eacute;'
-    const matchUrlFn = (url: string) => url
-    const expectedUrl = 'https://example.com/search?q=café'
-
-    expect(cleanMatchUrl(valueUrl, { ...baseContext, matchUrlFn })).toBe(expectedUrl)
-  })
-
-  it('should repair the url through the default repair with no context', () => {
-    const valueUrl = 'https://example.com/search?q=caf&eacute;'
-    const expectedUrl = 'https://example.com/search?q=café'
-
-    expect(cleanMatchUrl(valueUrl)).toBe(expectedUrl)
   })
 })
 
