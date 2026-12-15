@@ -1,4 +1,5 @@
 import {
+  type ComposedUrlHooks,
   coerceArray,
   collapseSlashRuns,
   composeQuery,
@@ -142,8 +143,8 @@ type MatchUrl = {
 }
 
 // Held off the document, so a carrier no resolver claims keeps the url its publisher wrote. Keyed
-// by the context, whose hooks and base url decide the result, then by the url read.
-const matchedUrls = new WeakMap<TransformContext, Map<string, string>>()
+// by the context's composed hooks, which a hook set in place replaces, then by the url read.
+const matchedUrls = new WeakMap<ComposedUrlHooks, Map<string, string>>()
 
 const applyMatcher = (url: string, context: TransformContext): string => {
   if (!context.matchUrlFn && !context.cleanUrlFn) {
@@ -174,11 +175,12 @@ export const matchUrl: MatchUrl = ((url: Nullish<string>, context: Nullish<Trans
     return url ?? undefined
   }
 
-  let urls = matchedUrls.get(context)
+  const hooks = getUrlHooks(context)
+  let urls = matchedUrls.get(hooks)
 
   if (!urls) {
     urls = new Map()
-    matchedUrls.set(context, urls)
+    matchedUrls.set(hooks, urls)
   }
 
   let matched = urls.get(url)

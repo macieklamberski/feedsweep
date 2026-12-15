@@ -4,6 +4,7 @@ import { baseContext } from '../tests.js'
 import type { TransformContext } from '../types.js'
 import {
   cleanUrl,
+  getUrlHooks,
   parseUrlOnHosts,
   prepareUrl,
   repairCarrierUrl,
@@ -184,6 +185,48 @@ describe('resolveOrKeepUrl', () => {
     const baseUrl = 'https://example.com'
 
     expect(resolveOrKeepUrl(undefined, { ...baseContext, baseUrl })).toBeUndefined()
+  })
+})
+
+describe('getUrlHooks', () => {
+  it('should compose again when the cleanUrlFn changes in place', () => {
+    const context: TransformContext = { ...baseContext, cleanUrlFn: (url) => `${url}#first` }
+    const value = 'https://example.com/post'
+    const expected = 'https://example.com/post#second'
+
+    getUrlHooks(context)
+    context.cleanUrlFn = (url) => `${url}#second`
+    const hooks = getUrlHooks(context)
+
+    expect<string>(hooks.cleanUrl(value)).toBe(expected)
+  })
+
+  it('should compose again when the matchUrlFn changes in place', () => {
+    const context: TransformContext = { ...baseContext, matchUrlFn: (url) => `${url}#first` }
+    const value = 'https://example.com/post'
+    const expected = 'https://example.com/post#second'
+
+    getUrlHooks(context)
+    context.matchUrlFn = (url) => `${url}#second`
+    const hooks = getUrlHooks(context)
+
+    expect<string>(hooks.matchUrl(value)).toBe(expected)
+  })
+
+  it('should compose again when the resolveUrlFn changes in place', () => {
+    const context: TransformContext = {
+      ...baseContext,
+      baseUrl: 'https://example.com/post',
+      resolveUrlFn: () => 'https://example.com/first',
+    }
+    const value = '/media'
+    const expected = 'https://example.com/second'
+
+    getUrlHooks(context)
+    context.resolveUrlFn = () => 'https://example.com/second'
+    const hooks = getUrlHooks(context)
+
+    expect<string | undefined>(hooks.repairAndResolveUrl(value, context.baseUrl)).toBe(expected)
   })
 })
 

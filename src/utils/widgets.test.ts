@@ -1873,6 +1873,17 @@ describe('matchUrl', () => {
       expect(context.cleanUrlFn).toHaveBeenCalledTimes(1)
     })
 
+    it('should match again when the cleanUrlFn changes in place', () => {
+      const context: TransformContext = { ...baseContext, cleanUrlFn: stripUtmSourceFn }
+      const value = embedlyUrl
+      const expected = 'https://www.youtube.com/embed/dQw4w9WgXcQ'
+
+      matchUrl(value, context)
+      context.cleanUrlFn = unwrapEmbedlyFn
+
+      expect(matchUrl(value, context)).toBe(expected)
+    })
+
     it('should clean a second url apart from the first', () => {
       const context: TransformContext = { ...baseContext, cleanUrlFn: unwrapEmbedlyFn }
       const rewritten =

@@ -14,6 +14,7 @@ import {
   type Nullish,
   parseUrl,
   trimUrlValues,
+  type UrlHooks,
   videoExtensions,
   webAudioExtensions,
   webImageExtensions,
@@ -247,21 +248,35 @@ export const parseRepairedUrl = (url: Nullish<string>): URL | undefined => {
   return parseCarrierUrl(repairUrl(url))
 }
 
-const urlHooksByContext = new WeakMap<TransformContext, ComposedUrlHooks>()
+type CachedUrlHooks = {
+  fns: UrlHooks
+  hooks: ComposedUrlHooks
+}
 
-// The context's url hooks composed once per context: the default repair, then its resolveUrlFn
-// and the http(s) guard, and its matchUrlFn, which falls back to its cleanUrlFn.
+const urlHooksByContext = new WeakMap<TransformContext, CachedUrlHooks>()
+
+// The context's url hooks composed once per context and its hook functions: the default repair,
+// then its resolveUrlFn and the http(s) guard, and its matchUrlFn, which falls back to its
+// cleanUrlFn. A hook function set on the context in place composes them again.
 export const getUrlHooks = (context: TransformContext): ComposedUrlHooks => {
-  let hooks = urlHooksByContext.get(context)
-
-  if (!hooks) {
-    hooks = composeUrlHooks({
-      resolveUrlFn: context.resolveUrlFn,
-      matchUrlFn: context.matchUrlFn ?? context.cleanUrlFn,
-      cleanUrlFn: context.cleanUrlFn,
-    })
-    urlHooksByContext.set(context, hooks)
+  const fns: UrlHooks = {
+    resolveUrlFn: context.resolveUrlFn,
+    matchUrlFn: context.matchUrlFn ?? context.cleanUrlFn,
+    cleanUrlFn: context.cleanUrlFn,
   }
+  const cached = urlHooksByContext.get(context)
+
+  if (
+    cached &&
+    cached.fns.resolveUrlFn === fns.resolveUrlFn &&
+    cached.fns.matchUrlFn === fns.matchUrlFn &&
+    cached.fns.cleanUrlFn === fns.cleanUrlFn
+  ) {
+    return cached.hooks
+  }
+
+  const hooks = composeUrlHooks(fns)
+  urlHooksByContext.set(context, { fns, hooks })
 
   return hooks
 }
