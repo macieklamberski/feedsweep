@@ -210,6 +210,21 @@ describeForEachParser('assignVideoPosters', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should move an image enclosure onto a player whose src the repairs read as a video host', async () => {
+    const value = html`
+      <img src="https://example.com/uploads/poster.png" data-enclosure="">
+      <div data-embed-src="https://www.youtube.com//embed/dQw4w9WgXcQ"></div>
+    `
+    const expected = html`
+      <div
+        data-embed-src="https://www.youtube.com//embed/dQw4w9WgXcQ"
+        data-embed-thumbnail="https://example.com/uploads/poster.png"
+      ></div>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
   it('should leave a YouTube live chat frame that is not a player', async () => {
     const value = html`
       <img src="https://media.beehiiv.com/uploads/poster.png" data-enclosure="">
