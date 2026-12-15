@@ -4,7 +4,7 @@ import { archiveIframeEmbedResolver } from '../../embeds/archive.js'
 import { blubrryIframeEmbedResolver } from '../../embeds/blubrry.js'
 import { soundcloudEmbedResolver } from '../../embeds/soundcloud.js'
 import { youtubeIframeEmbedResolver } from '../../embeds/youtube.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { baseContext, createProxyUnwrapFn, describeForEachParser, html } from '../../tests.js'
 import type { Enclosure, TransformContext, WidgetResolver } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { injectEnclosures } from './injectEnclosures.js'
@@ -936,6 +936,21 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       const context = withEnclosures([
         { url: '//2.gravatar.com/avatar/abc123?s=96&d=identicon', type: 'image/jpeg' },
       ])
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    it('should not inject a gravatar avatar the matcher unwraps from a proxy', async () => {
+      const value = '<p>Content</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://images.example.com/proxy?url=https%3A%2F%2F2.gravatar.com%2Favatar%2Fabc123',
+            type: 'image/jpeg',
+          },
+        ]),
+        matchUrlFn: createProxyUnwrapFn('images.example.com', 'url'),
+      }
 
       expect(await transform(value, context)).toEqualHtml(value)
     })

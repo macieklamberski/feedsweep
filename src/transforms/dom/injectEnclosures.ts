@@ -28,6 +28,7 @@ import { findPosterEvidence, getImageFingerprint } from '../../utils/images.js'
 import {
   cleanResolvedUrl,
   flashFileRegex,
+  getUrlHooks,
   imageFileRegex,
   prepareUrl,
   resolveOrDropUrl,
@@ -294,7 +295,7 @@ export const injectEnclosures: DomTransform = (context) => {
       // WordPress attaches the author's gravatar as a per-item media:content image, and Substack
       // fills the enclosure of a post with no cover with the publication logo.
       if (
-        isHostOrSubdomainOf(embedSource, context.avatarImageHosts) ||
+        isHostOrSubdomainOf(getUrlHooks(context).matchUrl(mediaSource), context.avatarImageHosts) ||
         feedImageFingerprints.has(getImageFingerprint(embedSource, context))
       ) {
         continue
