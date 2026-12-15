@@ -348,6 +348,16 @@ export const cleanMatchUrl: CleanUrl = ((url, context?: TransformContext) => {
   return matched
 }) as CleanUrl
 
+// A url `repairAndResolveUrl` answered is already repaired, and repair is not idempotent, so it
+// reaches the cleaner with no second repair.
+export const cleanResolvedUrl: CleanUrl = ((url, context?: TransformContext) => {
+  if (!url) {
+    return
+  }
+
+  return applyCleaner(url, false, context)
+}) as CleanUrl
+
 // The src of a frame no resolver claims reaches the cleaner as written. The repairs read a url's
 // grammar the way the platforms a resolver knows write it, and on a host nobody checked an `&` or
 // a `?` can be load-bearing: a stray `?` in a Google Docs url answers 200 as written and 400
@@ -365,9 +375,20 @@ type PrepareUrl = {
   (url: string | undefined, context: TransformContext): string | undefined
 }
 
-// Every url a result hands on: resolved against the base, then through the caller's cleanUrlFn.
+// Every url a result hands on: resolved against the base, then through the caller's cleanUrlFn,
+// repaired once on the way.
 export const prepareUrl: PrepareUrl = ((url, context: TransformContext) => {
-  return cleanUrl(resolveOrKeepUrl(url, context), context)
+  if (!url || absoluteUrlRegex.test(url)) {
+    return cleanUrl(url || undefined, context)
+  }
+
+  const resolved = getUrlHooks(context).repairAndResolveUrl(url, context.baseUrl)
+
+  if (!resolved) {
+    return cleanUrl(url, context)
+  }
+
+  return cleanResolvedUrl(resolved, context)
 }) as PrepareUrl
 
 export const isSamePage = (

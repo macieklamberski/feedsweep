@@ -1,9 +1,20 @@
 import { trimString } from 'trousse'
 import { removeHatenaPlayerCitation } from '../../cites/hatena.js'
 import { isSoundcloudStream } from '../../embeds/soundcloud.js'
-import type { DomTransform, TransformContext, WidgetResolver } from '../../types.js'
+import type {
+  DomTransform,
+  MediaResolverResult,
+  TransformContext,
+  WidgetResolver,
+} from '../../types.js'
 import { attr, isElement, isNonWhitespaceText } from '../../utils/dom.js'
-import { cleanUnclaimedUrl, flashFileRegex, resolveOrDropUrl } from '../../utils/urls.js'
+import {
+  cleanResolvedUrl,
+  cleanUnclaimedUrl,
+  flashFileRegex,
+  prepareUrl,
+  resolveOrDropUrl,
+} from '../../utils/urls.js'
 import {
   createCaptionedFigure,
   createCitePlaceholder,
@@ -19,7 +30,6 @@ import {
   isResolvedIframe,
   prepareCiteMetadata,
   prepareEmbedMetadata,
-  prepareMediaMetadata,
   readCarrierUrl,
   readPlayer,
   resolveEmbedProbe,
@@ -227,7 +237,11 @@ export const convertWidgets: DomTransform = (context) => {
             continue
           }
 
-          const prepared = prepareMediaMetadata({ ...metadata, src }, context)
+          const prepared: MediaResolverResult = {
+            ...metadata,
+            src: cleanResolvedUrl(src, context),
+            poster: prepareUrl(metadata.poster, context),
+          }
           const mediaElement = createMediaElement(document, prepared)
           const target = carrierOrShell(element)
 

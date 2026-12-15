@@ -442,6 +442,30 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
+    it('should hand an audio src to the cleaner repaired once', async () => {
+      const value = '<p>Episode notes</p>'
+      const cleanUrlFn = (url: string) => {
+        return url === 'https://cdn.example.com//audio//episode.mp3?utm_source=feed'
+          ? 'https://cdn.example.com//audio//episode.mp3'
+          : url
+      }
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://cdn.example.com//audio//episode.mp3?utm_source=feed',
+            type: 'audio/mpeg',
+          },
+        ]),
+        cleanUrlFn,
+      }
+      const expected = html`
+        <audio src="https://cdn.example.com//audio//episode.mp3" controls data-enclosure=""></audio>
+        <p>Episode notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
     it('should clean a video src with the provided cleanUrlFn', async () => {
       const value = '<p>Episode notes</p>'
       const context: TransformContext = {
@@ -536,6 +560,27 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       }
       const expected = html`
         <img src="https://example.com/photo.jpg" data-enclosure="">
+        <p>Content</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should hand the src to the cleaner repaired once', async () => {
+      const value = '<p>Content</p>'
+      const cleanUrlFn = (url: string) => {
+        return url === 'https://cdn.example.com//photos//photo.jpg?utm_source=feed'
+          ? 'https://cdn.example.com//photos//photo.jpg'
+          : url
+      }
+      const context: TransformContext = {
+        ...withEnclosures([
+          { url: 'https://cdn.example.com//photos//photo.jpg?utm_source=feed', type: 'image/jpeg' },
+        ]),
+        cleanUrlFn,
+      }
+      const expected = html`
+        <img src="https://cdn.example.com//photos//photo.jpg" data-enclosure="">
         <p>Content</p>
       `
 
@@ -1626,6 +1671,36 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
         <p>Content</p>
         <div
           data-file-url="https://example.com/files/report.pdf"
+          data-file-name="Annual report"
+          data-file-type="application/pdf"
+          data-enclosure=""
+        ></div>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should hand the url to the cleaner repaired once', async () => {
+      const value = '<p>Content</p>'
+      const cleanUrlFn = (url: string) => {
+        return url === 'https://cdn.example.com//files//report.pdf?utm_source=feed'
+          ? 'https://cdn.example.com//files//report.pdf'
+          : url
+      }
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://cdn.example.com//files//report.pdf?utm_source=feed',
+            type: 'application/pdf',
+            title: 'Annual report',
+          },
+        ]),
+        cleanUrlFn,
+      }
+      const expected = html`
+        <p>Content</p>
+        <div
+          data-file-url="https://cdn.example.com//files//report.pdf"
           data-file-name="Annual report"
           data-file-type="application/pdf"
           data-enclosure=""

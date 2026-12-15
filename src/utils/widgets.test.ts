@@ -2613,6 +2613,42 @@ describe('prepareEmbedMetadata', () => {
     expect(prepareEmbedMetadata(value, { ...baseContext, baseUrl })).toEqual(expected)
   })
 
+  it('should hand the src to the cleaner repaired once', () => {
+    const value: Partial<EmbedResolverResult> = {
+      provider: 'example',
+      src: 'https://player.example.com//embed//abc?utm_source=feed',
+    }
+    const cleanUrlFn = (url: string) => {
+      return url === 'https://player.example.com//embed//abc?utm_source=feed'
+        ? 'https://player.example.com//embed//abc'
+        : url
+    }
+    const expected: Partial<EmbedResolverResult> = {
+      provider: 'example',
+      src: 'https://player.example.com//embed//abc',
+    }
+
+    expect(prepareEmbedMetadata(value, { ...baseContext, baseUrl, cleanUrlFn })).toEqual(expected)
+  })
+
+  it('should hand a relative thumbnail to the cleaner repaired once', () => {
+    const value: Partial<EmbedResolverResult> = {
+      provider: 'example',
+      thumbnail: '//cdn.example.com//thumbs//abc.jpg?utm_source=feed',
+    }
+    const cleanUrlFn = (url: string) => {
+      return url === 'https://cdn.example.com//thumbs//abc.jpg?utm_source=feed'
+        ? 'https://cdn.example.com//thumbs//abc.jpg'
+        : url
+    }
+    const expected: Partial<EmbedResolverResult> = {
+      provider: 'example',
+      thumbnail: 'https://cdn.example.com//thumbs//abc.jpg',
+    }
+
+    expect(prepareEmbedMetadata(value, { ...baseContext, baseUrl, cleanUrlFn })).toEqual(expected)
+  })
+
   it('should pass the fields it does not touch through unchanged', () => {
     const value: Partial<EmbedResolverResult> = {
       provider: 'example',
@@ -2820,6 +2856,24 @@ describe('prepareCiteMetadata', () => {
     }
 
     expect(prepareCiteMetadata(value, { ...baseContext, baseUrl })).toEqual(expected)
+  })
+
+  it('should hand a relative url to the cleaner repaired once', () => {
+    const value: Partial<CiteResolverResult> = {
+      provider: 'example',
+      url: '//news.example.com//2024//article?utm_source=feed',
+    }
+    const cleanUrlFn = (url: string) => {
+      return url === 'https://news.example.com//2024//article?utm_source=feed'
+        ? 'https://news.example.com//2024//article'
+        : url
+    }
+    const expected: Partial<CiteResolverResult> = {
+      provider: 'example',
+      url: 'https://news.example.com//2024//article',
+    }
+
+    expect(prepareCiteMetadata(value, { ...baseContext, baseUrl, cleanUrlFn })).toEqual(expected)
   })
 
   it('should pass the fields it does not touch through unchanged', () => {

@@ -1507,6 +1507,27 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
     expect(await transform(value, context)).toEqualHtml(expected)
   })
 
+  it('should hand a media src to the cleaner repaired once', async () => {
+    const audioResolver: WidgetResolver = {
+      kind: 'media',
+      selector: 'div.audio-player',
+      extract: () => ({
+        tag: 'audio',
+        src: 'https://cdn.example.com//audio//episode.mp3?utm_source=feed',
+      }),
+    }
+    const cleanUrlFn = (url: string) => {
+      return url === 'https://cdn.example.com//audio//episode.mp3?utm_source=feed'
+        ? 'https://cdn.example.com//audio//episode.mp3'
+        : url
+    }
+    const context: TransformContext = { ...withResolver(audioResolver), cleanUrlFn }
+    const value = '<div class="audio-player"></div>'
+    const expected = '<audio src="https://cdn.example.com//audio//episode.mp3" controls></audio>'
+
+    expect(await transform(value, context)).toEqualHtml(expected)
+  })
+
   it('should keep the media src when the cleanUrlFn answers with nothing', async () => {
     const context: TransformContext = {
       ...withResolver(tumblrMediaResolver),

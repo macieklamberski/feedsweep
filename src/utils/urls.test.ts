@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { isHostOf } from 'trousse'
 import { baseContext } from '../tests.js'
+import type { TransformContext } from '../types.js'
 import {
   cleanUrl,
   parseUrlOnHosts,
@@ -316,6 +317,23 @@ describe('prepareUrl', () => {
     const expectedUrl = 'https://example.com/media/poster.jpg'
 
     expect(prepareUrl(valueUrl, { ...baseContext, baseUrl, cleanUrlFn })).toBe(expectedUrl)
+  })
+
+  it('should hand a relative url to the cleaner repaired once', () => {
+    const value = '//cdn.example.com//media//poster.jpg?utm_source=feed'
+    const cleanUrlFn = (url: string) => {
+      return url === 'https://cdn.example.com//media//poster.jpg?utm_source=feed'
+        ? 'https://cdn.example.com//media//poster.jpg'
+        : url
+    }
+    const context: TransformContext = {
+      ...baseContext,
+      baseUrl: 'https://example.com/post',
+      cleanUrlFn,
+    }
+    const expected = 'https://cdn.example.com//media//poster.jpg'
+
+    expect(prepareUrl(value, context)).toBe(expected)
   })
 
   it('should return undefined for an undefined url', () => {

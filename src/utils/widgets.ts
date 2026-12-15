@@ -38,7 +38,7 @@ import {
 import {
   audioFileRegex,
   cleanMatchUrl,
-  cleanUrl,
+  cleanResolvedUrl,
   isMediaWikiFilePage,
   parseUrlOnHosts,
   prepareUrl,
@@ -729,10 +729,10 @@ export const prepareEmbedMetadata = (
 
   return {
     ...cleanResultFields(metadata, context),
-    src: cleanUrl(src, context),
-    url: cleanUrl(resolveOrDropUrl(metadata.url, context), context),
-    thumbnail: cleanUrl(resolveOrKeepUrl(metadata.thumbnail, context), context),
-    avatar: cleanUrl(resolveOrKeepUrl(metadata.avatar, context), context),
+    src: cleanResolvedUrl(src, context),
+    url: cleanResolvedUrl(resolveOrDropUrl(metadata.url, context), context),
+    thumbnail: prepareUrl(metadata.thumbnail, context),
+    avatar: prepareUrl(metadata.avatar, context),
     date: parseOrKeepDate(metadata.date, context.parseDateFn),
   }
 }
@@ -775,9 +775,9 @@ export const prepareCiteMetadata = (
 ): Partial<CiteResolverResult> => {
   return {
     ...cleanResultFields(metadata, context),
-    url: cleanUrl(resolveOrKeepUrl(metadata.url, context), context),
-    icon: cleanUrl(resolveOrKeepUrl(metadata.icon, context), context),
-    thumbnail: cleanUrl(resolveOrKeepUrl(metadata.thumbnail, context), context),
+    url: prepareUrl(metadata.url, context),
+    icon: prepareUrl(metadata.icon, context),
+    thumbnail: prepareUrl(metadata.thumbnail, context),
     date: parseOrKeepDate(metadata.date, context.parseDateFn),
   }
 }

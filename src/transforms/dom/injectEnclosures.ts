@@ -12,6 +12,7 @@ import type {
   DomTransform,
   EmbedResolverResult,
   Enclosure,
+  MediaResolverResult,
   TransformContext,
   WidgetResolver,
 } from '../../types.js'
@@ -23,7 +24,13 @@ import {
   prepareEnclosures,
 } from '../../utils/enclosures.js'
 import { findPosterEvidence, getImageFingerprint } from '../../utils/images.js'
-import { cleanUrl, flashFileRegex, imageFileRegex, resolveOrDropUrl } from '../../utils/urls.js'
+import {
+  cleanResolvedUrl,
+  flashFileRegex,
+  imageFileRegex,
+  prepareUrl,
+  resolveOrDropUrl,
+} from '../../utils/urls.js'
 import {
   createCaptionedFigure,
   createEmbedPlaceholder,
@@ -31,7 +38,6 @@ import {
   createImage,
   createMediaElement,
   prepareEmbedMetadata,
-  prepareMediaMetadata,
   resolveEmbedProbe,
   setDimensions,
 } from '../../utils/widgets.js'
@@ -76,16 +82,13 @@ const createNativeMediaElement = (
   enclosure: Enclosure,
   context: TransformContext,
 ): HTMLElement => {
-  const metadata = prepareMediaMetadata(
-    {
-      tag,
-      src,
-      poster: enclosure.thumbnails?.[0]?.url,
-      width: enclosure.width,
-      height: enclosure.height,
-    },
-    context,
-  )
+  const metadata: MediaResolverResult = {
+    tag,
+    src: cleanResolvedUrl(src, context),
+    poster: prepareUrl(enclosure.thumbnails?.[0]?.url, context),
+    width: enclosure.width,
+    height: enclosure.height,
+  }
 
   return createMediaElement(document, metadata)
 }
@@ -275,7 +278,7 @@ export const injectEnclosures: DomTransform = (context) => {
       if (!isEnclosureKind(enclosure, 'image')) {
         files.push(
           createFilePlaceholder(document, {
-            url: cleanUrl(mediaSource, context),
+            url: cleanResolvedUrl(mediaSource, context),
             name: getFileName(enclosure, mediaSource),
             type: enclosure.type ?? enclosure.medium,
             size: enclosure.length,
@@ -304,7 +307,11 @@ export const injectEnclosures: DomTransform = (context) => {
         continue
       }
 
-      const imageElement = injectImageEnclosure(document, enclosure, cleanUrl(mediaSource, context))
+      const imageElement = injectImageEnclosure(
+        document,
+        enclosure,
+        cleanResolvedUrl(mediaSource, context),
+      )
 
       if (!imageElement) {
         continue
