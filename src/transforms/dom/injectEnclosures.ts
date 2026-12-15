@@ -245,9 +245,12 @@ export const injectEnclosures: DomTransform = (context) => {
       if (resolved || (enclosure.playerUrl && !framesFlash)) {
         const metadata = mergeEnclosureMetadata(resolved, enclosure)
 
-        // A resolver rebuilds the src from the parsed id. Without one the enclosure's own
-        // URL stands in.
-        const prepared = prepareEmbedMetadata({ ...metadata, src: metadata.src ?? src }, context)
+        // A resolver rebuilds the src from the parsed id. Without one the enclosure's own url
+        // stands in, as written, since prepareEmbedMetadata repairs and resolves it.
+        const prepared = prepareEmbedMetadata(
+          { ...metadata, src: metadata.src ?? embedSource },
+          context,
+        )
 
         created.push(createEmbedPlaceholder(document, { ...prepared, src: prepared.src ?? src }))
         continue

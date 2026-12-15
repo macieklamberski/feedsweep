@@ -1507,6 +1507,18 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
     expect(await transform(value, context)).toEqualHtml(expected)
   })
 
+  it('should repair and resolve a player url no resolver claims once', async () => {
+    const document = parseHtml('<p>Content</p>')
+    const playerUrl = 'https://example.com/videos/embed/clip?q=&amp;lt;b'
+    const context = withEnclosures([{ url: playerUrl, type: 'text/html', playerUrl }])
+    const expected = 'https://example.com/videos/embed/clip?q=&lt;b'
+
+    await injectEnclosures(context)(document)
+    const src = document.querySelector('[data-embed-src]')?.getAttribute('data-embed-src')
+
+    expect(src).toBe(expected)
+  })
+
   describe('equal sources', () => {
     it('should inject one placeholder when two enclosures name the same player', async () => {
       const value = '<p>Content</p>'
