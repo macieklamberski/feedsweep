@@ -352,6 +352,12 @@ describeForEachParser('removeTrackingPixels', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml('')
     })
 
+    it('should compare a src with the tracking paths repaired, with no matcher', async () => {
+      const value = '<img src="https://www.facebook.com//tr?id=1&amp;ev=PageView&amp;noscript=1">'
+
+      expect(await transform(value)).toEqualHtml('')
+    })
+
     it('should keep an image the cleaner unwraps when the matcher keeps it', async () => {
       const value =
         '<img src="https://images.example.com/proxy?url=https%3A%2F%2Fda.feedsportal.com%2Fc%2F12345%2Fabc.gif">'

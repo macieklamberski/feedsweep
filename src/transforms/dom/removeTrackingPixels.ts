@@ -14,7 +14,7 @@ import {
   isElementHidden,
   pixelDimensionLimit,
 } from '../../utils/dom.js'
-import { getUrlHooks, placeholderBaseUrl } from '../../utils/urls.js'
+import { cleanMatchUrl, placeholderBaseUrl } from '../../utils/urls.js'
 
 const isPixelDimension = (value: number | undefined): boolean => {
   return value !== undefined && value <= pixelDimensionLimit
@@ -95,7 +95,7 @@ export const removeTrackingPixels: DomTransform = (context) => {
       if (!isContentSized(dimensions)) {
         const src = image.getAttribute('src')
 
-        if (src && matchesHostPattern(getUrlHooks(context).matchUrl(src), entries)) {
+        if (src && matchesHostPattern(cleanMatchUrl(src, context), entries)) {
           image.remove()
         }
       }
