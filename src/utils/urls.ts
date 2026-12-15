@@ -255,6 +255,9 @@ type CachedUrlHooks = {
 
 const urlHooksByContext = new WeakMap<TransformContext, CachedUrlHooks>()
 
+// The hooks a comparison with no context repairs through: the default repair and nothing else.
+const defaultUrlHooks = composeUrlHooks()
+
 // The context's url hooks composed once per context and its hook functions: the default repair,
 // then its resolveUrlFn and the http(s) guard, and its matchUrlFn, which falls back to its
 // cleanUrlFn. A hook function set on the context in place composes them again.
@@ -324,12 +327,15 @@ type CleanUrl = {
   (url: string | undefined, context?: TransformContext): string | undefined
 }
 
-const applyCleaner = (url: string, isRepaired: boolean, context?: TransformContext): string => {
+const applyCleaner = (url: string, shouldRepair: boolean, context?: TransformContext): string => {
   if (!context?.cleanUrlFn) {
     return url
   }
 
-  const cleaned = getUrlHooks(context).cleanUrl(isRepaired ? repairUrl(url) : url)
+  const hooks = getUrlHooks(context)
+  // A url resolveUrlFn rejects, such as a mailto: link, reaches the cleaner as written.
+  const cleanable = shouldRepair ? (hooks.repairAndResolveUrl(url, context.baseUrl) ?? url) : url
+  const cleaned = hooks.cleanUrl(cleanable)
 
   // An empty cleaned url keeps the input url.
   if (!cleaned) {
@@ -339,8 +345,9 @@ const applyCleaner = (url: string, isRepaired: boolean, context?: TransformConte
   return cleaned
 }
 
-// Every url feedsweep hands to the caller's cleanUrlFn goes through here, repaired first. With no
-// cleaner the url stays as written, as a frame no resolver claims keeps its src.
+// Every url feedsweep hands to the caller's cleanUrlFn goes through here, repaired and resolved
+// first by the composed hooks. With no cleaner the url stays as written, as a frame no resolver
+// claims keeps its src.
 export const cleanUrl: CleanUrl = ((url, context?: TransformContext) => {
   if (!url) {
     return
@@ -349,21 +356,17 @@ export const cleanUrl: CleanUrl = ((url, context?: TransformContext) => {
   return applyCleaner(url, true, context)
 }) as CleanUrl
 
-// A url that is only compared, never written, is repaired with no cleaner too, then goes through
-// the caller's matchUrlFn, or its cleanUrlFn. A measurement prefix such as
+// A url that is only compared, never written, is repaired by the composed hooks with no cleaner
+// too, then goes through the caller's matchUrlFn, or its cleanUrlFn. A measurement prefix such as
 // `media.blubrry.com/{show}/{file}` names the bare file.
 export const cleanMatchUrl: CleanUrl = ((url, context?: TransformContext) => {
   if (!url) {
     return
   }
 
-  const repaired = repairUrl(url)
-
-  if (!context) {
-    return repaired
-  }
-
-  const matched = getUrlHooks(context).matchUrl(repaired)
+  const hooks = context ? getUrlHooks(context) : defaultUrlHooks
+  const repaired = hooks.repairUrl(url, context?.baseUrl)
+  const matched = hooks.matchUrl(repaired)
 
   // An empty matched url keeps the repaired url.
   if (!matched) {

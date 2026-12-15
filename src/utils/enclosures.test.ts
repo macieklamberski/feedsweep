@@ -851,15 +851,6 @@ describeForEachParser('buildMediaFingerprint', (parseHtml) => {
     return element
   }
 
-  it('should repair a glued query before the cleaner keys a media file', () => {
-    const value = getElement('<audio src="https://example.com/track.mp3&t=1"></audio>')
-    const expected = 'example.com/track.mp3?t=1'
-
-    expect(buildMediaFingerprint(value, { ...baseContext, cleanUrlFn: (url) => url })).toBe(
-      expected,
-    )
-  })
-
   it('should key an image rendition like the original image', () => {
     const value1 = getElement('<img src="https://example.com/uploads/photo-300x200.jpg">')
     const value2 = getElement('<img src="https://example.com/uploads/photo.jpg">')

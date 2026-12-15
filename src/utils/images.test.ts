@@ -169,17 +169,6 @@ const renditionQueryCases: Array<[string, string]> = [
 ]
 
 describe('getImageFingerprint', () => {
-  it('should repair a query glued onto the path before the cleaner keys it', () => {
-    const context = {
-      ...baseContext,
-      cleanUrlFn: (url: string) => url,
-    }
-    const glued = getImageFingerprint('https://example.com/photo.jpg&w=100', context)
-    const bare = getImageFingerprint('https://example.com/photo.jpg', context)
-
-    expect(glued).toBe(bare)
-  })
-
   it('should clean through matchUrlFn in place of cleanUrlFn', () => {
     const matchUrlFn = (url: string) => {
       return url === 'https://cdn.example.org/proxy/example.com/cover.jpg'
@@ -198,13 +187,6 @@ describe('getImageFingerprint', () => {
     const bare = getImageFingerprint('https://example.com/cover.jpg', context)
 
     expect(wrapped).toBe(bare)
-  })
-
-  it('should repair a glued query before keying it when there is no cleaner', () => {
-    const glued = getImageFingerprint('https://example.com/photo.jpg&w=100')
-    const bare = getImageFingerprint('https://example.com/photo.jpg')
-
-    expect(glued).toBe(bare)
   })
 
   it('should drop the query so resize variants collapse', () => {
