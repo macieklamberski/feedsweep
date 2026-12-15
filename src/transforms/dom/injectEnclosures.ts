@@ -6,6 +6,7 @@ import {
   isString,
   type Nullish,
   parseUrl,
+  type ResolvedUrl,
   trimString,
 } from 'trousse'
 import type {
@@ -78,7 +79,7 @@ const resolveEnclosure = (
 const createNativeMediaElement = (
   document: Document,
   tag: 'audio' | 'video',
-  src: string,
+  src: ResolvedUrl,
   enclosure: Enclosure,
   context: TransformContext,
 ): HTMLElement => {

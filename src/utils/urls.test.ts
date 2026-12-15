@@ -144,7 +144,9 @@ describe('resolveOrKeepUrl', () => {
     const baseUrl = 'https://example.com/post/'
     const expectedUrl = 'https://example.com/img.jpg'
 
-    expect(resolveOrKeepUrl(valueUrl, { ...baseContext, baseUrl })).toBe(expectedUrl)
+    expect<string | undefined>(resolveOrKeepUrl(valueUrl, { ...baseContext, baseUrl })).toBe(
+      expectedUrl,
+    )
   })
 
   it('should resolve a protocol-relative url to the base scheme', () => {
@@ -152,40 +154,52 @@ describe('resolveOrKeepUrl', () => {
     const baseUrl = 'https://example.com'
     const expectedUrl = 'https://cdn.example/a.jpg'
 
-    expect(resolveOrKeepUrl(valueUrl, { ...baseContext, baseUrl })).toBe(expectedUrl)
+    expect<string | undefined>(resolveOrKeepUrl(valueUrl, { ...baseContext, baseUrl })).toBe(
+      expectedUrl,
+    )
   })
 
   it('should keep an absolute url unchanged', () => {
     const valueUrl = 'https://cdn.example/a.jpg'
     const baseUrl = 'https://example.com'
 
-    expect(resolveOrKeepUrl(valueUrl, { ...baseContext, baseUrl })).toBe(valueUrl)
+    expect<string | undefined>(resolveOrKeepUrl(valueUrl, { ...baseContext, baseUrl })).toBe(
+      valueUrl,
+    )
   })
 
   it('should keep a data: url unchanged', () => {
     const valueUrl = 'data:image/png;base64,AAA'
     const baseUrl = 'https://example.com'
 
-    expect(resolveOrKeepUrl(valueUrl, { ...baseContext, baseUrl })).toBe(valueUrl)
+    expect<string | undefined>(resolveOrKeepUrl(valueUrl, { ...baseContext, baseUrl })).toBe(
+      valueUrl,
+    )
   })
 
   it('should keep a non-http scheme url unchanged', () => {
     const valueUrl = 'ftp://files.example/a.zip'
     const baseUrl = 'https://example.com'
 
-    expect(resolveOrKeepUrl(valueUrl, { ...baseContext, baseUrl })).toBe(valueUrl)
+    expect<string | undefined>(resolveOrKeepUrl(valueUrl, { ...baseContext, baseUrl })).toBe(
+      valueUrl,
+    )
   })
 
   it('should keep a relative url when there is no base', () => {
     const valueUrl = '/img.jpg'
 
-    expect(resolveOrKeepUrl(valueUrl, { ...baseContext, baseUrl: undefined })).toBe(valueUrl)
+    expect<string | undefined>(
+      resolveOrKeepUrl(valueUrl, { ...baseContext, baseUrl: undefined }),
+    ).toBe(valueUrl)
   })
 
   it('should return undefined for an undefined url', () => {
     const baseUrl = 'https://example.com'
 
-    expect(resolveOrKeepUrl(undefined, { ...baseContext, baseUrl })).toBeUndefined()
+    expect<string | undefined>(
+      resolveOrKeepUrl(undefined, { ...baseContext, baseUrl }),
+    ).toBeUndefined()
   })
 })
 
@@ -237,20 +251,26 @@ describe('resolveRepairedUrl', () => {
     const baseUrl = 'https://example.com/post/'
     const expectedUrl = 'https://example.com/search?q=&lt;b'
 
-    expect(resolveRepairedUrl(valueUrl, { ...baseContext, baseUrl })).toBe(expectedUrl)
+    expect<string | undefined>(resolveRepairedUrl(valueUrl, { ...baseContext, baseUrl })).toBe(
+      expectedUrl,
+    )
   })
 
   it('should keep a relative url when there is no base', () => {
     const valueUrl = '/img.jpg'
 
-    expect(resolveRepairedUrl(valueUrl, { ...baseContext, baseUrl: undefined })).toBe(valueUrl)
+    expect<string | undefined>(
+      resolveRepairedUrl(valueUrl, { ...baseContext, baseUrl: undefined }),
+    ).toBe(valueUrl)
   })
 
   it('should keep an absolute url as given', () => {
     const valueUrl = 'https://cdn.example.com/search?q=&lt;b'
     const baseUrl = 'https://example.com/post/'
 
-    expect(resolveRepairedUrl(valueUrl, { ...baseContext, baseUrl })).toBe(valueUrl)
+    expect<string | undefined>(resolveRepairedUrl(valueUrl, { ...baseContext, baseUrl })).toBe(
+      valueUrl,
+    )
   })
 })
 
@@ -260,20 +280,26 @@ describe('resolveOrDropUrl', () => {
     const baseUrl = 'https://example.com/post/'
     const expectedUrl = 'https://example.com/img.jpg'
 
-    expect(resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl })).toBe(expectedUrl)
+    expect<string | undefined>(resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl })).toBe(
+      expectedUrl,
+    )
   })
 
   it('should drop a relative url when there is no base', () => {
     const valueUrl = '/img.jpg'
 
-    expect(resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl: undefined })).toBeUndefined()
+    expect<string | undefined>(
+      resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl: undefined }),
+    ).toBeUndefined()
   })
 
   it('should drop a url whose scheme the resolver refuses', () => {
     const valueUrl = 'javascript:alert(1)'
     const baseUrl = 'https://example.com'
 
-    expect(resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl })).toBeUndefined()
+    expect<string | undefined>(
+      resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl }),
+    ).toBeUndefined()
   })
 
   // A whitespace-only attribute would otherwise resolve to the base url itself, so the element
@@ -282,13 +308,17 @@ describe('resolveOrDropUrl', () => {
     const valueUrl = '   '
     const baseUrl = 'https://example.com/post/'
 
-    expect(resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl })).toBeUndefined()
+    expect<string | undefined>(
+      resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl }),
+    ).toBeUndefined()
   })
 
   it('should return undefined for an undefined url', () => {
     const baseUrl = 'https://example.com'
 
-    expect(resolveOrDropUrl(undefined, { ...baseContext, baseUrl })).toBeUndefined()
+    expect<string | undefined>(
+      resolveOrDropUrl(undefined, { ...baseContext, baseUrl }),
+    ).toBeUndefined()
   })
 })
 

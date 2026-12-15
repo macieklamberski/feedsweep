@@ -11,8 +11,13 @@ import {
   getQueryParam,
   imageExtensions,
   isHostOrSubdomainOf,
+  type MatchedUrl,
   type Nullish,
   parseUrl,
+  type RawUrl,
+  type RepairedUrl,
+  type ResolvedUrl,
+  toRawUrl,
   trimUrlValues,
   type UrlHooks,
   videoExtensions,
@@ -284,24 +289,44 @@ export const getUrlHooks = (context: TransformContext): ComposedUrlHooks => {
   return hooks
 }
 
+// A url no repair has answered yet. A repaired, resolved or matched url is refused, since a
+// second repair decodes it again.
+type Unrepaired<TUrl> = TUrl extends RepairedUrl | ResolvedUrl | MatchedUrl ? never : TUrl
+
 // Overloaded so a definite URL returns a string, with no undefined fallback needed at the call
 // site. Only a possibly-undefined input widens the result.
 type ResolveOrKeepUrl = {
-  (url: string, context: TransformContext): string
-  (url: string | undefined, context: TransformContext): string | undefined
+  <TUrl extends string>(
+    url: TUrl & Unrepaired<TUrl>,
+    context: TransformContext,
+  ): RawUrl | ResolvedUrl
+  <TUrl extends string | undefined>(
+    url: TUrl & Unrepaired<TUrl>,
+    context: TransformContext,
+  ): RawUrl | ResolvedUrl | undefined
 }
 
-export const resolveOrKeepUrl: ResolveOrKeepUrl = ((url, context: TransformContext) => {
-  if (!url || absoluteUrlRegex.test(url)) {
-    return url || undefined
+export const resolveOrKeepUrl: ResolveOrKeepUrl = ((
+  url: string | undefined,
+  context: TransformContext,
+) => {
+  if (!url) {
+    return
   }
 
-  return getUrlHooks(context).repairAndResolveUrl(url, context.baseUrl) ?? url
+  if (absoluteUrlRegex.test(url)) {
+    return toRawUrl(url)
+  }
+
+  return getUrlHooks(context).repairAndResolveUrl(url, context.baseUrl) ?? toRawUrl(url)
 }) as ResolveOrKeepUrl
 
 // A url a caller already repaired resolves with no second repair, and one that will not resolve
 // stays as given.
-export const resolveRepairedUrl = (url: string, context: TransformContext): string => {
+export const resolveRepairedUrl = (
+  url: string,
+  context: TransformContext,
+): string | ResolvedUrl => {
   if (absoluteUrlRegex.test(url)) {
     return url
   }
@@ -309,22 +334,33 @@ export const resolveRepairedUrl = (url: string, context: TransformContext): stri
   return getUrlHooks(context).resolveUrl(url, context.baseUrl) ?? url
 }
 
-export const resolveOrDropUrl = (
-  url: string | undefined,
+export const resolveOrDropUrl = <TUrl extends string | undefined>(
+  url: TUrl & Unrepaired<TUrl>,
   context: TransformContext,
-): string | undefined => {
-  if (!url) {
+): ResolvedUrl | undefined => {
+  // Widened, since the composed hook cannot check its own stage on a generic url.
+  const raw: string | undefined = url
+
+  if (!raw) {
     return
   }
 
-  return getUrlHooks(context).repairAndResolveUrl(url, context.baseUrl)
+  return getUrlHooks(context).repairAndResolveUrl(raw, context.baseUrl)
 }
 
 // Overloaded the same way and for the same reason as resolveOrKeepUrl: cleaning a definite url
 // answers with a definite one, so composing the two keeps whichever answer the resolve step gave.
 type CleanUrl = {
-  (url: string, context?: TransformContext): string
-  (url: string | undefined, context?: TransformContext): string | undefined
+  <TUrl extends string>(url: TUrl & Unrepaired<TUrl>, context?: TransformContext): string
+  <TUrl extends string | undefined>(
+    url: TUrl & Unrepaired<TUrl>,
+    context?: TransformContext,
+  ): string | undefined
+}
+
+type CleanResolvedUrl = {
+  (url: ResolvedUrl, context?: TransformContext): string
+  (url: ResolvedUrl | undefined, context?: TransformContext): string | undefined
 }
 
 const applyCleaner = (url: string, shouldRepair: boolean, context?: TransformContext): string => {
@@ -348,7 +384,7 @@ const applyCleaner = (url: string, shouldRepair: boolean, context?: TransformCon
 // Every url feedsweep hands to the caller's cleanUrlFn goes through here, repaired and resolved
 // first by the composed hooks. With no cleaner the url stays as written, as a frame no resolver
 // claims keeps its src.
-export const cleanUrl: CleanUrl = ((url, context?: TransformContext) => {
+export const cleanUrl: CleanUrl = ((url: string | undefined, context?: TransformContext) => {
   if (!url) {
     return
   }
@@ -359,7 +395,7 @@ export const cleanUrl: CleanUrl = ((url, context?: TransformContext) => {
 // A url that is only compared, never written, is repaired by the composed hooks with no cleaner
 // too, then goes through the caller's matchUrlFn, or its cleanUrlFn. A measurement prefix such as
 // `media.blubrry.com/{show}/{file}` names the bare file.
-export const cleanMatchUrl: CleanUrl = ((url, context?: TransformContext) => {
+export const cleanMatchUrl: CleanUrl = ((url: string | undefined, context?: TransformContext) => {
   if (!url) {
     return
   }
@@ -378,36 +414,43 @@ export const cleanMatchUrl: CleanUrl = ((url, context?: TransformContext) => {
 
 // A url `repairAndResolveUrl` answered is already repaired, and repair is not idempotent, so it
 // reaches the cleaner with no second repair.
-export const cleanResolvedUrl: CleanUrl = ((url, context?: TransformContext) => {
+export const cleanResolvedUrl: CleanResolvedUrl = ((url, context?: TransformContext) => {
   if (!url) {
     return
   }
 
   return applyCleaner(url, false, context)
-}) as CleanUrl
+}) as CleanResolvedUrl
 
 // The src of a frame no resolver claims reaches the cleaner as written. The repairs read a url's
 // grammar the way the platforms a resolver knows write it, and on a host nobody checked an `&` or
 // a `?` can be load-bearing: a stray `?` in a Google Docs url answers 200 as written and 400
 // repaired.
-export const cleanUnclaimedUrl: CleanUrl = ((url, context?: TransformContext) => {
+export const cleanUnclaimedUrl: CleanResolvedUrl = ((url, context?: TransformContext) => {
   if (!url) {
     return
   }
 
   return applyCleaner(url, false, context)
-}) as CleanUrl
+}) as CleanResolvedUrl
 
 type PrepareUrl = {
-  (url: string, context: TransformContext): string
-  (url: string | undefined, context: TransformContext): string | undefined
+  <TUrl extends string>(url: TUrl & Unrepaired<TUrl>, context: TransformContext): string
+  <TUrl extends string | undefined>(
+    url: TUrl & Unrepaired<TUrl>,
+    context: TransformContext,
+  ): string | undefined
 }
 
 // Every url a result hands on: resolved against the base, then through the caller's cleanUrlFn,
 // repaired once on the way.
-export const prepareUrl: PrepareUrl = ((url, context: TransformContext) => {
-  if (!url || absoluteUrlRegex.test(url)) {
-    return cleanUrl(url || undefined, context)
+export const prepareUrl: PrepareUrl = ((url: string | undefined, context: TransformContext) => {
+  if (!url) {
+    return
+  }
+
+  if (absoluteUrlRegex.test(url)) {
+    return cleanUrl(url, context)
   }
 
   const resolved = getUrlHooks(context).repairAndResolveUrl(url, context.baseUrl)
