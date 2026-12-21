@@ -1,13 +1,11 @@
-import { composeUrlHooks } from 'trousse'
 import { hosts as vimeoHosts, vimeoResolveEmbed } from '../../embeds/vimeo.js'
 import { hosts as youtubeHosts, youtubeResolveEmbed } from '../../embeds/youtube.js'
 import type { DomTransform } from '../../types.js'
 import { attr } from '../../utils/dom.js'
-import { absoluteUrlRegex, parseUrlOnHosts } from '../../utils/urls.js'
+import { absoluteUrlRegex, getUrlHooks, parseUrlOnHosts } from '../../utils/urls.js'
 import { createIframe } from '../../utils/widgets.js'
 
 const vimeoOrigin = 'https://vimeo.com'
-const { repairAndResolveUrl } = composeUrlHooks()
 
 // The player src a facade url names, on either platform the plugin supports.
 const readPlayerSrc = (url: string | undefined): string | undefined => {
@@ -25,7 +23,9 @@ const readPlayerSrc = (url: string | undefined): string | undefined => {
 }
 
 // Lazy Load for Videos ships a facade anchor with the watch url and builds the iframe on click.
-export const rebuildLazyLoadForVideos: DomTransform = () => (document) => {
+export const rebuildLazyLoadForVideos: DomTransform = (context) => (document) => {
+  const { repairAndResolveUrl } = getUrlHooks(context)
+
   for (const anchor of document.querySelectorAll('a.preview-lazyload')) {
     let uri = attr(anchor, 'data-video-uri')
 

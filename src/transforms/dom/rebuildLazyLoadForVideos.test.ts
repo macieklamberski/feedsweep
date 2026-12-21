@@ -1,12 +1,13 @@
 import { expect, it } from 'bun:test'
 import { transformContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
+import type { TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildLazyLoadForVideos } from './rebuildLazyLoadForVideos.js'
 
 describeForEachParser('rebuildLazyLoadForVideos', (parseHtml) => {
-  const transform = (value: string) => {
-    return applyDomTransforms(parseHtml(value), [rebuildLazyLoadForVideos(baseContext)])
+  const transform = (value: string, context: TransformContext = baseContext) => {
+    return applyDomTransforms(parseHtml(value), [rebuildLazyLoadForVideos(context)])
   }
 
   it('should rebuild an iframe from a youtube facade', async () => {
@@ -83,6 +84,22 @@ describeForEachParser('rebuildLazyLoadForVideos', (parseHtml) => {
     `
 
     expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should resolve a relative data-video-uri through the configured resolveUrlFn', async () => {
+    const context: TransformContext = {
+      ...baseContext,
+      resolveUrlFn: (url) => `https://www.youtube.com${url}`,
+    }
+    const value = html`
+      <a
+        class="preview-lazyload preview-youtube"
+        data-video-uri="/embed/dQw4w9WgXcQ"
+      ></a>
+    `
+    const expected = '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>'
+
+    expect(await transform(value, context)).toEqualHtml(expected)
   })
 
   it('should carry data-video-title into the iframe title', async () => {
