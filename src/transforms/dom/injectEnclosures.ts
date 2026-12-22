@@ -22,7 +22,7 @@ import {
   prepareEnclosures,
 } from '../../utils/enclosures.js'
 import { findPosterEvidence, getImageFingerprint } from '../../utils/images.js'
-import { cleanUrl, flashFileRegex, imageFileRegex } from '../../utils/urls.js'
+import { cleanUrl, flashFileRegex, imageFileRegex, isMediaFile } from '../../utils/urls.js'
 import {
   createCaptionedFigure,
   createEmbedPlaceholder,
@@ -256,6 +256,12 @@ export const injectEnclosures: DomTransform = (context) => {
       // A Flash file carries a medium or a type that would send it to the audio or video branch,
       // where the reader gets a player pointed at bytes it cannot decode.
       if (!mediaSource || (enclosure.url && flashFileRegex.test(enclosure.url))) {
+        continue
+      }
+
+      // A url a resolver claimed, such as `youtube.com/watch`, is a page and no file to play, even
+      // when the feed calls it a video.
+      if (isPlayerRefused && !enclosure.playerUrl && !isMediaFile(mediaSource)) {
         continue
       }
 

@@ -599,6 +599,18 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(value)
     })
 
+    it('should inject nothing when cleanUrlFn refuses the player of a page the feed calls a video', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', medium: 'video' },
+        ]),
+        cleanUrlFn: (url) => (url.includes('/embed/') ? undefined : url),
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
     it('should inject the file when cleanUrlFn refuses the player built from its player url', async () => {
       const value = '<p>Notes</p>'
       const context: TransformContext = {
