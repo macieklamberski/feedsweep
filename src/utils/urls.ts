@@ -221,9 +221,9 @@ export const parseUrlOnHosts = (
   return parseRepairedUrl(url)
 }
 
-// The one repair chain every carrier is read through, for recognition only: fold an escaped
-// `&amp;`, collapse a run of slashes, fix a glued query and trim whitespace in values. A working url
-// can break under it, so a url handed to the caller's cleaner goes without.
+// The one repair chain every carrier is read through: fold an escaped `&amp;`, collapse a run of
+// slashes, fix a glued query and trim whitespace in values. A working url can break under it, so
+// only a url a resolver recognised takes it.
 export const repairUrl = (url: string): string => {
   if (otherSchemeRegex.test(url)) {
     return url

@@ -824,7 +824,7 @@ export const createFilePlaceholder = (document: Document, fields: FileFields): H
 
 // The pass both placeholder kinds run for enrichment: read a ref off every placeholder in the
 // document, hand the whole set to the caller's enricher in one call, and write the answers back by
-// position. A placeholder with no ref is not sent, and a slot the enricher left undefined leaves its placeholder as the resolver built it.
+// position. A placeholder with no ref, or with no answer, stays as the resolver built it.
 export const createPlaceholderEnricher = <TRef, TData>(
   selector: string,
   readRef: (element: Element) => TRef | undefined,

@@ -247,8 +247,8 @@ export const convertWidgets: DomTransform = (context) => {
           context,
         )
 
-        // A src the resolver or the cleaner refuses drops the embed. No src at all names a player only
-        // a fetch can find, which enrichment fills in from the provider and id.
+        // A src the resolver or the cleaner refuses drops the embed. No src at all names a player
+        // only a fetch can find, which enrichment fills in from the provider and id.
         if (metadata.src ? !prepared.src : !metadata.id) {
           continue
         }
