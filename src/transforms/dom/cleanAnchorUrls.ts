@@ -1,11 +1,10 @@
 import type { DomTransform } from '../../types.js'
 import { getUrlHooks } from '../../utils/urls.js'
 
-// The links a click, a submit or a citation leads to.
+// The links a click or a citation leads to. A form that loses its action submits to the page it is
+// read on, so form targets stay as published.
 const linkAttributes = [
   { selector: 'a[href], area[href]', attribute: 'href' },
-  { selector: 'form[action]', attribute: 'action' },
-  { selector: '[formaction]', attribute: 'formaction' },
   { selector: 'blockquote[cite], q[cite], ins[cite], del[cite]', attribute: 'cite' },
 ]
 

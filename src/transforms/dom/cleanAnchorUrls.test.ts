@@ -58,21 +58,26 @@ describeForEachParser('cleanAnchorUrls', (parseHtml) => {
   it('should clean the other links a reader can follow', async () => {
     const value = html`
       <map><area href="https://example.com/area?utm_source=feed"></map>
-      <form action="https://example.com/form?utm_source=feed">
-        <button formaction="https://example.com/button?utm_source=feed">Send</button>
-      </form>
       <blockquote cite="https://example.com/quote?utm_source=feed">Quote</blockquote>
     `
     const context: TransformContext = { ...baseContext, cleanUrlFn: stripQueryFn }
     const expected = html`
       <map><area href="https://example.com/area"></map>
-      <form action="https://example.com/form">
-        <button formaction="https://example.com/button">Send</button>
-      </form>
       <blockquote cite="https://example.com/quote">Quote</blockquote>
     `
 
     expect(await transform(value, context)).toEqualHtml(expected)
+  })
+
+  it('should leave form targets as published when the cleaner rejects them', async () => {
+    const value = html`
+      <form action="https://example.com/subscribe?utm_source=feed">
+        <button formaction="https://example.com/button?utm_source=feed">Send</button>
+      </form>
+    `
+    const context: TransformContext = { ...baseContext, cleanUrlFn: () => undefined }
+
+    expect(await transform(value, context)).toEqualHtml(value)
   })
 
   const blankAnswers = ['', ' ']
