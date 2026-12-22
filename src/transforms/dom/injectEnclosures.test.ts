@@ -579,6 +579,63 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
+    it('should inject the file when cleanUrlFn refuses the player url', async () => {
+      const value = '<p>Episode notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/one.mp3',
+            type: 'audio/mpeg',
+            playerUrl: 'https://player.example.org/one',
+          },
+        ]),
+        cleanUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = html`
+        <audio src="https://example.com/one.mp3" controls data-enclosure=""></audio>
+        <p>Episode notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject the file when resolveUrlFn refuses the player url', async () => {
+      const value = '<p>Episode notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/one.mp3',
+            type: 'audio/mpeg',
+            playerUrl: 'https://player.example.org/one',
+          },
+        ]),
+        resolveUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = html`
+        <audio src="https://example.com/one.mp3" controls data-enclosure=""></audio>
+        <p>Episode notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject the file when cleanUrlFn refuses the player page listed beside it', async () => {
+      const value = '<p>Episode notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          { url: 'https://example.com/one.mp3', type: 'audio/mpeg' },
+          { url: 'https://player.example.org/?media_url=https%3A%2F%2Fexample.com%2Fone.mp3' },
+        ]),
+        cleanUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = html`
+        <audio src="https://example.com/one.mp3" controls data-enclosure=""></audio>
+        <p>Episode notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
     it('should frame the enclosure url when the resolver refuses the player built from it', async () => {
       const value = '<p>Notes</p>'
       const context: TransformContext = {

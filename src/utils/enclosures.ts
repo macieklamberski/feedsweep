@@ -217,11 +217,20 @@ const outranksRendition = (incoming: Enclosure, kept: Enclosure): boolean => {
   return false
 }
 
-// Whether the caller's hooks let the url a rendition renders from through.
-const isAcceptedRendition = (rendition: Enclosure, context: TransformContext): boolean => {
-  const url = resolveOrDropUrl(rendition.playerUrl ?? rendition.url, context)
+// Whether the caller's hooks let the url an enclosure renders from through.
+const isAcceptedEnclosure = (enclosure: Enclosure, context: TransformContext): boolean => {
+  const url = resolveOrDropUrl(enclosure.playerUrl ?? enclosure.url, context)
 
   return !!cleanUrl(url, context)
+}
+
+// The enclosure's own file stands in for a player the caller's hooks refuse.
+const dropRefusedPlayer = (enclosure: Enclosure, context: TransformContext): Enclosure => {
+  if (!enclosure.playerUrl || !enclosure.url || isAcceptedEnclosure(enclosure, context)) {
+    return enclosure
+  }
+
+  return { ...enclosure, playerUrl: undefined }
 }
 
 // A media group is one thing in several renditions, so only one of them renders. A group with
@@ -330,7 +339,7 @@ const collapseGroups = (
       continue
     }
 
-    const accepted = renditions.filter((rendition) => isAcceptedRendition(rendition, context))
+    const accepted = renditions.filter((rendition) => isAcceptedEnclosure(rendition, context))
     const rendition = pickGroupRendition(accepted.length ? accepted : renditions)
 
     if (rendition) {
@@ -404,11 +413,13 @@ const readEnclosure = (
     url = url.replace(strippedJsonAmpersandRegex, '&')
   }
 
-  return {
+  const read: Enclosure = {
     ...extracted,
     url: resolveOrKeepUrl(url, context),
     playerUrl: resolveOrKeepUrl(skipBlankUrl(extracted.playerUrl), context),
   }
+
+  return dropRefusedPlayer(read, context)
 }
 
 // A podcast host pairs a plain <enclosure> with a player page carrying the file url in a query
@@ -451,7 +462,7 @@ const mergePlayerEnclosures = (
       // A player page often carries the display size the file entry lacks.
       const merged: Enclosure = { ...player, ...file, playerUrl: file.playerUrl ?? player.url }
 
-      result[Math.min(playerIndex, fileIndex)] = merged
+      result[Math.min(playerIndex, fileIndex)] = dropRefusedPlayer(merged, context)
       removed.add(Math.max(playerIndex, fileIndex))
       break
     }
