@@ -36,6 +36,13 @@ describeForEachParser('cleanAnchorUrls', (parseHtml) => {
     expect(await transform(value, context)).toEqualHtml(value)
   })
 
+  it('should leave an empty href', async () => {
+    const value = '<a href="">link</a>'
+    const context: TransformContext = { ...baseContext, cleanUrlFn: stripQueryFn }
+
+    expect(await transform(value, context)).toEqualHtml(value)
+  })
+
   it('should clean the other links a reader can follow', async () => {
     const value = html`
       <map><area href="https://example.com/area?utm_source=feed"></map>

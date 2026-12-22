@@ -29,6 +29,13 @@ describeForEachParser('convertParkedMediaContainers', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should add no media when the cleanUrlFn answers with nothing', async () => {
+    const value = '<li data-audiopath="https://x.example/track.mp3">Track one</li>'
+    const context: TransformContext = { ...baseContext, cleanUrlFn: () => '' }
+
+    expect(await transform(value, context)).toEqualHtml(value)
+  })
+
   it('should keep the container and its text, adding the media in front', async () => {
     const value = '<li data-audiopath="https://x.example/track.mp3">Track one</li>'
     const expected = html`

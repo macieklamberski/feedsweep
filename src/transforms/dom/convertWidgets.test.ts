@@ -1502,6 +1502,7 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
     const context: TransformContext = {
       ...withResolver(tumblrMediaResolver),
       cleanUrlFn: () => '',
+      matchUrlFn: (url) => url,
     }
     const value = html`
       <iframe

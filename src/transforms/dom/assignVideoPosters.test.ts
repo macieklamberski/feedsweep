@@ -48,6 +48,20 @@ describeForEachParser('assignVideoPosters', (parseHtml) => {
     expect(await transform(value, withCleaner)).toEqualHtml(expected)
   })
 
+  it('should leave the image in place when the cleanUrlFn answers with nothing', async () => {
+    const value = html`
+      <img src="https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg">
+      <div data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"></div>
+    `
+    const context: TransformContext = {
+      ...baseContext,
+      cleanUrlFn: () => '',
+      matchUrlFn: (url) => url,
+    }
+
+    expect(await transform(value, context)).toEqualHtml(value)
+  })
+
   it('should clean a poster moved onto a video with the provided cleanUrlFn', async () => {
     const value = html`
       <video src="https://example.com/clip.mp4"></video>

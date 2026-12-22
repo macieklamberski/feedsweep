@@ -507,6 +507,22 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
   })
 
   describe('refused and blank urls', () => {
+    const nonPlayerTypes = ['image/jpeg', 'application/pdf']
+
+    it.each(nonPlayerTypes)(
+      'should not inject %s when the cleaner answers with nothing',
+      async (type) => {
+        const value = '<p>Episode notes</p>'
+        const context: TransformContext = {
+          ...withEnclosures([{ url: 'https://example.com/attachment', type }]),
+          cleanUrlFn: () => '',
+          matchUrlFn: (url) => url,
+        }
+
+        expect(await transform(value, context)).toEqualHtml(value)
+      },
+    )
+
     it('should inject every file when the matcher answers with nothing', async () => {
       const value = '<p>Episode notes</p>'
       const context: TransformContext = {
