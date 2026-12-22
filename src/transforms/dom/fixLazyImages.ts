@@ -46,12 +46,11 @@ const dropPixelDimensions = (element: Element): void => {
 }
 
 // A data: or blank src is a lazy placeholder and names no picture.
-const getImageFingerprints = (
+const getImageUrls = (
   element: Element,
   srcAttributes: Array<string>,
   srcsetAttributes: Array<string>,
-  context: TransformContext,
-): Set<string> => {
+): Array<string> => {
   const urls: Array<string> = []
 
   for (const attribute of srcAttributes) {
@@ -66,13 +65,15 @@ const getImageFingerprints = (
     }
   }
 
+  return urls.filter((url) => {
+    return isUsableSrc(url) && isUsableLazyValue(url) && !url.startsWith('data:')
+  })
+}
+
+const getImageFingerprints = (urls: Array<string>, context: TransformContext): Set<string> => {
   const fingerprints = new Set<string>()
 
   for (const url of urls) {
-    if (!isUsableSrc(url) || !isUsableLazyValue(url) || url.startsWith('data:')) {
-      continue
-    }
-
     const fingerprint = getImageFingerprint(url, context)
 
     if (fingerprint) {
@@ -144,19 +145,11 @@ export const fixLazyImages: DomTransform = (context) => {
         continue
       }
 
-      const siblingFingerprints = getImageFingerprints(
-        sibling,
-        srcAttributes,
-        srcsetAttributes,
-        context,
-      )
-      const imageFingerprints = getImageFingerprints(
-        image,
-        srcAttributes,
-        srcsetAttributes,
-        context,
-      )
-      const isPlaceholder = siblingFingerprints.size === 0
+      const siblingUrls = getImageUrls(sibling, srcAttributes, srcsetAttributes)
+      const imageUrls = getImageUrls(image, srcAttributes, srcsetAttributes)
+      const siblingFingerprints = getImageFingerprints(siblingUrls, context)
+      const imageFingerprints = getImageFingerprints(imageUrls, context)
+      const isPlaceholder = siblingUrls.length === 0
       const isSamePicture = [...imageFingerprints].some((fingerprint) => {
         return siblingFingerprints.has(fingerprint)
       })

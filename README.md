@@ -185,11 +185,15 @@ const result = tidyContent(html, {
   // `/a//b.mp3` match `/a/b.mp3`. They can break a working url, so keep them out of cleanUrlFn, and run them after the
   // unwrap, which reads the `//`.
   matchUrlFn: (url) => {
-    const unwrapped = unwrapUrl(url, {
-      unwrappers: [...defaultUnwrappers, ...downloadMeasurementUnwrappers, ...imageProxyUnwrappers],
-    })
+    const unwrappers = [...defaultUnwrappers, ...downloadMeasurementUnwrappers, ...imageProxyUnwrappers]
+    let unwrapped = url
 
-    return trimUrlValues(fixMalformedQuery(collapseSlashRuns(unwrapped ?? url)))
+    // `unwrapUrl` opens one wrapper a call, and a podcast url can hold several.
+    for (let target = unwrapUrl(url, { unwrappers }); target; target = unwrapUrl(target, { unwrappers })) {
+      unwrapped = target
+    }
+
+    return trimUrlValues(fixMalformedQuery(collapseSlashRuns(unwrapped)))
   },
   // Feed item enclosures (audio/video/image), injected into the content.
   enclosures: [{ url: 'https://example.com/audio.mp3', type: 'audio/mpeg' }],

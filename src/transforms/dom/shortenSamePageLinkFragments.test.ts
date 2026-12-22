@@ -31,6 +31,14 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(expected)
     })
 
+    it('should shorten a same-page link when the base url has no scheme', async () => {
+      const value = '<p><a href="https://example.com/blog/post#sec">jump</a></p>'
+      const context: TransformContext = { ...baseContext, baseUrl: 'example.com/blog/post' }
+      const expected = '<p><a href="#sec">jump</a></p>'
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
     it('should shorten a protocol-relative same-page link', async () => {
       const value = '<p><a href="//example.com/blog/post#sec">jump</a></p>'
       const expected = '<p><a href="#sec">jump</a></p>'

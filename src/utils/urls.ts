@@ -1,4 +1,5 @@
 import {
+  addMissingScheme,
   audioExtensions,
   type ComposedUrlHooks,
   collapseSlashRuns,
@@ -330,12 +331,19 @@ export const isSamePage = (
     return true
   }
 
-  if (!pageUrl || !hooks.resolveUrl(href, pageUrl) || !hooks.resolveUrl(pageUrl)) {
+  if (!pageUrl) {
     return false
   }
 
-  const target = parseMatchedUrl(hooks.matchUrl(href, pageUrl))
-  const page = parseMatchedUrl(hooks.matchUrl(pageUrl))
+  // A caller can name its page as `example.com/post`.
+  const absolutePageUrl = addMissingScheme(pageUrl)
+
+  if (!hooks.resolveUrl(href, absolutePageUrl) || !hooks.resolveUrl(absolutePageUrl)) {
+    return false
+  }
+
+  const target = parseMatchedUrl(hooks.matchUrl(href, absolutePageUrl))
+  const page = parseMatchedUrl(hooks.matchUrl(absolutePageUrl))
 
   if (!target || !page) {
     return false

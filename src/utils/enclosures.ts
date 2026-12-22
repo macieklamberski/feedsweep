@@ -2,7 +2,14 @@ import { isString, type NormalizeOptions, normalizeUrl, parseUrl } from 'trousse
 import type { Enclosure, TransformContext } from '../types.js'
 import { setInnerHtml } from './dom.js'
 import { getImageFingerprint, getSizeKeywordRank, getUrlSizeHint } from './images.js'
-import { absoluteUrlRegex, getComparedUrl, resolveOrKeepUrl, skipBlankUrl } from './urls.js'
+import {
+  absoluteUrlRegex,
+  cleanUrl,
+  getComparedUrl,
+  resolveOrDropUrl,
+  resolveOrKeepUrl,
+  skipBlankUrl,
+} from './urls.js'
 import { getEmbedSize } from './widgets.js'
 
 // Marks an injected element so a repeat run skips it and stripDuplicateEnclosures (an
@@ -210,6 +217,13 @@ const outranksRendition = (incoming: Enclosure, kept: Enclosure): boolean => {
   return false
 }
 
+// Whether the caller's hooks let the url a rendition renders from through.
+const isAcceptedRendition = (rendition: Enclosure, context: TransformContext): boolean => {
+  const url = resolveOrDropUrl(rendition.playerUrl ?? rendition.url, context)
+
+  return !!cleanUrl(url, context)
+}
+
 // A media group is one thing in several renditions, so only one of them renders. A group with
 // nothing to load renders nothing.
 const pickGroupRendition = (renditions: ReadonlyArray<Enclosure>): Enclosure | undefined => {
@@ -316,7 +330,8 @@ const collapseGroups = (
       continue
     }
 
-    const rendition = pickGroupRendition(renditions)
+    const accepted = renditions.filter((rendition) => isAcceptedRendition(rendition, context))
+    const rendition = pickGroupRendition(accepted.length ? accepted : renditions)
 
     if (rendition) {
       collapsed.push(rendition)

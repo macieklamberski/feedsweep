@@ -26,9 +26,10 @@ export const cleanAnchorUrls: DomTransform = (context) => {
           continue
         }
 
-        // With the base url a `#note` link would turn into a link to the page. The other relative
-        // links are already resolved.
-        const cleaned = hooks.cleanUrl(url)
+        // A `#note` link names a place on the page, and resolving it would turn it into a page link.
+        const cleaned = url.startsWith('#')
+          ? context.cleanUrlFn(url)
+          : hooks.cleanUrl(url, context.baseUrl)
 
         if (!cleaned) {
           element.removeAttribute(attribute)

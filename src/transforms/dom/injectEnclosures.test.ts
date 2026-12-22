@@ -37,6 +37,31 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
     return applyDomTransforms(parseHtml(value), [injectEnclosures(context)])
   }
 
+  const groupedVideos: Array<Enclosure> = [
+    { url: 'https://example.com/hd.mp4', type: 'video/mp4', height: 1080, groupIndex: 0 },
+    { url: 'https://example.org/sd.mp4', type: 'video/mp4', height: 480, groupIndex: 0 },
+  ]
+
+  it('should inject the best rendition of a group cleanUrlFn accepts', async () => {
+    const context: TransformContext = {
+      ...withEnclosures(groupedVideos),
+      cleanUrlFn: (url) => (url.startsWith('https://example.com/') ? undefined : url),
+    }
+    const expected =
+      '<video data-enclosure height="480" controls src="https://example.org/sd.mp4"></video>'
+
+    expect(await transform('', context)).toEqualHtml(expected)
+  })
+
+  it('should inject nothing when cleanUrlFn rejects every rendition of a group', async () => {
+    const context: TransformContext = {
+      ...withEnclosures(groupedVideos),
+      cleanUrlFn: () => undefined,
+    }
+
+    expect(await transform('', context)).toEqualHtml('')
+  })
+
   // SoundCloud distributes a podcast as the audio file itself, named after the track, so the
   // enclosure names a player even though it is a media url. Framing the file shows nothing,
   // which is what makes claiming it without recovering the track worse than leaving it alone.

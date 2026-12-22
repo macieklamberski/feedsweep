@@ -490,8 +490,9 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
 
   it('should keep the site host before a double slash followed by path segments that only hold a dot', async () => {
     const value = '<script src="https://example.com//assets/vendor.bundle/main.js"></script>'
+    const expected = '<script src="https://example.com/assets/vendor.bundle/main.js"></script>'
 
-    expect(await transform(value)).toEqualHtml(value)
+    expect(await transform(value)).toEqualHtml(expected)
   })
 
   it('should keep the site host before a double slash followed by a file name with a hash route', async () => {
@@ -539,10 +540,11 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
-  it('should keep a leading double slash in a script src path', async () => {
+  it('should collapse a leading double slash in a script src path', async () => {
     const value = '<script src="https://video.example.com//embed/player.js"></script>'
+    const expected = '<script src="https://video.example.com/embed/player.js"></script>'
 
-    expect(await transform(value)).toEqualHtml(value)
+    expect(await transform(value)).toEqualHtml(expected)
   })
 
   it('should keep an inner double slash in an iframe src path', async () => {

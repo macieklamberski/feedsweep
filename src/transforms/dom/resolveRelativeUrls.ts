@@ -1,5 +1,5 @@
 import { stringifySrcset } from 'srcset'
-import { isString } from 'trousse'
+import { collapseSlashRuns, isString } from 'trousse'
 import type { DomTransform, TransformContext } from '../../types.js'
 import { svgHrefAttribute } from '../../utils/dom.js'
 import { countSrcsetCandidates, parseSrcset } from '../../utils/images.js'
@@ -31,7 +31,11 @@ const resolveAttribute = (element: Element, attribute: string, context: Transfor
   const resolved = resolveOrKeepUrl(value, context)
 
   if (attribute === 'src' && hostPrefixedSrcTags.includes(element.localName)) {
-    element.setAttribute(attribute, stripSiteHostPrefix(resolved))
+    const unprefixed = stripSiteHostPrefix(resolved)
+    const isScript = element.localName === 'script'
+
+    // The widget resolvers select a script by its host and path, and no script reaches the output.
+    element.setAttribute(attribute, isScript ? collapseSlashRuns(unprefixed) : unprefixed)
 
     return
   }
