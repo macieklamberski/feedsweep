@@ -26,7 +26,7 @@ export const cleanAnchorUrls: DomTransform = (context) => {
           continue
         }
 
-        // A `#note` link names a place on the page, and resolving it would turn it into a page link.
+        // A `#note` link names a place on the page, and resolving it would make it a page link.
         const cleaned = url.startsWith('#')
           ? context.cleanUrlFn(url)
           : hooks.cleanUrl(url, context.baseUrl)
