@@ -295,6 +295,16 @@ describeForEachParser('stripDuplicateLeadingImages', (parseHtml) => {
     })
   })
 
+  it('should keep two leading images whose match form is empty', async () => {
+    const value = html`
+      <img src="https://example.com/one.jpg">
+      <img src="https://example.com/two.jpg">
+    `
+    const context: TransformContext = { ...baseContext, matchUrlFn: () => '' }
+
+    expect(await transform(value, context)).toEqualHtml(value)
+  })
+
   it('should be idempotent', async () => {
     const value = html`
       <img src="https://example.com/uploads/photo.jpg">

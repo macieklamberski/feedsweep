@@ -23,9 +23,9 @@ import {
   isPercentageSized,
   keepIfMatches,
   paramValue,
-  parseFlashVars,
   parsePixelSize,
   parseRatio,
+  readFlashQuery,
   removeWithEmptyWrappers,
   setInnerHtml,
   text,
@@ -1669,30 +1669,20 @@ describeForEachParser('flashVar', (parseHtml) => {
   })
 })
 
-describe('parseFlashVars', () => {
-  it('should read every pair of the query', () => {
-    const expected = {
-      config: '1',
-      id: '2',
-    }
+describeForEachParser('readFlashQuery', (parseHtml) => {
+  it('should return the flashvars with a twice-escaped ampersand folded', () => {
+    const document = parseHtml('<embed src="player.swf">')
+    const element = queryElement(document, 'embed')
+    element.setAttribute('flashvars', 'bg=0xF8F8F8&amp;amp;id=17216')
 
-    expect(Object.fromEntries(parseFlashVars('config=1&id=2'))).toEqual(expected)
+    expect(readFlashQuery(element)).toBe('bg=0xF8F8F8&id=17216')
   })
 
-  it('should keep the whitespace inside a value', () => {
-    const title = parseFlashVars('title=Two%20words').get('title')
+  it('should return an empty string when there are no flashvars', () => {
+    const document = parseHtml('<embed src="player.swf">')
+    const element = queryElement(document, 'embed')
 
-    expect(title).toBe('Two words')
-  })
-
-  it('should fold a twice-escaped ampersand between the pairs', () => {
-    const id = parseFlashVars('bg=0xF8F8F8&amp;amp;id=17216').get('id')
-
-    expect(id).toBe('17216')
-  })
-
-  it('should return no pairs for a missing query', () => {
-    expect([...parseFlashVars(undefined)]).toHaveLength(0)
+    expect(readFlashQuery(element)).toBe('')
   })
 })
 

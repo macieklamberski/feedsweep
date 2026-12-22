@@ -1,6 +1,6 @@
 import {
   composeQuery,
-  decodeSegment,
+  decodePathSegment,
   encodePathSegment,
   getFragmentParams,
   getPathSegments,
@@ -145,7 +145,7 @@ export const extractVideoId = (url: URL | undefined): string | undefined => {
 
   const candidates = [
     readPathId(url),
-    ...queryIdParams.map((param) => getQueryParam(url.searchParams, param)),
+    ...queryIdParams.map((param) => getQueryParam(url, param)),
     hashbangIdRegex.exec(url.hash)?.[1],
     gridFragmentIdRegex.exec(url.hash)?.[1],
   ]
@@ -264,9 +264,9 @@ const resolveCollectionEmbed = (
   parsed: URL,
   segments: Array<string>,
 ): EmbedResolverResult | undefined => {
-  const listType = getQueryParam(parsed.searchParams, 'listType')
-  const list = getQueryParam(parsed.searchParams, 'list')
-  const channel = getQueryParam(parsed.searchParams, 'channel')
+  const listType = getQueryParam(parsed, 'listType')
+  const list = getQueryParam(parsed, 'list')
+  const channel = getQueryParam(parsed, 'channel')
   const [, routeTarget] = segments
 
   if (isAnyOf(routeTarget, 'live_stream')) {
@@ -309,7 +309,7 @@ const resolveTarget = (url: URL): EmbedResolverResult | undefined => {
   // The playlist page refuses framing, so a frame of it shows nothing, and its `list` is the id
   // the playlist player takes.
   if (isAnyOf(route, 'playlist')) {
-    const list = getQueryParam(url.searchParams, 'list')
+    const list = getQueryParam(url, 'list')
 
     if (!list) {
       return
@@ -324,7 +324,7 @@ const resolveTarget = (url: URL): EmbedResolverResult | undefined => {
   if (isAnyOf(route, 'p')) {
     const head = routeTarget ?? ''
     // The id moves from a path segment into the query, so it is decoded first.
-    const list = decodeSegment(head) ?? head
+    const list = decodePathSegment(head) ?? head
 
     if (!list) {
       return
@@ -378,13 +378,13 @@ export const youtubeFc2EmbedResolver = createUrlEmbedResolver(
     }
 
     // FC2's iframe snippet also carries the id as `data-id`, which the shell never reads.
-    const videoId = [getQueryParam(url.searchParams, 'id'), attr(element, 'data-id')].find(Boolean)
+    const videoId = [getQueryParam(url, 'id'), attr(element, 'data-id')].find(Boolean)
 
     if (!videoId) {
       return
     }
 
-    const title = getQueryParam(url.searchParams, 'title')
+    const title = getQueryParam(url, 'title')
 
     return {
       ...composeVideoEmbed(videoId),
@@ -432,9 +432,7 @@ export const youtubeFrontendEmbedResolver = createMarkupEmbedResolver(
     }
 
     const params = getQueryParams(url, youtubeEmbedParams)
-    const offset = frontendOffsetParams
-      .map((name) => getQueryParam(url.searchParams, name))
-      .find(Boolean)
+    const offset = frontendOffsetParams.map((name) => getQueryParam(url, name)).find(Boolean)
     const start = parseWatchOffset(offset ?? '')
 
     if (start) {

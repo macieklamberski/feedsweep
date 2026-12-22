@@ -30,6 +30,10 @@ const buildVideo = (
     context,
   )
 
+  if (!metadata) {
+    return
+  }
+
   return createMediaElement(document, metadata)
 }
 

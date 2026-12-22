@@ -24,14 +24,14 @@ const readPlayerSrc = (url: string | undefined): string | undefined => {
 
 // Lazy Load for Videos ships a facade anchor with the watch url and builds the iframe on click.
 export const rebuildLazyLoadForVideos: DomTransform = (context) => (document) => {
-  const { repairAndResolveUrl } = getUrlHooks(context)
+  const { resolveUrl } = getUrlHooks(context)
 
   for (const anchor of document.querySelectorAll('a.preview-lazyload')) {
     let uri = attr(anchor, 'data-video-uri')
 
     // The plugin writes Vimeo's api path, `/videos/{id}`, in data-video-uri, which names no host.
     if (uri && !absoluteUrlRegex.test(uri)) {
-      uri = repairAndResolveUrl(uri, vimeoOrigin)
+      uri = resolveUrl(uri, vimeoOrigin)
     }
 
     let source: string | undefined

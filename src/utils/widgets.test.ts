@@ -2745,17 +2745,18 @@ describe('prepareEmbedMetadata', () => {
     expect(prepareEmbedMetadata(value, context)).toEqual(value)
   })
 
-  it('should keep the resolved url when the cleaner answers with nothing', () => {
+  it('should drop the url when the cleaner answers with nothing', () => {
     const value: Partial<EmbedResolverResult> = {
       provider: 'example',
       url: 'https://blog.example.com/watch/abc',
     }
+    const expected: Partial<EmbedResolverResult> = { provider: 'example' }
     const context = {
       ...baseContext,
       cleanUrlFn: () => '',
     }
 
-    expect(prepareEmbedMetadata(value, context)).toEqual(value)
+    expect(prepareEmbedMetadata(value, context)).toEqual(expected)
   })
 
   it('should hand the date to the parser', () => {
@@ -2899,17 +2900,18 @@ describe('prepareCiteMetadata', () => {
     expect(prepareCiteMetadata(value, context)).toEqual(expected)
   })
 
-  it('should keep the resolved url when the cleaner answers with nothing', () => {
+  it('should drop the url when the cleaner answers with nothing', () => {
     const value: Partial<CiteResolverResult> = {
       provider: 'example',
       url: 'https://blog.example.com/article',
     }
+    const expected: Partial<CiteResolverResult> = { provider: 'example' }
     const context = {
       ...baseContext,
       cleanUrlFn: () => '',
     }
 
-    expect(prepareCiteMetadata(value, context)).toEqual(value)
+    expect(prepareCiteMetadata(value, context)).toEqual(expected)
   })
 
   it('should hand the date to the parser', () => {

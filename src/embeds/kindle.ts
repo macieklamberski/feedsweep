@@ -29,7 +29,7 @@ export const kindleResolveEmbed: ResolveEmbed = (url, element) => {
     return
   }
 
-  const asin = getQueryParam(parsed.searchParams, 'asin')
+  const asin = getQueryParam(parsed, 'asin')
 
   if (!asin) {
     return

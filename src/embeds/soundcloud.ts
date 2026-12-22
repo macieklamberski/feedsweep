@@ -55,11 +55,8 @@ const composeWidgetUrl = (target: string, secretToken?: string, startTrack?: str
 }
 
 // A private item's token sits beside `url=` or inside the url it names.
-const readQueryToken = (
-  params: URLSearchParams | undefined,
-  inner: Nullish<string>,
-): string | undefined => {
-  const token = getQueryParam(params, 'secret_token')
+const readQueryToken = (url: URL | undefined, inner: Nullish<string>): string | undefined => {
+  const token = getQueryParam(url, 'secret_token')
 
   if (token) {
     return token
@@ -69,7 +66,7 @@ const readQueryToken = (
     return
   }
 
-  return getQueryParam(parseUrl(inner, placeholderBaseUrl)?.searchParams, 'secret_token')
+  return getQueryParam(parseUrl(inner, placeholderBaseUrl), 'secret_token')
 }
 
 // spotlight and groups answer 410, but the platform still holds them and no track takes the slug.
@@ -242,13 +239,12 @@ export const isSoundcloudStream = (url: string): boolean => {
 
 // SoundCloud's widget iframe, the dead Flash player and a framed track page answering SAMEORIGIN.
 const soundcloudResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const params = url.searchParams
-  const inner = getQueryParam(params, 'url')
+  const inner = getQueryParam(url, 'url')
   const reference = referenceRegex.exec(inner ?? '')
   const referenceKind = reference?.[1]
   const streamTrackId = streamPathRegex.exec(url.pathname)?.[1]
-  const queryToken = readQueryToken(params, inner)
-  const startTrack = getQueryParam(params, 'start_track')
+  const queryToken = readQueryToken(url, inner)
+  const startTrack = getQueryParam(url, 'start_track')
   const result: EmbedResolverResult = { provider, src: readWrittenCarrierUrl(url, element) }
 
   if (reference) {

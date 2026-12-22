@@ -52,7 +52,7 @@ export const oneTwoThreeFormBuilderScriptEmbedResolver = createMarkupEmbedResolv
     // in an overlay from a text link, which is chrome.
     if (
       !isAnyOf(attr(element, 'data-role'), 'form') ||
-      isAnyOf(getQueryParam(loader.searchParams, 'type'), 'lightbox')
+      isAnyOf(getQueryParam(loader, 'type'), 'lightbox')
     ) {
       return
     }

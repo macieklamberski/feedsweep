@@ -3,7 +3,7 @@ import { removeHatenaPlayerCitation } from '../../cites/hatena.js'
 import { isSoundcloudStream } from '../../embeds/soundcloud.js'
 import type { DomTransform, TransformContext, WidgetResolver } from '../../types.js'
 import { attr, isElement, isNonWhitespaceText } from '../../utils/dom.js'
-import { cleanUnclaimedUrl, flashFileRegex, resolveOrDropUrl } from '../../utils/urls.js'
+import { cleanUrl, flashFileRegex, resolveOrDropUrl } from '../../utils/urls.js'
 import {
   createCaptionedFigure,
   createCitePlaceholder,
@@ -20,8 +20,8 @@ import {
   prepareCiteMetadata,
   prepareEmbedMetadata,
   prepareMediaMetadata,
-  readCarrierUrl,
   readPlayer,
+  readPublishedCarrierUrl,
   resolveEmbedProbe,
   toPlayerKey,
 } from '../../utils/widgets.js'
@@ -220,24 +220,23 @@ export const convertWidgets: DomTransform = (context) => {
           continue
         }
 
-        const src = resolveOrDropUrl(metadata.src, context)
-
         if (isMediaResult(metadata)) {
+          const src = resolveOrDropUrl(metadata.src, context)
+
           if (!src) {
             continue
           }
 
           const prepared = prepareMediaMetadata({ ...metadata, src }, context)
+
+          if (!prepared) {
+            continue
+          }
+
           const mediaElement = createMediaElement(document, prepared)
           const target = carrierOrShell(element)
 
           target.replaceWith(captionMedia(document, mediaElement, target, metadata.title))
-          continue
-        }
-
-        // A src that resolves to nothing drops the embed. No src at all names a player only a
-        // fetch can find, which enrichment fills in from the provider and id.
-        if (metadata.src ? !src : !metadata.id) {
           continue
         }
 
@@ -247,10 +246,14 @@ export const convertWidgets: DomTransform = (context) => {
           { ...metadata, thumbnail: carriedThumbnail ?? metadata.thumbnail },
           context,
         )
-        const placeholder = createEmbedPlaceholder(document, {
-          ...prepared,
-          src: prepared.src ?? src,
-        })
+
+        // A src the resolver or the cleaner refuses drops the embed. No src at all names a player only
+        // a fetch can find, which enrichment fills in from the provider and id.
+        if (metadata.src ? !prepared.src : !metadata.id) {
+          continue
+        }
+
+        const placeholder = createEmbedPlaceholder(document, prepared)
         const target = carrierOrShell(element)
 
         await removeHatenaPlayerCitation(
@@ -271,13 +274,11 @@ export const convertWidgets: DomTransform = (context) => {
         continue
       }
 
-      const src = readCarrierUrl(element)
-
       // resolveUrlFn rejects `about:blank`.
-      const resolved = resolveOrDropUrl(src, context)
+      const resolved = resolveOrDropUrl(readPublishedCarrierUrl(element), context)
       // This src is the publisher's own URL, not one minted from a parsed id, so it arrives
       // with whatever tracking params they pasted.
-      const cleaned = cleanUnclaimedUrl(resolved, context)
+      const cleaned = cleanUrl(resolved, context)
 
       if (!cleaned) {
         continue

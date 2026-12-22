@@ -37,7 +37,7 @@ const readFlashId = (parsed: URL): string | undefined => {
     return
   }
 
-  const movie = parseUrlOnHosts(getQueryParam(parsed.searchParams, 'moviePath'), hosts, isHostOf)
+  const movie = parseUrlOnHosts(getQueryParam(parsed, 'moviePath'), hosts, isHostOf)
 
   return movieFileRegex.exec(movie?.pathname ?? '')?.[1]
 }

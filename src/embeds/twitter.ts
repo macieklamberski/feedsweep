@@ -116,7 +116,7 @@ const findStatus = (element: Element): { status: Status; anchor?: Element } | un
   // iframe a publisher nested in the quote would otherwise name the tweet.
   const frameSrc = attr(find(element, 'iframe[src]'), 'src')
   const frame = parseUrlOnHosts(frameSrc, tweetHosts, isTweetUrl)
-  const framed = getQueryParam(frame?.searchParams, 'id')
+  const framed = getQueryParam(frame, 'id')
   const declared =
     attr(element, 'data-twitter-tweet-id') ??
     attr(element, 'data-tweet-id') ??
@@ -336,9 +336,7 @@ const playerPaths = ['/embed/Tweet.html', '/embed/index.html']
 // A post has no name: its words go to `description`, and the frame titles itself `Twitter Tweet`
 // or `X Post`.
 export const twitterResolveEmbed: ResolveUrlEmbed = (url) => {
-  const framed = isAnyOf(url.pathname, playerPaths)
-    ? getQueryParam(url.searchParams, 'id')
-    : undefined
+  const framed = isAnyOf(url.pathname, playerPaths) ? getQueryParam(url, 'id') : undefined
   const id = keepIfMatches(framed, digitsRegex)
 
   if (id) {

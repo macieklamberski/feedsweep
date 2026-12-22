@@ -27,7 +27,7 @@ export const bundestagResolveEmbed: ResolveUrlEmbed = (url) => {
     return
   }
 
-  const id = getQueryParam(url.searchParams, name)
+  const id = getQueryParam(url, name)
 
   if (!id) {
     return

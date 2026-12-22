@@ -1,4 +1,4 @@
-import { composeQuery, decodeSegment, getOrigin, parseUrl } from 'trousse'
+import { composeQuery, decodePathSegment, getOrigin, parseUrl } from 'trousse'
 import type { EmbedResolverResult, WidgetResolver } from '../types.js'
 import { attr } from '../utils/dom.js'
 import {
@@ -24,7 +24,7 @@ const posterWidth = 960
 
 // Commons spells a name `Amy_Johnson_England_to_Australia_Solo_Flight,_1930.webm`.
 export const composeFileTitle = (fileName: string): string | undefined => {
-  return (decodeSegment(fileName) ?? fileName)
+  return (decodePathSegment(fileName) ?? fileName)
     .replace(extensionRegex, '')
     .replace(underscoreRegex, ' ')
 }

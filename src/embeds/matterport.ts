@@ -22,7 +22,7 @@ const matterportResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  const id = getQueryParam(url.searchParams, 'm')
+  const id = getQueryParam(url, 'm')
 
   if (!id) {
     return

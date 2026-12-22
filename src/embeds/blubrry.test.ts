@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
 import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { CleanUrlFn, EmbedResolverResult } from '../types.js'
+import type { CleanUrlFn, EmbedResolverResult, MatchUrlFn } from '../types.js'
 import {
   type BlubrryPlayer,
   blubrryIframeEmbedResolver,
@@ -521,7 +521,7 @@ describeForEachParser('blubrryPowerpressEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, blubrryPowerpressEmbedResolver)
 
   describe('a frame whose url matchUrlFn rewrites', () => {
-    const stripMediumFn: CleanUrlFn = (url) => {
+    const stripMediumFn: MatchUrlFn = (url) => {
       return url.replace('&utm_medium=feed', '')
     }
     const extractMatched = resolverExtractor(parseHtml, blubrryPowerpressEmbedResolver, {

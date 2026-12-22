@@ -201,7 +201,7 @@ const readReference = (url: URL): VimeoReference | undefined => {
   }
 
   // The Flash player carried no id in the path at all: moogaloop.swf?clip_id={id}.
-  const clipId = getQueryParam(url.searchParams, 'clip_id')
+  const clipId = getQueryParam(url, 'clip_id')
 
   if (clipId) {
     return { id: clipId }
@@ -250,7 +250,7 @@ const readReference = (url: URL): VimeoReference | undefined => {
 
   return {
     id,
-    hash: getQueryParam(url.searchParams, 'h'),
+    hash: getQueryParam(url, 'h'),
   }
 }
 

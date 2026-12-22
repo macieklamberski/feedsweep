@@ -1,4 +1,4 @@
-import { decodeSegment, encodePathSegment, isString, type Nullish, parseJson } from 'trousse'
+import { decodePathSegment, encodePathSegment, isString, type Nullish, parseJson } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, paramValue, text } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
@@ -112,7 +112,7 @@ export const tableauObjectEmbedResolver = createMarkupEmbedResolver(
   'object.tableauViz',
   (element, context) => {
     // `viz_v1.js` decodes `host_url` before it builds the frame url on it.
-    const hostUrl = matchUrl(decodeSegment(paramValue(element, 'host_url')), context)
+    const hostUrl = matchUrl(decodePathSegment(paramValue(element, 'host_url')), context)
     const match = viewNameRegex.exec(paramValue(element, 'name') ?? '')
 
     if (!parseUrlOnHosts(hostUrl, hosts) || !match) {

@@ -1,4 +1,6 @@
-import type { MaybePromise, Pattern } from 'trousse'
+import type { CleanUrlFn, MatchUrlFn, MaybePromise, Pattern, ResolveUrlFn } from 'trousse'
+
+export type { CleanUrlFn, MatchUrlFn, ResolveUrlFn } from 'trousse'
 
 export type EnclosureThumbnail = {
   url: string
@@ -22,8 +24,6 @@ export type Enclosure = {
   isDefault?: boolean
   groupIndex?: number
 }
-
-export type ResolveUrlFn = (url: string, baseUrl: string | undefined) => string | undefined
 
 export type EmbedResolverResult = {
   provider: string
@@ -198,8 +198,6 @@ export type EmojiResolver = {
   extract: (element: Element) => EmojiResolverResult | undefined
 }
 
-export type CleanUrlFn = (url: string) => string
-
 // The role a URL plays in the output, so safety policy and neutralization can differ:
 // a `link` (anchor href) and a `media` URL (asset src) need different inert sentinels.
 export type UrlRole = 'media' | 'link'
@@ -246,7 +244,7 @@ export type TransformContext = {
   fieldCleaners: Array<FieldCleaner>
   resolveUrlFn: ResolveUrlFn
   cleanUrlFn?: CleanUrlFn
-  matchUrlFn?: CleanUrlFn
+  matchUrlFn?: MatchUrlFn
   assetProxyFn?: AssetProxyFn
   isSafeUrlFn?: IsSafeUrlFn
   enrichEmbedFn?: EnrichEmbedFn
@@ -269,10 +267,11 @@ export type TidyContentOptions = {
   feedImageUrls?: Array<string>
   enclosures?: Array<Enclosure>
   resolveUrlFn?: ResolveUrlFn // Gets the url trousse repairUrl repaired
+  // Gives the form written to the output. An empty answer drops the url.
   cleanUrlFn?: CleanUrlFn
   // Cleans a url only to compare it with another, as every duplicate check and the emoji
   // recognition do. Defaults to cleanUrlFn. The output keeps the url cleanUrlFn gives.
-  matchUrlFn?: CleanUrlFn
+  matchUrlFn?: MatchUrlFn
   assetProxyFn?: AssetProxyFn
   isSafeUrlFn?: IsSafeUrlFn
   enrichEmbedFn?: EnrichEmbedFn

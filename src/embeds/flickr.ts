@@ -1,6 +1,6 @@
 import {
   composeQuery,
-  decodeSegment,
+  decodePathSegment,
   encodePathSegment,
   getQueryParam,
   isAnyOf,
@@ -19,10 +19,9 @@ import {
   attr,
   find,
   flashVar,
-  flashVars,
   keepIfMatches,
-  parseFlashVars,
   parsePixelSize,
+  readFlashQuery,
 } from '../utils/dom.js'
 import { isPlayerJsReady, playerJsPlayRequest } from '../utils/hints.js'
 import { digitsRegex, parseUrlOnHosts } from '../utils/urls.js'
@@ -150,7 +149,7 @@ const composePhotoThumbnail = (photoId: string, secret: string): string => {
 // What a page path names, whether it arrived in the flashvars or as the framed page itself.
 // A value read out of a path is decoded, so each is held in one form and only the urls encode it.
 const decodePathValue = (owner: string): string => {
-  return decodeSegment(owner) ?? owner
+  return decodePathSegment(owner) ?? owner
 }
 
 const readPageSubject = (page: string): FlickrSubject | undefined => {
@@ -176,7 +175,7 @@ const readPageSubject = (page: string): FlickrSubject | undefined => {
 // The swf carrier names its subject in the flashvars beside it: the page path first, and the
 // bare `user_id` for the few snippets that carry nothing else.
 const readFlashSubject = (element: Nullish<Element>): FlickrSubject => {
-  const config = parseFlashVars(flashVars(element))
+  const config = readFlashQuery(element)
   const page = getQueryParam(config, 'page_show_url') ?? ''
   const subject = readPageSubject(page)
 
@@ -216,9 +215,9 @@ const readFlashPhoto = (element: Nullish<Element>): FlickrPhoto | undefined => {
 // appear, being the narrowest of the three.
 const readLegacySubject = (parsed: URL): FlickrSubject => {
   return {
-    setId: getQueryParam(parsed.searchParams, 'set_id'),
-    owner: getQueryParam(parsed.searchParams, 'user_id'),
-    groupId: getQueryParam(parsed.searchParams, 'group_id'),
+    setId: getQueryParam(parsed, 'set_id'),
+    owner: getQueryParam(parsed, 'user_id'),
+    groupId: getQueryParam(parsed, 'group_id'),
   }
 }
 

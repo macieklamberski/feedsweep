@@ -10,7 +10,7 @@ import {
   toMap,
 } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
-import { flashVars, parseFlashVars } from '../utils/dom.js'
+import { flashVars, readFlashQuery } from '../utils/dom.js'
 import { absoluteUrlRegex } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
@@ -93,7 +93,7 @@ const composeEmbed = (
 // player reads them from its query.
 // Every carrier writes `player=viral`, so no other player is known to map onto it.
 const readFlashCarrier = (url: URL, element?: Element): EmbedResolverResult | undefined => {
-  const params = parseFlashVars(flashVars(element))
+  const params = readFlashQuery(element)
 
   if (
     !isAnyOf(url.pathname, flashPlayerPaths) ||

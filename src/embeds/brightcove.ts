@@ -8,15 +8,7 @@ import {
   type Nullish,
 } from 'trousse'
 import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
-import {
-  attr,
-  find,
-  flashVars,
-  keepIfMatches,
-  paramValue,
-  parseFlashVars,
-  text,
-} from '../utils/dom.js'
+import { attr, find, keepIfMatches, paramValue, readFlashQuery, text } from '../utils/dom.js'
 import { digitsRegex } from '../utils/urls.js'
 import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
 
@@ -211,16 +203,16 @@ const brightcoveFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  const params = parseFlashVars(flashVars(element))
+  const params = readFlashQuery(element)
   // `videoId` is the older spelling of `@videoPlayer`, and a few embeds put the flashVars set in
   // the url query.
   const videoId =
     getQueryParam(params, '@videoPlayer') ??
-    getQueryParam(url.searchParams, '@videoPlayer') ??
+    getQueryParam(url, '@videoPlayer') ??
     getQueryParam(params, 'videoId') ??
-    getQueryParam(url.searchParams, 'videoId')
+    getQueryParam(url, 'videoId')
   const account =
-    getQueryParam(url.searchParams, 'publisherID') ??
+    getQueryParam(url, 'publisherID') ??
     getQueryParam(params, 'publisherID') ??
     readPlayerKeyAccount(getQueryParam(params, 'playerKey'))
 
@@ -276,9 +268,9 @@ export const brightcoveResolveEmbed: ResolveUrlEmbed = (url, element) => {
 
   const [account, player] = getPathSegments(url)
   const item = readPlayerItem(
-    getQueryParam(url.searchParams, 'videoId'),
-    getQueryParam(url.searchParams, 'playlistId'),
-    getQueryParam(url.searchParams, 'playlistVideoId'),
+    getQueryParam(url, 'videoId'),
+    getQueryParam(url, 'playlistId'),
+    getQueryParam(url, 'playlistVideoId'),
   )
 
   if (!account || !player || !item) {

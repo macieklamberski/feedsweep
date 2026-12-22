@@ -40,7 +40,7 @@ const composeEmbed = (orgKey: string, formNumber: string, query = ''): EmbedReso
 export const cognitoformsResolveEmbed: ResolveUrlEmbed = (url) => {
   const [route, orgKey, pathNumber, ...rest] = getPathSegments(url)
   // A query form number comes out decoded, and it goes into a path.
-  const formNumber = pathNumber ?? encodePathSegment(getQueryParam(url.searchParams, 'id') ?? '')
+  const formNumber = pathNumber ?? encodePathSegment(getQueryParam(url, 'id') ?? '')
 
   if (!isAnyOf(route, 'f') || !orgKey || !formNumber || rest.length > 0) {
     return

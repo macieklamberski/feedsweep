@@ -2,13 +2,13 @@ import { describe, expect, it } from 'bun:test'
 import { parseUrl } from 'trousse'
 import { transformContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
-import type { CleanUrlFn, TransformContext } from '../../types.js'
+import type { MatchUrlFn, TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { shortenSamePageLinkFragments } from './shortenSamePageLinkFragments.js'
 
 const pageContext: TransformContext = { ...baseContext, baseUrl: 'https://example.com/blog/post' }
 
-const unwrapRedirect: CleanUrlFn = (url) => {
+const unwrapRedirect: MatchUrlFn = (url) => {
   const parsed = parseUrl(url)
 
   if (parsed?.hostname !== 'redirect.example.org') {
@@ -46,6 +46,24 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
       const expected = '<h2><a name="the-system" href="#the-system"></a>The system</h2>'
 
       expect(await transform(value)).toEqualHtml(expected)
+    })
+  })
+
+  describe('with a matchUrlFn', () => {
+    it('should shorten a same-page link only the matcher unwraps', async () => {
+      const value =
+        '<p><a href="https://redirect.example.org/?u=https://example.com/blog/post#sec">jump</a></p>'
+      const context: TransformContext = { ...pageContext, matchUrlFn: unwrapRedirect }
+      const expected = '<p><a href="#sec">jump</a></p>'
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should leave a link whose match form is empty', async () => {
+      const value = '<p><a href="https://example.com/blog/post#sec">jump</a></p>'
+      const context: TransformContext = { ...pageContext, matchUrlFn: () => '' }
+
+      expect(await transform(value, context)).toEqualHtml(value)
     })
   })
 

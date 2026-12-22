@@ -72,7 +72,7 @@ const resolveEmbed: ResolveUrlEmbed = (url) => {
   if (segments.length === 1 && isAnyOf(route, 'embed')) {
     // The wrapper frames whatever its `url` names, so
     // a value off figma is refused and never minted.
-    const wrapped = parseUrlOnHosts(getQueryParam(url.searchParams, 'url'), fileHosts, isHostOf)
+    const wrapped = parseUrlOnHosts(getQueryParam(url, 'url'), fileHosts, isHostOf)
 
     if (!wrapped) {
       return

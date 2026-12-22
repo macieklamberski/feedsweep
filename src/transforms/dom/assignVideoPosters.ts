@@ -3,7 +3,7 @@ import type { DomTransform, TransformContext, UrlPattern } from '../../types.js'
 import { attr, removeWithEmptyWrappers } from '../../utils/dom.js'
 import { buildMediaFingerprint, enclosureMarker } from '../../utils/enclosures.js'
 import { findPosterEvidence, getVideoThumbnail } from '../../utils/images.js'
-import { isUsableSrc, prepareUrl } from '../../utils/urls.js'
+import { cleanUrl, isUsableSrc } from '../../utils/urls.js'
 import { updateEmbedPlaceholder } from '../../utils/widgets.js'
 
 // A player without a resolver, like JW Player, carries no data-embed-provider to match on, and
@@ -78,16 +78,18 @@ const moveImageToVideoPoster = (
   context: TransformContext,
   overwrite = false,
 ): void => {
-  const url = prepareUrl(attr(image, 'src'), context)
+  const url = cleanUrl(attr(image, 'src'), context)
 
-  if (url) {
-    if (video.localName === 'video') {
-      if (overwrite || !isUsableSrc(video.getAttribute('poster'))) {
-        video.setAttribute('poster', url)
-      }
-    } else if (overwrite || !isUsableSrc(video.getAttribute('data-embed-thumbnail'))) {
-      updateEmbedPlaceholder(video, { thumbnail: url })
+  if (!url) {
+    return
+  }
+
+  if (video.localName === 'video') {
+    if (overwrite || !isUsableSrc(video.getAttribute('poster'))) {
+      video.setAttribute('poster', url)
     }
+  } else if (overwrite || !isUsableSrc(video.getAttribute('data-embed-thumbnail'))) {
+    updateEmbedPlaceholder(video, { thumbnail: url })
   }
 
   // injectEnclosures hangs a captioned image in a figure, and the caption describes the image.

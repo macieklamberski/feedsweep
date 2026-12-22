@@ -22,17 +22,67 @@ describeForEachParser('cleanAnchorUrls', (parseHtml) => {
     expect(await transform(value, context)).toEqualHtml(expected)
   })
 
-  it('should repair a query glued onto the path before the cleaner reads it', async () => {
-    const value =
-      '<a href="https://example.bandcamp.com/album/title&source=gmail&ust=1781964728672000">link</a>'
-    const context = {
-      ...baseContext,
-      cleanUrlFn: (url: string) => url,
-    }
-    const expected =
-      '<a href="https://example.bandcamp.com/album/title?source=gmail&amp;ust=1781964728672000">link</a>'
+  const workingUrls = [
+    'https://docs.google.com/document/d/e/2PACX-1vT/pub?embedded=true?widget=1', // Google Docs answers 400 without the stray `?`
+    'https://example.org/a//b',
+    'https://example.org/search?q=a%20&b=1',
+    'https://example.org/uploads/report&version=2',
+  ]
+
+  it.each(workingUrls)('should hand the cleaner %s as written', async (url) => {
+    const value = `<a href="${url}">link</a>`
+    const context: TransformContext = { ...baseContext, cleanUrlFn: (cleaned) => cleaned }
+
+    expect(await transform(value, context)).toEqualHtml(value)
+  })
+
+  it('should clean the other links a reader can follow', async () => {
+    const value = html`
+      <map><area href="https://example.com/area?utm_source=feed"></map>
+      <form action="https://example.com/form?utm_source=feed">
+        <button formaction="https://example.com/button?utm_source=feed">Send</button>
+      </form>
+      <blockquote cite="https://example.com/quote?utm_source=feed">Quote</blockquote>
+    `
+    const context: TransformContext = { ...baseContext, cleanUrlFn: stripQueryFn }
+    const expected = html`
+      <map><area href="https://example.com/area"></map>
+      <form action="https://example.com/form">
+        <button formaction="https://example.com/button">Send</button>
+      </form>
+      <blockquote cite="https://example.com/quote">Quote</blockquote>
+    `
 
     expect(await transform(value, context)).toEqualHtml(expected)
+  })
+
+  const blankAnswers = ['', ' ']
+
+  it.each(blankAnswers)('should remove the href when the cleaner answers "%s"', async (answer) => {
+    const value = '<a href="https://example.com/page">link</a>'
+    const context: TransformContext = { ...baseContext, cleanUrlFn: () => answer }
+    const expected = '<a>link</a>'
+
+    expect(await transform(value, context)).toEqualHtml(expected)
+  })
+
+  const publishedLinks = ['#note', 'mailto:x@example.com', '/relative']
+
+  it.each(publishedLinks)('should hand the cleaner %s as published', async (url) => {
+    const value = `<a href="${url}">link</a>`
+    const seen: Array<string> = []
+    const context: TransformContext = {
+      ...baseContext,
+      baseUrl: 'https://example.com/post',
+      cleanUrlFn: (cleaned) => {
+        seen.push(cleaned)
+        return cleaned
+      },
+    }
+
+    await transform(value, context)
+
+    expect(seen).toEqual([url])
   })
 
   it('should leave a broken href as written when there is no cleanUrlFn', async () => {

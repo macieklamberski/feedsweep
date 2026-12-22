@@ -73,7 +73,11 @@ const getImageFingerprints = (
       continue
     }
 
-    fingerprints.add(getImageFingerprint(url, context))
+    const fingerprint = getImageFingerprint(url, context)
+
+    if (fingerprint) {
+      fingerprints.add(fingerprint)
+    }
   }
 
   return fingerprints

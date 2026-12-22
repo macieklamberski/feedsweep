@@ -83,16 +83,13 @@ const resolveTarget = (url: URL, element?: Element): EmbedResolverResult | undef
       return
     }
 
-    const movieSrc = getQueryParam(parsed.searchParams, 'movieSrc') ?? flashVar(element, 'movieSrc')
+    const movieSrc = getQueryParam(parsed, 'movieSrc') ?? flashVar(element, 'movieSrc')
 
     if (movieSrc) {
       return composeSubject(movieSrc)
     }
 
-    const parPath = parseUrl(
-      getQueryParam(parsed.searchParams, 'par') ?? '',
-      placeholderBaseUrl,
-    )?.pathname
+    const parPath = parseUrl(getQueryParam(parsed, 'par') ?? '', placeholderBaseUrl)?.pathname
     const par = flashParPathRegex.exec(parPath ?? '')
 
     if (!par) {
@@ -124,7 +121,7 @@ const resolveTarget = (url: URL, element?: Element): EmbedResolverResult | undef
 }
 
 const readPreviewVideoId = (thumbnail: string | undefined): string | undefined => {
-  const previewUrl = getQueryParam(parseUrl(thumbnail, placeholderBaseUrl)?.searchParams, 'url')
+  const previewUrl = getQueryParam(parseUrl(thumbnail, placeholderBaseUrl), 'url')
 
   return previewVideoIdRegex.exec(parseUrl(previewUrl, placeholderBaseUrl)?.pathname ?? '')?.[1]
 }

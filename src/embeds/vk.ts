@@ -62,8 +62,8 @@ const widgetFrameKey = 'feeds'
 export const vkResolveEmbed: ResolveUrlEmbed = (url) => {
   const page = videoPageRegex.exec(url.pathname)?.groups
   const player = players.get(page ? '/video_ext.php' : url.pathname.toLowerCase())
-  const ownerId = page?.owner ?? getQueryParam(url.searchParams, 'oid') ?? ''
-  const videoId = page?.video ?? getQueryParam(url.searchParams, 'id') ?? ''
+  const ownerId = page?.owner ?? getQueryParam(url, 'oid') ?? ''
+  const videoId = page?.video ?? getQueryParam(url, 'id') ?? ''
 
   if (!player || !ownerId || !videoId) {
     return

@@ -47,11 +47,11 @@ const composeWidget = (host: string, um: string, position: Record<string, string
 
 const resolveConstructorMap = (
   host: string,
-  query: URLSearchParams,
+  url: URL,
   position: Record<string, string>,
 ): EmbedResolverResult | undefined => {
   const constructorId =
-    constructorIdRegex.exec(getQueryParam(query, 'um') ?? '')?.[1] ?? getQueryParam(query, 'sid')
+    constructorIdRegex.exec(getQueryParam(url, 'um') ?? '')?.[1] ?? getQueryParam(url, 'sid')
 
   if (!constructorId) {
     return
@@ -70,19 +70,19 @@ const resolveConstructorMap = (
 
 const resolveCoordinateMap = (
   host: string,
-  query: URLSearchParams,
+  url: URL,
   element: Element | undefined,
 ): EmbedResolverResult | undefined => {
-  const names = [...query.keys()]
+  const names = [...url.searchParams.keys()]
 
   if (
-    getQueryParam(query, 'll') === undefined ||
+    getQueryParam(url, 'll') === undefined ||
     !names.every((name) => isAnyOf(name, positionParams))
   ) {
     return
   }
 
-  const positionValues = getQueryParams(query.toString(), positionParams)
+  const positionValues = getQueryParams(url, positionParams)
   const position = composeQuery(positionValues)
 
   return {
@@ -105,7 +105,7 @@ export const yandexMapsScriptEmbedResolver = createMarkupEmbedResolver(
       return
     }
 
-    return resolveConstructorMap('yandex.ru', url.searchParams, {})
+    return resolveConstructorMap('yandex.ru', url, {})
   },
 )
 
@@ -131,7 +131,7 @@ export const yandexMapsIframeEmbedResolver = createUrlEmbedResolver(hosts, (url,
   const position = getQueryParams(url, positionParams)
 
   return (
-    resolveConstructorMap(url.hostname, url.searchParams, position) ??
-    resolveCoordinateMap(url.hostname, url.searchParams, element)
+    resolveConstructorMap(url.hostname, url, position) ??
+    resolveCoordinateMap(url.hostname, url, element)
   )
 })

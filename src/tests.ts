@@ -5,7 +5,7 @@ import { getQueryParam, isString, type MaybePromise } from 'trousse'
 import { defaultContext } from './defaults/context.js'
 import { parseHtml as parseWithLinkedom } from './parsers/linkedom.js'
 import { convertEmojis } from './transforms/dom/convertEmojis.js'
-import type { CleanUrlFn, TransformContext } from './types.js'
+import type { MatchUrlFn, TransformContext } from './types.js'
 import { applyDomTransforms } from './utils/transforms.js'
 import { parseUrlOnHosts } from './utils/urls.js'
 import { cleanResultFields } from './utils/widgets.js'
@@ -72,9 +72,9 @@ export const carrierUrl = (value: string, hosts: string | ReadonlyArray<string>)
 export const createProxyUnwrapFn = (
   hosts: string | ReadonlyArray<string>,
   param: string,
-): CleanUrlFn => {
+): MatchUrlFn => {
   return (url) => {
-    return getQueryParam(parseUrlOnHosts(url, hosts)?.searchParams, param) ?? url
+    return getQueryParam(parseUrlOnHosts(url, hosts), param) ?? url
   }
 }
 

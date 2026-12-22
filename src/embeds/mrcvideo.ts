@@ -63,7 +63,7 @@ const readCallbackId = (
   const callback = matchUrl(flashVar(element, 'yourlytics.callback'), context)
   const parsed = parseUrlOnHosts(callback, hosts, isHostOf)
 
-  return getQueryParam(parsed?.searchParams, 'nodeid')
+  return getQueryParam(parsed, 'nodeid')
 }
 
 const mrcvideoResolveEmbed: ResolveUrlEmbed = (url) => {

@@ -189,6 +189,7 @@ export type {
   FieldCleaner,
   HighlightFn,
   IsSafeUrlFn,
+  MatchUrlFn,
   MediaResolver,
   MediaResolverResult,
   ParseDateFn,

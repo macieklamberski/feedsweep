@@ -64,7 +64,7 @@ const composeEmbed = (brand: FoxBrand, id: string): EmbedResolverResult => {
 // both the player and the page.
 export const foxnewsResolveEmbed: ResolveUrlEmbed = (url) => {
   const brand = foxBrands.find((brand) => isHostOf(url, brand.playerHost))
-  const id = getQueryParam(url.searchParams, 'video_id') ?? getQueryParam(url.searchParams, 'id')
+  const id = getQueryParam(url, 'video_id') ?? getQueryParam(url, 'id')
   const [route, page] = getPathSegments(url)
 
   if (!brand || !isAnyOf(route, 'v')) {

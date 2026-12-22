@@ -898,9 +898,7 @@ describeForEachParser('convertWidgets', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
-    // Reading an empty answer as the cleaned url would leave the placeholder with no url to
-    // honour, and the whole embed is dropped over that. The url handed to the cleaner stands.
-    it('should keep the resolver url when the cleanUrlFn answers with nothing', async () => {
+    it('should keep the carrier as published when the cleanUrlFn answers with nothing', async () => {
       const urlResolver: WidgetResolver = {
         step: 'block',
         kind: 'embed',
@@ -917,15 +915,8 @@ describeForEachParser('convertWidgets', (parseHtml) => {
         cleanUrlFn: () => '',
       }
       const value = '<iframe src="https://example.com/e/x"></iframe>'
-      const expected = html`
-        <div
-          data-embed-provider="example"
-          data-embed-src="https://example.com/e/x"
-          data-embed-url="https://example.com/watch/x"
-        ></div>
-      `
 
-      expect(await transform(value, context)).toEqualHtml(expected)
+      expect(await transform(value, context)).toEqualHtml(value)
     })
 
     it('should leave an empty iframe with no recoverable content', async () => {
@@ -1507,7 +1498,7 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
     expect(await transform(value, context)).toEqualHtml(expected)
   })
 
-  it('should keep the media src when the cleanUrlFn answers with nothing', async () => {
+  it('should keep the media carrier as published when the cleanUrlFn answers with nothing', async () => {
     const context: TransformContext = {
       ...withResolver(tumblrMediaResolver),
       cleanUrlFn: () => '',
@@ -1518,14 +1509,8 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
         src="https://wehavesuchfilmstoshowyou.tumblr.com/post/127428120413/audio_player_iframe/wehavesuchfilmstoshowyou/tumblr_ntk06kXey81twzean?audio_file=http%3A%2F%2Fwww.podtrac.com%2Fpts%2Fredirect.mp3%2Fstormsabrewin.org%2Fihaventseenthat%2Fihaventseenthat_065.mp3"
       ></iframe>
     `
-    const expected = html`
-      <audio
-        src="http://www.podtrac.com/pts/redirect.mp3/stormsabrewin.org/ihaventseenthat/ihaventseenthat_065.mp3"
-        controls
-      ></audio>
-    `
 
-    expect(await transform(value, context)).toEqualHtml(expected)
+    expect(await transform(value, context)).toEqualHtml(value)
   })
 
   it('should write a poster onto a video', async () => {

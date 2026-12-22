@@ -13,17 +13,17 @@ export const convertTradingEconomicsEmbeds: DomTransform = (context) => (documen
   for (const iframe of document.querySelectorAll('iframe')) {
     const url = readCarrierUrlOnHosts(iframe, hosts, context)
 
-    if (!url || !embedPathRegex.test(url.pathname) || !getQueryParam(url.searchParams, 's')) {
+    if (!url || !embedPathRegex.test(url.pathname) || !getQueryParam(url, 's')) {
       continue
     }
 
-    const ref = getQueryParam(url.searchParams, 'ref')
+    const ref = getQueryParam(url, 'ref')
     const dimensions = getElementDimensions(iframe)
 
     const fields = {
       src: `https://tradingeconomics.com/charts/embed.png${url.search}`,
-      width: dimensions.width ?? parsePixelSize(getQueryParam(url.searchParams, 'w')),
-      height: dimensions.height ?? parsePixelSize(getQueryParam(url.searchParams, 'h')),
+      width: dimensions.width ?? parsePixelSize(getQueryParam(url, 'w')),
+      height: dimensions.height ?? parsePixelSize(getQueryParam(url, 'h')),
     }
 
     // `ref` is the path of the indicator's page. Without it the frame links only the home

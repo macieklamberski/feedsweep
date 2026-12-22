@@ -490,7 +490,7 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
-    it('should keep the src when the cleanUrlFn answers with nothing', async () => {
+    it('should inject nothing when the cleanUrlFn answers with nothing', async () => {
       const value = '<p>Episode notes</p>'
       const context: TransformContext = {
         ...withEnclosures([
@@ -501,16 +501,64 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
         ]),
         cleanUrlFn: () => '',
       }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+  })
+
+  describe('refused and blank urls', () => {
+    it('should inject every file when the matcher answers with nothing', async () => {
+      const value = '<p>Episode notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          { url: 'https://example.com/one.mp3', type: 'audio/mpeg' },
+          { url: 'https://example.com/two.mp3', type: 'audio/mpeg' },
+        ]),
+        matchUrlFn: () => '',
+      }
       const expected = html`
-        <audio
-          src="https://dts.podtrac.com/redirect.mp3/example.com/podlove/file/1/episode.mp3"
-          controls
-          data-enclosure=""
-        ></audio>
+        <audio src="https://example.com/one.mp3" controls data-enclosure=""></audio>
+        <audio src="https://example.com/two.mp3" controls data-enclosure=""></audio>
         <p>Episode notes</p>
       `
 
       expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject the file when the player url holds only a control character', async () => {
+      const value = '<p>Episode notes</p>'
+      const context = withEnclosures([
+        { url: 'https://example.com/one.mp3', type: 'audio/mpeg', playerUrl: '\u0001' },
+      ])
+      const expected = html`
+        <audio src="https://example.com/one.mp3" controls data-enclosure=""></audio>
+        <p>Episode notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should frame the enclosure url when the resolver refuses the player built from it', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([{ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }]),
+        resolveUrlFn: (url) => (url.includes('/embed/') ? undefined : url),
+      }
+      const document = parseHtml(await transform(value, context))
+      const src = document.querySelector('[data-enclosure]')?.getAttribute('data-embed-src')
+
+      expect(src).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+    })
+
+    it('should not inject the feed logo a relative url names', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([{ url: 'https://example.com/logo.png', type: 'image/png' }]),
+        baseUrl: 'https://example.com/post',
+        feedImageUrls: ['/logo.png'],
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
     })
   })
 

@@ -82,7 +82,7 @@ export const speakerdeckResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  const slide = getQueryParam(url.searchParams, 'slide')
+  const slide = getQueryParam(url, 'slide')
 
   return composeEmbed(deckId, { slide, title: attr(element, 'title') })
 }

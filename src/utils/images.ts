@@ -14,7 +14,7 @@ import { extractVideoId, hosts as youtubeHosts } from '../embeds/youtube.js'
 import type { TransformContext } from '../types.js'
 import { pixelDimensionLimit } from './dom.js'
 import {
-  cleanMatchUrl,
+  getComparedUrl,
   isFileName,
   isUsableSrc,
   parseUrlOnHosts,
@@ -153,13 +153,18 @@ const dimensionLeafRegex = /^(.*__)?\d{1,5}x\d{1,5}(\.[a-z0-9]+)?$/i
 const dimensionSuffixRegex = /[-_]\d{1,5}x\d{1,5}(\.[a-z0-9]+)$/i
 
 // A key two renditions of one image share, whatever their size or crop. A proxied copy shares it
-// when the caller's matchUrlFn unwraps the proxy.
+// when the caller's matchUrlFn unwraps the proxy. An empty key names no image and equals no other.
 export const getImageFingerprint = (rawUrl: string, context?: TransformContext): string => {
-  const cleaned = cleanMatchUrl(rawUrl, context) ?? rawUrl
+  const compared = getComparedUrl(rawUrl, context)
+
+  if (!compared) {
+    return ''
+  }
+
   // With stripScheme the result would not parse, so the scheme goes when the key is built.
-  const normalized = normalizeUrl(cleaned, {
+  const normalized = normalizeUrl(compared, {
     stripWww: true,
-    stripHash: true,
+    stripFragment: true,
     collapseSlashes: true,
     normalizeEncoding: true,
     normalizeUnicode: true,
@@ -460,10 +465,10 @@ export const findPosterEvidence = (
     const isSameName =
       getFolder(src) === getFolder(thumbnail) && isSameStem(stem, getFileStem(thumbnail) ?? '')
 
-    if (
-      isSameName ||
-      getImageFingerprint(thumbnail, context) === getImageFingerprint(src, context)
-    ) {
+    const fingerprint = getImageFingerprint(src, context)
+    const isSameImage = !!fingerprint && fingerprint === getImageFingerprint(thumbnail, context)
+
+    if (isSameName || isSameImage) {
       return 'same'
     }
 

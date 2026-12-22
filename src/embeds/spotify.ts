@@ -110,7 +110,7 @@ export const spotifyResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // The `uri` parameter also carries an open.spotify.com url, in every spelling the carrier's own
   // path has: the `intl-{lang}` prefix, an `/embed/` prefix and the `user/{handle}/playlist/{id}`
   // ownership form.
-  const uri = getQueryParam(url.searchParams, 'uri')
+  const uri = getQueryParam(url, 'uri')
   const legacy = legacyUriRegex.exec(uri ?? '')
   // The type and id are taken as a pair from whichever source names both, never one from each:
   // a path stating a type and no id would otherwise take its id from the parameter and mint one

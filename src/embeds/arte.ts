@@ -30,7 +30,7 @@ const readProgram = (language: string | undefined, id: string | undefined): Prog
 // {lang}/{id}`, which names the program. Older `json_url`s pointed at ARTE Concert's own player
 // and at a `papi` guide feed, both gone with no program id to carry over.
 const readLegacyProgram = (parsed: URL): Program | undefined => {
-  const config = parseUrlOnHosts(getQueryParam(parsed.searchParams, 'json_url'), ['api.arte.tv'])
+  const config = parseUrlOnHosts(getQueryParam(parsed, 'json_url'), ['api.arte.tv'])
 
   if (!config) {
     return

@@ -28,7 +28,7 @@ const composeEmbed = (id: string, query = ''): EmbedResolverResult => {
 // The Flowplayer configuration, `/scheda/embedcfg/{id}/{clip}`, that the Flash object names in its
 // `config` query. The clip picks a stretch of the recording whose seconds only that config holds.
 const readFlashId = (parsed: URL): string | undefined => {
-  const config = parseUrlOnHosts(getQueryParam(parsed.searchParams, 'config'), hosts)
+  const config = parseUrlOnHosts(getQueryParam(parsed, 'config'), hosts)
 
   if (!config) {
     return

@@ -1,4 +1,4 @@
-import { decodeSegment, encodePathSegment } from 'trousse'
+import { decodePathSegment, encodePathSegment } from 'trousse'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
 import { createMarkupEmbedResolver } from '../utils/widgets.js'
@@ -59,7 +59,7 @@ export const mediavineScriptEmbedResolver = createMarkupEmbedResolver(
       provider,
       id: videoId,
       // The script path id is decoded, like the div's attribute, so the player url encodes it once.
-      src: composeEmbedUrl(decodeSegment(videoId) ?? videoId),
+      src: composeEmbedUrl(decodePathSegment(videoId) ?? videoId),
       ...sizes.player,
     }
   },

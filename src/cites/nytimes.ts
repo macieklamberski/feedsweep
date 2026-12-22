@@ -25,7 +25,7 @@ export const nytimesCiteResolver: WidgetResolver = {
       return
     }
 
-    const article = getQueryParam(card.searchParams, 'url')
+    const article = getQueryParam(card, 'url')
     let url = article
 
     // A bare path names a page on nytimes.com, the host of the card itself, not on the feed's host.

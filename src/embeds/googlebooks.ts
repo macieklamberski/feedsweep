@@ -43,7 +43,7 @@ export const googlebooksEmbedResolver = createMarkupEmbedResolver(
     }
 
     const [route, ...rest] = getPathSegments(parsed)
-    const id = getQueryParam(parsed.searchParams, 'id')
+    const id = getQueryParam(parsed, 'id')
 
     if (!isAnyOf(route, 'books') || rest.length || !id) {
       return

@@ -37,11 +37,10 @@ import {
 } from './dom.js'
 import {
   audioFileRegex,
-  cleanMatchUrl,
   cleanUrl,
+  getComparedUrl,
   isMediaWikiFilePage,
   parseUrlOnHosts,
-  prepareUrl,
   repairUrl,
   resolveOrDropUrl,
   resolveOrKeepUrl,
@@ -130,10 +129,15 @@ const readObjectUrl = (element: Element): string | undefined => {
   return paramValue(element, 'movie')
 }
 
-export const readCarrierUrl = (element: Element): string => {
+// The player url as the publisher wrote it, for the output.
+export const readPublishedCarrierUrl = (element: Element): string => {
   const url = element.localName === 'object' ? readObjectUrl(element) : element.getAttribute('src')
 
-  return collapseSlashRuns(fixEscapedAmpersands(url ?? ''))
+  return url ?? ''
+}
+
+export const readCarrierUrl = (element: Element): string => {
+  return collapseSlashRuns(fixEscapedAmpersands(readPublishedCarrierUrl(element)))
 }
 
 type MatchUrl = {
@@ -152,12 +156,12 @@ const applyMatcher = (url: string, context: TransformContext): string => {
 
   // A matcher reads the host, which a protocol-relative or site-relative url names only once
   // resolved.
-  const resolved = resolveOrKeepUrl(repairUrl(url), context)
-  const matched = cleanMatchUrl(resolved, context)
+  const resolved = repairUrl(resolveOrKeepUrl(repairUrl(url), context))
+  const matched = getComparedUrl(resolved, context)
 
   // A matcher that changes nothing past the repairs leaves the url as written, which is what a
   // resolver reads with no matcher.
-  if (matched === repairUrl(resolved)) {
+  if (matched === resolved) {
     return url
   }
 
@@ -167,7 +171,7 @@ const applyMatcher = (url: string, context: TransformContext): string => {
 // A url a resolver reads to recognise it, through the caller's matchUrlFn, so a resolver reads the
 // url an embed or image proxy wraps once the matcher unwraps it. The resolver reads the value from
 // whatever source holds it. Only for recognition: a url the resolver hands on is read as written,
-// and prepareUrl cleans it.
+// and cleanUrl cleans it.
 export const matchUrl: MatchUrl = ((url: Nullish<string>, context: Nullish<TransformContext>) => {
   // A helper a resolver shares with a context-free caller reads the url as written.
   if (!url || !context) {
@@ -467,14 +471,21 @@ export const createIframe = (document: Document, src: string): HTMLElement => {
   return iframe
 }
 
+// Undefined when the caller's cleaner rejects the file.
 export const prepareMediaMetadata = (
   metadata: MediaResolverResult,
   context: TransformContext,
-): MediaResolverResult => {
+): MediaResolverResult | undefined => {
+  const src = cleanUrl(metadata.src, context)
+
+  if (!src) {
+    return
+  }
+
   return {
     ...metadata,
-    src: prepareUrl(metadata.src, context),
-    poster: prepareUrl(metadata.poster, context),
+    src,
+    poster: cleanUrl(metadata.poster, context),
   }
 }
 
@@ -725,14 +736,12 @@ export const prepareEmbedMetadata = (
   metadata: Partial<EmbedResolverResult>,
   context: TransformContext,
 ): Partial<EmbedResolverResult> => {
-  const src = resolveOrDropUrl(metadata.src, context)
-
   return {
     ...cleanResultFields(metadata, context),
-    src: cleanUrl(src, context),
+    src: cleanUrl(resolveOrDropUrl(metadata.src, context), context),
     url: cleanUrl(resolveOrDropUrl(metadata.url, context), context),
-    thumbnail: cleanUrl(resolveOrKeepUrl(metadata.thumbnail, context), context),
-    avatar: cleanUrl(resolveOrKeepUrl(metadata.avatar, context), context),
+    thumbnail: cleanUrl(metadata.thumbnail, context),
+    avatar: cleanUrl(metadata.avatar, context),
     date: parseOrKeepDate(metadata.date, context.parseDateFn),
   }
 }
@@ -775,9 +784,9 @@ export const prepareCiteMetadata = (
 ): Partial<CiteResolverResult> => {
   return {
     ...cleanResultFields(metadata, context),
-    url: cleanUrl(resolveOrKeepUrl(metadata.url, context), context),
-    icon: cleanUrl(resolveOrKeepUrl(metadata.icon, context), context),
-    thumbnail: cleanUrl(resolveOrKeepUrl(metadata.thumbnail, context), context),
+    url: cleanUrl(metadata.url, context),
+    icon: cleanUrl(metadata.icon, context),
+    thumbnail: cleanUrl(metadata.thumbnail, context),
     date: parseOrKeepDate(metadata.date, context.parseDateFn),
   }
 }
@@ -815,34 +824,37 @@ export const createFilePlaceholder = (document: Document, fields: FileFields): H
 
 // The pass both placeholder kinds run for enrichment: read a ref off every placeholder in the
 // document, hand the whole set to the caller's enricher in one call, and write the answers back by
-// position. A slot the enricher left undefined leaves its placeholder as the resolver built it.
+// position. A placeholder with no ref is not sent, and a slot the enricher left undefined leaves its placeholder as the resolver built it.
 export const createPlaceholderEnricher = <TRef, TData>(
   selector: string,
-  readRef: (element: Element) => TRef,
+  readRef: (element: Element) => TRef | undefined,
   enrich: (refs: Array<TRef>) => MaybePromise<Array<TData | undefined>>,
   update: (element: Element, data: TData) => void,
 ): ReturnType<DomTransform> => {
   return async (document) => {
-    const placeholders = document.querySelectorAll(selector)
-    const count = placeholders.length
+    const placeholders: Array<Element> = []
+    const refs: Array<TRef> = []
 
-    if (!count) {
-      return
+    for (const placeholder of document.querySelectorAll(selector)) {
+      const ref = readRef(placeholder)
+
+      if (ref) {
+        placeholders.push(placeholder)
+        refs.push(ref)
+      }
     }
 
-    const refs: Array<TRef> = new Array(count)
-
-    for (let i = 0; i < count; i++) {
-      refs[i] = readRef(placeholders[i])
+    if (!refs.length) {
+      return
     }
 
     const enriched = await enrich(refs)
 
-    for (let i = 0; i < count; i++) {
-      const data = enriched[i]
+    for (const [index, placeholder] of placeholders.entries()) {
+      const data = enriched[index]
 
       if (data) {
-        update(placeholders[i], data)
+        update(placeholder, data)
       }
     }
   }

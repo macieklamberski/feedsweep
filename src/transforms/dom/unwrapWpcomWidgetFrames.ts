@@ -16,19 +16,18 @@ export const unwrapWpcomWidgetFrames: DomTransform = (context) => {
         continue
       }
 
-      const query = wrapper.searchParams
-      const src = getQueryParam(query, 'src')
+      const src = getQueryParam(wrapper, 'src')
 
       if (!src) {
         continue
       }
 
-      const flashvars = getQueryParam(query, 'flashvars')
+      const flashvars = getQueryParam(wrapper, 'flashvars')
       const attributes = {
         src,
         flashvars,
-        width: getQueryParam(query, 'width'),
-        height: getQueryParam(query, 'height'),
+        width: getQueryParam(wrapper, 'width'),
+        height: getQueryParam(wrapper, 'height'),
         type: 'application/x-shockwave-flash',
       }
       const embed = document.createElement('embed')

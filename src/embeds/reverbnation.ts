@@ -52,7 +52,7 @@ const readFlashId = (url: URL): string | undefined => {
   }
 
   for (const name of flashIdParams) {
-    const id = getQueryParam(url.searchParams, name)
+    const id = getQueryParam(url, name)
 
     if (id) {
       return id

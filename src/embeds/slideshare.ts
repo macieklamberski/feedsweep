@@ -332,8 +332,8 @@ const slideshareFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // The swf query names the deck's owner and slug, which compose the same page the wrapper
   // links to. It is the fallback for a snippet that kept the player and dropped the wrapper's
   // anchor.
-  const account = getQueryParam(url.searchParams, 'userName')
-  const slug = getQueryParam(url.searchParams, 'stripped_title')
+  const account = getQueryParam(url, 'userName')
+  const slug = getQueryParam(url, 'stripped_title')
   // Both come out of the query decoded, and each goes into a path segment of its own.
   const composed =
     account && slug

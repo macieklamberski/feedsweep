@@ -194,8 +194,8 @@ const namesAudioFile = (config: string): boolean => {
 
 // The XSPF player loads `audio/xspf-maker.php?identifier={identifier}`, a playlist of the item.
 const readXspfPlayer = (player: URL): EmbedResolverResult | undefined => {
-  const playlist = parseUrlOnHosts(getQueryParam(player.searchParams, 'playlist_url'), hosts)
-  const identifier = getQueryParam(playlist?.searchParams, 'identifier')
+  const playlist = parseUrlOnHosts(getQueryParam(player, 'playlist_url'), hosts)
+  const identifier = getQueryParam(playlist, 'identifier')
 
   if (!identifier) {
     return
@@ -234,7 +234,7 @@ const archiveFlashResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   }
 
   // The config arrives as the `flashVars` attribute or, on the older player, as a `config` query.
-  const config = flashVars(element) ?? getQueryParam(url.searchParams, 'config')
+  const config = flashVars(element) ?? getQueryParam(url, 'config')
   const identifier = downloadIdentifierRegex.exec(config ?? '')?.[1]
 
   if (!identifier || !config) {

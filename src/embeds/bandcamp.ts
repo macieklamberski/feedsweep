@@ -1,6 +1,6 @@
 import {
   composeQuery,
-  decodeSegment,
+  decodePathSegment,
   encodePathSegment,
   getPathSegments,
   getQueryParam,
@@ -46,18 +46,18 @@ const readReleases = (url: URL): Array<[string, string]> => {
 
     // A path value is decoded, like a query one, so the player url encodes it once.
     if (release) {
-      claim(release.kind.toLowerCase(), decodeSegment(release.id) ?? release.id)
+      claim(release.kind.toLowerCase(), decodePathSegment(release.id) ?? release.id)
     }
 
     const signed = signedTrackRegex.exec(segment)
 
     if (signed) {
-      claim('track', decodeSegment(signed[1]) ?? signed[1])
+      claim('track', decodePathSegment(signed[1]) ?? signed[1])
     }
   }
 
   for (const kind of releaseKinds) {
-    const id = getQueryParam(url.searchParams, kind)
+    const id = getQueryParam(url, kind)
 
     if (id) {
       claim(kind, id)

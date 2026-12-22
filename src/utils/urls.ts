@@ -12,14 +12,16 @@ import {
   imageExtensions,
   isHostOrSubdomainOf,
   type Nullish,
+  parseMatchedUrl,
   parseUrl,
+  stripUrlIgnorableChars,
   trimUrlValues,
   videoExtensions,
   webAudioExtensions,
   webImageExtensions,
   webVideoExtensions,
 } from 'trousse'
-import type { AssetType, ResolveUrlFn, TransformContext, UrlRole } from '../types.js'
+import type { AssetType, TransformContext, UrlRole } from '../types.js'
 
 // A url read out of a query value or a JSON attribute often names no host of its own.
 export const placeholderBaseUrl = 'https://example.com'
@@ -219,13 +221,9 @@ export const parseUrlOnHosts = (
   return parseRepairedUrl(url)
 }
 
-// The one repair chain, read through on every carrier and applied on every url handed to the
-// caller's cleaner: fold an escaped `&amp;`, collapse a run of slashes, fix a glued query and trim
-// whitespace in values. A `data:`, `mailto:` or `javascript:` value carries no query, so its
-// `&amp;` is content and the value stays as written. A repair that leaves the url unparseable is
-// dropped, and the folded url stands. A cleaner parses and re-serializes the url, which hides what
-// a repair looks for: a space where an `&` belongs is encoded to `%20`, so the value keeps the
-// rest of the query.
+// The one repair chain every carrier is read through, for recognition only: fold an escaped
+// `&amp;`, collapse a run of slashes, fix a glued query and trim whitespace in values. A working url
+// can break under it, so a url handed to the caller's cleaner goes without.
 export const repairUrl = (url: string): string => {
   if (otherSchemeRegex.test(url)) {
     return url
@@ -249,15 +247,14 @@ export const parseRepairedUrl = (url: Nullish<string>): URL | undefined => {
 
 const urlHooksByContext = new WeakMap<TransformContext, ComposedUrlHooks>()
 
-// The context's url hooks composed once per context: the default repair, then its resolveUrlFn
-// and the http(s) guard, and its matchUrlFn, which falls back to its cleanUrlFn.
+// The context's url hooks, composed once per context.
 export const getUrlHooks = (context: TransformContext): ComposedUrlHooks => {
   let hooks = urlHooksByContext.get(context)
 
   if (!hooks) {
     hooks = composeUrlHooks({
       resolveUrlFn: context.resolveUrlFn,
-      matchUrlFn: context.matchUrlFn ?? context.cleanUrlFn,
+      matchUrlFn: context.matchUrlFn,
       cleanUrlFn: context.cleanUrlFn,
     })
     urlHooksByContext.set(context, hooks)
@@ -278,7 +275,7 @@ export const resolveOrKeepUrl: ResolveOrKeepUrl = ((url, context: TransformConte
     return url || undefined
   }
 
-  return getUrlHooks(context).repairAndResolveUrl(url, context.baseUrl) ?? url
+  return getUrlHooks(context).resolveUrl(url, context.baseUrl) ?? url
 }) as ResolveOrKeepUrl
 
 export const resolveOrDropUrl = (
@@ -289,113 +286,60 @@ export const resolveOrDropUrl = (
     return
   }
 
-  return getUrlHooks(context).repairAndResolveUrl(url, context.baseUrl)
+  return getUrlHooks(context).resolveUrl(url, context.baseUrl)
 }
 
-// Overloaded the same way and for the same reason as resolveOrKeepUrl: cleaning a definite url
-// answers with a definite one, so composing the two keeps whichever answer the resolve step gave.
-type CleanUrl = {
-  (url: string, context?: TransformContext): string
-  (url: string | undefined, context?: TransformContext): string | undefined
-}
-
-const applyCleaner = (url: string, isRepaired: boolean, context?: TransformContext): string => {
-  if (!context?.cleanUrlFn) {
-    return url
-  }
-
-  const cleaned = getUrlHooks(context).cleanUrl(isRepaired ? repairUrl(url) : url)
-
-  // An empty cleaned url keeps the input url.
-  if (!cleaned) {
-    return url
-  }
-
-  return cleaned
-}
-
-// Every url feedsweep hands to the caller's cleanUrlFn goes through here, repaired first. With no
-// cleaner the url stays as written, as a frame no resolver claims keeps its src.
-export const cleanUrl: CleanUrl = ((url, context?: TransformContext) => {
+// The url written to the output. A url the resolver refuses is cleaned as published, so a caller
+// that must not write one checks resolveOrDropUrl first. Undefined means the cleaner rejected it.
+export const cleanUrl = (
+  url: string | undefined,
+  context: TransformContext,
+): string | undefined => {
   if (!url) {
     return
   }
 
-  return applyCleaner(url, true, context)
-}) as CleanUrl
-
-// A url that is only compared, never written, is repaired with no cleaner too, then goes through
-// the caller's matchUrlFn, or its cleanUrlFn. A measurement prefix such as
-// `media.blubrry.com/{show}/{file}` names the bare file.
-export const cleanMatchUrl: CleanUrl = ((url, context?: TransformContext) => {
-  if (!url) {
-    return
-  }
-
-  const repaired = repairUrl(url)
-
-  if (!context) {
-    return repaired
-  }
-
-  const matched = getUrlHooks(context).matchUrl(repaired)
-
-  // An empty matched url keeps the repaired url.
-  if (!matched) {
-    return repaired
-  }
-
-  return matched
-}) as CleanUrl
-
-// The src of a frame no resolver claims reaches the cleaner as written. The repairs read a url's
-// grammar the way the platforms a resolver knows write it, and on a host nobody checked an `&` or
-// a `?` can be load-bearing: a stray `?` in a Google Docs url answers 200 as written and 400
-// repaired.
-export const cleanUnclaimedUrl: CleanUrl = ((url, context?: TransformContext) => {
-  if (!url) {
-    return
-  }
-
-  return applyCleaner(url, false, context)
-}) as CleanUrl
-
-type PrepareUrl = {
-  (url: string, context: TransformContext): string
-  (url: string | undefined, context: TransformContext): string | undefined
+  return getUrlHooks(context).cleanUrl(url, context.baseUrl)
 }
 
-// Every url a result hands on: resolved against the base, then through the caller's cleanUrlFn.
-export const prepareUrl: PrepareUrl = ((url, context: TransformContext) => {
-  return cleanUrl(resolveOrKeepUrl(url, context), context)
-}) as PrepareUrl
+// A blank url names nothing, so a pick between two urls passes over it.
+export const skipBlankUrl = (url: Nullish<string>): string | undefined => {
+  if (!url || !stripUrlIgnorableChars(url)) {
+    return
+  }
+
+  return url
+}
+
+const defaultUrlHooks = composeUrlHooks()
+
+// The form two urls are compared by, never written. An empty answer names no url, so it equals
+// nothing, another empty answer included.
+export const getComparedUrl = (url: string, context?: TransformContext): string => {
+  const hooks = context ? getUrlHooks(context) : defaultUrlHooks
+
+  return skipBlankUrl(hooks.matchUrl(url, context?.baseUrl)) ?? ''
+}
 
 export const isSamePage = (
   href: string,
-  baseUrl: string | undefined,
-  resolveUrlFn: ResolveUrlFn,
+  pageUrl: string | undefined,
+  hooks: ComposedUrlHooks,
 ): boolean => {
   if (href.startsWith('#')) {
     return true
   }
 
-  if (!baseUrl) {
+  if (!pageUrl || !hooks.resolveUrl(href, pageUrl) || !hooks.resolveUrl(pageUrl)) {
     return false
   }
 
-  const resolvedHref = resolveUrlFn(href, baseUrl)
-  const resolvedBase = resolveUrlFn(baseUrl, undefined)
+  const target = parseMatchedUrl(hooks.matchUrl(href, pageUrl))
+  const page = parseMatchedUrl(hooks.matchUrl(pageUrl))
 
-  if (!resolvedHref || !resolvedBase) {
+  if (!target || !page) {
     return false
   }
 
-  const target = parseUrl(resolvedHref)
-  const base = parseUrl(resolvedBase)
-
-  if (!target || !base) {
-    return false
-  }
-
-  return target.origin === base.origin && target.pathname === base.pathname
+  return target.origin === page.origin && target.pathname === page.pathname
 }

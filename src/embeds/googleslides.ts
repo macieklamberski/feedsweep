@@ -54,7 +54,7 @@ export const googleslidesResolveEmbed: ResolveUrlEmbed = (url) => {
   }
 
   if (isAnyOf(route, 'embed')) {
-    const fileId = getQueryParam(url.searchParams, 'id')
+    const fileId = getQueryParam(url, 'id')
 
     if (!fileId) {
       return

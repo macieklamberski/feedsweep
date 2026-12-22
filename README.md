@@ -54,7 +54,7 @@ Inventory of every transform exported from the package. Most are enabled by defa
 | `demoteHeadings` | Shift headings down a level so they sit below the reader's page title |
 | `unwrapHeadingBold` | Unwrap redundant bold wrapping a whole heading |
 | `normalizeAnchoredHeadings` | Strip static-site-generator permalink anchors from headings (Sphinx/MkDocs, Docusaurus, AnchorJS, Zola) |
-| `cleanAnchorUrls` | Clean anchor hrefs (redirects, tracking params) via the `cleanUrlFn` option, after the shared url repair: an escaped `&amp;`, a run of slashes, a query glued onto the path and whitespace in values |
+| `cleanAnchorUrls` | Clean links (redirects, tracking params) via the `cleanUrlFn` option: `a` and `area` hrefs, form targets and `cite` urls |
 | `stripDeadAnchors` | Unwrap links with empty, `#`, or `javascript:` hrefs |
 | `stripNonContentElements` | Strip non-content chrome — subscribe/share/related widgets, ads, author bios |
 | `convertUcozSpoilerButtons` | Replace a titled uCoz spoiler button with its title in bold |
@@ -156,7 +156,14 @@ A placeholder may also carry `data-embed-params`: settings the publisher chose f
 ```typescript
 import { fixLazyImages, resolveRelativeUrls, stripControlChars, tidyContent } from 'feedsweep'
 import { parseHtml } from 'feedsweep/linkedom'
-import { defaultUnwrappers, downloadMeasurementUnwrappers, imageProxyUnwrappers, purifyUrl } from 'urlpurifier'
+import { collapseSlashRuns, fixMalformedQuery, trimUrlValues } from 'trousse'
+import {
+  defaultUnwrappers,
+  downloadMeasurementUnwrappers,
+  imageProxyUnwrappers,
+  purifyUrl,
+  unwrapUrl,
+} from 'urlpurifier'
 
 const result = tidyContent(html, {
   // Required: function that turns an HTML string into a `Document`. See "DOM library".
@@ -168,17 +175,22 @@ const result = tidyContent(html, {
   // Resolve a relative URL against the base URL (defaults to trousse `resolveUrl`). It gets the url
   // trousse `repairUrl` repaired, and only an absolute http(s) answer is kept.
   resolveUrlFn: (url, baseUrl) => resolve(url, baseUrl),
-  // Rewrite anchor hrefs: unwrap redirects and strip tracking params, also on the url and the src of embed placeholders.
-  // The resolvers read every carrier url through it too, so a cleaner that unwraps an embed proxy hands them the player.
+  // Rewrite the links and the embed, cite and enclosure urls feedsweep writes: unwrap redirects and strip tracking params.
+  // It gets the resolved url, or a link resolveUrlFn refuses, such as `mailto:`, as published. Return a url it cannot
+  // read unchanged. An empty answer or `undefined` drops the url: a link loses its href and an enclosure is not injected.
   cleanUrlFn: purifyUrl,
-  // Clean a url only to compare it with another, as every duplicate check and the emoji
-  // recognition do. The output keeps the url cleanUrlFn gives. Defaults to cleanUrlFn. The image
-  // proxy unwrappers, such as Jetpack's, Blogger's, Gmail's and Invision Community's, let a resized
-  // copy match its source and a proxied emoji be recognised.
-  matchUrlFn: (url) =>
-    purifyUrl(url, {
+  // Give the form a url is compared by in every duplicate check, and recognised by as a player or an emoji. It is never
+  // written to the output. Defaults to cleanUrlFn. The image proxy unwrappers, such as Jetpack's, Blogger's, Gmail's and
+  // Invision Community's, let a resized copy match its source and a proxied emoji be recognised. The trousse repairs let
+  // `/a//b.mp3` match `/a/b.mp3`. They can break a working url, so keep them out of cleanUrlFn, and run them after the
+  // unwrap, which reads the `//`.
+  matchUrlFn: (url) => {
+    const unwrapped = unwrapUrl(url, {
       unwrappers: [...defaultUnwrappers, ...downloadMeasurementUnwrappers, ...imageProxyUnwrappers],
-    }),
+    })
+
+    return trimUrlValues(fixMalformedQuery(collapseSlashRuns(unwrapped ?? url)))
+  },
   // Feed item enclosures (audio/video/image), injected into the content.
   enclosures: [{ url: 'https://example.com/audio.mp3', type: 'audio/mpeg' }],
   // Images also attached to the feed itself (logo, icon). An item enclosure that repeats one of them is not injected.
@@ -192,7 +204,8 @@ const result = tidyContent(html, {
   // src when the placeholder has them; answer positionally, one entry per embed in the same order,
   // undefined where nothing was found.
   enrichEmbedFn: (embeds) => Promise.all(embeds.map(({ provider, id, url }) => fetchMetadata(provider, id, url))),
-  // Populate cite placeholder fields the card markup does not carry. Positional, like enrichEmbedFn.
+  // Populate cite placeholder fields the card markup does not carry. Positional, like enrichEmbedFn. A cite whose url
+  // resolveUrlFn refuses is not sent.
   enrichCiteFn: (cites) => Promise.all(cites.map(({ provider, url }) => fetchCite(provider, url))),
   // Normalize a cite card's site-formatted display date (e.g. "2018.10.14"); return
   // undefined to keep the raw string verbatim.

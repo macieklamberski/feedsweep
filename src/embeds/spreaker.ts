@@ -38,7 +38,7 @@ export const extractSpreakerEmbed = (
   }
 
   for (const [param, kind] of Object.entries(embedKinds)) {
-    const id = getQueryParam(url.searchParams, param)
+    const id = getQueryParam(url, param)
 
     if (!id) {
       continue

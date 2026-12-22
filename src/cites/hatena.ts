@@ -74,7 +74,7 @@ export const hatenaCiteResolver: WidgetResolver = {
     const result = buildCite({
       provider,
       // The citation's href comes first: it is the plain target, so it needs no decoding.
-      url: citationHref ?? getQueryParam(cardUrl?.searchParams, 'url'),
+      url: citationHref ?? getQueryParam(cardUrl, 'url'),
       title: attr(element, 'title'),
       publisher: text(citationLink),
     })

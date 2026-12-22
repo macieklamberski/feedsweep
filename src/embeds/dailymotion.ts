@@ -1,6 +1,6 @@
 import {
   composeQuery,
-  decodeSegment,
+  decodePathSegment,
   encodePathSegment,
   getPathSegments,
   getQueryParam,
@@ -108,7 +108,7 @@ const readWidgetEntry = (url: URL): Array<string> => {
   if (isAnyOf(route, 'widget') && isAnyOf(widgetKind, 'jukebox')) {
     // A jukebox can list a user or a group beside a playlist, and only a video or a playlist maps
     // onto a player.
-    const entries = getQueryParamValues(url.searchParams, 'list[]').map((entry) => {
+    const entries = getQueryParamValues(url, 'list[]').map((entry) => {
       return entry.split('/').filter(Boolean)
     })
 
@@ -130,9 +130,7 @@ const extractDailymotionPlaylistId = (url: URL): string | undefined => {
 
   const pathId = isAnyOf(route, 'playlist') ? playlistId : undefined
   // The path id is decoded here, like the query one, so the url and the player encode it once.
-  const candidate = pathId
-    ? (decodeSegment(pathId) ?? pathId)
-    : getQueryParam(url.searchParams, 'playlist')
+  const candidate = pathId ? (decodePathSegment(pathId) ?? pathId) : getQueryParam(url, 'playlist')
   const [kind, widgetId] = readWidgetEntry(url)
 
   return [candidate, isAnyOf(kind, 'playlist') ? widgetId : undefined].map(readId).find(Boolean)
@@ -144,7 +142,7 @@ const readPathId = (url: URL, segments: Array<string>): string | undefined => {
   if (isHostOrSubdomainOf(url, 'dai.ly')) {
     const [shortId] = segments
 
-    return shortId && (decodeSegment(shortId) ?? shortId)
+    return shortId && (decodePathSegment(shortId) ?? shortId)
   }
 
   const rest = skipRouteWords(segments)
@@ -159,7 +157,7 @@ const readPathId = (url: URL, segments: Array<string>): string | undefined => {
   }
 
   // Decoded here, so the url, the thumbnail and the player encode it once.
-  return decodeSegment(candidate) ?? candidate
+  return decodePathSegment(candidate) ?? candidate
 }
 
 export const extractDailymotionId = (url: URL): string | undefined => {
@@ -168,7 +166,7 @@ export const extractDailymotionId = (url: URL): string | undefined => {
   const widgetId = isAnyOf(kind, 'vids') ? widgetIds?.split(' ')[0] : undefined
 
   // A path naming no video still leaves the geo player's `video` parameter to be read.
-  return [readPathId(url, getPathSegments(url)), getQueryParam(url.searchParams, 'video'), widgetId]
+  return [readPathId(url, getPathSegments(url)), getQueryParam(url, 'video'), widgetId]
     .map(readId)
     .find(Boolean)
 }

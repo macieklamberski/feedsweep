@@ -37,9 +37,9 @@ const composeIframe = (document: Document, source: string, poster?: string): Ele
 export const rebuildEmbedlyEmbeds: DomTransform = () => (document) => {
   for (const element of document.querySelectorAll(embedlyCarrierSelector)) {
     if (element.localName === 'iframe') {
-      const params = parseUrlOnHosts(attr(element, 'src'), embedlyHosts)?.searchParams
+      const wrapper = parseUrlOnHosts(attr(element, 'src'), embedlyHosts)
 
-      if (!params) {
+      if (!wrapper) {
         continue
       }
 
@@ -48,7 +48,7 @@ export const rebuildEmbedlyEmbeds: DomTransform = () => (document) => {
 
       // The wrapper's query holds its poster as image, which the url the cleaner unwraps it to
       // does not carry.
-      const poster = getQueryParam(params, 'image')
+      const poster = getQueryParam(wrapper, 'image')
 
       if (isUsableUrl(poster)) {
         element.setAttribute('data-thumbnail', poster)

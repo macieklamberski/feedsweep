@@ -36,7 +36,7 @@ export const podbeanFlashMediaResolver: WidgetResolver = {
       return
     }
 
-    const src = getQueryParam(player.searchParams, 'audioPath')
+    const src = getQueryParam(player, 'audioPath')
 
     if (!src) {
       return

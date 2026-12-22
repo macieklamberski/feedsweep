@@ -89,7 +89,7 @@ const readVideoId = (url: URL): string | undefined => {
   const [route, reelIdOrSection, ...trailing] = getPathSegments(url)
 
   if (isWatchPage(url)) {
-    return readDigits(getQueryParam(url.searchParams, 'v'))
+    return readDigits(getQueryParam(url, 'v'))
   }
 
   if (isAnyOf(route, 'reel')) {
@@ -208,7 +208,7 @@ const watchPathRegex = /^\/watch\/?$/i
 const pageRootPathRegex = /^\/(?!(?:watch|photo)\/?$|[^/]*\.php$)[^/]*\/?$/i
 
 const isWatchPage = (url: URL): boolean => {
-  return watchPathRegex.test(url.pathname) && Boolean(getQueryParam(url.searchParams, 'v'))
+  return watchPathRegex.test(url.pathname) && Boolean(getQueryParam(url, 'v'))
 }
 
 // The watch page plays a video named by its id alone.
@@ -230,7 +230,7 @@ const composeWatchEmbed = (videoId: string): EmbedResolverResult => {
 export const facebookResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // The pre-plugins video frame from old posts, naming its video in `video_id`.
   if (isAnyOf(url.pathname, '/video/embed')) {
-    const videoId = getQueryParam(url.searchParams, 'video_id')
+    const videoId = getQueryParam(url, 'video_id')
 
     if (!videoId) {
       return
@@ -258,7 +258,7 @@ export const facebookResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  const href = getQueryParam(url.searchParams, 'href')
+  const href = getQueryParam(url, 'href')
   const target = parseUrlOnHosts(href, hosts)
 
   if (!href || !target) {
@@ -269,7 +269,7 @@ export const facebookResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // the app id and a Graph API version in the path are the look.
   const plugin = endsWithAnyOf(url.pathname, '/video.php') ? 'video' : 'post'
 
-  return composePluginEmbed(plugin, href, {}, getQueryParam(url.searchParams, 't'))
+  return composePluginEmbed(plugin, href, {}, getQueryParam(url, 't'))
 }
 
 // Facebook's plugin iframe, or a pasted post, video or watch page, which x-frame-options blanks.

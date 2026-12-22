@@ -110,7 +110,7 @@ const parseTarget = (value: URL | undefined): CodepenTarget | undefined => {
   }
 
   const user = readUser(rawUser)
-  const queryToken = getQueryParam(parsed.searchParams, 'token')
+  const queryToken = getQueryParam(parsed, 'token')
   // A query token comes out decoded, and it goes into a path beside the raw path spelling.
   const token = pathToken ?? (queryToken ? encodePathSegment(queryToken) : undefined)
 
@@ -120,7 +120,7 @@ const parseTarget = (value: URL | undefined): CodepenTarget | undefined => {
     user,
     ownerPath: user && (isTeam ? `team/${user}` : user),
     playerOwner: isTeam ? `team/${rawUser}` : rawUser,
-    key: getQueryParam(parsed.searchParams, 'key'),
+    key: getQueryParam(parsed, 'key'),
     token,
     isEditor,
   }

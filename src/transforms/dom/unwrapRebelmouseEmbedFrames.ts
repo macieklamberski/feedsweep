@@ -10,8 +10,8 @@ const tweetPath = '/res/community/twitter_embed/'
 
 // The wrapper writes `jwplayer_video_url` into a script, so only a JW script is let through.
 // It writes `video_url` into an iframe, so any http url is framed as written.
-const readPlayerUrl = (query: URLSearchParams): string | undefined => {
-  const scriptUrl = getQueryParam(query, 'jwplayer_video_url')
+const readPlayerUrl = (wrapper: URL): string | undefined => {
+  const scriptUrl = getQueryParam(wrapper, 'jwplayer_video_url')
 
   if (scriptUrl) {
     if (!isHttpUrl(scriptUrl) || !isHostOrSubdomainOf(scriptUrl, jwplayerHosts)) {
@@ -21,7 +21,7 @@ const readPlayerUrl = (query: URLSearchParams): string | undefined => {
     return scriptUrl
   }
 
-  const frameUrl = getQueryParam(query, 'video_url')
+  const frameUrl = getQueryParam(wrapper, 'video_url')
 
   if (!frameUrl || !isHttpUrl(frameUrl)) {
     return
@@ -30,9 +30,9 @@ const readPlayerUrl = (query: URLSearchParams): string | undefined => {
   return frameUrl
 }
 
-const readTweetUrl = (query: URLSearchParams): string | undefined => {
-  const id = getQueryParam(query, 'id')
-  const handle = getQueryParam(query, 'screen_name')
+const readTweetUrl = (wrapper: URL): string | undefined => {
+  const id = getQueryParam(wrapper, 'id')
+  const handle = getQueryParam(wrapper, 'screen_name')
 
   if (!id || !handle || !digitsRegex.test(id)) {
     return
@@ -49,11 +49,11 @@ const readInnerUrl = (src: string): string | undefined => {
   }
 
   if (isAnyOf(wrapper.pathname, playerPath)) {
-    return readPlayerUrl(wrapper.searchParams)
+    return readPlayerUrl(wrapper)
   }
 
   if (isAnyOf(wrapper.pathname, tweetPath)) {
-    return readTweetUrl(wrapper.searchParams)
+    return readTweetUrl(wrapper)
   }
 }
 

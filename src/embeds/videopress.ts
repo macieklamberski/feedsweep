@@ -58,7 +58,7 @@ const videopressResolveEmbed: ResolveUrlEmbed = (url, element) => {
   return {
     ...composeEmbed(guid, composeQuery(getQueryParams(url, videopressEmbedParams))),
     // The block editor writes the poster the publisher chose into the player url.
-    thumbnail: getQueryParam(url.searchParams, 'posterUrl'),
+    thumbnail: getQueryParam(url, 'posterUrl'),
     title: attr(element, 'title'),
   }
 }
@@ -87,9 +87,7 @@ const guidPathHosts = ['v.wordpress.com']
 const videopressFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
   if (flashPlayerPathRegex.test(url.pathname)) {
     // The guid comes out of its flashvar or query decoded, and it goes into a path.
-    const guid = encodePathSegment(
-      flashVar(element, 'guid') ?? getQueryParam(url.searchParams, 'guid') ?? '',
-    )
+    const guid = encodePathSegment(flashVar(element, 'guid') ?? getQueryParam(url, 'guid') ?? '')
 
     if (!guid) {
       return

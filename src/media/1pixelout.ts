@@ -1,6 +1,6 @@
 import { decodeBase64UrlBinary, getQueryParam, parseUrl } from 'trousse'
 import type { MediaResolverResult, WidgetResolver } from '../types.js'
-import { attr, flashVars, parseFlashVars } from '../utils/dom.js'
+import { attr, readFlashQuery } from '../utils/dom.js'
 import { flashFileRegex, parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
 import { pluginCarrierSelector, readRepairedCarrierUrl } from '../utils/widgets.js'
 
@@ -63,9 +63,8 @@ export const onePixelOutFlashMediaResolver: WidgetResolver = {
       return
     }
 
-    const config = parseFlashVars(flashVars(element))
-    const soundFile =
-      getQueryParam(config, 'soundFile') ?? getQueryParam(player.searchParams, 'soundFile')
+    const config = readFlashQuery(element)
+    const soundFile = getQueryParam(config, 'soundFile') ?? getQueryParam(player, 'soundFile')
 
     return composeAudio(soundFile, getQueryParam(config, 'titles'))
   },

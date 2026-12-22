@@ -27,7 +27,7 @@ const readPasteId = (url: URL): string | undefined => {
     return pasteId
   }
 
-  const queryId = getQueryParam(url.searchParams, 'i')
+  const queryId = getQueryParam(url, 'i')
 
   if (!queryId) {
     return

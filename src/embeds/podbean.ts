@@ -1,4 +1,4 @@
-import { composeQuery, decodeSegment, getPathSegments, getQueryParam, isAnyOf } from 'trousse'
+import { composeQuery, decodePathSegment, getPathSegments, getQueryParam, isAnyOf } from 'trousse'
 import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { isPlayerJsReady, playerJsPlayRequest } from '../utils/hints.js'
@@ -39,11 +39,11 @@ export const extractPodbeanId = (url: URL): string | undefined => {
     }
 
     // The path id moves into the v2 player's query, so it is decoded first.
-    return decodeSegment(id) ?? id
+    return decodePathSegment(id) ?? id
   }
 
   if (isAnyOf(route, 'player-v2')) {
-    return getQueryParam(url.searchParams, 'i')
+    return getQueryParam(url, 'i')
   }
 }
 

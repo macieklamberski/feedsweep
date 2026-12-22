@@ -70,7 +70,7 @@ export const corriereResolveEmbed: ResolveUrlEmbed = (url, element, context) => 
       return
     }
 
-    return readFeedVideo(getQueryParam(url.searchParams, 'videoId'))
+    return readFeedVideo(getQueryParam(url, 'videoId'))
   }
 
   if (segments.length === 2) {

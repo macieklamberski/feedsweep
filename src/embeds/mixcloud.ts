@@ -1,6 +1,6 @@
 import {
   composeQuery,
-  decodeSegment,
+  decodePathSegment,
   getPathSegments,
   getQueryParam,
   isAnyOf,
@@ -57,8 +57,8 @@ const readShow = (segments: Array<string>): Show | undefined => {
     return
   }
 
-  const user = decodeSegment(rawUser) ?? rawUser
-  const slug = decodeSegment(rawSlug) ?? rawSlug
+  const user = decodePathSegment(rawUser) ?? rawUser
+  const slug = decodePathSegment(rawSlug) ?? rawSlug
 
   if (isAnyOf(user, siteSegments) || isAnyOf(slug, sectionSlugs)) {
     return
@@ -70,7 +70,7 @@ const readShow = (segments: Array<string>): Show | undefined => {
 const readShowUrl = (url: URL, flashFeed?: string): Show | undefined => {
   // The feed parameter holds a path in the newer embeds and a whole url in the Flash
   // mixcloudLoader.swf one, which takes it in its query or in its flashvars.
-  const feed = getQueryParam(url.searchParams, 'feed') ?? flashFeed
+  const feed = getQueryParam(url, 'feed') ?? flashFeed
   const source = feed ? parseUrl(feed, placeholderBaseUrl) : url
 
   // Mixcloud serves the show audio and the artwork from subdomains of mixcloud.com.

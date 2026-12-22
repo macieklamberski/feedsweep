@@ -1,26 +1,43 @@
 import type { DomTransform } from '../../types.js'
-import { cleanUrl } from '../../utils/urls.js'
+import { getUrlHooks } from '../../utils/urls.js'
 
-// Anchor hrefs as the publisher pasted them, redirect wrappers and tracking params included.
+// The links a click, a submit or a citation leads to.
+const linkAttributes = [
+  { selector: 'a[href], area[href]', attribute: 'href' },
+  { selector: 'form[action]', attribute: 'action' },
+  { selector: '[formaction]', attribute: 'formaction' },
+  { selector: 'blockquote[cite], q[cite], ins[cite], del[cite]', attribute: 'cite' },
+]
+
+// Links as the publisher pasted them, redirect wrappers and tracking params included.
 export const cleanAnchorUrls: DomTransform = (context) => {
   return (document) => {
     if (!context.cleanUrlFn) {
       return
     }
 
-    const anchors = document.querySelectorAll('a[href]')
+    const hooks = getUrlHooks(context)
 
-    for (const anchor of anchors) {
-      const href = anchor.getAttribute('href')
+    for (const { selector, attribute } of linkAttributes) {
+      for (const element of document.querySelectorAll(selector)) {
+        const url = element.getAttribute(attribute)
 
-      if (!href) {
-        continue
-      }
+        if (!url) {
+          continue
+        }
 
-      const cleaned = cleanUrl(href, context)
+        // With the base url a `#note` link would turn into a link to the page. The other relative
+        // links are already resolved.
+        const cleaned = hooks.cleanUrl(url)
 
-      if (cleaned !== href) {
-        anchor.setAttribute('href', cleaned)
+        if (!cleaned) {
+          element.removeAttribute(attribute)
+          continue
+        }
+
+        if (cleaned !== url) {
+          element.setAttribute(attribute, cleaned)
+        }
       }
     }
   }

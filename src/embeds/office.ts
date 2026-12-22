@@ -1,4 +1,4 @@
-import { composeQuery, decodeSegment, getPathSegments, getQueryParam, parseUrl } from 'trousse'
+import { composeQuery, decodePathSegment, getPathSegments, getQueryParam, parseUrl } from 'trousse'
 import type { ResolveUrlEmbed } from '../types.js'
 import { absoluteUrlRegex, isFileName, placeholderBaseUrl } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
@@ -24,13 +24,13 @@ const readFileName = (documentUrl: string): string | undefined => {
     return
   }
 
-  return decodeSegment(segment) ?? segment
+  return decodePathSegment(segment) ?? segment
 }
 
 // Microsoft's Office viewer, which renders somebody else's document and carries the whole payload
 // as the `src` query parameter.
 export const officeResolveEmbed: ResolveUrlEmbed = (url) => {
-  const documentUrl = getQueryParam(url.searchParams, 'src')
+  const documentUrl = getQueryParam(url, 'src')
 
   if (!documentUrl || !viewerPathRegex.test(url.pathname)) {
     return

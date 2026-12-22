@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
 import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { CleanUrlFn, MediaResolverResult } from '../types.js'
+import type { MatchUrlFn, MediaResolverResult } from '../types.js'
 import { odeoMediaResolver } from './odeo.js'
 
 describeForEachParser('odeoMediaResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, odeoMediaResolver)
 
   // A measurement prefix, `measure.example.com/{host}/{path}`, the caller's matchUrlFn unwraps.
-  const unwrapMeasurementFn: CleanUrlFn = (url) => {
+  const unwrapMeasurementFn: MatchUrlFn = (url) => {
     return url.replace('https://measure.example.com/', 'https://')
   }
 

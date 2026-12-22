@@ -21,7 +21,7 @@ const placeholderSrcRegexes = [
 // An iframe whose src is blank or a placeholder page, the real url parked in a lazy attribute.
 export const fixLazyIframes: DomTransform = (context) => {
   const { lazyIframeAttributes, baseUrl } = context
-  const { repairAndResolveUrl } = getUrlHooks(context)
+  const { resolveUrl } = getUrlHooks(context)
 
   return (document) => {
     for (const iframe of document.querySelectorAll('iframe')) {
@@ -34,7 +34,7 @@ export const fixLazyIframes: DomTransform = (context) => {
       const value = getLazyValue(iframe, lazyIframeAttributes)
 
       if (value) {
-        iframe.setAttribute('src', repairAndResolveUrl(value, baseUrl) ?? value)
+        iframe.setAttribute('src', resolveUrl(value, baseUrl) ?? value)
       }
     }
   }

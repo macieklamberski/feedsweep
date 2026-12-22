@@ -51,7 +51,7 @@ const readPlayer = (url: URL): Player | undefined => {
       return
     }
 
-    const episode = getQueryParam(url.searchParams, 'episode_id') ?? ''
+    const episode = getQueryParam(url, 'episode_id') ?? ''
     const named = episode ? composeQuery({ episode_id: episode }) : ''
 
     return {

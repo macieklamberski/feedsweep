@@ -1,5 +1,5 @@
 import {
-  decodeSegment,
+  decodePathSegment,
   encodePathSegment,
   includesAnyOf,
   isAnyOf,
@@ -99,7 +99,7 @@ const readWrapperPost = (element: Element, context: TransformContext): Post | un
     return
   }
 
-  const declared = matchUrl(decodeSegment(dataUrl) ?? dataUrl, context)
+  const declared = matchUrl(decodePathSegment(dataUrl) ?? dataUrl, context)
   const link = parseUrlOnHosts(declared, hosts)
 
   return readPostUrl(link)

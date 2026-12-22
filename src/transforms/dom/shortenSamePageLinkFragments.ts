@@ -28,7 +28,7 @@ const collectFragmentTargets = (document: Document): Set<string> => {
 // An in-page anchor absolutised to its own post reads as a cross-page link and navigates away.
 export const shortenSamePageLinkFragments: DomTransform = (context) => {
   const { baseUrl, sameSiteUrls = [] } = context
-  const { repairAndResolveUrl } = getUrlHooks(context)
+  const hooks = getUrlHooks(context)
 
   return (document) => {
     const otherSelfUrls = sameSiteUrls.filter((url) => url && url !== baseUrl)
@@ -55,7 +55,7 @@ export const shortenSamePageLinkFragments: DomTransform = (context) => {
       }
 
       // A fragment on the item's own page is always an in-page anchor.
-      if (baseUrl && isSamePage(href, baseUrl, repairAndResolveUrl)) {
+      if (baseUrl && isSamePage(href, baseUrl, hooks)) {
         anchor.setAttribute('href', href.slice(hashIndex))
         continue
       }
@@ -75,7 +75,7 @@ export const shortenSamePageLinkFragments: DomTransform = (context) => {
       }
 
       for (const selfUrl of otherSelfUrls) {
-        if (isSamePage(href, selfUrl, repairAndResolveUrl)) {
+        if (isSamePage(href, selfUrl, hooks)) {
           anchor.setAttribute('href', href.slice(hashIndex))
           break
         }

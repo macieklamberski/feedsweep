@@ -3,7 +3,7 @@ import locales from '../locales.json' with { type: 'json' }
 import type { EmojiResolverResult, TransformContext } from '../types.js'
 import { attr, isElement, isText } from './dom.js'
 import { emojiShortcodes } from './shortcodes.js'
-import { cleanMatchUrl } from './urls.js'
+import { getComparedUrl } from './urls.js'
 
 // A glyph, or false for a known name whose picture differs per engine, which is only marked.
 export type EmojiGlyph = string | false
@@ -141,9 +141,9 @@ export const unwrapProxiedEmoji = (element: Element, context: TransformContext):
     return element
   }
 
-  const source = cleanMatchUrl(src, context)
+  const source = getComparedUrl(src, context)
 
-  if (source === src) {
+  if (!source || source === src) {
     return element
   }
 

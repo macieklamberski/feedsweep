@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { fixMalformedQuery } from 'trousse'
 import { baseContext, describeForEachParser } from '../tests.js'
 import type { Enclosure, TransformContext } from '../types.js'
 import { buildMediaFingerprint, isEnclosureKind, prepareEnclosures } from './enclosures.js'
@@ -755,6 +756,43 @@ describeForEachParser('prepareEnclosures', (parseHtml) => {
     })
   })
 
+  describe('urls the matcher drops', () => {
+    const context: TransformContext = { ...baseContext, matchUrlFn: () => '' }
+
+    it('should keep two images whose match form is empty', () => {
+      const value: Array<Enclosure> = [
+        { url: 'https://example.com/one.jpg', type: 'image/jpeg' },
+        { url: 'https://example.com/two.jpg', type: 'image/jpeg' },
+      ]
+      const expected = ['https://example.com/one.jpg', 'https://example.com/two.jpg']
+
+      expect(prepareUrls(value, context)).toEqual(expected)
+    })
+
+    it('should keep a file beside a group whose match form is empty', () => {
+      const value: Array<Enclosure> = [
+        { url: 'https://example.com/one.mp3', type: 'audio/mpeg' },
+        { url: 'https://example.com/two.mp3', type: 'audio/mpeg', groupIndex: 0 },
+      ]
+      const expected = ['https://example.com/one.mp3', 'https://example.com/two.mp3']
+
+      expect(prepareUrls(value, context)).toEqual(expected)
+    })
+
+    it('should keep a file beside a player page whose match form is empty', () => {
+      const value: Array<Enclosure> = [
+        { url: 'https://example.com/one.mp3', type: 'audio/mpeg' },
+        { url: 'https://player.example.com/?media_url=https://example.com/two.mp3' },
+      ]
+      const expected = [
+        'https://example.com/one.mp3',
+        'https://player.example.com/?media_url=https://example.com/two.mp3',
+      ]
+
+      expect(prepareUrls(value, context)).toEqual(expected)
+    })
+  })
+
   describe('feed damage', () => {
     it('should repair a JSON-escaped ampersand left as text', () => {
       const enclosures: Array<Enclosure> = [
@@ -851,13 +889,12 @@ describeForEachParser('buildMediaFingerprint', (parseHtml) => {
     return element
   }
 
-  it('should repair a glued query before the cleaner keys a media file', () => {
+  it('should key a media file by the url the matcher repairs', () => {
     const value = getElement('<audio src="https://example.com/track.mp3&t=1"></audio>')
+    const context: TransformContext = { ...baseContext, matchUrlFn: fixMalformedQuery }
     const expected = 'example.com/track.mp3?t=1'
 
-    expect(buildMediaFingerprint(value, { ...baseContext, cleanUrlFn: (url) => url })).toBe(
-      expected,
-    )
+    expect(buildMediaFingerprint(value, context)).toBe(expected)
   })
 
   it('should key an image rendition like the original image', () => {

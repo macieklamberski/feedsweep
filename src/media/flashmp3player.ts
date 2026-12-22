@@ -24,7 +24,7 @@ export const flashMp3PlayerMediaResolver: WidgetResolver = {
       return
     }
 
-    const declared = flashVar(element, 'mp3') ?? getQueryParam(parsed.searchParams, 'mp3')
+    const declared = flashVar(element, 'mp3') ?? getQueryParam(parsed, 'mp3')
     if (!declared) {
       return
     }

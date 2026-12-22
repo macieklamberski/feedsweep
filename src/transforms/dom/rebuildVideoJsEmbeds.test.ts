@@ -131,17 +131,15 @@ describeForEachParser('rebuildVideoJsEmbeds', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
-    it('should keep the src when the cleanUrlFn answers with nothing', async () => {
+    it('should keep the player as published when the cleanUrlFn answers with nothing', async () => {
       const value = html`
         <video-js>
           <source src="https://dts.podtrac.com/redirect.mp4/example.com/clip.mp4" type="video/mp4">
         </video-js>
       `
       const context: TransformContext = { ...baseContext, cleanUrlFn: () => '' }
-      const expected =
-        '<video controls src="https://dts.podtrac.com/redirect.mp4/example.com/clip.mp4"></video>'
 
-      expect(await transform(value, context)).toEqualHtml(expected)
+      expect(await transform(value, context)).toEqualHtml(value)
     })
   })
 

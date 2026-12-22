@@ -2,7 +2,7 @@ import { isString, type NormalizeOptions, normalizeUrl, parseUrl } from 'trousse
 import type { Enclosure, TransformContext } from '../types.js'
 import { setInnerHtml } from './dom.js'
 import { getImageFingerprint, getSizeKeywordRank, getUrlSizeHint } from './images.js'
-import { absoluteUrlRegex, cleanMatchUrl, resolveOrKeepUrl } from './urls.js'
+import { absoluteUrlRegex, getComparedUrl, resolveOrKeepUrl, skipBlankUrl } from './urls.js'
 import { getEmbedSize } from './widgets.js'
 
 // Marks an injected element so a repeat run skips it and stripDuplicateEnclosures (an
@@ -36,15 +36,21 @@ export const isFileElement = (element: Element): boolean => {
 }
 
 // One file written over `http` and `https` is one fingerprint, and the output keeps what the feed
-// wrote.
+// wrote. An empty fingerprint names no file and equals no other.
 export const buildUrlFingerprint = (
   url: string,
   isFile: boolean,
   context?: TransformContext,
 ): string => {
-  return normalizeUrl(cleanMatchUrl(url, context) ?? url, {
+  const compared = getComparedUrl(url, context)
+
+  if (!compared) {
+    return ''
+  }
+
+  return normalizeUrl(compared, {
     ...mediaFingerprintOptions,
-    stripHash: isFile,
+    stripFragment: isFile,
   })
 }
 
@@ -57,7 +63,9 @@ export const buildMediaFingerprint = (element: Element, context?: TransformConte
   // An image fingerprint is already folded and carries no scheme. Only a host with a port parses,
   // as a scheme, and that only sorts its query.
   if (element.localName === 'img') {
-    return normalizeUrl(getImageFingerprint(src, context), mediaFingerprintOptions)
+    const fingerprint = getImageFingerprint(src, context)
+
+    return fingerprint && normalizeUrl(fingerprint, mediaFingerprintOptions)
   }
 
   return buildUrlFingerprint(src, isFileElement(element), context)
@@ -131,6 +139,11 @@ const dedupeImageEnclosures = (
 
     const key = getImageFingerprint(enclosure.url, context)
     const existingIndex = indexByKey.get(key)
+
+    if (!key) {
+      result.push(enclosure)
+      continue
+    }
 
     if (existingIndex === undefined) {
       indexByKey.set(key, result.length)
@@ -225,7 +238,9 @@ const foldEqualMembers = (
     if (enclosure.groupIndex !== undefined && isString(enclosure.url)) {
       const fingerprint = buildUrlFingerprint(enclosure.url, isFileEnclosure(enclosure), context)
 
-      members.set(fingerprint, enclosure)
+      if (fingerprint) {
+        members.set(fingerprint, enclosure)
+      }
     }
   }
 
@@ -356,7 +371,7 @@ const extractEnclosureFromEmbed = (enclosure: Enclosure, document: Document): En
 
   return {
     ...rest,
-    url: rest.url ?? frame.getAttribute('src') ?? undefined,
+    url: skipBlankUrl(rest.url) ?? frame.getAttribute('src') ?? undefined,
     ...(stated.width && { width: stated.width }),
     ...(stated.height && { height: stated.height }),
   }
@@ -377,7 +392,7 @@ const readEnclosure = (
   return {
     ...extracted,
     url: resolveOrKeepUrl(url, context),
-    playerUrl: resolveOrKeepUrl(extracted.playerUrl, context),
+    playerUrl: resolveOrKeepUrl(skipBlankUrl(extracted.playerUrl), context),
   }
 }
 
@@ -399,7 +414,7 @@ const mergePlayerEnclosures = (
       // A url read out of a player page's query may name a page, so both keep their hash.
       const fingerprint = buildUrlFingerprint(candidate.url, false, context)
 
-      return fingerprint === buildUrlFingerprint(nestedUrl, false, context)
+      return !!fingerprint && fingerprint === buildUrlFingerprint(nestedUrl, false, context)
     })
   }
 

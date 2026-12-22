@@ -58,7 +58,7 @@ export const cloudflarestreamResolveEmbed: ResolveUrlEmbed = (url) => {
   // The image is served from the bare host.
   const thumbnailHost = isDelivery ? 'videodelivery.net' : url.hostname
   // A relative `poster` would resolve against the feed, not the player, so it is not read.
-  const poster = keepIfMatches(getQueryParam(url.searchParams, 'poster'), absoluteUrlRegex)
+  const poster = keepIfMatches(getQueryParam(url, 'poster'), absoluteUrlRegex)
 
   return {
     provider,
@@ -83,7 +83,7 @@ export const cloudflarestreamScriptEmbedResolver = createMarkupEmbedResolver(
   (element) => {
     // The selector matches a substring any host can carry, so the host is checked here.
     const parsed = parseUrlOnHosts(attr(element, 'src'), hosts)
-    const videoId = getQueryParam(parsed?.searchParams, 'video')
+    const videoId = getQueryParam(parsed, 'video')
 
     if (!videoId) {
       return

@@ -66,7 +66,7 @@ const resolveVideoId = (value: Nullish<string>): EmbedResolverResult | undefined
 
 const resolveTarget = (url: URL): EmbedResolverResult | undefined => {
   if (isAnyOf(url.pathname, '/v1/fav/')) {
-    return resolveVideoId(getQueryParam(url.searchParams, 'video'))
+    return resolveVideoId(getQueryParam(url, 'video'))
   }
 
   if (isAnyOf(url.pathname, '/video/api/embed.html')) {
@@ -74,7 +74,7 @@ const resolveTarget = (url: URL): EmbedResolverResult | undefined => {
   }
 
   if (isAnyOf(url.pathname, '/video/savp/evp/')) {
-    return resolveVideoId(getQueryParam(url.searchParams, 'vid'))
+    return resolveVideoId(getQueryParam(url, 'vid'))
   }
 }
 
@@ -105,7 +105,7 @@ export const cnnFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  return resolveVideoId(getQueryParam(url.searchParams, 'videoId') ?? flashVar(element, 'videoId'))
+  return resolveVideoId(getQueryParam(url, 'videoId') ?? flashVar(element, 'videoId'))
 }
 
 // CNN's Flash player swf as an <embed> or an <object>, which no browser runs today.
@@ -119,6 +119,6 @@ export const cnnScriptEmbedResolver = createMarkupEmbedResolver(
   (element) => {
     const parsed = parseUrlOnHosts(attr(element, 'src'), cdnHosts)
 
-    return resolveVideoId(getQueryParam(parsed?.searchParams, 'vid'))
+    return resolveVideoId(getQueryParam(parsed, 'vid'))
   },
 )

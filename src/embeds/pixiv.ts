@@ -42,7 +42,7 @@ const findAnchor = (anchors: Array<Element>, pathRegex: RegExp): Element | undef
 
 const pixivResolveEmbed: ResolveUrlEmbed = (url) => {
   const route = framePathRegex.exec(url.pathname)?.[1]
-  const workId = getQueryParam(url.searchParams, 'id')
+  const workId = getQueryParam(url, 'id')
 
   if (!route || !workId) {
     return
@@ -52,10 +52,7 @@ const pixivResolveEmbed: ResolveUrlEmbed = (url) => {
   const page = illustIdRegex.test(workId) ? `https://www.pixiv.net/artworks/${illustId}` : undefined
 
   // `type` picks the id space, and a novel's number reads the same as an illustration's.
-  if (
-    isAnyOf(route, 'oembed_iframe') &&
-    !isAnyOf(getQueryParam(url.searchParams, 'type'), 'illust')
-  ) {
+  if (isAnyOf(route, 'oembed_iframe') && !isAnyOf(getQueryParam(url, 'type'), 'illust')) {
     return
   }
 

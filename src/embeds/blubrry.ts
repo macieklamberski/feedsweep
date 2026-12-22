@@ -70,13 +70,13 @@ export const extractBlubrryEmbed = (url: URL): BlubrryPlayer | undefined => {
 
   // A `podcast_id` beside a media url can name another episode: one feed writes the same id
   // on ten players with ten different mp3s, so the media url wins.
-  const mediaUrl = getQueryParam(url.searchParams, 'media_url')
+  const mediaUrl = getQueryParam(url, 'media_url')
 
   if (mediaUrl) {
     return { kind: 'media', id: mediaUrl }
   }
 
-  const podcastId = getQueryParam(url.searchParams, 'podcast_id')
+  const podcastId = getQueryParam(url, 'podcast_id')
 
   if (!podcastId) {
     return
@@ -135,13 +135,13 @@ export const blubrryPowerpressEmbedResolver = createMarkupEmbedResolver(
       return
     }
 
-    const episode = getQueryParam(url.searchParams, 'powerpress_embed')
+    const episode = getQueryParam(url, 'powerpress_embed')
 
     if (!episode) {
       return
     }
 
-    const player = getQueryParam(url.searchParams, 'powerpress_player')
+    const player = getQueryParam(url, 'powerpress_player')
     const isVideo = isAnyOf(player, powerpressVideoPlayers)
 
     return {

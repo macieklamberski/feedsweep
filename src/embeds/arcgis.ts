@@ -118,7 +118,7 @@ const composeWebMapSource = (url: URL, path: string, webMapId: string): string =
   // retired template moves to the classic embed viewer. Its `extent` is the same longitude and
   // latitude box OnePane wrote as `gcsextent`.
   if (path === onePanePath) {
-    const extent = getQueryParam(url.searchParams, 'gcsextent')
+    const extent = getQueryParam(url, 'gcsextent')
     const query = composeQuery(trimObject({ webmap: webMapId, extent }, { keep: Boolean }))
 
     return `https://www.arcgis.com${embedViewerPath}${query}`
@@ -135,7 +135,7 @@ const readPortalItem = (url: URL): Item | undefined => {
   const webMapPath = getAnyOf(url.pathname, webMapPaths)
 
   if (webMapPath) {
-    const webMapId = getQueryParam(url.searchParams, 'webmap')
+    const webMapId = getQueryParam(url, 'webmap')
 
     if (!webMapId) {
       return
@@ -154,7 +154,7 @@ const readPortalItem = (url: URL): Item | undefined => {
   const template = instantPathRegex.exec(url.pathname)?.[1]
 
   if (template) {
-    const appId = getQueryParam(url.searchParams, 'appid')
+    const appId = getQueryParam(url, 'appid')
 
     if (!appId) {
       return

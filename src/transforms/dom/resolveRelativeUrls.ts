@@ -1,5 +1,5 @@
 import { stringifySrcset } from 'srcset'
-import { collapseSlashRuns, isString } from 'trousse'
+import { isString } from 'trousse'
 import type { DomTransform, TransformContext } from '../../types.js'
 import { svgHrefAttribute } from '../../utils/dom.js'
 import { countSrcsetCandidates, parseSrcset } from '../../utils/images.js'
@@ -31,8 +31,7 @@ const resolveAttribute = (element: Element, attribute: string, context: Transfor
   const resolved = resolveOrKeepUrl(value, context)
 
   if (attribute === 'src' && hostPrefixedSrcTags.includes(element.localName)) {
-    const unprefixed = stripSiteHostPrefix(resolved)
-    element.setAttribute(attribute, collapseSlashRuns(unprefixed))
+    element.setAttribute(attribute, stripSiteHostPrefix(resolved))
 
     return
   }
@@ -57,7 +56,7 @@ const resolveSrcset = (element: Element, context: TransformContext): void => {
 
   const resolved = entries.map((entry) => ({
     ...entry,
-    url: getUrlHooks(context).repairAndResolveUrl(entry.url, context.baseUrl) ?? entry.url,
+    url: getUrlHooks(context).resolveUrl(entry.url, context.baseUrl) ?? entry.url,
   }))
 
   element.setAttribute('srcset', stringifySrcset(resolved))

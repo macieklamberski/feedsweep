@@ -38,7 +38,7 @@ const vokiFlashResolveEmbed: ResolveUrlEmbed = (url) => {
   }
 
   // The scene url ends in `getvoki/chsm={chsm}&sc={sc}`, its `&` kept as `%26` inside `doc`.
-  const [route, scene] = getQueryParam(url.searchParams, 'doc')?.split('/').slice(-2) ?? []
+  const [route, scene] = getQueryParam(url, 'doc')?.split('/').slice(-2) ?? []
   const sc = getQueryParam(scene, 'sc')
   const chsm = getQueryParam(scene, 'chsm')
 
@@ -59,8 +59,8 @@ const vokiResolveEmbed: ResolveUrlEmbed = (url) => {
     return
   }
 
-  const sc = getQueryParam(url.searchParams, 'scid')
-  const chsm = getQueryParam(url.searchParams, 'chsm')
+  const sc = getQueryParam(url, 'scid')
+  const chsm = getQueryParam(url, 'chsm')
 
   if (!sc || !chsm) {
     return

@@ -30,13 +30,13 @@ const composeEmbed = (id: string, isEpisodeMode: boolean): EmbedResolverResult =
 }
 
 export const podetizeResolveEmbed: ResolveUrlEmbed = (url) => {
-  const id = getQueryParam(url.searchParams, 'id')
+  const id = getQueryParam(url, 'id')
 
   if (url.pathname !== '/' || !id) {
     return
   }
 
-  const isEpisodeMode = isAnyOf(getQueryParam(url.searchParams, 'epmode'), 'true')
+  const isEpisodeMode = isAnyOf(getQueryParam(url, 'epmode'), 'true')
 
   return composeEmbed(id, isEpisodeMode)
 }

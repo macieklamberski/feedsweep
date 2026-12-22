@@ -1,4 +1,4 @@
-import { decodeSegment, encodePathSegment, isString } from 'trousse'
+import { decodePathSegment, encodePathSegment, isString } from 'trousse'
 import type { EmbedRenderHint } from '../types.js'
 import { attr, findConfigScript } from '../utils/dom.js'
 import { createMarkupEmbedResolver } from '../utils/widgets.js'
@@ -51,7 +51,7 @@ export const bridEmbedResolver = createMarkupEmbedResolver('div.brid[id^="Brid_"
     // back to the partner's current one, and a retired partner does not.
     src: `https://services.brid.tv/services/iframe/video/${videoId}/${playerId}`,
     ...sizes.player,
-    title: decodeSegment(title) ?? title,
+    title: decodePathSegment(title) ?? title,
   }
 })
 

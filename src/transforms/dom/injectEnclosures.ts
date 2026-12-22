@@ -1,6 +1,6 @@
 import {
   collapseWhitespace,
-  decodeSegment,
+  decodePathSegment,
   getPathSegments,
   isHostOrSubdomainOf,
   isString,
@@ -23,7 +23,13 @@ import {
   prepareEnclosures,
 } from '../../utils/enclosures.js'
 import { findPosterEvidence, getImageFingerprint } from '../../utils/images.js'
-import { cleanUrl, flashFileRegex, imageFileRegex, resolveOrDropUrl } from '../../utils/urls.js'
+import {
+  cleanUrl,
+  flashFileRegex,
+  imageFileRegex,
+  resolveOrDropUrl,
+  skipBlankUrl,
+} from '../../utils/urls.js'
 import {
   createCaptionedFigure,
   createEmbedPlaceholder,
@@ -43,6 +49,8 @@ const placeholderCaptions = [
   'getassetsmediafromrepository', // Newsweek Polska
   'undefined', // A Mastodon client posting an image with no alt text
 ]
+
+const mediaTags = ['audio', 'video'] as const
 
 // A single token holding a digit, an underscore or a hyphen: an upload's file name.
 const fileNameRegex = /^[\w.-]*[\d_-][\w.-]*$/
@@ -75,7 +83,7 @@ const createNativeMediaElement = (
   src: string,
   enclosure: Enclosure,
   context: TransformContext,
-): HTMLElement => {
+): HTMLElement | undefined => {
   const metadata = prepareMediaMetadata(
     {
       tag,
@@ -86,6 +94,10 @@ const createNativeMediaElement = (
     },
     context,
   )
+
+  if (!metadata) {
+    return
+  }
 
   return createMediaElement(document, metadata)
 }
@@ -151,7 +163,7 @@ const mergeEnclosureMetadata = (
 ): Partial<EmbedResolverResult> => {
   return {
     ...(resolved ?? { width: enclosure.width, height: enclosure.height }),
-    thumbnail: enclosure.thumbnails?.[0]?.url ?? resolved?.thumbnail,
+    thumbnail: skipBlankUrl(enclosure.thumbnails?.[0]?.url) ?? resolved?.thumbnail,
     title: enclosure.title ?? resolved?.title,
     description: enclosure.description ?? resolved?.description,
     duration: enclosure.duration ?? resolved?.duration,
@@ -182,7 +194,7 @@ const getFileName = (enclosure: Enclosure, url: string): string => {
     return parsed?.hostname ?? url
   }
 
-  return decodeSegment(segment) ?? segment
+  return decodePathSegment(segment) ?? segment
 }
 
 // An enclosure rides outside the item body, so the content alone never shows its media.
@@ -194,7 +206,7 @@ export const injectEnclosures: DomTransform = (context) => {
   }
 
   const feedImageFingerprints = new Set(
-    context.feedImageUrls?.map((url) => getImageFingerprint(url, context)),
+    context.feedImageUrls?.map((url) => getImageFingerprint(url, context)).filter(Boolean),
   )
 
   return async (document) => {
@@ -244,9 +256,13 @@ export const injectEnclosures: DomTransform = (context) => {
 
         // A resolver rebuilds the src from the parsed id. Without one the enclosure's own
         // URL stands in.
-        const prepared = prepareEmbedMetadata({ ...metadata, src: metadata.src ?? src }, context)
+        const mintedSrc = resolveOrDropUrl(metadata.src, context)
+        const prepared = prepareEmbedMetadata({ ...metadata, src: mintedSrc ?? src }, context)
 
-        created.push(createEmbedPlaceholder(document, { ...prepared, src: prepared.src ?? src }))
+        if (prepared.src) {
+          created.push(createEmbedPlaceholder(document, prepared))
+        }
+
         continue
       }
 
@@ -260,13 +276,21 @@ export const injectEnclosures: DomTransform = (context) => {
         continue
       }
 
-      if (isEnclosureKind(enclosure, 'audio')) {
-        created.push(createNativeMediaElement(document, 'audio', mediaSource, enclosure, context))
+      const mediaTag = mediaTags.find((tag) => isEnclosureKind(enclosure, tag))
+
+      if (mediaTag) {
+        const player = createNativeMediaElement(document, mediaTag, mediaSource, enclosure, context)
+
+        if (player) {
+          created.push(player)
+        }
+
         continue
       }
 
-      if (isEnclosureKind(enclosure, 'video')) {
-        created.push(createNativeMediaElement(document, 'video', mediaSource, enclosure, context))
+      const cleaned = cleanUrl(mediaSource, context)
+
+      if (!cleaned) {
         continue
       }
 
@@ -275,7 +299,7 @@ export const injectEnclosures: DomTransform = (context) => {
       if (!isEnclosureKind(enclosure, 'image')) {
         files.push(
           createFilePlaceholder(document, {
-            url: cleanUrl(mediaSource, context),
+            url: cleaned,
             name: getFileName(enclosure, mediaSource),
             type: enclosure.type ?? enclosure.medium,
             size: enclosure.length,
@@ -304,7 +328,7 @@ export const injectEnclosures: DomTransform = (context) => {
         continue
       }
 
-      const imageElement = injectImageEnclosure(document, enclosure, cleanUrl(mediaSource, context))
+      const imageElement = injectImageEnclosure(document, enclosure, cleaned)
 
       if (!imageElement) {
         continue
@@ -340,6 +364,10 @@ export const injectEnclosures: DomTransform = (context) => {
       }
 
       const fingerprint = buildUrlFingerprint(source, isFileElement(element), context)
+
+      if (!fingerprint) {
+        return true
+      }
 
       if (injectedSources.has(fingerprint)) {
         return false

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import type { Nullish } from 'trousse'
+import { fixMalformedQuery, type Nullish } from 'trousse'
 import { baseContext, describeForEachParser, html } from '../tests.js'
 import type { TransformContext } from '../types.js'
 import {
@@ -169,11 +169,8 @@ const renditionQueryCases: Array<[string, string]> = [
 ]
 
 describe('getImageFingerprint', () => {
-  it('should repair a query glued onto the path before the cleaner keys it', () => {
-    const context = {
-      ...baseContext,
-      cleanUrlFn: (url: string) => url,
-    }
+  it('should key a glued query like the bare file when the matcher repairs it', () => {
+    const context: TransformContext = { ...baseContext, matchUrlFn: fixMalformedQuery }
     const glued = getImageFingerprint('https://example.com/photo.jpg&w=100', context)
     const bare = getImageFingerprint('https://example.com/photo.jpg', context)
 
@@ -200,11 +197,11 @@ describe('getImageFingerprint', () => {
     expect(wrapped).toBe(bare)
   })
 
-  it('should repair a glued query before keying it when there is no cleaner', () => {
-    const glued = getImageFingerprint('https://example.com/photo.jpg&w=100')
-    const bare = getImageFingerprint('https://example.com/photo.jpg')
+  it('should return an empty key when the matcher answers with nothing', () => {
+    const value = 'https://example.com/photo.jpg'
+    const context: TransformContext = { ...baseContext, matchUrlFn: () => '' }
 
-    expect(glued).toBe(bare)
+    expect(getImageFingerprint(value, context)).toBe('')
   })
 
   it('should drop the query so resize variants collapse', () => {

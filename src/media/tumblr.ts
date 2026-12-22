@@ -11,7 +11,7 @@ export const tumblrMediaResolver: WidgetResolver = {
   selector: 'iframe.tumblr_audio_player',
   extract: (element, context) => {
     const parsed = parseUrl(readRepairedCarrierUrl(element, context), placeholderBaseUrl)
-    const file = getQueryParam(parsed?.searchParams, 'audio_file')
+    const file = getQueryParam(parsed, 'audio_file')
 
     if (!file || !audioFileRegex.test(file)) {
       return

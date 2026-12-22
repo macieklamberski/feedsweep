@@ -1,8 +1,10 @@
 import { expect, it } from 'bun:test'
+import { parseHttpUrl, resolveUrl } from 'trousse'
 import { defaultStandardDomTransforms } from './defaults.js'
-import { transformContent } from './index.js'
+import { tidyContent, transformContent } from './index.js'
 import { describeForEachParser, html } from './tests.js'
 import { enrichEmbedPlaceholders } from './transforms/dom/enrichEmbedPlaceholders.js'
+import type { Enclosure, TidyContentOptions } from './types.js'
 
 const lineBreakAfterBraceRegex = /\{\n\s+/
 const preOpenTagRegex = /<pre /g
@@ -1419,5 +1421,134 @@ describeForEachParser('transformContent', (parseHtml) => {
     })
 
     expect(result).toBe(expected)
+  })
+})
+
+const urlRegex = /https?:\/\/[^\s"'<>]+/g
+
+const markUrl = (url: string, mark: string): string => {
+  const parsed = parseHttpUrl(url)
+
+  if (!parsed) {
+    return url
+  }
+
+  parsed.searchParams.set(mark, '1')
+
+  return parsed.href
+}
+
+describeForEachParser('url hooks', (parseHtml) => {
+  const body = html`
+    <p>
+      <a href="/link">Link</a>
+      <a href="mailto:x@example.com">Mail</a>
+      https://example.com/text
+    </p>
+    <map><area href="/area"></map>
+    <blockquote cite="/quote"><p>Quote</p></blockquote>
+    <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>
+    <iframe src="https://player.example.org//widget/x"></iframe>
+    <figure class="kg-card kg-bookmark-card">
+      <a class="kg-bookmark-container" href="/card">
+        <div class="kg-bookmark-content">
+          <div class="kg-bookmark-title">Card</div>
+          <div class="kg-bookmark-metadata">
+            <img class="kg-bookmark-icon" src="/card-icon.png">
+          </div>
+        </div>
+        <div class="kg-bookmark-thumbnail"><img src="/card-thumbnail.jpg"></div>
+      </a>
+    </figure>
+    <p>Photo: <img src="/photo.jpg" srcset="/photo-2x.jpg 2x"></p>
+    <video src="/clip.mp4" poster="/clip.jpg"></video>
+    <audio src="/clip.mp3"></audio>
+  `
+  const enclosures: Array<Enclosure> = [
+    {
+      url: '/episode.mp3',
+      type: 'audio/mpeg',
+    },
+    {
+      url: '/episode.mp4',
+      type: 'video/mp4',
+      thumbnails: [{ url: '/episode.jpg' }],
+    },
+    { url: '/episode.pdf', type: 'application/pdf' },
+    { url: 'https://player.example.org/embed/1', playerUrl: 'https://player.example.org/embed/1' },
+  ]
+  // The body's own files skip the cleaner on purpose: no pass cleans them yet.
+  const uncleanedUrls = [
+    'https://example.com/clip.jpg',
+    'https://example.com/clip.mp3',
+    'https://example.com/clip.mp4',
+    'https://example.com/photo-2x.jpg',
+    'https://example.com/photo.jpg',
+  ]
+
+  const readUrls = async (hooks: Partial<TidyContentOptions>): Promise<Array<string>> => {
+    const result = await tidyContent(body, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      enclosures,
+      ...hooks,
+    })
+
+    return result.match(urlRegex) ?? []
+  }
+
+  it('should write every url but the body files through cleanUrlFn', async () => {
+    const urls = await readUrls({ cleanUrlFn: (url) => markUrl(url, 'cleaned') })
+    const unmarked = urls.filter((url) => !url.includes('cleaned=1'))
+
+    expect(new Set(unmarked)).toEqual(new Set(uncleanedUrls))
+  })
+
+  it('should resolve every relative url through resolveUrlFn', async () => {
+    const urls = await readUrls({
+      resolveUrlFn: (url, baseUrl) => {
+        return markUrl(resolveUrl(url, baseUrl) ?? url, 'resolved')
+      },
+    })
+    const unmarked = urls.filter((url) => {
+      return url.startsWith('https://example.com/') && !url.includes('resolved=1')
+    })
+
+    expect(unmarked).toHaveLength(0)
+  })
+
+  it('should never write what matchUrlFn answers', async () => {
+    const urls = await readUrls({ matchUrlFn: (url) => markUrl(url, 'matched') })
+    const marked = urls.filter((url) => url.includes('matched=1'))
+
+    expect(marked).toHaveLength(0)
+  })
+
+  it('should keep a link the resolver refuses as published', async () => {
+    const result = await tidyContent(body, {
+      parseHtmlFn: parseHtml,
+      cleanUrlFn: (url) => markUrl(url, 'cleaned'),
+    })
+
+    expect(result).toContain('<a href="mailto:x@example.com">Mail</a>')
+  })
+
+  it('should keep a doubled slash in the src of a frame no resolver claims', async () => {
+    const value = '<iframe src="https://player.example.org//widget/x"></iframe>'
+    const expected = '<div data-embed-src="https://player.example.org//widget/x"></div>'
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
+
+    expect(result).toBe(expected)
+  })
+
+  it('should keep a control character src instead of the page url with a custom resolveUrlFn', async () => {
+    const value = '<p>Text <img src="&#1;"></p>'
+    const result = await tidyContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'https://example.com/post',
+      resolveUrlFn: (url, baseUrl) => new URL(url, baseUrl).href,
+    })
+
+    expect(result).not.toContain('https://example.com/post')
   })
 })
