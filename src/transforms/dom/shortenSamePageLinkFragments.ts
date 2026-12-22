@@ -1,5 +1,6 @@
+import { composeUrlHooks } from 'trousse'
 import type { DomTransform } from '../../types.js'
-import { getUrlHooks, isSamePage } from '../../utils/urls.js'
+import { isSamePage } from '../../utils/urls.js'
 
 // The fragments an in-page link can resolve to: element ids plus legacy
 // `<a name>` anchors.
@@ -28,7 +29,7 @@ const collectFragmentTargets = (document: Document): Set<string> => {
 // An in-page anchor absolutised to its own post reads as a cross-page link and navigates away.
 export const shortenSamePageLinkFragments: DomTransform = (context) => {
   const { baseUrl, sameSiteUrls = [] } = context
-  const hooks = getUrlHooks(context)
+  const hooks = composeUrlHooks(context)
 
   return (document) => {
     const otherSelfUrls = sameSiteUrls.filter((url) => url && url !== baseUrl)

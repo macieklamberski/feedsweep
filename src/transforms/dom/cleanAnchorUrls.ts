@@ -1,5 +1,5 @@
+import { composeUrlHooks } from 'trousse'
 import type { DomTransform } from '../../types.js'
-import { getUrlHooks } from '../../utils/urls.js'
 
 // The links a click or a citation leads to. A form that loses its action submits to the page it is
 // read on, so form targets stay as published.
@@ -15,7 +15,7 @@ export const cleanAnchorUrls: DomTransform = (context) => {
       return
     }
 
-    const hooks = getUrlHooks(context)
+    const hooks = composeUrlHooks(context)
 
     for (const { selector, attribute } of linkAttributes) {
       for (const element of document.querySelectorAll(selector)) {
@@ -25,10 +25,7 @@ export const cleanAnchorUrls: DomTransform = (context) => {
           continue
         }
 
-        // A `#note` link names a place on the page, and resolving it would make it a page link.
-        const cleaned = url.startsWith('#')
-          ? context.cleanUrlFn(url)
-          : hooks.cleanUrl(url, context.baseUrl)
+        const cleaned = hooks.cleanUrl(url, context.baseUrl)
 
         if (!cleaned) {
           element.removeAttribute(attribute)

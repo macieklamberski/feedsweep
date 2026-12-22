@@ -1,6 +1,6 @@
+import { composeUrlHooks } from 'trousse'
 import type { CiteRef, DomTransform } from '../../types.js'
 import { attr } from '../../utils/dom.js'
-import { resolveOrDropUrl } from '../../utils/urls.js'
 import {
   createPlaceholderEnricher,
   prepareCiteMetadata,
@@ -9,7 +9,8 @@ import {
 
 // A cite placeholder carrying only the provider and url the feed markup gave it.
 export const enrichCitePlaceholders: DomTransform = (context) => {
-  const { enrichCiteFn } = context
+  const { enrichCiteFn, baseUrl } = context
+  const { resolveUrl } = composeUrlHooks(context)
 
   if (!enrichCiteFn) {
     return () => {}
@@ -19,7 +20,7 @@ export const enrichCitePlaceholders: DomTransform = (context) => {
     '[data-cite-provider]',
     (element): CiteRef | undefined => {
       // The enricher fetches the url, so a url the resolver refuses is never handed over.
-      const url = resolveOrDropUrl(attr(element, 'data-cite-url'), context)
+      const url = resolveUrl(attr(element, 'data-cite-url'), baseUrl)
 
       if (!url) {
         return

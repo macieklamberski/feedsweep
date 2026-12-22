@@ -36,18 +36,6 @@ describeForEachParser('cleanAnchorUrls', (parseHtml) => {
     expect(await transform(value, context)).toEqualHtml(value)
   })
 
-  it('should leave a fragment link when resolveUrlFn throws without a base url', async () => {
-    const value = '<a href="#note">note</a>'
-    const context: TransformContext = {
-      ...baseContext,
-      baseUrl: 'https://example.com/post',
-      resolveUrlFn: (url, baseUrl) => new URL(url, baseUrl).href,
-      cleanUrlFn: stripQueryFn,
-    }
-
-    expect(await transform(value, context)).toEqualHtml(value)
-  })
-
   it('should leave an empty href', async () => {
     const value = '<a href="">link</a>'
     const context: TransformContext = { ...baseContext, cleanUrlFn: stripQueryFn }

@@ -71,17 +71,7 @@ const getImageUrls = (
 }
 
 const getImageFingerprints = (urls: Array<string>, context: TransformContext): Set<string> => {
-  const fingerprints = new Set<string>()
-
-  for (const url of urls) {
-    const fingerprint = getImageFingerprint(url, context)
-
-    if (fingerprint) {
-      fingerprints.add(fingerprint)
-    }
-  }
-
-  return fingerprints
+  return new Set(urls.map((url) => getImageFingerprint(url, context)))
 }
 
 // An <img> whose real src or srcset sits in a lazy attribute, or in a <noscript> twin beside it.

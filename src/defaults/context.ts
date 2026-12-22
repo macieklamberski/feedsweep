@@ -15,7 +15,7 @@ import {
   defaultPreservedPreClasses,
   defaultRevealableSelectors,
 } from './selectors.js'
-import { defaultHighlightFn, defaultResolveUrlFn } from './transforms.js'
+import { defaultHighlightFn } from './transforms.js'
 
 // The context tidyContent builds before it applies the caller's options.
 export const defaultContext: TransformContext = {
@@ -33,6 +33,5 @@ export const defaultContext: TransformContext = {
   preservedPreClasses: defaultPreservedPreClasses,
   revealableSelectors: defaultRevealableSelectors,
   fieldCleaners: defaultFieldCleaners,
-  resolveUrlFn: defaultResolveUrlFn,
   highlightFn: defaultHighlightFn,
 }

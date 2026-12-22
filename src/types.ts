@@ -242,7 +242,7 @@ export type TransformContext = {
   preservedPreClasses: Array<string>
   revealableSelectors: Array<string>
   fieldCleaners: Array<FieldCleaner>
-  resolveUrlFn: ResolveUrlFn
+  resolveUrlFn?: ResolveUrlFn
   cleanUrlFn?: CleanUrlFn
   matchUrlFn?: MatchUrlFn
   assetProxyFn?: AssetProxyFn
