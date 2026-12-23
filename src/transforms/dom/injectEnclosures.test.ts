@@ -734,6 +734,33 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
+    it('should inject the player of a group page over a smaller file when no hook refuses it', async () => {
+      const value = '<p>Notes</p>'
+      const context = withEnclosures([
+        {
+          url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          medium: 'video',
+          height: 1080,
+          groupIndex: 0,
+        },
+        { url: 'https://example.com/one.mp4', type: 'video/mp4', height: 480, groupIndex: 0 },
+      ])
+      const expected = html`
+        <div
+          data-enclosure=""
+          data-embed-provider="youtube"
+          data-embed-id="dQw4w9WgXcQ"
+          data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+          data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+          data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
+          data-embed-ratio="16/9"
+        ></div>
+        <p>Notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
     it('should inject nothing when cleanUrlFn refuses the player of a url of no stated kind', async () => {
       const value = '<p>Notes</p>'
       const context: TransformContext = {
