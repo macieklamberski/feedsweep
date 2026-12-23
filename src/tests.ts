@@ -98,7 +98,8 @@ export const resolverExtractor = <Result>(
       return
     }
 
-    return cleanResultFields(result, context)
+    // No field of a placeholder, and a test that needs them runs the transform.
+    return { ...cleanResultFields(result, context), companions: undefined }
   }
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { defaultWidgetResolvers } from '../../defaults.js'
+import { soundcloudEmbedResolver } from '../../embeds/soundcloud.js'
 import { vimeoIframeEmbedResolver } from '../../embeds/vimeo.js'
 import { youtubeIframeEmbedResolver } from '../../embeds/youtube.js'
 import { tumblrMediaResolver } from '../../media/tumblr.js'
@@ -933,6 +934,23 @@ describeForEachParser('convertWidgets', (parseHtml) => {
         cleanUrlFn: (url) => {
           return url.includes('/embed/') || url.includes('player.vimeo.com') ? undefined : url
         },
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    it('should keep the credit links beside a player cleanUrlFn refuses', async () => {
+      const value = html`
+        <iframe src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1"></iframe>
+        <div>
+          <a href="https://soundcloud.com/artist">Artist</a> ·
+          <a href="https://soundcloud.com/artist/track">Track title</a>
+        </div>
+      `
+      const context: TransformContext = {
+        ...baseContext,
+        widgetResolvers: [soundcloudEmbedResolver],
+        cleanUrlFn: (url) => (url.includes('w.soundcloud.com') ? undefined : url),
       }
 
       expect(await transform(value, context)).toEqualHtml(value)

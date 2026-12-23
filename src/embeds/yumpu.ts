@@ -1,5 +1,5 @@
 import { getPathSegments, isAnyOf, isHostOf, isLocaleOrRegion } from 'trousse'
-import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import type { Companions, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, isElement, isWhitespaceText, text } from '../utils/dom.js'
 import { lettersRegex, parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
@@ -20,7 +20,9 @@ const documentPathRegex = /^\/[a-z]+\/document\/view\/\d+(?:\/|$)/i
 // title. The page sits in a numeric id space the embed hash does not join to offline, so the
 // anchor is the only source of either. Only whitespace may separate the two, so a link in the
 // prose that follows stays a link.
-const readCompanion = (element: Element | undefined): Partial<EmbedResolverResult> | undefined => {
+const readCompanion = (
+  element: Element | undefined,
+): (Partial<EmbedResolverResult> & Companions) | undefined => {
   let node = element?.nextSibling
 
   while (node && isWhitespaceText(node)) {
@@ -31,13 +33,11 @@ const readCompanion = (element: Element | undefined): Partial<EmbedResolverResul
   const href = attr(anchor, 'href')
   const page = parseUrlOnHosts(href, hosts, isHostOf)
 
-  if (!page || !documentPathRegex.test(page.pathname)) {
+  if (!anchor || !page || !documentPathRegex.test(page.pathname)) {
     return
   }
 
-  anchor?.remove()
-
-  return { url: href, title: attr(anchor, 'title') ?? text(anchor) }
+  return { url: href, title: attr(anchor, 'title') ?? text(anchor), companions: [anchor] }
 }
 
 // The player, `embed/view/{hash}`, and the older `document/embed/{hash}`, which YUMPU redirects

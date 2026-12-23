@@ -104,7 +104,7 @@ export const hasMediaFilePath = (enclosure: Enclosure): boolean => {
   return isMediaFile(pathname) && !isMediaWikiFilePage(pathname)
 }
 
-const isPlayableFile = (enclosure: Enclosure): boolean => {
+export const isPlayableFile = (enclosure: Enclosure): boolean => {
   return playableTypeRegex.test(enclosure.type ?? '') || hasMediaFilePath(enclosure)
 }
 

@@ -13,6 +13,7 @@ import {
 } from 'trousse'
 import type {
   CiteResolverResult,
+  Companions,
   DomTransform,
   EmbedResolverResult,
   FieldCleaner,
@@ -226,7 +227,10 @@ type ResolverOptions = {
 // A resolver whose selector names the platform's own markup.
 export const createMarkupEmbedResolver = (
   selector: string,
-  extract: (element: Element, context: TransformContext) => EmbedResolverResult | undefined,
+  extract: (
+    element: Element,
+    context: TransformContext,
+  ) => (EmbedResolverResult & Companions) | undefined,
   options: ResolverOptions = {},
 ): WidgetResolver => {
   return {
@@ -272,9 +276,9 @@ const hasSize = (size: SizeFields): boolean => {
 
 const decideSize = (
   element: Element,
-  result: EmbedResolverResult | undefined,
+  result: (EmbedResolverResult & Companions) | undefined,
   readCarrierSize?: boolean,
-): EmbedResolverResult | undefined => {
+): (EmbedResolverResult & Companions) | undefined => {
   if (!result || !readCarrierSize) {
     return result
   }

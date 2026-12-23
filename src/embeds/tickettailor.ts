@@ -94,7 +94,7 @@ export const tickettailorScriptEmbedResolver = createMarkupEmbedResolver(
     const fallbackLink = attr(find(fallback, 'a[href]'), 'href')
 
     if (fallback && parseUrlOnHosts(fallbackLink, hosts)?.pathname === page.pathname) {
-      fallback.remove()
+      return { ...result, companions: [fallback] }
     }
 
     return result

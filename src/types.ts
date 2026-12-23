@@ -47,6 +47,11 @@ export type EmbedResolverResult = {
   duration?: number
 }
 
+// Markup beside the widget that its resolver read, removed once the widget takes its place.
+export type Companions = {
+  companions?: Array<ChildNode>
+}
+
 export type ResolveEmbed = (url: string, element?: Element) => EmbedResolverResult | undefined
 
 // The reader createUrlEmbedResolver calls, handed the carrier url it already parsed.
@@ -54,7 +59,7 @@ export type ResolveUrlEmbed = (
   url: URL,
   element?: Element,
   context?: TransformContext,
-) => EmbedResolverResult | undefined
+) => (EmbedResolverResult & Companions) | undefined
 
 export type EmbedRenderHint = {
   provider: string
@@ -173,7 +178,7 @@ export type WidgetResolver = {
   extract: (
     element: Element,
     context: TransformContext,
-  ) => MaybePromise<WidgetResolverResult | undefined>
+  ) => MaybePromise<(WidgetResolverResult & Companions) | undefined>
 }
 
 /** @deprecated Use `WidgetResolver`. */

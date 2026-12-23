@@ -175,6 +175,7 @@ export type {
   CiteResolver,
   CiteResolverResult,
   CleanUrlFn,
+  Companions,
   DomTransform,
   EmbedRef,
   EmbedRenderHint,
