@@ -2,7 +2,7 @@ import { composeUrlHooks, isString, type NormalizeOptions, normalizeUrl, parseUr
 import type { Enclosure, TransformContext } from '../types.js'
 import { setInnerHtml } from './dom.js'
 import { getImageFingerprint, getSizeKeywordRank, getUrlSizeHint } from './images.js'
-import { absoluteUrlRegex, cleanUrl } from './urls.js'
+import { absoluteUrlRegex, cleanUrl, isMediaFile } from './urls.js'
 import { getEmbedSize } from './widgets.js'
 
 // Marks an injected element so a repeat run skips it and stripDuplicateEnclosures (an
@@ -15,6 +15,7 @@ const enclosureKinds = ['audio', 'video', 'image'] as const
 // A JSON-escaped `&` that lost its backslash, `\u0026` or `\u0026amp;` without its semicolon,
 // anywhere after the `?`. A file name can carry the text `u0026` as written.
 const strippedJsonAmpersandRegex = /(?<=\?.*)u0026(?:amp)?/g
+const playableTypeRegex = /^(?:audio|video)\//i
 
 // The server never sees a url's hash, so a file's hash cannot name another file. A player page's
 // script reads its hash, which can name the item, as Issuu's `embed.html#{configId}` does.
@@ -82,6 +83,10 @@ export const isEnclosureKind = (
 // An enclosure of a media kind names a file, and an untyped one may name a player page.
 const isFileEnclosure = (enclosure: Enclosure): boolean => {
   return enclosureKinds.some((kind) => isEnclosureKind(enclosure, kind))
+}
+
+const isPlayableFile = (enclosure: Enclosure): boolean => {
+  return playableTypeRegex.test(enclosure.type ?? '') || isMediaFile(enclosure.url ?? '')
 }
 
 const isPreferredVariant = (incoming: Enclosure, kept: Enclosure): boolean => {
@@ -380,13 +385,15 @@ const readEnclosure = (
 
   const { resolveUrl } = composeUrlHooks(context)
   const playerUrl = resolveUrl(extracted.playerUrl, context.baseUrl)
+  const resolved: Enclosure = { ...extracted, url: resolveUrl(url, context.baseUrl), playerUrl }
 
-  // A player a hook refuses is as good as absent, which leaves the enclosure's own file.
-  return {
-    ...extracted,
-    url: resolveUrl(url, context.baseUrl),
-    playerUrl: cleanUrl(playerUrl, context) ? playerUrl : undefined,
+  // A player a hook refuses leaves the enclosure's own file. A url naming a page has no file, and
+  // without its refused player that page would go into a <video>.
+  if (isPlayableFile(resolved) && !cleanUrl(playerUrl, context)) {
+    return { ...resolved, playerUrl: undefined }
   }
+
+  return resolved
 }
 
 // A podcast host pairs a plain <enclosure> with a player page carrying the file url in a query
@@ -427,11 +434,10 @@ const mergePlayerEnclosures = (
       }
 
       const file = result[fileIndex]
-      const pageUrl = cleanUrl(player.url, context) ? player.url : undefined
       // A player page often carries the display size the file entry lacks.
-      const merged: Enclosure = { ...player, ...file, playerUrl: file.playerUrl ?? pageUrl }
+      const merged: Enclosure = { ...player, ...file, playerUrl: file.playerUrl ?? player.url }
 
-      result[Math.min(playerIndex, fileIndex)] = merged
+      result[Math.min(playerIndex, fileIndex)] = cleanUrl(player.url, context) ? merged : file
       removed.add(Math.max(playerIndex, fileIndex))
       break
     }
