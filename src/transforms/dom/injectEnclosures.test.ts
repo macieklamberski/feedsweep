@@ -1816,6 +1816,20 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
     expect(await transform(value, context)).toEqualHtml(expected)
   })
 
+  it('should inject the video of a media group whose other member has no url', async () => {
+    const value = '<p>Content</p>'
+    const context = withEnclosures([
+      { type: 'video/mp4', height: 1080, groupIndex: 0 },
+      { url: 'https://example.com/clip.mp4', type: 'video/mp4', groupIndex: 0 },
+    ])
+    const expected = html`
+      <video src="https://example.com/clip.mp4" controls data-enclosure=""></video>
+      <p>Content</p>
+    `
+
+    expect(await transform(value, context)).toEqualHtml(expected)
+  })
+
   it('should inject one video for a media group', async () => {
     const value = '<p>Content</p>'
     const context = withEnclosures([
