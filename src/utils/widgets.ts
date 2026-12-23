@@ -199,6 +199,16 @@ export const matchUrl: MatchUrl = ((url: Nullish<string>, context: Nullish<Trans
   return matched
 }) as MatchUrl
 
+// A url a resolver writes into the player it builds. One on the platform's hosts is read as written,
+// since the matcher's answer stays out of the output, and a wrapped one as the matcher opens it.
+export const parseWrittenUrlOnHosts = (
+  url: Nullish<string>,
+  matched: Nullish<MatchedUrl>,
+  hosts: string | ReadonlyArray<string>,
+): URL | undefined => {
+  return parseUrlOnHosts(getUrlHooks().matchUrl(url), hosts) ?? parseUrlOnHosts(matched, hosts)
+}
+
 // The host a url written inside another one sits on when it names none. A carrier that names none
 // either was parsed against the placeholder, so the page's base url stands in.
 export const getNestedBaseUrl = (

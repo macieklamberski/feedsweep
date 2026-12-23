@@ -37,6 +37,7 @@ import {
   createUrlEmbedResolver,
   matchNestedUrl,
   matchUrl,
+  parseWrittenUrlOnHosts,
   readWrittenCarrierUrl,
 } from '../utils/widgets.js'
 
@@ -277,7 +278,8 @@ const soundcloudResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   // What the carrier names when it holds no reference: the page itself, either inside the
   // widget's `url=` or as the whole src. A page states its kind in the path, which is enough to
   // size the player and to give the placeholder a url a reader can follow.
-  const page = reference || streamTrackId ? undefined : parseUrlOnHosts(matchedInner ?? url, hosts)
+  const named = inner ? parseWrittenUrlOnHosts(inner, matchedInner, hosts) : url
+  const page = reference || streamTrackId ? undefined : parseUrlOnHosts(named, hosts)
   const shortLink = page && isHostOf(page, shortLinkHostRegex) ? page : undefined
   const pageSegments = page && isHostOf(page, pageHostRegex) ? getPathSegments(page) : []
   const secretToken = pageSegments.find((segment) => secretTokenRegex.test(segment))

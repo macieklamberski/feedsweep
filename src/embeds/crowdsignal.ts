@@ -54,17 +54,17 @@ export const crowdsignalIframeEmbedResolver = createUrlEmbedResolver(
 // `polldaddy.com/poll/{id}` page.
 const readFallbackPollId = (fallback: Element, context: TransformContext): string | undefined => {
   const named = fallback.querySelector('a[href], iframe[src]')
-  const url =
-    named?.localName === 'iframe' ? matchUrl(readCarrierUrl(named), context) : attr(named, 'href')
-  const frame = parseUrlOnHosts(matchUrl(url, context), 'poll.fm')
+  const source = named?.localName === 'iframe' ? readCarrierUrl(named) : attr(named, 'href')
+  const url = matchUrl(source, context)
+  const frame = parseUrlOnHosts(url, 'poll.fm')
 
   if (frame) {
     return crowdsignalResolveEmbed(frame)?.id
   }
 
-  return retiredPollPathRegex.exec(
-    parseUrlOnHosts(matchUrl(url, context), 'polldaddy.com')?.pathname ?? '',
-  )?.[1]
+  const page = parseUrlOnHosts(url, 'polldaddy.com')
+
+  return retiredPollPathRegex.exec(page?.pathname ?? '')?.[1]
 }
 
 // Crowdsignal's loader script, `secure.polldaddy.com/p/{id}.js` or the same path on

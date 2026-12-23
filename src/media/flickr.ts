@@ -16,8 +16,9 @@ export const flickrMediaResolver: WidgetResolver = {
   step: 'block',
   kind: 'media',
   selector: 'video[src*="/play/iphone_wifi/" i]',
-  extract: (element, context) => {
-    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
+  extract: (element) => {
+    // The url goes back to the output, so the caller's matcher stays out of it.
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), undefined), hosts)
 
     if (!url || !retiredRouteRegex.test(url.pathname)) {
       return
