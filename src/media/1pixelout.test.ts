@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { MediaResolverResult } from '../types.js'
 import { onePixelOutFlashMediaResolver, onePixelOutWidgetMediaResolver } from './1pixelout.js'
 
@@ -393,6 +393,35 @@ describeForEachParser('onePixelOutFlashMediaResolver', (parseHtml) => {
       }
 
       expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('a file not written in full', () => {
+    const extractOnPage = resolverExtractor(parseHtml, onePixelOutFlashMediaResolver, {
+      ...baseContext,
+      baseUrl: 'https://example.com/post/',
+    })
+
+    it('should resolve a file the swf url names against the swf', async () => {
+      const value = '<embed src="https://example.org/player.swf?soundFile=/media/episode.mp3">'
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'https://example.org/media/episode.mp3',
+      }
+
+      expect(await extractOnPage(value)).toEqual(expected)
+    })
+
+    it('should resolve a file the flashvars name against the page', async () => {
+      const value = html`
+        <embed src="https://example.org/player.swf" flashvars="soundFile=/media/episode.mp3">
+      `
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'https://example.com/media/episode.mp3',
+      }
+
+      expect(await extractOnPage(value)).toEqual(expected)
     })
   })
 })

@@ -66,7 +66,7 @@ const fc2FlashResolveEmbed: ResolveUrlEmbed = (url) => {
 export const fc2PlayerScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="static.fc2.com/video/js/outerplayer" i]',
   (element, context) => {
-    if (!parseUrlOnHosts(attr(element, 'src'), 'static.fc2.com')) {
+    if (!parseUrlOnHosts(matchUrl(attr(element, 'src'), context), 'static.fc2.com')) {
       return
     }
 
@@ -95,8 +95,8 @@ export const fc2PlayerScriptEmbedResolver = createMarkupEmbedResolver(
 // FC2's blog-side shim, which document.writes the loader above and states the id on its own url.
 export const fc2BlogScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="admin.blog.fc2.com/fc2video2.php" i]',
-  (element) => {
-    const loader = parseUrlOnHosts(attr(element, 'src'), 'admin.blog.fc2.com')
+  (element, context) => {
+    const loader = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), 'admin.blog.fc2.com')
     const videoId = getQueryParam(loader, 'id')
 
     if (!loader || !videoId) {

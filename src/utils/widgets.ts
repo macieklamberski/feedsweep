@@ -5,6 +5,7 @@ import {
   fixEscapedAmpersands,
   isAnyOf,
   isString,
+  type MatchedUrl,
   type MaybePromise,
   type Nullish,
   startsWithAnyOf,
@@ -43,7 +44,9 @@ import {
   getUrlHooks,
   isMediaWikiFilePage,
   parseUrlOnHosts,
+  placeholderBaseUrl,
   repairUrl,
+  resolveOrKeepUrl,
   videoFileRegex,
 } from './urls.js'
 
@@ -85,10 +88,13 @@ const s9eHelperHost = 's9e.github.io'
 
 // A forum's s9e MediaEmbed helper frame, `s9e.github.io/iframe/2/{platform}.min.html#{id}`, names
 // the content in its first url fragment and the helper's own settings in a second one.
-export const readS9eFragment = (element: Element): string | undefined => {
+export const readS9eFragment = (
+  element: Element,
+  context: TransformContext,
+): string | undefined => {
   const src = attr(element, 'src')
 
-  if (!parseUrlOnHosts(src, s9eHelperHost)) {
+  if (!parseUrlOnHosts(matchUrl(src, context), s9eHelperHost)) {
     return
   }
 
@@ -141,24 +147,23 @@ export const readCarrierUrl = (element: Element): string => {
 }
 
 type MatchUrl = {
-  (url: string, context: Nullish<TransformContext>): string
-  (url: Nullish<string>, context: Nullish<TransformContext>): string | undefined
+  (url: string, context: Nullish<TransformContext>): MatchedUrl
+  (url: Nullish<string>, context: Nullish<TransformContext>): MatchedUrl | undefined
 }
 
 // Held off the document, so a carrier no resolver claims keeps the url its publisher wrote. Keyed
 // by the context, whose hooks and base url decide the result, then by the url read.
-const matchedUrls = new WeakMap<TransformContext, Map<string, string>>()
+const matchedUrls = new WeakMap<TransformContext, Map<string, MatchedUrl>>()
 
-const applyMatcher = (url: string, context: TransformContext): string => {
+const applyMatcher = (url: string, context: TransformContext): MatchedUrl => {
   const { resolveUrl, matchUrl } = getUrlHooks(context)
   // The query some platforms glue onto the path is no query to a matcher until it is opened.
   const repaired = repairUrl(url)
   const matched = matchUrl(repaired, context.baseUrl)
 
-  // A matcher that changes nothing leaves the value as written, which is what a resolver reads with
-  // no matcher. It can be a bare id, which resolves to a page of the site.
+  // With no base url a bare id stays one. Joined to the base it would name a page of the site.
   if (matched === (resolveUrl(repaired, context.baseUrl) ?? repaired)) {
-    return url
+    return matchUrl(url)
   }
 
   return matched
@@ -169,9 +174,12 @@ const applyMatcher = (url: string, context: TransformContext): string => {
 // whatever source holds it. Only for recognition: a url the resolver hands on is read as written,
 // and cleanUrl cleans it.
 export const matchUrl: MatchUrl = ((url: Nullish<string>, context: Nullish<TransformContext>) => {
-  // A helper a resolver shares with a context-free caller reads the url as written.
-  if (!url || !context) {
-    return url ?? undefined
+  if (!isString(url)) {
+    return
+  }
+
+  if (!context) {
+    return getUrlHooks().matchUrl(url)
   }
 
   let urls = matchedUrls.get(context)
@@ -191,10 +199,39 @@ export const matchUrl: MatchUrl = ((url: Nullish<string>, context: Nullish<Trans
   return matched
 }) as MatchUrl
 
-// The carrier url a resolver recognises, matched, with the class repairs applied. A frame no
-// resolver claims keeps the url `readPublishedCarrierUrl` gives.
-export const readRepairedCarrierUrl = (element: Element, context: TransformContext): string => {
-  return repairUrl(matchUrl(readCarrierUrl(element), context))
+// The host a url written inside another one sits on when it names none. A carrier that names none
+// either was parsed against the placeholder, so the page's base url stands in.
+export const getNestedBaseUrl = (
+  outer: URL,
+  context: TransformContext | undefined,
+): string | undefined => {
+  return outer.origin === placeholderBaseUrl ? context?.baseUrl : outer.origin
+}
+
+// A url a resolver reads out of another url's query, to recognise it.
+export const matchNestedUrl = (
+  url: Nullish<string>,
+  outer: URL,
+  context: TransformContext | undefined,
+): MatchedUrl | undefined => {
+  if (!url) {
+    return
+  }
+
+  return getUrlHooks(context).matchUrl(url, getNestedBaseUrl(outer, context))
+}
+
+// The same url handed to the output, which knows only the page's base url.
+export const resolveNestedUrl = (
+  url: Nullish<string>,
+  outer: URL,
+  context: TransformContext | undefined,
+): string | undefined => {
+  if (!url) {
+    return
+  }
+
+  return resolveOrKeepUrl(url, context, getNestedBaseUrl(outer, context))
 }
 
 // The url a resolver hands back whole, read from the carrier as written: the matcher may unwrap a
@@ -248,15 +285,18 @@ export const createS9eEmbedResolver = (
   platform: string,
   compose: (fragment: string) => EmbedResolverResult | undefined,
 ): WidgetResolver => {
-  return createMarkupEmbedResolver(`iframe[data-s9e-mediaembed="${platform}"]`, (element) => {
-    const fragment = readS9eFragment(element)
+  return createMarkupEmbedResolver(
+    `iframe[data-s9e-mediaembed="${platform}"]`,
+    (element, context) => {
+      const fragment = readS9eFragment(element, context)
 
-    if (!fragment) {
-      return
-    }
+      if (!fragment) {
+        return
+      }
 
-    return compose(fragment)
-  })
+      return compose(fragment)
+    },
+  )
 }
 
 // What a carrier says about its size: the dimensions it declares, or the ratio a responsive

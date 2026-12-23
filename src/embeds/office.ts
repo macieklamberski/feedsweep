@@ -1,6 +1,6 @@
-import { composeQuery, decodePathSegment, getPathSegments, getQueryParam, parseUrl } from 'trousse'
+import { composeQuery, decodePathSegment, getPathSegments, getQueryParam } from 'trousse'
 import type { ResolveUrlEmbed } from '../types.js'
-import { absoluteUrlRegex, isFileName, placeholderBaseUrl } from '../utils/urls.js'
+import { getUrlHooks, isFileName, parseWrittenUrl } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'office'
@@ -17,7 +17,7 @@ const sizes = {
 
 // A download endpoint or a directory ends on a segment that names no file.
 const readFileName = (documentUrl: string): string | undefined => {
-  const parsed = parseUrl(documentUrl, placeholderBaseUrl)
+  const parsed = parseWrittenUrl(documentUrl)
   const segment = getPathSegments(parsed ?? '').at(-1)
 
   if (!segment || !isFileName(segment)) {
@@ -29,7 +29,7 @@ const readFileName = (documentUrl: string): string | undefined => {
 
 // Microsoft's Office viewer, which renders somebody else's document and carries the whole payload
 // as the `src` query parameter.
-export const officeResolveEmbed: ResolveUrlEmbed = (url) => {
+export const officeResolveEmbed: ResolveUrlEmbed = (url, _element, context) => {
   const documentUrl = getQueryParam(url, 'src')
 
   if (!documentUrl || !viewerPathRegex.test(url.pathname)) {
@@ -37,14 +37,16 @@ export const officeResolveEmbed: ResolveUrlEmbed = (url) => {
   }
 
   // The viewer fetches the document from Microsoft's servers, so a path with no host loads nothing.
-  if (!absoluteUrlRegex.test(documentUrl) && !documentUrl.startsWith('//')) {
+  const resolved = getUrlHooks(context).resolveUrl(documentUrl)
+
+  if (!resolved) {
     return
   }
 
   // No id: the document url addresses no Microsoft endpoint, so there is no enrichment key.
   return {
     provider,
-    src: `https://view.officeapps.live.com/op/embed.aspx${composeQuery({ src: documentUrl })}`,
+    src: `https://view.officeapps.live.com/op/embed.aspx${composeQuery({ src: resolved })}`,
     url: documentUrl,
     ...sizes.player,
     title: readFileName(documentUrl),

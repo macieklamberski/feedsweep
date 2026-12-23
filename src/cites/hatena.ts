@@ -1,14 +1,14 @@
-import { getQueryParam, isHostOf, parseUrl, startsWithAnyOf } from 'trousse'
+import { getQueryParam, isHostOf, parseMatchedUrl, startsWithAnyOf } from 'trousse'
 import type { TransformContext, WidgetResolver } from '../types.js'
 import { buildCite } from '../utils/cites.js'
 import { attr, find, text } from '../utils/dom.js'
-import { parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
+import { parseRepairedUrl, parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
 import {
   createIframe,
   matchUrl,
   readCarrierUrl,
   readPlayer,
-  readRepairedCarrierUrl,
+  resolveNestedUrl,
 } from '../utils/widgets.js'
 
 const provider = 'hatena'
@@ -30,9 +30,13 @@ const findCitation = (element: Element): Element | undefined => {
   return sibling
 }
 
-const isOnCitedHost = (source: string, citationHref: string | undefined): boolean => {
-  const citation = citationHref ? parseUrl(citationHref, placeholderBaseUrl) : undefined
-  const frame = parseUrl(source, placeholderBaseUrl)
+const isOnCitedHost = (
+  element: Element,
+  citationHref: string | undefined,
+  context: TransformContext,
+): boolean => {
+  const citation = parseMatchedUrl(matchUrl(citationHref, context), placeholderBaseUrl)
+  const frame = parseRepairedUrl(matchUrl(readCarrierUrl(element), context))
 
   if (!citation || !frame) {
     return false
@@ -67,14 +71,16 @@ export const hatenaCiteResolver: WidgetResolver = {
     // A foreign player carrying the class would become a cite. A host list misses a blog on a
     // custom domain, which serves its own card at {blog}.hatenablog.com/embed/{entry}, and the
     // citation beside it names the same host.
-    if (!cardUrl && !isOnCitedHost(source, citationHref)) {
+    if (!cardUrl && !isOnCitedHost(element, citationHref, context)) {
       return
     }
 
     const result = buildCite({
       provider,
       // The citation's href comes first: it is the plain target, so it needs no decoding.
-      url: citationHref ?? getQueryParam(cardUrl, 'url'),
+      url:
+        citationHref ??
+        (cardUrl && resolveNestedUrl(getQueryParam(cardUrl, 'url'), cardUrl, context)),
       title: attr(element, 'title'),
       publisher: text(citationLink),
     })
@@ -103,7 +109,7 @@ export const removeHatenaPlayerCitation = async (
     return
   }
 
-  if (isOnCitedHost(readRepairedCarrierUrl(carrier, context), citationHref)) {
+  if (isOnCitedHost(carrier, citationHref, context)) {
     citation.remove()
     return
   }

@@ -8,13 +8,14 @@ import {
   isAnyOf,
   isHostOf,
   isHostOrSubdomainOf,
-  parseUrl,
+  parseBuiltUrl,
   setKey,
+  toBuiltUrl,
   trimObject,
 } from 'trousse'
 import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 type Item = {
   id: string
@@ -226,7 +227,7 @@ export const arcgisIframeEmbedResolver = createUrlEmbedResolver(hosts, arcgisRes
 // first.
 export const arcgisWidgetEmbedResolver = createMarkupEmbedResolver(
   'arcgis-embedded-map, arcgis-map[item-id]',
-  (element) => {
+  (element, context) => {
     const itemId = attr(element, 'item-id')
 
     if (!itemId) {
@@ -243,8 +244,8 @@ export const arcgisWidgetEmbedResolver = createMarkupEmbedResolver(
       }
     }
 
-    const portalUrl = attr(element, 'portal-url') ?? defaultPortalUrl
-    const url = parseUrl(`${mapViewerPath}${composeQuery(params)}`, portalUrl)
+    const portalUrl = matchUrl(attr(element, 'portal-url'), context) ?? defaultPortalUrl
+    const url = parseBuiltUrl(toBuiltUrl(`${mapViewerPath}${composeQuery(params)}`), portalUrl)
 
     if (!url) {
       return

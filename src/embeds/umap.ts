@@ -1,6 +1,7 @@
-import { composeQuery, getOrigin, getQueryParams, parseUrl } from 'trousse'
+import { composeQuery, getOrigin, getQueryParams } from 'trousse'
 import { attr } from '../utils/dom.js'
-import { createMarkupEmbedResolver, readRepairedCarrierUrl } from '../utils/widgets.js'
+import { parseHostedUrl } from '../utils/urls.js'
+import { createMarkupEmbedResolver, matchUrl, readCarrierUrl } from '../utils/widgets.js'
 
 const provider = 'umap'
 
@@ -20,8 +21,7 @@ const umapEmbedParams = ['datalayers', 'feature']
 // A uMap map framed from any instance. The hash, `#{zoom}/{lat}/{lng}`, is the view the map opens
 // on, so it travels with the src.
 export const umapEmbedResolver = createMarkupEmbedResolver('iframe[src]', (element, context) => {
-  const link = readRepairedCarrierUrl(element, context)
-  const url = parseUrl(link)
+  const url = parseHostedUrl(matchUrl(readCarrierUrl(element), context))
 
   if (!url || !getOrigin(url)) {
     return

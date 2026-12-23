@@ -217,8 +217,8 @@ describeForEachParser('umapEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should leave a protocol-relative src to the pipeline', async () => {
-      const value = '<iframe src="//umap.openstreetmap.fr/fr/map/maison_203723"></iframe>'
+    it('should ignore a src naming no host', async () => {
+      const value = '<iframe src="/fr/map/maison_203723"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })

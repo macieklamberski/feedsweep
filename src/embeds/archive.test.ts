@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { carrierUrl, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import {
+  baseContext,
+  carrierUrl,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
   archiveAudioEmbedResolver,
@@ -16,7 +22,7 @@ describe('extractArchiveIdentifier', () => {
     const value = 'https://archive.org/embed/gov.archives.arc.1257628'
     const expected = 'gov.archives.arc.1257628'
 
-    expect(extractArchiveIdentifier(value)).toBe(expected)
+    expect(extractArchiveIdentifier(value, baseContext)).toBe(expected)
   })
 
   // The details page is the same item by the same name.
@@ -24,7 +30,7 @@ describe('extractArchiveIdentifier', () => {
     const value = 'https://archive.org/details/nasa_hubble'
     const expected = 'nasa_hubble'
 
-    expect(extractArchiveIdentifier(value)).toBe(expected)
+    expect(extractArchiveIdentifier(value, baseContext)).toBe(expected)
   })
 
   // The retired BookReader route names the same item, with the book's own file after it.
@@ -32,14 +38,14 @@ describe('extractArchiveIdentifier', () => {
     const value = 'https://archive.org/stream/hoursofdevotionb00neudrich'
     const expected = 'hoursofdevotionb00neudrich'
 
-    expect(extractArchiveIdentifier(value)).toBe(expected)
+    expect(extractArchiveIdentifier(value, baseContext)).toBe(expected)
   })
 
   it('should read the identifier from a stream url naming a file inside the item', () => {
     const value = 'https://archive.org/stream/westandunitedand006948mbp/westandunitedand006948mbp'
     const expected = 'westandunitedand006948mbp'
 
-    expect(extractArchiveIdentifier(value)).toBe(expected)
+    expect(extractArchiveIdentifier(value, baseContext)).toBe(expected)
   })
 
   // `download` serves the item's files rather than a viewer of them, so an enclosure on the
@@ -47,32 +53,32 @@ describe('extractArchiveIdentifier', () => {
   it('should return undefined for a download url', () => {
     const value = 'https://archive.org/download/nasa_hubble/nasa_hubble.mp3'
 
-    expect(extractArchiveIdentifier(value)).toBeUndefined()
+    expect(extractArchiveIdentifier(value, baseContext)).toBeUndefined()
   })
 
   it('should return undefined for an archive url naming no item', () => {
     const value = 'https://archive.org/about'
 
-    expect(extractArchiveIdentifier(value)).toBeUndefined()
+    expect(extractArchiveIdentifier(value, baseContext)).toBeUndefined()
   })
 
   it('should return undefined for a traversal that folds out of the item route', () => {
     const value = 'https://archive.org/embed/../../etc'
 
-    expect(extractArchiveIdentifier(value)).toBeUndefined()
+    expect(extractArchiveIdentifier(value, baseContext)).toBeUndefined()
   })
 
   it('should use a malformed identifier as written, even if the url answers an error', () => {
     const value = 'https://archive.org/embed/..%2Fsome_album'
     const expected = '..%2Fsome_album'
 
-    expect(extractArchiveIdentifier(value)).toEqual(expected)
+    expect(extractArchiveIdentifier(value, baseContext)).toEqual(expected)
   })
 
   it('should return undefined for a url that cannot be parsed', () => {
     const value = 'https://['
 
-    expect(extractArchiveIdentifier(value)).toBeUndefined()
+    expect(extractArchiveIdentifier(value, baseContext)).toBeUndefined()
   })
 })
 

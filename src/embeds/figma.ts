@@ -8,7 +8,7 @@ import {
 } from 'trousse'
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { alphanumericRegex, lettersRegex, parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchNestedUrl } from '../utils/widgets.js'
 
 const provider = 'figma'
 
@@ -65,14 +65,15 @@ const readFileEmbed = (url: URL): EmbedResolverResult | undefined => {
   }
 }
 
-const resolveEmbed: ResolveUrlEmbed = (url) => {
+const resolveEmbed: ResolveUrlEmbed = (url, _element, context) => {
   const segments = getPathSegments(url)
   const [route] = segments
 
   if (segments.length === 1 && isAnyOf(route, 'embed')) {
     // The wrapper frames whatever its `url` names, so
     // a value off figma is refused and never minted.
-    const wrapped = parseUrlOnHosts(getQueryParam(url, 'url'), fileHosts, isHostOf)
+    const nested = matchNestedUrl(getQueryParam(url, 'url'), url, context)
+    const wrapped = parseUrlOnHosts(nested, fileHosts, isHostOf)
 
     if (!wrapped) {
       return

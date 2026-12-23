@@ -1,5 +1,10 @@
 import { decodePathSegment, encodePathSegment, isString, type Nullish, parseJson } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  ResolveUrlEmbed,
+  TransformContext,
+} from '../types.js'
 import { attr, paramValue, text } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
@@ -73,8 +78,10 @@ const composeNamedEmbed = (
 
 // The snippet's image of the viz, written from the same workbook and sheet as the viz. Its
 // public.tableau.com copy is a blank 1x1 png for most workbooks that still exist.
-const readStaticImage = (url: string | undefined): View | undefined => {
-  const match = staticImagePathRegex.exec(parseUrlOnHosts(url, staticImageHosts)?.pathname ?? '')
+const readStaticImage = (url: string | undefined, context: TransformContext): View | undefined => {
+  const match = staticImagePathRegex.exec(
+    parseUrlOnHosts(matchUrl(url, context), staticImageHosts)?.pathname ?? '',
+  )
 
   if (!match) {
     return
@@ -91,13 +98,13 @@ const readStaticImage = (url: string | undefined): View | undefined => {
 // image.
 export const tableauWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.tableauPlaceholder',
-  (element) => {
+  (element, context) => {
     const noscript = element.querySelector('noscript')
     const image = noscript?.querySelector('img')
     const escapedSrc = imageUrlRegex.exec(
       text(noscript)?.replace(escapedSlashRegex, '/') ?? '',
     )?.[0]
-    const view = readStaticImage(attr(image, 'src') ?? escapedSrc)
+    const view = readStaticImage(attr(image, 'src') ?? escapedSrc, context)
 
     if (!view) {
       return

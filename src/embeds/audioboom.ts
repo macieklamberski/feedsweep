@@ -25,7 +25,7 @@ const flashHosts = ['boos.audioboo.fm', 'abfiles.s3.amazonaws.com']
 const bucketHosts = ['s3.amazonaws.com']
 
 // The `mp3` flashvar names the audio file, the post page with `.mp3` on its last segment.
-const mp3ExtensionRegex = /\.mp3(?=\?|$)/i
+const mp3ExtensionRegex = /\.mp3$/i
 
 // `/posts/{id}/embed[/v4]` is current. `/boos/{id}/embed` is the pre-rename spelling.
 const postIdMarkers = ['posts', 'boos']
@@ -106,11 +106,13 @@ const audioboomFlashResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   const link =
     matchUrl(flashVar(element, 'mp3LinkURL'), context) ??
     matchUrl(flashVar(element, 'mp3'), context)
-  const parsed = parseUrlOnHosts(link?.replace(mp3ExtensionRegex, ''), hosts)
+  const parsed = parseUrlOnHosts(link, hosts)
 
   if (!parsed) {
     return
   }
+
+  parsed.pathname = parsed.pathname.replace(mp3ExtensionRegex, '')
 
   const postId = extractAudioboomPost(parsed)
 

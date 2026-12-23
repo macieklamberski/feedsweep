@@ -7,10 +7,10 @@ import {
   includesAnyOf,
   type Nullish,
 } from 'trousse'
-import type { FieldCleaner, ResolveUrlEmbed } from '../types.js'
+import type { FieldCleaner, ResolveUrlEmbed, TransformContext } from '../types.js'
 import { attr, text } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'bandcamp'
 
@@ -82,7 +82,10 @@ export const extractBandcampRelease = (url: URL): string | undefined => {
 
 const hosts = ['bandcamp.com']
 
-const parseFallback = (element: Nullish<Element>): Element | undefined => {
+const parseFallback = (
+  element: Nullish<Element>,
+  context: TransformContext | undefined,
+): Element | undefined => {
   if (!element) {
     return
   }
@@ -94,10 +97,10 @@ const parseFallback = (element: Nullish<Element>): Element | undefined => {
 
   const anchors = Array.from(holder.querySelectorAll('a[href]'))
 
-  return anchors.find((anchor) => parseUrlOnHosts(attr(anchor, 'href'), hosts))
+  return anchors.find((anchor) => parseUrlOnHosts(matchUrl(attr(anchor, 'href'), context), hosts))
 }
 
-const bandcampResolveEmbed: ResolveUrlEmbed = (url, element) => {
+const bandcampResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   const release = extractBandcampRelease(url)
 
   if (!release) {
@@ -121,7 +124,7 @@ const bandcampResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // and track both stay: given the album alone the player opens on the first track.
   const head = albumId ? `album=${albumId}/` : `track=${trackId}/`
   const tail = albumId && trackId ? `track=${trackId}/` : ''
-  const anchor = parseFallback(element)
+  const anchor = parseFallback(element, context)
   const pageUrl = attr(anchor, 'href')
   // Bandcamp writes the label as `{title} by {artist}`, and " by " appears inside real titles too.
   const title = text(anchor) ?? attr(element, 'title')

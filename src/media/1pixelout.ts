@@ -1,8 +1,19 @@
-import { decodeBase64UrlBinary, getQueryParam, parseUrl } from 'trousse'
-import type { MediaResolverResult, WidgetResolver } from '../types.js'
+import { decodeBase64UrlBinary, getQueryParam } from 'trousse'
+import type { MediaResolverResult, TransformContext, WidgetResolver } from '../types.js'
 import { attr, readFlashQuery } from '../utils/dom.js'
-import { flashFileRegex, parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
-import { pluginCarrierSelector, readRepairedCarrierUrl } from '../utils/widgets.js'
+import {
+  audioFileRegex,
+  flashFileRegex,
+  getUrlHooks,
+  parseRepairedUrl,
+  parseUrlOnHosts,
+} from '../utils/urls.js'
+import {
+  getNestedBaseUrl,
+  matchUrl,
+  pluginCarrierSelector,
+  readCarrierUrl,
+} from '../utils/widgets.js'
 
 // Weebly's own copy has a resolver of its own, later in the list.
 const weeblyHosts = ['weebly.com']
@@ -31,10 +42,19 @@ const decodeSource = (value: string): string => {
 const composeAudio = (
   soundFile: string | undefined,
   titles: string | undefined,
+  baseUrl: string | undefined,
+  context: TransformContext,
 ): MediaResolverResult | undefined => {
-  const src = soundFile ? decodeSource(soundFile).split(',')[0] : undefined
+  const file = soundFile ? decodeSource(soundFile).split(',')[0] : undefined
 
-  if (!src || !httpUrlRegex.test(src)) {
+  // A name can decode as base64url into bytes that name no file.
+  if (!file || !(httpUrlRegex.test(file) || audioFileRegex.test(file))) {
+    return
+  }
+
+  const src = httpUrlRegex.test(file) ? file : getUrlHooks(context).resolveUrl(file, baseUrl)
+
+  if (!src) {
     return
   }
 
@@ -52,21 +72,28 @@ export const onePixelOutFlashMediaResolver: WidgetResolver = {
   kind: 'media',
   selector: pluginCarrierSelector,
   extract: (element, context) => {
-    const carrierUrl = readRepairedCarrierUrl(element, context)
-    const player = parseUrl(carrierUrl, placeholderBaseUrl)
+    const player = parseRepairedUrl(matchUrl(readCarrierUrl(element), context))
 
     if (!player || !flashFileRegex.test(player.pathname)) {
       return
     }
 
-    if (parseUrlOnHosts(carrierUrl, weeblyHosts)) {
+    if (parseUrlOnHosts(player, weeblyHosts)) {
       return
     }
 
     const config = readFlashQuery(element)
-    const soundFile = getQueryParam(config, 'soundFile') ?? getQueryParam(player, 'soundFile')
+    const titles = getQueryParam(config, 'titles')
+    const soundFile = getQueryParam(config, 'soundFile')
 
-    return composeAudio(soundFile, getQueryParam(config, 'titles'))
+    if (soundFile) {
+      return composeAudio(soundFile, titles, context.baseUrl, context)
+    }
+
+    // A file named in the swf's own query sits on the swf's host.
+    const baseUrl = getNestedBaseUrl(player, context)
+
+    return composeAudio(getQueryParam(player, 'soundFile'), titles, baseUrl, context)
   },
 }
 
@@ -81,7 +108,7 @@ export const onePixelOutWidgetMediaResolver: WidgetResolver = {
     'div[id^="audioplayer_" i]',
     'p[id^="onepixeloutaudioplayer_" i]',
   ].join(', '),
-  extract: (element) => {
+  extract: (element, context) => {
     // Some copies also write a native player into the mount for browsers without Flash.
     if (element.querySelector('audio, video')) {
       return
@@ -99,7 +126,7 @@ export const onePixelOutWidgetMediaResolver: WidgetResolver = {
         const soundFile = soundFileOptionRegex.exec(options ?? '')?.[2]
         const titles = titlesOptionRegex.exec(options ?? '')?.[2]
 
-        return composeAudio(soundFile, titles)
+        return composeAudio(soundFile, titles, context.baseUrl, context)
       }
     }
   },

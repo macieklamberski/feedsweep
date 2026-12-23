@@ -57,7 +57,7 @@ describeForEachParser('nytimesCiteResolver', (parseHtml) => {
       `
       const expected: CiteResolverResult = {
         provider: 'nytimes',
-        url: '//www.nytimes.com/2020/04/13/science/putin.html',
+        url: 'https://www.nytimes.com/2020/04/13/science/putin.html',
         title: 'Putin’s Long War Against American Science',
       }
 

@@ -1,4 +1,6 @@
+import type { TransformContext } from '../types.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
+import { matchUrl } from '../utils/widgets.js'
 
 const loaderPathRegex = /^\/a\/([^/]+)\.js$/i
 const pagePathRegex = /^\/a\/([^/]+)$/i
@@ -6,20 +8,33 @@ const pagePathRegex = /^\/a\/([^/]+)$/i
 // Older casts render as a .png rather than an .svg.
 const renderPathRegex = /\/a\/([^/]+)\.(?:svg|png)/i
 
-const readCastId = (url: string | undefined, regex: RegExp): string | undefined => {
-  return parseUrlOnHosts(url, 'asciinema.org')?.pathname.match(regex)?.[1]
+const readCastId = (
+  url: string | undefined,
+  regex: RegExp,
+  context: TransformContext,
+): string | undefined => {
+  return parseUrlOnHosts(matchUrl(url, context), 'asciinema.org')?.pathname.match(regex)?.[1]
 }
 
-export const extractLoaderCastId = (url: string | undefined): string | undefined => {
-  return readCastId(url, loaderPathRegex)
+export const extractLoaderCastId = (
+  url: string | undefined,
+  context: TransformContext,
+): string | undefined => {
+  return readCastId(url, loaderPathRegex, context)
 }
 
-export const extractPageCastId = (url: string | undefined): string | undefined => {
-  return readCastId(url, pagePathRegex)
+export const extractPageCastId = (
+  url: string | undefined,
+  context: TransformContext,
+): string | undefined => {
+  return readCastId(url, pagePathRegex, context)
 }
 
-export const extractRenderCastId = (url: string | undefined): string | undefined => {
-  return readCastId(url, renderPathRegex)
+export const extractRenderCastId = (
+  url: string | undefined,
+  context: TransformContext,
+): string | undefined => {
+  return readCastId(url, renderPathRegex, context)
 }
 
 // asciinema publishes a static SVG render of every cast beside the recording's page, and a

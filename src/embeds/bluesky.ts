@@ -1,5 +1,5 @@
 import { encodePathSegment, getPathSegments, isAnyOf, type Nullish, trimString } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
+import type { EmbedRenderHint, EmbedResolverResult, TransformContext } from '../types.js'
 import { attr, find, isBlockElement, isBr, isElement, jsonAttr } from '../utils/dom.js'
 import { readObjectHeight } from '../utils/hints.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
@@ -8,6 +8,7 @@ import {
   createMarkupEmbedResolver,
   createS9eEmbedResolver,
   createUrlEmbedResolver,
+  matchUrl,
 } from '../utils/widgets.js'
 
 const provider = 'bluesky'
@@ -91,9 +92,12 @@ const extractBlueskyPostFromUrl = (link: URL | undefined): BlueskyPost | undefin
   }
 }
 
-const extractBlueskyPostFromAnchor = (anchor: Nullish<Element>): BlueskyPost | undefined => {
+const extractBlueskyPostFromAnchor = (
+  anchor: Nullish<Element>,
+  context: TransformContext,
+): BlueskyPost | undefined => {
   const href = attr(anchor, 'href')
-  const link = parseUrlOnHosts(href, hosts)
+  const link = parseUrlOnHosts(matchUrl(href, context), hosts)
 
   return extractBlueskyPostFromUrl(link)
 }
@@ -147,12 +151,12 @@ const composeAuthor = (name?: string, handle?: string): string | undefined => {
 
 // The last permalink in the element. A post carrying media links itself twice, once from the
 // media marker in the body and once from the date, and the date is always the later of them.
-const findPostAnchor = (element: Element): Element | undefined => {
+const findPostAnchor = (element: Element, context: TransformContext): Element | undefined => {
   let found: Element | undefined
 
   // The last one: a media marker links the post too, and the date link is always later.
   for (const anchor of element.querySelectorAll('a[href]')) {
-    if (extractBlueskyPostFromAnchor(anchor)) {
+    if (extractBlueskyPostFromAnchor(anchor, context)) {
       found = anchor
     }
   }
@@ -182,7 +186,11 @@ const readAuthor = (anchor: Element): string | undefined => {
   return author
 }
 
-const readPostText = (element: Element, postAnchor: Element | undefined): string | undefined => {
+const readPostText = (
+  element: Element,
+  postAnchor: Element | undefined,
+  context: TransformContext,
+): string | undefined => {
   // The post text is a paragraph of its own wherever the markup has paragraphs at all. The
   // one holding the date link is the footer, not the text.
   const paragraph = find(element, 'p', (node) => !postAnchor || !node.contains(postAnchor))
@@ -199,7 +207,9 @@ const readPostText = (element: Element, postAnchor: Element | undefined): string
     // Bluesky writes `[image or embed]` where the blockquote cannot show the attachment, and
     // links it to the post exactly as the footer does. It is chrome, not the post's words.
     const isMediaMarker =
-      isElement(node) && node.localName === 'a' && Boolean(extractBlueskyPostFromAnchor(node))
+      isElement(node) &&
+      node.localName === 'a' &&
+      Boolean(extractBlueskyPostFromAnchor(node, context))
 
     if (!isMediaMarker) {
       body += node.textContent ?? ''
@@ -209,13 +219,13 @@ const readPostText = (element: Element, postAnchor: Element | undefined): string
   return trimString(body)
 }
 
-const readQuotedPost = (element: Element): QuotedPost => {
-  const postAnchor = findPostAnchor(element)
+const readQuotedPost = (element: Element, context: TransformContext): QuotedPost => {
+  const postAnchor = findPostAnchor(element, context)
 
   return {
-    post: extractBlueskyPostFromAnchor(postAnchor),
+    post: extractBlueskyPostFromAnchor(postAnchor, context),
     fields: {
-      description: readPostText(element, postAnchor),
+      description: readPostText(element, postAnchor, context),
       author: postAnchor && readAuthor(postAnchor),
     },
   }
@@ -224,8 +234,9 @@ const readQuotedPost = (element: Element): QuotedPost => {
 const extractQuotedPost = (
   element: Element,
   attribute: string,
+  context: TransformContext,
 ): EmbedResolverResult | undefined => {
-  const quoted = readQuotedPost(element)
+  const quoted = readQuotedPost(element, context)
   // Some feeds strip the blockquote's data attributes, and others drop its class and keep them.
   const post = extractBlueskyPost(attr(element, attribute) ?? '') ?? quoted.post
 
@@ -241,13 +252,16 @@ const extractQuotedPost = (
 // block all carry this same blockquote inside.
 export const blueskyBlockquoteEmbedResolver = createMarkupEmbedResolver(
   'blockquote.bluesky-embed, blockquote[data-bluesky-uri]',
-  (element) => extractQuotedPost(element, 'data-bluesky-uri'),
+  (element, context) => extractQuotedPost(element, 'data-bluesky-uri', context),
 )
 
 // Substack renders every Bluesky embed as an iframe inside its own wrapper, and that wrapper
 // carries the whole post as JSON: the text, the author, their avatar, the timestamp and the
 // media. None of it survives the generic iframe path, and none of it needs a network call.
-const readSubstackPost = (element: Nullish<Element>): Partial<EmbedResolverResult> => {
+const readSubstackPost = (
+  element: Nullish<Element>,
+  context: TransformContext | undefined,
+): Partial<EmbedResolverResult> => {
   const wrapper = element?.closest('[data-component-name="BlueskyCreateBlueskyEmbed"]')
   const attributes = jsonAttr<SubstackPostAttributes>(wrapper, 'data-attrs')
 
@@ -260,24 +274,24 @@ const readSubstackPost = (element: Nullish<Element>): Partial<EmbedResolverResul
   return {
     description: attributes.text,
     author: composeAuthor(attributes.authorName, attributes.authorHandle),
-    avatar: parseUrlOnHosts(attributes.authorAvatarUrl, mediaHosts)
+    avatar: parseUrlOnHosts(matchUrl(attributes.authorAvatarUrl, context), mediaHosts)
       ? attributes.authorAvatarUrl
       : undefined,
-    thumbnail: parseUrlOnHosts(image, mediaHosts) ? image : undefined,
+    thumbnail: parseUrlOnHosts(matchUrl(image, context), mediaHosts) ? image : undefined,
     date: attributes.createdAt,
   }
 }
 
 // The embed.bsky.app player iframe, saved by a CMS that ran the script or pasted by hand.
 // A post has no name: its words go to `description`, and the frame's title is not read.
-export const blueskyIframeEmbedResolver = createUrlEmbedResolver(hosts, (url, element) => {
+export const blueskyIframeEmbedResolver = createUrlEmbedResolver(hosts, (url, element, context) => {
   const post = extractBlueskyPostFromUrl(url)
 
   if (!post) {
     return
   }
 
-  return composeEmbedResult(post, readSubstackPost(element))
+  return composeEmbedResult(post, readSubstackPost(element, context))
 })
 
 // A forum's s9e MediaEmbed helper iframe on s9e.github.io, naming the post in its url fragment.
@@ -297,7 +311,7 @@ export const blueskyS9eEmbedResolver = createS9eEmbedResolver('bluesky', (fragme
 // Its `src` is an AT URI spelled with the author's handle. The blockquote inside holds the post.
 export const blueskyPostElementEmbedResolver = createMarkupEmbedResolver(
   'bluesky-post[src]',
-  (element) => extractQuotedPost(element, 'src'),
+  (element, context) => extractQuotedPost(element, 'src', context),
 )
 
 // The player posts its height whenever the post's size changes.

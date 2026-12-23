@@ -2,7 +2,7 @@ import { encodePathSegment, getPathSegments, isAnyOf, isPlainObject } from 'trou
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, find, findConfigScript, text } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'jwplayer'
 
@@ -86,8 +86,8 @@ export const jwplayerIframeEmbedResolver = createUrlEmbedResolver(hosts, jwplaye
 // JW Player's script embed: the same players/{mediaId}-{playerId} url beside an empty botr_ div.
 export const jwplayerScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/players/" i]`).join(', '),
-  (element) => {
-    const url = parseUrlOnHosts(attr(element, 'src'), hosts)
+  (element, context) => {
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
 
     if (!url) {
       return
@@ -187,8 +187,8 @@ const readJwpppBox = (element: Element, mediaId: string): Partial<EmbedResolverR
 // setup call. It keeps whatever text it holds.
 export const jwplayerLibraryEmbedResolver = createMarkupEmbedResolver(
   'script[src*="jwplatform.com/libraries/" i], script[src*="jwpsrv.com/library/" i]',
-  (element) => {
-    if (!parseUrlOnHosts(attr(element, 'src'), libraryHosts)) {
+  (element, context) => {
+    if (!parseUrlOnHosts(matchUrl(attr(element, 'src'), context), libraryHosts)) {
       return
     }
 

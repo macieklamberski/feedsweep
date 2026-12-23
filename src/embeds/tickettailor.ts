@@ -93,7 +93,10 @@ export const tickettailorScriptEmbedResolver = createMarkupEmbedResolver(
     const fallback = siblings.find((sibling) => sibling.classList.contains('tt-widget-fallback'))
     const fallbackLink = attr(find(fallback, 'a[href]'), 'href')
 
-    if (fallback && parseUrlOnHosts(fallbackLink, hosts)?.pathname === page.pathname) {
+    if (
+      fallback &&
+      parseUrlOnHosts(matchUrl(fallbackLink, context), hosts)?.pathname === page.pathname
+    ) {
       return { ...result, companions: [fallback] }
     }
 

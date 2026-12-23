@@ -118,7 +118,7 @@ const findPost = (element: Element, context: TransformContext): Post | undefined
   }
 
   for (const anchor of element.querySelectorAll('a[href]')) {
-    const link = parseUrlOnHosts(attr(anchor, 'href'), hosts)
+    const link = parseUrlOnHosts(matchUrl(attr(anchor, 'href'), context), hosts)
     const post = readPostUrl(link)
 
     if (post) {
@@ -134,15 +134,15 @@ const profilePathRegex = /^\/([A-Za-z0-9_.]+)\/?$/
 // caption, the first bare @token is as likely to be a mention as the author.
 const bylineHandleRegex = /\(@([A-Za-z0-9_.]+)\)/
 
-const readAnchorHandle = (anchor: Element): string | undefined => {
-  const parsed = parseUrlOnHosts(attr(anchor, 'href'), hosts)
+const readAnchorHandle = (anchor: Element, context: TransformContext): string | undefined => {
+  const parsed = parseUrlOnHosts(matchUrl(attr(anchor, 'href'), context), hosts)
 
   return profilePathRegex.exec(parsed?.pathname ?? '')?.[1]
 }
 
-const readProfileHandle = (element: Element): string | undefined => {
+const readProfileHandle = (element: Element, context: TransformContext): string | undefined => {
   for (const anchor of element.querySelectorAll('a[href]')) {
-    const handle = readAnchorHandle(anchor)
+    const handle = readAnchorHandle(anchor, context)
 
     if (handle) {
       return handle
@@ -151,7 +151,7 @@ const readProfileHandle = (element: Element): string | undefined => {
 }
 
 // The byline paragraph: the one that links the account or dates the post.
-const isByline = (paragraph: ReadonlyArray<Node>): boolean => {
+const isByline = (paragraph: ReadonlyArray<Node>, context: TransformContext): boolean => {
   return paragraph.some((node) => {
     if (!isElement(node)) {
       return false
@@ -161,17 +161,17 @@ const isByline = (paragraph: ReadonlyArray<Node>): boolean => {
       return true
     }
 
-    if (node.matches('a[href]') && readAnchorHandle(node)) {
+    if (node.matches('a[href]') && readAnchorHandle(node, context)) {
       return true
     }
 
-    return Boolean(readProfileHandle(node))
+    return Boolean(readProfileHandle(node, context))
   })
 }
 
-const readContent = (element: Element): Partial<EmbedResolverResult> => {
+const readContent = (element: Element, context: TransformContext): Partial<EmbedResolverResult> => {
   const paragraphs = collectParagraphs(element)
-  const byline = paragraphs.find(isByline)
+  const byline = paragraphs.find((paragraph) => isByline(paragraph, context))
   // Only beside a byline: the modern skeleton's first paragraph is its own chrome.
   // The older dialog puts the caption in a paragraph above the byline "A post shared by {name}
   // (@handle) on {date}", and the current one writes neither.
@@ -179,7 +179,7 @@ const readContent = (element: Element): Partial<EmbedResolverResult> => {
   const time = find(element, 'time')
   const quoted = text(element)
   const handle =
-    readProfileHandle(element) ??
+    readProfileHandle(element, context) ??
     bylineHandleRegex.exec(quoted ?? '')?.[1] ??
     (caption ? undefined : bareHandleRegex.exec(quoted ?? '')?.[1])
 
@@ -202,7 +202,11 @@ export const instagramBlockquoteEmbedResolver = createMarkupEmbedResolver(
       return
     }
 
-    return composeEmbed(post, element.hasAttribute('data-instgrm-captioned'), readContent(element))
+    return composeEmbed(
+      post,
+      element.hasAttribute('data-instgrm-captioned'),
+      readContent(element, context),
+    )
   },
 )
 

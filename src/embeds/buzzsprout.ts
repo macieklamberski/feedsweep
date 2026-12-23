@@ -8,7 +8,7 @@ import type {
 import { attr } from '../utils/dom.js'
 import { isPlayerJsReady, playerJsPlayRequest } from '../utils/hints.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'buzzsprout'
 
@@ -74,10 +74,10 @@ export const buzzsproutIframeEmbedResolver: WidgetResolver = createUrlEmbedResol
 // Feeds carrying the shortcode have no enclosure for the episode either.
 export const buzzsproutScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}" i]`).join(', '),
-  (element) => {
+  (element, context) => {
     // The selector guarantees a src containing the host substring, so only the host and
     // path checks can reject.
-    const url = parseUrlOnHosts(attr(element, 'src'), hosts)
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
 
     if (!url) {
       return

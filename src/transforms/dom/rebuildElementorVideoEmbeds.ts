@@ -39,7 +39,7 @@ export const rebuildElementorVideoEmbeds: DomTransform = (context) => (document)
     // optional, so a pasted `youtube.com/watch?v={id}` gets a player.
     const link = settings[`${videoType}_url`]
     const url = isString(link) ? resolveTypedUrl(link) : undefined
-    const source = url && iframeSources.get(videoType)?.(url)
+    const source = url && iframeSources.get(videoType)?.(url, context)
 
     if (!source) {
       continue

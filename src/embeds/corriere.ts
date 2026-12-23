@@ -1,8 +1,8 @@
-import { getPathSegments, getQueryParam, isAnyOf } from 'trousse'
+import { getPathSegments, getQueryParam, isAnyOf, type MatchedUrl } from 'trousse'
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { flashVar } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchNestedUrl, matchUrl } from '../utils/widgets.js'
 
 const provider = 'corriere'
 
@@ -29,7 +29,7 @@ const composeEmbed = (id: string): EmbedResolverResult => {
 
 // The retired players named the video by its feed, `…/widget/content/video/rss/video_{id}.rss`,
 // and the id is the one the current player takes.
-const readFeedVideo = (value: string | undefined): EmbedResolverResult | undefined => {
+const readFeedVideo = (value: MatchedUrl | undefined): EmbedResolverResult | undefined => {
   const feed = parseUrlOnHosts(value, flashHosts)
 
   if (!feed) {
@@ -70,7 +70,7 @@ export const corriereResolveEmbed: ResolveUrlEmbed = (url, element, context) => 
       return
     }
 
-    return readFeedVideo(getQueryParam(url, 'videoId'))
+    return readFeedVideo(matchNestedUrl(getQueryParam(url, 'videoId'), url, context))
   }
 
   if (segments.length === 2) {

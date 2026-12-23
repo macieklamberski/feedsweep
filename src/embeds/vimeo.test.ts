@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { repairCarrierUrl } from '../utils/urls.js'
 import {
@@ -152,14 +152,14 @@ describe('readVimeoEmbedSrc', () => {
     const value = 'https://vimeo.com/76979871/a52724358e'
     const expected = 'https://player.vimeo.com/video/76979871?h=a52724358e'
 
-    expect(readVimeoEmbedSrc(value)).toEqual(expected)
+    expect(readVimeoEmbedSrc(value, baseContext)).toEqual(expected)
   })
 
   it('should keep a decoded clip_id carrying a query in one path segment', () => {
     const value = 'http://vimeo.com/moogaloop.swf?clip_id=123%3Fautoplay%3D1%26muted%3D1'
     const expected = 'https://player.vimeo.com/video/123%3Fautoplay=1&muted=1'
 
-    expect(readVimeoEmbedSrc(value)).toEqual(expected)
+    expect(readVimeoEmbedSrc(value, baseContext)).toEqual(expected)
   })
 })
 

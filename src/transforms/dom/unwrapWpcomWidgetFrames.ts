@@ -1,6 +1,6 @@
 import { getQueryParam } from 'trousse'
 import type { DomTransform } from '../../types.js'
-import { readCarrierUrlOnHosts } from '../../utils/widgets.js'
+import { readCarrierUrlOnHosts, resolveNestedUrl } from '../../utils/widgets.js'
 
 const wrapperHosts = ['wpcomwidgets.com']
 
@@ -16,7 +16,7 @@ export const unwrapWpcomWidgetFrames: DomTransform = (context) => {
         continue
       }
 
-      const src = getQueryParam(wrapper, 'src')
+      const src = resolveNestedUrl(getQueryParam(wrapper, 'src'), wrapper, context)
 
       if (!src) {
         continue

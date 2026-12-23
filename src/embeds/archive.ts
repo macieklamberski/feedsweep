@@ -20,6 +20,7 @@ import {
   createMarkupEmbedResolver,
   createUrlEmbedResolver,
   getEmbedSize,
+  matchNestedUrl,
   matchUrl,
 } from '../utils/widgets.js'
 
@@ -48,8 +49,11 @@ const readSegmentParts = (url: URL | undefined): SegmentParts => {
   }
 }
 
-export const extractArchiveIdentifier = (link: string): string | undefined => {
-  const { head } = readSegmentParts(parseUrlOnHosts(link, hosts))
+export const extractArchiveIdentifier = (
+  link: string,
+  context: TransformContext,
+): string | undefined => {
+  const { head } = readSegmentParts(parseUrlOnHosts(matchUrl(link, context), hosts))
 
   if (!head) {
     return
@@ -132,7 +136,7 @@ export const archiveIframeEmbedResolver = createUrlEmbedResolver(hosts, archiveR
 
 // A WordPress audio block or a hand-written `<audio>` naming the item's page, which no browser
 // plays. An element that also names a file under `download` or on a storage host plays that.
-export const archiveAudioEmbedResolver = createMarkupEmbedResolver('audio', (element) => {
+export const archiveAudioEmbedResolver = createMarkupEmbedResolver('audio', (element, context) => {
   const embeds: Array<EmbedResolverResult> = []
 
   for (const carrier of [element, ...element.querySelectorAll('source')]) {
@@ -142,7 +146,7 @@ export const archiveAudioEmbedResolver = createMarkupEmbedResolver('audio', (ele
       continue
     }
 
-    const url = parseUrlOnHosts(src, hosts)
+    const url = parseUrlOnHosts(matchUrl(src, context), hosts)
     const embed = url && readItemEmbed(url)
 
     if (!embed) {
@@ -193,8 +197,14 @@ const namesAudioFile = (config: string): boolean => {
 }
 
 // The XSPF player loads `audio/xspf-maker.php?identifier={identifier}`, a playlist of the item.
-const readXspfPlayer = (player: URL): EmbedResolverResult | undefined => {
-  const playlist = parseUrlOnHosts(getQueryParam(player, 'playlist_url'), hosts)
+const readXspfPlayer = (
+  player: URL,
+  context: TransformContext | undefined,
+): EmbedResolverResult | undefined => {
+  const playlist = parseUrlOnHosts(
+    matchNestedUrl(getQueryParam(player, 'playlist_url'), player, context),
+    hosts,
+  )
   const identifier = getQueryParam(playlist, 'identifier')
 
   if (!identifier) {
@@ -222,7 +232,7 @@ const readItemPlayer = (
 
 const archiveFlashResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   if (isAnyOf(url.pathname, '/audio/xspf_player.swf')) {
-    return readXspfPlayer(url)
+    return readXspfPlayer(url, context)
   }
 
   if (itemPlayerPathRegex.test(url.pathname)) {

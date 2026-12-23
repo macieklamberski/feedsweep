@@ -9,8 +9,8 @@ import {
   includesAnyOf,
   isAnyOf,
   isHostOrSubdomainOf,
+  type MatchedUrl,
   type Nullish,
-  parseUrl,
   setKey,
 } from 'trousse'
 import type {
@@ -18,14 +18,16 @@ import type {
   EmbedResolverResult,
   FieldCleaner,
   ResolveUrlEmbed,
+  TransformContext,
 } from '../types.js'
 import { attr, find } from '../utils/dom.js'
 import * as styles from '../utils/styles.js'
-import { parseUrlOnHosts } from '../utils/urls.js'
+import { parseHostedUrl, parseUrlOnHosts } from '../utils/urls.js'
 import {
   createMarkupEmbedResolver,
   createUrlEmbedResolver,
-  readRepairedCarrierUrl,
+  matchUrl,
+  readCarrierUrl,
 } from '../utils/widgets.js'
 
 const provider = 'youtube'
@@ -93,7 +95,7 @@ const thumbnailHosts = ['ytimg.com', 'img.youtube.com']
 const thumbnailRoutes = ['vi', 'vi_webp', 'an_webp']
 
 // The video a poster url names, read back from the shape composeThumbnailUrl writes.
-export const readThumbnailVideoId = (link: Nullish<string | URL>): string | undefined => {
+export const readThumbnailVideoId = (link: Nullish<MatchedUrl | URL>): string | undefined => {
   const url = parseUrlOnHosts(link, thumbnailHosts)
 
   if (!url) {
@@ -358,8 +360,11 @@ export const youtubeResolveEmbed: ResolveUrlEmbed = (url, element) => {
 // The player url for a caller holding a url nothing has checked: a page builder stores whatever
 // the publisher pasted, so the host is checked here the way the factory checks it for a carrier.
 // It reads the url the way the resolver does, playlists and start times included.
-export const readYoutubeEmbedSrc = (link: string): string | undefined => {
-  const url = parseUrlOnHosts(link, hosts)
+export const readYoutubeEmbedSrc = (
+  link: string,
+  context: TransformContext,
+): string | undefined => {
+  const url = parseUrlOnHosts(matchUrl(link, context), hosts)
 
   if (!url) {
     return
@@ -424,10 +429,9 @@ const isFrontendFrame = (url: URL, element: Element): boolean => {
 export const youtubeFrontendEmbedResolver = createMarkupEmbedResolver(
   'iframe[src]',
   (element, context) => {
-    const link = readRepairedCarrierUrl(element, context)
-    const url = parseUrl(link)
+    const url = parseHostedUrl(matchUrl(readCarrierUrl(element), context))
 
-    if (!url || !includesAnyOf(link, '/embed/') || !isFrontendFrame(url, element)) {
+    if (!url || !includesAnyOf(url.href, '/embed/') || !isFrontendFrame(url, element)) {
       return
     }
 
@@ -513,11 +517,11 @@ export const youtubeMetasliderEmbedResolver = createMarkupEmbedResolver(
 export const youtubeLiteEmbedResolver = createMarkupEmbedResolver(
   // A playlist facade's poster names only its cover video.
   '.yt-lite:not(:has(iframe, .lty-playlist-icon))',
-  (element) => {
+  (element, context) => {
     const videoId =
       attr(element, 'data-video-id') ??
       attr(element, 'data-id') ??
-      readThumbnailVideoId(styles.bgImage(element))
+      readThumbnailVideoId(matchUrl(styles.bgImage(element), context))
 
     if (!videoId) {
       return

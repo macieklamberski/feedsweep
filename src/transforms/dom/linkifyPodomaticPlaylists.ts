@@ -1,15 +1,20 @@
-import { getSubdomain, isAnyOf, startsWithAnyOf } from 'trousse'
+import { getSubdomain, isAnyOf, type MatchedUrl, startsWithAnyOf } from 'trousse'
 import { composePodcastUrl } from '../../embeds/podomatic.js'
 import type { DomTransform } from '../../types.js'
 import { flashVar } from '../../utils/dom.js'
 import { parseUrlOnHosts } from '../../utils/urls.js'
-import { createLink, pluginCarrierSelector, readCarrierUrlOnHosts } from '../../utils/widgets.js'
+import {
+  createLink,
+  matchUrl,
+  pluginCarrierSelector,
+  readCarrierUrlOnHosts,
+} from '../../utils/widgets.js'
 
 const podomaticHost = 'podomatic.com'
 const playerPath = '/swf/jwplayer'
 const playlistPath = '/mrss_stream.xml'
 
-const readSubdomain = (url: string | undefined): string | undefined => {
+const readSubdomain = (url: URL | MatchedUrl | undefined): string | undefined => {
   if (!url) {
     return
   }
@@ -34,13 +39,15 @@ export const linkifyPodomaticPlaylists: DomTransform = (context) => (document) =
       continue
     }
 
-    const file = flashVar(element, 'file')
+    const file = matchUrl(flashVar(element, 'file'), context)
+    const playlist = parseUrlOnHosts(file, podomaticHost)
 
-    if (!isAnyOf(parseUrlOnHosts(file, podomaticHost)?.pathname, playlistPath)) {
+    if (!isAnyOf(playlist?.pathname, playlistPath)) {
       continue
     }
 
-    const sub = readSubdomain(file) ?? readSubdomain(flashVar(element, 'viral.link'))
+    const sub =
+      readSubdomain(playlist) ?? readSubdomain(matchUrl(flashVar(element, 'viral.link'), context))
 
     if (!sub) {
       continue

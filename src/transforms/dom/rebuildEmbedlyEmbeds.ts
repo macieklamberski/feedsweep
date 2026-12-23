@@ -2,7 +2,7 @@ import { getQueryParam, type Nullish } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { attr, jsonAttr } from '../../utils/dom.js'
 import { isUrlShaped, parseUrlOnHosts } from '../../utils/urls.js'
-import { createIframe, createLink } from '../../utils/widgets.js'
+import { createIframe, createLink, matchUrl, resolveNestedUrl } from '../../utils/widgets.js'
 
 const embedlyHosts = ['cdn.embedly.com']
 
@@ -34,10 +34,11 @@ const composeIframe = (document: Document, source: string, poster?: string): Ele
 // Embedly ships an embed as a wrapper iframe or as an empty div only the publishing client fills.
 // Unwrapping the wrapper's url to the embed it holds is the caller's cleanUrlFn's, through
 // urlpurify's embedProxyUnwrappers.
-export const rebuildEmbedlyEmbeds: DomTransform = () => (document) => {
+export const rebuildEmbedlyEmbeds: DomTransform = (context) => (document) => {
   for (const element of document.querySelectorAll(embedlyCarrierSelector)) {
     if (element.localName === 'iframe') {
-      const wrapper = parseUrlOnHosts(attr(element, 'src'), embedlyHosts)
+      // The caller's matcher opens the wrapper, so the wrapper itself is read without it.
+      const wrapper = parseUrlOnHosts(matchUrl(attr(element, 'src'), undefined), embedlyHosts)
 
       if (!wrapper) {
         continue
@@ -49,9 +50,10 @@ export const rebuildEmbedlyEmbeds: DomTransform = () => (document) => {
       // The wrapper's query holds its poster as image, which the url the cleaner unwraps it to
       // does not carry.
       const poster = getQueryParam(wrapper, 'image')
+      const thumbnail = isUsableUrl(poster) && resolveNestedUrl(poster, wrapper, context)
 
-      if (isUsableUrl(poster)) {
-        element.setAttribute('data-thumbnail', poster)
+      if (thumbnail) {
+        element.setAttribute('data-thumbnail', thumbnail)
       }
 
       continue

@@ -2,7 +2,7 @@ import { composeQuery, getQueryParam, getQueryParams, isAnyOf } from 'trousse'
 import type { EmbedResolverResult } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'yandexmaps'
 
@@ -97,9 +97,9 @@ const resolveCoordinateMap = (
 // renders as nothing. Its own query states the id.
 export const yandexMapsScriptEmbedResolver = createMarkupEmbedResolver(
   scriptHosts.map((host) => `script[src*="${host}/services/constructor/" i]`).join(', '),
-  (element): EmbedResolverResult | undefined => {
+  (element, context): EmbedResolverResult | undefined => {
     // The selector matches a substring any host can carry, so the host is checked here.
-    const url = parseUrlOnHosts(attr(element, 'src'), scriptHosts)
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), scriptHosts)
 
     if (!url) {
       return

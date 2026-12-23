@@ -2,7 +2,7 @@ import { getPathSegments, isAnyOf } from 'trousse'
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'democracynow'
 
@@ -65,8 +65,8 @@ export const democracynowIframeEmbedResolver = createUrlEmbedResolver(
 // which answers 404.
 export const democracynowScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/embed_show_v2" i]`).join(', '),
-  (element) => {
-    const parsed = parseUrlOnHosts(attr(element, 'src'), hosts)
+  (element, context) => {
+    const parsed = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
 
     if (!parsed) {
       return

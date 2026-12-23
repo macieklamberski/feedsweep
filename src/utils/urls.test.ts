@@ -5,32 +5,37 @@ import type { TransformContext } from '../types.js'
 import {
   cleanLoadedUrl,
   cleanUrl,
+  getUrlHooks,
+  parseHostedUrl,
   parseUrlOnHosts,
+  parseWrittenUrl,
   repairCarrierUrl,
   repairUrl,
   resolveOrKeepUrl,
 } from './urls.js'
+
+const { matchUrl } = getUrlHooks()
 
 describe('parseUrlOnHosts', () => {
   const hosts = ['platform.example', 'other.example']
 
   it('should return the parsed url when it is on one of the hosts', () => {
     const value = 'https://platform.example/watch/123?v=1'
-    const pathname = parseUrlOnHosts(value, hosts)?.pathname
+    const pathname = parseUrlOnHosts(matchUrl(value), hosts)?.pathname
 
     expect(pathname).toBe('/watch/123')
   })
 
   it('should accept a subdomain of a host', () => {
     const value = 'https://open.platform.example/track/123'
-    const hostname = parseUrlOnHosts(value, hosts)?.hostname
+    const hostname = parseUrlOnHosts(matchUrl(value), hosts)?.hostname
 
     expect(hostname).toBe('open.platform.example')
   })
 
   it('should accept a listed host with an exact host check', () => {
     const value = 'https://platform.example/watch/123'
-    const hostname = parseUrlOnHosts(value, hosts, isHostOf)?.hostname
+    const hostname = parseUrlOnHosts(matchUrl(value), hosts, isHostOf)?.hostname
 
     expect(hostname).toBe('platform.example')
   })
@@ -38,40 +43,40 @@ describe('parseUrlOnHosts', () => {
   it('should return undefined for a subdomain with an exact host check', () => {
     const value = 'https://cdn.platform.example/watch/123'
 
-    expect(parseUrlOnHosts(value, hosts, isHostOf)).toBeUndefined()
+    expect(parseUrlOnHosts(matchUrl(value), hosts, isHostOf)).toBeUndefined()
   })
 
   it('should read a scheme followed by one slash as the host, not a path on the base', () => {
     const value = 'https:/platform.example/watch/123'
-    const hostname = parseUrlOnHosts(value, hosts)?.hostname
+    const hostname = parseUrlOnHosts(matchUrl(value), hosts)?.hostname
 
     expect(hostname).toBe('platform.example')
   })
 
   it('should accept a protocol-relative url on a host', () => {
     const value = '//platform.example/watch/123'
-    const hostname = parseUrlOnHosts(value, hosts)?.hostname
+    const hostname = parseUrlOnHosts(matchUrl(value), hosts)?.hostname
 
     expect(hostname).toBe('platform.example')
   })
 
   it('should trim whitespace around a query value', () => {
     const value = 'https://platform.example/watch?v=123 &t=10'
-    const videoId = parseUrlOnHosts(value, hosts)?.searchParams.get('v')
+    const videoId = parseUrlOnHosts(matchUrl(value), hosts)?.searchParams.get('v')
 
     expect(videoId).toBe('123')
   })
 
   it('should trim whitespace around a path segment', () => {
     const value = 'https://platform.example/watch/123%20'
-    const pathname = parseUrlOnHosts(value, hosts)?.pathname
+    const pathname = parseUrlOnHosts(matchUrl(value), hosts)?.pathname
 
     expect(pathname).toBe('/watch/123')
   })
 
   it('should repair a query glued onto the path after the host check', () => {
     const value = 'https://platform.example/v/123&t=6s'
-    const parsed = parseUrlOnHosts(value, hosts)
+    const parsed = parseUrlOnHosts(matchUrl(value), hosts)
 
     expect(parsed?.pathname).toBe('/v/123')
     expect(parsed?.searchParams.get('t')).toBe('6s')
@@ -79,7 +84,7 @@ describe('parseUrlOnHosts', () => {
 
   it('should collapse a run of slashes in the path', () => {
     const value = 'https://platform.example//watch//123'
-    const pathname = parseUrlOnHosts(value, hosts)?.pathname
+    const pathname = parseUrlOnHosts(matchUrl(value), hosts)?.pathname
 
     expect(pathname).toBe('/watch/123')
   })
@@ -93,44 +98,86 @@ describe('parseUrlOnHosts', () => {
 
   it('should fold a twice-escaped ampersand before the next parameter', () => {
     const value = 'https://platform.example/watch?v=123&amp;amp;key=abc'
-    const key = parseUrlOnHosts(value, hosts)?.searchParams.get('key')
+    const key = parseUrlOnHosts(matchUrl(value), hosts)?.searchParams.get('key')
 
     expect(key).toBe('abc')
   })
 
   it('should fold an ampersand WordPress wrote as a percent-encoded entity', () => {
     const value = 'https://platform.example/watch?v=123&%23038;key=abc'
-    const key = parseUrlOnHosts(value, hosts)?.searchParams.get('key')
+    const key = parseUrlOnHosts(matchUrl(value), hosts)?.searchParams.get('key')
 
     expect(key).toBe('abc')
   })
 
   it('should fold a percent-encoded WordPress ampersand a twice-escaped feed wrote', () => {
     const value = 'https://platform.example/watch?v=123&amp;%23038;key=abc'
-    const key = parseUrlOnHosts(value, hosts)?.searchParams.get('key')
+    const key = parseUrlOnHosts(matchUrl(value), hosts)?.searchParams.get('key')
 
     expect(key).toBe('abc')
   })
 
   it('should return undefined for a url on another host', () => {
-    expect(parseUrlOnHosts('https://elsewhere.example/watch/123', hosts)).toBeUndefined()
+    const value = matchUrl('https://elsewhere.example/watch/123')
+
+    expect(parseUrlOnHosts(value, hosts)).toBeUndefined()
   })
 
   it('should return undefined for a host that only ends with the name', () => {
-    expect(parseUrlOnHosts('https://notplatform.example/watch/123', hosts)).toBeUndefined()
+    const value = matchUrl('https://notplatform.example/watch/123')
+
+    expect(parseUrlOnHosts(value, hosts)).toBeUndefined()
   })
 
   it('should return undefined for a relative path', () => {
-    expect(parseUrlOnHosts('/watch/123', hosts)).toBeUndefined()
+    const value = matchUrl('/watch/123')
+
+    expect(parseUrlOnHosts(value, hosts)).toBeUndefined()
   })
 
   it('should return undefined for an unparseable url', () => {
-    expect(parseUrlOnHosts('http://[', hosts)).toBeUndefined()
+    const value = matchUrl('http://[')
+
+    expect(parseUrlOnHosts(value, hosts)).toBeUndefined()
   })
 
   it('should return undefined for an empty or undefined url', () => {
-    expect(parseUrlOnHosts('', hosts)).toBeUndefined()
+    const value = matchUrl('')
+
+    expect(parseUrlOnHosts(value, hosts)).toBeUndefined()
     expect(parseUrlOnHosts(undefined, hosts)).toBeUndefined()
+  })
+})
+
+describe('parseHostedUrl', () => {
+  it('should read a query glued onto the path', () => {
+    const value = matchUrl('https://video.example.org/embed/1&autoplay=1')
+    const parsed = parseHostedUrl(value)
+
+    expect(parsed?.search).toBe('?autoplay=1')
+  })
+
+  it('should return undefined for a url naming no host', () => {
+    const value = matchUrl('/videos/embed/1')
+
+    expect(parseHostedUrl(value)).toBeUndefined()
+  })
+})
+
+describe('parseWrittenUrl', () => {
+  it('should read a url whose scheme lost its colon', () => {
+    const value = 'https//example.com/photo.jpg?w=300'
+    const parsed = parseWrittenUrl(value)
+    const expected = 'https://example.com/photo.jpg?w=300'
+
+    expect(parsed?.href).toBe(expected)
+  })
+
+  it('should read the path of a relative url', () => {
+    const value = '/images/photo.jpg'
+    const parsed = parseWrittenUrl(value)
+
+    expect(parsed?.pathname).toBe(value)
   })
 })
 
