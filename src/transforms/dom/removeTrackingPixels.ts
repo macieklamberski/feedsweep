@@ -3,7 +3,6 @@ import {
   isAnyOf,
   isNonEmptyString,
   matchesHostPattern,
-  parseUrl,
   webImageExtensions,
 } from 'trousse'
 import type { DomTransform } from '../../types.js'
@@ -14,7 +13,8 @@ import {
   isElementHidden,
   pixelDimensionLimit,
 } from '../../utils/dom.js'
-import { placeholderBaseUrl } from '../../utils/urls.js'
+import { parseWrittenUrl } from '../../utils/urls.js'
+import { matchUrl } from '../../utils/widgets.js'
 
 const isPixelDimension = (value: number | undefined): boolean => {
   return value !== undefined && value <= pixelDimensionLimit
@@ -44,7 +44,7 @@ const formatQueryParams = ['format', 'fm', 'output']
 
 // A format value can name several formats, such as `webp,auto`.
 const hasRasterFormatQuery = (src: string): boolean => {
-  const url = parseUrl(src, placeholderBaseUrl)
+  const url = parseWrittenUrl(src)
 
   return formatQueryParams.some((name) => {
     const formats = getQueryParam(url, name)?.split(',') ?? []
@@ -93,7 +93,7 @@ export const removeTrackingPixels: DomTransform = (context) => {
       }
 
       if (!isContentSized(dimensions)) {
-        const src = image.getAttribute('src')
+        const src = matchUrl(image.getAttribute('src'), context)
 
         if (src && matchesHostPattern(src, entries)) {
           image.remove()

@@ -811,6 +811,14 @@ describeForEachParser('findPosterEvidence', (parseHtml) => {
 
     expect(findPosterEvidence('interview-1280.jpg', video)).toBeUndefined()
   })
+
+  it('should match by name a poster whose scheme lost its colon', () => {
+    const document = parseHtml('<video src="https://example.com/media/interview.mp4"></video>')
+    const video = document.querySelector('video') as Element
+    const value = 'https//example.com/media/interview.jpg'
+
+    expect(findPosterEvidence(value, video)).toBe('stem')
+  })
 })
 
 describeForEachParser('getVideoThumbnail', (parseHtml) => {

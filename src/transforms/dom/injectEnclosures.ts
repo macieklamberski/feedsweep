@@ -1,10 +1,10 @@
 import {
   collapseWhitespace,
   decodePathSegment,
+  getHostname,
   getPathSegments,
   isHostOrSubdomainOf,
   type Nullish,
-  parseUrl,
   trimString,
 } from 'trousse'
 import type { DomTransform, EmbedResolverResult, Enclosure, TransformContext } from '../../types.js'
@@ -26,6 +26,7 @@ import {
   createFilePlaceholder,
   createImage,
   createMediaElement,
+  matchUrl,
   prepareEmbedMetadata,
   resolveEmbedProbe,
   setDimensions,
@@ -205,11 +206,10 @@ const getFileName = (enclosure: Enclosure, url: string): string => {
     return enclosure.title
   }
 
-  const parsed = parseUrl(url)
   const segment = getPathSegments(url).pop()
 
   if (!segment) {
-    return parsed?.hostname ?? url
+    return getHostname(url) ?? url
   }
 
   return decodePathSegment(segment) ?? segment
@@ -330,7 +330,7 @@ export const injectEnclosures: DomTransform = (context) => {
       // WordPress attaches the author's gravatar as a per-item media:content image, and Substack
       // fills the enclosure of a post with no cover with the publication logo.
       if (
-        isHostOrSubdomainOf(enclosure.url, context.avatarImageHosts) ||
+        isHostOrSubdomainOf(matchUrl(enclosure.url, context), context.avatarImageHosts) ||
         feedImageFingerprints.has(getImageFingerprint(enclosure.url, context))
       ) {
         continue
