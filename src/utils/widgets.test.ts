@@ -1878,6 +1878,17 @@ describe('matchUrl', () => {
   })
 
   describe('edge cases', () => {
+    it('should keep a bare id when the matcher rewrites the page url', () => {
+      const value = 'podigee'
+      const context: TransformContext = {
+        ...baseContext,
+        baseUrl: 'https://www.example.com/post',
+        matchUrlFn: (url) => url.replace('://www.', '://'),
+      }
+
+      expect<string>(matchUrl(value, context)).toBe(value)
+    })
+
     it('should call the cleaner once for a url read twice', () => {
       const context: TransformContext = { ...baseContext, cleanUrlFn: mock(unwrapEmbedlyFn) }
 

@@ -17,6 +17,7 @@ import type {
   TransformContext,
 } from '../types.js'
 import { flashVars, readFlashQuery } from '../utils/dom.js'
+import { absoluteUrlRegex, getUrlHooks } from '../utils/urls.js'
 import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'pbs'
@@ -119,7 +120,8 @@ const readFlashCarrier = (
   const query = composeQuery(Object.fromEntries(picked))
 
   // A station portal's url holds the numeric id or the partner slug after its route word.
-  const portal = parseMatchedUrl(matchUrl(video, context))
+  const isPortalUrl = absoluteUrlRegex.test(getUrlHooks(context).repairUrl(video ?? ''))
+  const portal = isPortalUrl ? parseMatchedUrl(matchUrl(video, context)) : undefined
 
   if (portal) {
     const [portalRoute = '', videoId] = getPathSegments(portal)
