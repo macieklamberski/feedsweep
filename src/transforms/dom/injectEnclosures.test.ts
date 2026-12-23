@@ -806,8 +806,8 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       const expected = html`
         <div
           data-enclosure=""
-          data-embed-title="Episode one"
           data-embed-src="https://example.net/embed/one"
+          data-embed-title="Episode one"
           data-embed-height="138"
         ></div>
         <p>Notes</p>
