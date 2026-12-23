@@ -289,8 +289,8 @@ export const convertWidgets: DomTransform = (context) => {
         continue
       }
 
-      // resolveUrlFn rejects `about:blank`. This src is the publisher's own URL, not one minted from
-      // a parsed id, so it arrives with whatever tracking params they pasted.
+      // resolveUrlFn rejects `about:blank`. This src is the publisher's own URL, not one minted
+      // from a parsed id, so it arrives with whatever tracking params they pasted.
       const cleaned = cleanLoadedUrl(readPublishedCarrierUrl(element), context)
 
       if (!cleaned) {
