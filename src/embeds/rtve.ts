@@ -27,7 +27,7 @@ const flashAssetRegex = /^(?<id>[^_]+)_[^_]+_(?<kind>audios|videos)$/i
 const flashPlayerPathRegex = /^\/swf\/.*\.swf$/i
 const flashEmbedPathRegex = /^\/swf\/v2\/embed\/([^/]+)\/RTVEPlayer\.swf$/i
 const nielsenAssetRegex = /(?:^|,)assetID::([^,]+)/i
-const nielsenTitleRegex = /(?:^|,)title::(.+)$/i
+const nielsenTitleRegex = /(?:^|,)title::(.+)$/is
 
 const sizes = {
   // The player fills whatever box it gets, and the Flash video carriers state 425 by 239, 16:9.

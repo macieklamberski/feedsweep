@@ -8,7 +8,30 @@ const hosts = ['weebly.com']
 const audioPlayerPath = '/weebly/apps/audioPlayer2.swf'
 
 // The upload path is /uploads/b/{user}-{pathId}/{name}, which only the poster url carries.
-const posterUrlRegex = /url\(\s*['"]?([^'")]*\/uploads\/[^'")]+)['"]?\s*\)/i
+const cssUrlRegex = /url\(([^)]*)\)/gi
+const leadingQuoteRegex = /^['"]/
+const quoteRegex = /['"]/
+const uploadsPathRegex = /\/uploads\/[\s\S]/i
+
+// The poster url as written in the first css url naming an upload, up to its closing quote.
+const readPosterUrl = (styleText: string): string | undefined => {
+  // Every `url(` before the last `)` closes, so none is scanned to the end and refused.
+  const closed = styleText.slice(0, styleText.lastIndexOf(')') + 1)
+
+  for (const [, inner] of closed.matchAll(cssUrlRegex)) {
+    const value = inner.trimStart().replace(leadingQuoteRegex, '')
+    const quoteAt = value.search(quoteRegex)
+    const url = quoteAt === -1 ? value : value.slice(0, quoteAt)
+
+    if (quoteAt !== -1 && value.slice(quoteAt + 1).trim()) {
+      continue
+    }
+
+    if (uploadsPathRegex.test(url)) {
+      return url
+    }
+  }
+}
 
 // Weebly's feed exporter prepends the site origin to the page's //www.weebly.com/uploads/… poster,
 // giving //www.weebly.comhttp://{site}/uploads/…. The url after the prefix is the one that serves.
@@ -35,7 +58,7 @@ export const weeblyVideoMediaResolver: WidgetResolver = {
     // The wrapper's numeric id is the element id, not the upload name, and 404s as a file name.
     // Real wrappers carry no title="Video: …" to take the name from.
     const styleText = element.querySelector('style')?.textContent ?? ''
-    const posterUrl = posterUrlRegex.exec(styleText)?.[1]?.replace(mangledPosterPrefixRegex, '')
+    const posterUrl = readPosterUrl(styleText)?.replace(mangledPosterPrefixRegex, '')
 
     if (!posterUrl || !imageFileRegex.test(posterUrl)) {
       return

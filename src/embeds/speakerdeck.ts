@@ -17,7 +17,7 @@ const deckRouteWords = ['player', 'embed']
 
 // Speaker Deck's embed.js appends `data-id` to the player path, so `{id}?slide=N` opens slide N
 // on the publisher's page.
-const slideSuffixRegex = /\?slide=([^&]+)$/i
+const slideSuffixRegex = /\?slide=([^&?]+)$/i
 const legacyScriptPathRegex = /^\/embed\/([^/]+)\.js$/i
 
 type DeckFields = { slide?: string; title?: string }
