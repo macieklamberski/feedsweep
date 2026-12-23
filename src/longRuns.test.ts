@@ -2,8 +2,7 @@ import { expect, it } from 'bun:test'
 import { transformContent } from './index.js'
 import { describeForEachParser } from './tests.js'
 
-// One token repeated in a value the pipeline reads, long enough to time out where it is read again
-// from each of its positions.
+// One token repeated in a value the pipeline reads in linear time.
 const longRuns: Record<string, string> = {
   'image file name': `<video src="https://example.com/clip-one.mp4" poster="https://example.com/cover-one.jpg"></video>${`<img src="https://example.com/photo-${'x11111'.repeat(40)}-end.jpg">`.repeat(40)}`,
   'svg tag': `<svg><path${' '.repeat(400000)}</svg>`,

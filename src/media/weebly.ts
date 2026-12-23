@@ -8,26 +8,16 @@ const hosts = ['weebly.com']
 const audioPlayerPath = '/weebly/apps/audioPlayer2.swf'
 
 // The upload path is /uploads/b/{user}-{pathId}/{name}, which only the poster url carries.
-const cssUrlRegex = /url\(([^)]*)\)/gi
-const leadingQuoteRegex = /^['"]/
-const quoteRegex = /['"]/
+const cssUrlRegex = /(?:url\(\s*['"]?|['"](?<=url\(\s*['"]))(?<url>[^'")]*)(?<end>['"]?\s*\))?/gi
 const uploadsPathRegex = /\/uploads\/[\s\S]/i
 
-// The poster url as written in the first css url naming an upload, up to its closing quote.
+// The first css url that names an upload and is closed. A match runs up to the first quote or
+// parenthesis whether or not the url is closed there, so the text is read once.
 const readPosterUrl = (styleText: string): string | undefined => {
-  // Every `url(` before the last `)` closes, so none is scanned to the end and refused.
-  const closed = styleText.slice(0, styleText.lastIndexOf(')') + 1)
+  for (const match of styleText.matchAll(cssUrlRegex)) {
+    const { url = '', end } = match.groups ?? {}
 
-  for (const [, inner] of closed.matchAll(cssUrlRegex)) {
-    const value = inner.trimStart().replace(leadingQuoteRegex, '')
-    const quoteAt = value.search(quoteRegex)
-    const url = quoteAt === -1 ? value : value.slice(0, quoteAt)
-
-    if (quoteAt !== -1 && value.slice(quoteAt + 1).trim()) {
-      continue
-    }
-
-    if (uploadsPathRegex.test(url)) {
+    if (end && uploadsPathRegex.test(url)) {
       return url
     }
   }
