@@ -5,10 +5,7 @@ import { describeForEachParser } from './tests.js'
 // One token repeated in a value the pipeline reads, long enough to time out where it is read again
 // from each of its positions.
 const longRuns: Record<string, string> = {
-  'image file name': [
-    '<video src="https://example.com/clip-one.mp4" poster="https://example.com/cover-one.jpg"></video>',
-    `<img src="https://example.com/photo-${'x11111'.repeat(40)}-end.jpg">`.repeat(40),
-  ].join(''),
+  'image file name': `<video src="https://example.com/clip-one.mp4" poster="https://example.com/cover-one.jpg"></video>${`<img src="https://example.com/photo-${'x11111'.repeat(40)}-end.jpg">`.repeat(40)}`,
   'svg tag': `<svg><path${' '.repeat(400000)}</svg>`,
   'svg tags': `<svg>${'<a '.repeat(100000)}</svg>`,
   'Weebly poster path': `<div class="wsite-video-wrapper"><style>#a { background: url(${'/uploads/'.repeat(40000)}; }</style></div>`,
