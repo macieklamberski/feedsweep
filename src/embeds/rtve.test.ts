@@ -355,6 +355,26 @@ describeForEachParser('rtveFlashEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should read the title from the last line of the beacon', async () => {
+      const value = html`
+        <embed
+          src="http://www.rtve.es/swf/FLVPlayer.swf"
+          flashvars="nielsen=assetID::420589,title::Encrucijada%0A,title::Videodrome&amp;config=http://www.rtve.es/swf/data/rtve_config_audio_embed.xml"
+        />
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'rtve',
+        id: 'audio/420589',
+        src: 'https://www.rtve.es/drmn/embed/audio/420589/',
+        url: 'https://www.rtve.es/a/420589/',
+        thumbnail: 'https://img.rtve.es/a/420589/',
+        ratio: '16/9',
+        title: 'Videodrome',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should keep a beacon asset holding a slash inside one path segment', async () => {
       const value = html`
         <embed

@@ -27,7 +27,8 @@ const flashAssetRegex = /^(?<id>[^_]+)_[^_]+_(?<kind>audios|videos)$/i
 const flashPlayerPathRegex = /^\/swf\/.*\.swf$/i
 const flashEmbedPathRegex = /^\/swf\/v2\/embed\/([^/]+)\/RTVEPlayer\.swf$/i
 const nielsenAssetRegex = /(?:^|,)assetID::([^,]+)/i
-const nielsenTitleRegex = /(?:^|,)title::(.+)$/is
+const nielsenTitleRegex = /(?:^|,)title::(.+)$/i
+const lineStartRegex = /(?=[\n\r\u2028\u2029])/
 
 const sizes = {
   // The player fills whatever box it gets, and the Flash video carriers state 425 by 239, 16:9.
@@ -89,7 +90,9 @@ const rtveFlashResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
       return
     }
 
-    return { ...composeEmbed('audio', id), title: nielsenTitleRegex.exec(nielsen ?? '')?.[1] }
+    const lastLine = nielsen?.split(lineStartRegex).at(-1) ?? ''
+
+    return { ...composeEmbed('audio', id), title: nielsenTitleRegex.exec(lastLine)?.[1] }
   }
 
   const asset =
