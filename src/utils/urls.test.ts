@@ -252,6 +252,7 @@ describe('escapeNestedQuery', () => {
 
   const keptUrls: Array<string> = [
     'https://example.com/player?v=12?autoplay=1',
+    'https://player.vimeo.com/video/12345?title=0/?h=abcdef',
     'https://example.com/player?url=https://example.net/watch/?v=12',
     'https://example.com/player?url=www.example.net/watch/',
   ]
