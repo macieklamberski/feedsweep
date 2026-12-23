@@ -698,6 +698,87 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
+    const unusablePlayerUrls = ['rtmp://stream.example.org/one', 'https://refused.example.org/one']
+
+    it.each(unusablePlayerUrls)(
+      'should inject the image beside the player %s',
+      async (playerUrl) => {
+        const value = '<p>Notes</p>'
+        const context: TransformContext = {
+          ...withEnclosures([
+            { url: 'https://example.com/photo.jpg', type: 'image/jpeg', playerUrl },
+          ]),
+          cleanUrlFn: (url) => (refusedUrlRegex.test(url) ? undefined : url),
+        }
+        const expected = html`
+        <img src="https://example.com/photo.jpg" data-enclosure="">
+        <p>Notes</p>
+      `
+
+        expect(await transform(value, context)).toEqualHtml(expected)
+      },
+    )
+
+    it.each(unusablePlayerUrls)(
+      'should link the document beside the player %s',
+      async (playerUrl) => {
+        const value = '<p>Notes</p>'
+        const context: TransformContext = {
+          ...withEnclosures([
+            { url: 'https://example.com/slides.pdf', type: 'application/pdf', playerUrl },
+          ]),
+          cleanUrlFn: (url) => (refusedUrlRegex.test(url) ? undefined : url),
+        }
+        const expected = html`
+        <p>Notes</p>
+        <div
+          data-enclosure=""
+          data-file-url="https://example.com/slides.pdf"
+          data-file-name="slides.pdf"
+          data-file-type="application/pdf"
+        ></div>
+      `
+
+        expect(await transform(value, context)).toEqualHtml(expected)
+      },
+    )
+
+    it('should link the document listed beside its refused player page', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          { url: 'https://example.com/slides.pdf', type: 'application/pdf' },
+          { url: 'https://refused.example.org/?file=https%3A%2F%2Fexample.com%2Fslides.pdf' },
+        ]),
+        cleanUrlFn: (url) => (refusedUrlRegex.test(url) ? undefined : url),
+      }
+      const expected = html`
+        <p>Notes</p>
+        <div
+          data-enclosure=""
+          data-file-url="https://example.com/slides.pdf"
+          data-file-name="slides.pdf"
+          data-file-type="application/pdf"
+        ></div>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject no frame in place of a url the resolver refuses when the player is refused', async () => {
+      const value = '<p>Notes</p>'
+      const context = withEnclosures([
+        {
+          url: 'mailto:show@example.com',
+          type: 'audio/mpeg',
+          playerEmbed: '<iframe src="https://example.net/player/one"></iframe>',
+          playerUrl: 'rtmp://stream.example.org/one',
+        },
+      ])
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
     it('should inject a file known by its extension when its player is refused', async () => {
       const value = '<p>Notes</p>'
       const context: TransformContext = {

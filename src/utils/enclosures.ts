@@ -354,6 +354,10 @@ const extractNestedUrls = (url: string): Array<string> => {
   return nested
 }
 
+const hasPlayerUrl = ({ playerUrl }: Enclosure): boolean => {
+  return isString(playerUrl) && !!stripUrlIgnorableChars(playerUrl)
+}
+
 // rawvoice:embed carries the player as raw embed HTML: an iframe, or a native <audio> for the
 // enclosure's own file, or plain text.
 const extractEnclosureFromEmbed = (
@@ -381,10 +385,12 @@ const extractEnclosureFromEmbed = (
   const { resolveUrl } = getUrlHooks(context)
   const frameSize = getEmbedSize(frame, 0)
   const stated = rest.width || rest.height ? rest : frameSize
+  // The frame is a player page, so it is no file to show in place of the stated player.
+  const frameUrl = hasPlayerUrl(rest) ? undefined : (frame.getAttribute('src') ?? undefined)
 
   return {
     ...rest,
-    url: resolveUrl(rest.url, context.baseUrl) ?? frame.getAttribute('src') ?? undefined,
+    url: resolveUrl(rest.url, context.baseUrl) ?? frameUrl,
     ...(stated.width && { width: stated.width }),
     ...(stated.height && { height: stated.height }),
   }
@@ -403,23 +409,17 @@ export const readEnclosure = (
   }
 
   const { resolveUrl } = getUrlHooks(context)
-  const playerUrl = resolveUrl(extracted.playerUrl, context.baseUrl)
-  const resolved: Enclosure = { ...extracted, url: resolveUrl(url, context.baseUrl), playerUrl }
+  const { playerUrl } = extracted
 
-  // A player a hook refuses leaves the enclosure's own file. A url naming a page, as one read from
-  // the embed does, has no file, and without its refused player would go into a <video>.
-  if (enclosure.url && isPlayableFile(resolved) && !cleanUrl(playerUrl, context)) {
-    return { ...resolved, playerUrl: undefined }
+  // A player url the resolver refuses stays as published, so the enclosure still counts as one
+  // with a player: without it a page of a video would go into a <video>.
+  return {
+    ...extracted,
+    url: resolveUrl(url, context.baseUrl),
+    playerUrl: hasPlayerUrl(extracted)
+      ? (resolveUrl(playerUrl, context.baseUrl) ?? playerUrl)
+      : undefined,
   }
-
-  const statedPlayerUrl = isString(extracted.playerUrl) ? extracted.playerUrl : ''
-
-  // Without the player the resolver refused, the page would read as an enclosure of its own.
-  if (!playerUrl && stripUrlIgnorableChars(statedPlayerUrl)) {
-    return { ...resolved, url: undefined }
-  }
-
-  return resolved
 }
 
 // A podcast host pairs a plain <enclosure> with a player page carrying the file url in a query
@@ -460,12 +460,16 @@ const mergePlayerEnclosures = (
       }
 
       const file = result[fileIndex]
-      // A player page often carries the display size the file entry lacks.
-      const merged: Enclosure = { ...player, ...file, playerUrl: file.playerUrl ?? player.url }
-      const isPageRefused =
-        !file.playerUrl && isPlayableFile(file) && !cleanUrl(player.url, context)
+      const isPageRefused = !file.playerUrl && !cleanUrl(player.url, context)
+      // A player page often carries the display size the file entry lacks. A refused one names a
+      // player that is not shown, so its size is not the file's.
+      const page = isPageRefused ? {} : player
 
-      result[Math.min(playerIndex, fileIndex)] = isPageRefused ? file : merged
+      result[Math.min(playerIndex, fileIndex)] = {
+        ...page,
+        ...file,
+        playerUrl: file.playerUrl ?? player.url,
+      }
       removed.add(Math.max(playerIndex, fileIndex))
       break
     }

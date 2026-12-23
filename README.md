@@ -178,6 +178,7 @@ const result = tidyContent(html, {
   // Rewrite the links and the embed, cite and enclosure urls feedsweep writes: unwrap redirects and strip tracking params.
   // It gets the resolved url, or a link resolveUrlFn refuses, such as `mailto:`, as published. Return a url it cannot
   // read unchanged. An empty answer or `undefined` drops the url: a link loses its href and an enclosure is not injected.
+  // An enclosure that loses only its player url shows its own file.
   cleanUrlFn: purifyUrl,
   // Give the form a url is compared by in every duplicate check, and recognised by as a player or an emoji. It is never
   // written to the output. Defaults to cleanUrlFn. The image proxy unwrappers, such as Jetpack's, Blogger's, Gmail's and
