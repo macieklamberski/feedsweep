@@ -78,6 +78,37 @@ describeForEachParser('flashMp3PlayerMediaResolver', (parseHtml) => {
     })
   })
 
+  describe('a file not written in full', () => {
+    it('should keep a relative file for the base url of the post', async () => {
+      const value = html`
+        <embed
+          src="http://flash-mp3-player.net/medias/player_mp3_maxi.swf?mp3=/audio/track.mp3"
+        />
+      `
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: '/audio/track.mp3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read a host written with no scheme as a host', async () => {
+      const value = html`
+        <embed
+          src="http://flash-mp3-player.net/medias/player_mp3_maxi.swf"
+          flashvars="mp3=www.example.com/audio/track.mp3"
+        />
+      `
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'https://www.example.com/audio/track.mp3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
   describe('the nested pair the snippet usually ships', () => {
     it('should play the file once when the embed sits inside its object', async () => {
       const value = html`

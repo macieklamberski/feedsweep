@@ -9,12 +9,7 @@ import {
   parseRepairedUrl,
   parseUrlOnHosts,
 } from '../utils/urls.js'
-import {
-  getNestedBaseUrl,
-  matchUrl,
-  pluginCarrierSelector,
-  readCarrierUrl,
-} from '../utils/widgets.js'
+import { matchUrl, pluginCarrierSelector, readCarrierUrl } from '../utils/widgets.js'
 
 // Weebly's own copy has a resolver of its own, later in the list.
 const weeblyHosts = ['weebly.com']
@@ -43,7 +38,6 @@ const decodeSource = (value: string): string => {
 const composeAudio = (
   soundFile: string | undefined,
   titles: string | undefined,
-  baseUrl: string | undefined,
   context: TransformContext,
 ): MediaResolverResult | undefined => {
   const file = soundFile ? decodeSource(soundFile).split(',')[0] : undefined
@@ -55,7 +49,7 @@ const composeAudio = (
 
   const src = httpUrlRegex.test(file)
     ? file
-    : getUrlHooks(context).resolveUrl(completeNestedHost(file), baseUrl)
+    : getUrlHooks(context).resolveUrl(completeNestedHost(file), context.baseUrl)
 
   if (!src) {
     return
@@ -87,16 +81,10 @@ export const onePixelOutFlashMediaResolver: WidgetResolver = {
 
     const config = readFlashQuery(element)
     const titles = getQueryParam(config, 'titles')
-    const soundFile = getQueryParam(config, 'soundFile')
+    // The post's site holds a relative file, in the swf's query as in the flashvars.
+    const soundFile = getQueryParam(config, 'soundFile') ?? getQueryParam(player, 'soundFile')
 
-    if (soundFile) {
-      return composeAudio(soundFile, titles, context.baseUrl, context)
-    }
-
-    // A file named in the swf's own query sits on the swf's host.
-    const baseUrl = getNestedBaseUrl(player, context)
-
-    return composeAudio(getQueryParam(player, 'soundFile'), titles, baseUrl, context)
+    return composeAudio(soundFile, titles, context)
   },
 }
 
@@ -129,7 +117,7 @@ export const onePixelOutWidgetMediaResolver: WidgetResolver = {
         const soundFile = soundFileOptionRegex.exec(options ?? '')?.[2]
         const titles = titlesOptionRegex.exec(options ?? '')?.[2]
 
-        return composeAudio(soundFile, titles, context.baseUrl, context)
+        return composeAudio(soundFile, titles, context)
       }
     }
   },
