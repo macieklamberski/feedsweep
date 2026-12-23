@@ -5,6 +5,7 @@ import {
   isMediaWikiFilePage,
   parseMediaWikiFileName,
   parseRepairedUrl,
+  repairUrl,
   videoFileRegex,
 } from '../utils/urls.js'
 import { createMarkupEmbedResolver, matchUrl, readCarrierUrl } from '../utils/widgets.js'
@@ -69,14 +70,17 @@ const composePlayerUrl = (url: URL, fileName: string): string | undefined => {
 export const wikimediaEmbedResolver: WidgetResolver = createMarkupEmbedResolver(
   'iframe',
   (element, context): EmbedResolverResult | undefined => {
-    const source = parseRepairedUrl(matchUrl(readCarrierUrl(element), context))
+    const matched = matchUrl(readCarrierUrl(element), context)
+    const url = parseRepairedUrl(matched)
+    // Read as a string, since a parsed url percent-encodes a name such as `Köln.webm`.
+    const source = repairUrl(matched)
 
-    if (!source || !isMediaWikiFilePage(source.href) || !videoFileRegex.test(source.href)) {
+    if (!url || !isMediaWikiFilePage(source) || !videoFileRegex.test(source)) {
       return
     }
 
-    const fileName = parseMediaWikiFileName(source.href)
-    const src = fileName && composePlayerUrl(source, fileName)
+    const fileName = parseMediaWikiFileName(source)
+    const src = fileName && composePlayerUrl(url, fileName)
 
     if (!fileName || !src) {
       return
@@ -86,11 +90,11 @@ export const wikimediaEmbedResolver: WidgetResolver = createMarkupEmbedResolver(
       provider,
       id: fileName,
       src,
-      url: composeFilePageUrl(source, fileName),
+      url: composeFilePageUrl(url, fileName),
       ...sizes.video,
     }
 
-    const thumbnail = composeFilePathUrl(source, fileName, posterWidth)
+    const thumbnail = composeFilePathUrl(url, fileName, posterWidth)
 
     if (thumbnail) {
       result.thumbnail = thumbnail
