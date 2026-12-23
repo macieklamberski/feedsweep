@@ -2147,7 +2147,7 @@ describeForEachParser('convertWidgets (media elements naming a platform page)', 
   })
 
   it('should leave the element and its companion markup to the resolver that claims it', async () => {
-    // Constructed: a resolver that reads and removes its credit sibling, as SoundCloud's does.
+    // Constructed: a resolver that reads and removes its credit sibling.
     const creditResolver: WidgetResolver = {
       step: 'block',
       kind: 'embed',
