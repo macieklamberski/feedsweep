@@ -3,6 +3,7 @@ import type { MediaResolverResult, TransformContext, WidgetResolver } from '../t
 import { attr, readFlashQuery } from '../utils/dom.js'
 import {
   audioFileRegex,
+  completeNestedHost,
   flashFileRegex,
   getUrlHooks,
   parseRepairedUrl,
@@ -52,7 +53,9 @@ const composeAudio = (
     return
   }
 
-  const src = httpUrlRegex.test(file) ? file : getUrlHooks(context).resolveUrl(file, baseUrl)
+  const src = httpUrlRegex.test(file)
+    ? file
+    : getUrlHooks(context).resolveUrl(completeNestedHost(file), baseUrl)
 
   if (!src) {
     return

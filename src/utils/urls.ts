@@ -1,21 +1,29 @@
 // biome-ignore-all lint/plugin/noUrlHookBypass: The url module: it holds the only parse of a raw url.
 import {
+  addMissingScheme,
+  archiveExtensions,
   audioExtensions,
   type ComposedUrlHooks,
+  codeExtensions,
   collapseSlashRuns,
   composeUrlHooks,
   documentExtensions,
   endsWithAnyOf,
+  feedExtensions,
   fixEscapedAmpersands,
   fixMalformedQuery,
   flashExtensions,
   getQueryParam,
   imageExtensions,
+  installerExtensions,
+  isAnyOf,
   isHostOrSubdomainOf,
   type MatchedUrl,
   type Nullish,
+  pageExtensions,
   parseMatchedUrl,
   parseUrl,
+  subtitleExtensions,
   trimUrlValues,
   videoExtensions,
   webAudioExtensions,
@@ -260,6 +268,35 @@ const defaultUrlHooks = composeUrlHooks()
 // A url read for the file name, format or size it states, which a caller's matcher may drop.
 export const parseWrittenUrl = (url: Nullish<string>): URL | undefined => {
   return parseMatchedUrl(defaultUrlHooks.matchUrl(url), placeholderBaseUrl)
+}
+
+// Every ending that tells a file name from a host, so `config.xml` and `index.php` name no host.
+const nonHostEndings = [
+  ...fileExtensions,
+  ...archiveExtensions,
+  ...codeExtensions,
+  ...feedExtensions,
+  ...flashExtensions,
+  ...installerExtensions,
+  ...pageExtensions,
+  ...subtitleExtensions,
+]
+
+// A url written inside another one may name its host and no scheme, `www.example.com/one.mp3`,
+// which a base url would swallow as a path. `one.mp3` and `audio/one.mp3` stay relative.
+export const completeNestedHost = (url: string): string => {
+  if (url.startsWith('/')) {
+    return url
+  }
+
+  const completed = addMissingScheme(url)
+  const ending = parseUrl(completed)?.hostname.split('.').at(-1)
+
+  if (completed === url || !lettersRegex.test(ending ?? '') || isAnyOf(ending, nonHostEndings)) {
+    return url
+  }
+
+  return completed
 }
 
 const urlHooksByContext = new WeakMap<TransformContext, ComposedUrlHooks>()

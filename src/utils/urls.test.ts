@@ -5,6 +5,7 @@ import type { TransformContext } from '../types.js'
 import {
   cleanLoadedUrl,
   cleanUrl,
+  completeNestedHost,
   getUrlHooks,
   parseHostedUrl,
   parseUrlOnHosts,
@@ -178,6 +179,43 @@ describe('parseWrittenUrl', () => {
     const parsed = parseWrittenUrl(value)
 
     expect(parsed?.pathname).toBe(value)
+  })
+})
+
+describe('completeNestedHost', () => {
+  const hostUrls: Array<string> = [
+    'example.com',
+    'example.com?id=1',
+    'example.com/episode.mp3',
+    'www.example.com/embed/1',
+    'media.example.com:8080/episode.mp3',
+  ]
+
+  const otherValues: Array<string> = [
+    'episode.mp3',
+    'episode.mp3?id=1',
+    'audio/episode.mp3',
+    './episode.mp3',
+    '/videos/12/',
+    '//example.com/episode.mp3',
+    'my episode.mp3',
+    'config.xml',
+    'index.php/episode',
+    'v1.2/episode.mp3',
+    'example:track:1',
+    'https://example.com/episode.mp3',
+    'https%3A%2F%2Fexample.com%2Fepisode.mp3',
+    '',
+  ]
+
+  it.each(hostUrls)('should read %s as an https url', (value) => {
+    const expected = `https://${value}`
+
+    expect(completeNestedHost(value)).toBe(expected)
+  })
+
+  it.each(otherValues)('should keep %s as written', (value) => {
+    expect(completeNestedHost(value)).toBe(value)
   })
 })
 

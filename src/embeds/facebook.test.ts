@@ -819,6 +819,23 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should keep the host of an href with no scheme as written', async () => {
+      const value =
+        '<iframe src="https://www.facebook.com/plugins/post.php?href=www.facebook.com/PageName/posts/123"></iframe>'
+      const extractMatched = resolverExtractor(parseHtml, facebookIframeEmbedResolver, {
+        ...baseContext,
+        matchUrlFn: (url) => url.replace('://www.', '://'),
+      })
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/PageName/posts/123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
+        url: 'https://www.facebook.com/PageName/posts/123',
+      }
+
+      expect(await extractMatched(value)).toEqual(expected)
+    })
+
     // The href rides as a query value, which `resolveUrlFn` never descends into, so the resolver
     // is the only thing that can give it a scheme. Refused outright it took the whole embed with
     // it, since the plugin url is what names the provider. The rebuilt src spells it in full.

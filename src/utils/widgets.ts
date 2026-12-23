@@ -41,6 +41,7 @@ import {
   audioFileRegex,
   cleanLoadedUrl,
   cleanUrl,
+  completeNestedHost,
   getUrlHooks,
   isMediaWikiFilePage,
   parseUrlOnHosts,
@@ -48,6 +49,7 @@ import {
   repairUrl,
   resolveOrKeepUrl,
   videoFileRegex,
+  wordOrHyphenRegex,
 } from './urls.js'
 
 const parseOrKeepDate = (
@@ -157,6 +159,12 @@ const matchedUrls = new WeakMap<TransformContext, Map<string, MatchedUrl>>()
 
 const applyMatcher = (url: string, context: TransformContext): MatchedUrl => {
   const { resolveUrl, matchUrl } = getUrlHooks(context)
+
+  // A matcher that rewrites the base url would otherwise turn a bare id into a page of the site.
+  if (wordOrHyphenRegex.test(url)) {
+    return matchUrl(url)
+  }
+
   // The query some platforms glue onto the path is no query to a matcher until it is opened.
   const repaired = repairUrl(url)
   const matched = matchUrl(repaired, context.baseUrl)
@@ -229,7 +237,7 @@ export const matchNestedUrl = (
     return
   }
 
-  return getUrlHooks(context).matchUrl(url, getNestedBaseUrl(outer, context))
+  return getUrlHooks(context).matchUrl(completeNestedHost(url), getNestedBaseUrl(outer, context))
 }
 
 // The same url handed to the output, which knows only the page's base url.
@@ -242,7 +250,7 @@ export const resolveNestedUrl = (
     return
   }
 
-  return resolveOrKeepUrl(url, context, getNestedBaseUrl(outer, context))
+  return resolveOrKeepUrl(completeNestedHost(url), context, getNestedBaseUrl(outer, context))
 }
 
 // The url a resolver hands back whole, read from the carrier as written: the matcher may unwrap a

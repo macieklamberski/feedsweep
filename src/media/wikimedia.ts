@@ -6,6 +6,7 @@ import {
   isMediaWikiFilePage,
   parseMediaWikiFileName,
   parseRepairedUrl,
+  repairUrl,
 } from '../utils/urls.js'
 import { matchUrl, readCarrierUrl } from '../utils/widgets.js'
 
@@ -16,15 +17,18 @@ export const wikimediaMediaResolver: WidgetResolver = {
   kind: 'media',
   selector: 'iframe',
   extract: (element, context) => {
-    const source = parseRepairedUrl(matchUrl(readCarrierUrl(element), context))
+    const matched = matchUrl(readCarrierUrl(element), context)
+    const url = parseRepairedUrl(matched)
+    // Read as a string, since a parsed url percent-encodes a name such as `Köln.webm`.
+    const source = repairUrl(matched)
 
-    if (!source || !isMediaWikiFilePage(source.href) || !audioFileRegex.test(source.href)) {
+    if (!url || !isMediaWikiFilePage(source) || !audioFileRegex.test(source)) {
       return
     }
 
-    const fileName = parseMediaWikiFileName(source.href)
+    const fileName = parseMediaWikiFileName(source)
     // No width: a width is what turns this address into the file icon.
-    const file = fileName && composeFilePathUrl(source, fileName)
+    const file = fileName && composeFilePathUrl(url, fileName)
 
     if (!fileName || !file) {
       return

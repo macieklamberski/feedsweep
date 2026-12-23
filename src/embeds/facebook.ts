@@ -270,7 +270,8 @@ export const facebookResolveEmbed: ResolveUrlEmbed = (url, element, context) => 
   }
 
   const href = getQueryParam(url, 'href')
-  const target = parseWrittenUrlOnHosts(href, matchNestedUrl(href, url, context), hosts)
+  const pageUrl = resolveNestedUrl(href, url, context)
+  const target = parseWrittenUrlOnHosts(pageUrl, matchNestedUrl(href, url, context), hosts)
 
   if (!target) {
     return
@@ -280,12 +281,7 @@ export const facebookResolveEmbed: ResolveUrlEmbed = (url, element, context) => 
   // the app id and a Graph API version in the path are the look.
   const plugin = endsWithAnyOf(url.pathname, '/video.php') ? 'video' : 'post'
 
-  return composePluginEmbed(
-    plugin,
-    target,
-    { url: resolveNestedUrl(href, url, context) },
-    getQueryParam(url, 't'),
-  )
+  return composePluginEmbed(plugin, target, { url: pageUrl }, getQueryParam(url, 't'))
 }
 
 // Facebook's plugin iframe, or a pasted post, video or watch page, which x-frame-options blanks.

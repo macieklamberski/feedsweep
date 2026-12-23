@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
   pbsFlashEmbedResolver,
@@ -617,6 +617,50 @@ describeForEachParser('pbsFlashEmbedResolver', (parseHtml) => {
       }
 
       expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('a page url the matcher rewrites', () => {
+    const extractOnPage = resolverExtractor(parseHtml, pbsFlashEmbedResolver, {
+      ...baseContext,
+      baseUrl: 'https://www.example.com/post/1',
+      matchUrlFn: (url) => url.replace('://www.', '://'),
+    })
+
+    it('should read the bare value as a video id', async () => {
+      const value = html`
+        <embed
+          src="http://www-tc.pbs.org/video/media/swf/PBSPlayer.swf"
+          flashvars="video=2155877110&amp;player=viral"
+        >
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'pbs',
+        id: 'viralplayer/2155877110',
+        src: 'https://player.pbs.org/viralplayer/2155877110/',
+        ratio: '16/9',
+        ratioHeightOffset: 40,
+      }
+
+      expect(await extractOnPage(value)).toEqual(expected)
+    })
+
+    it('should keep a value holding a separator in one path segment', async () => {
+      const value = html`
+        <embed
+          src="http://www-tc.pbs.org/video/media/swf/PBSPlayer.swf"
+          flashvars="video=2155877110%2Fx&amp;player=viral"
+        >
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'pbs',
+        id: 'viralplayer/2155877110%2Fx',
+        src: 'https://player.pbs.org/viralplayer/2155877110%2Fx/',
+        ratio: '16/9',
+        ratioHeightOffset: 40,
+      }
+
+      expect(await extractOnPage(value)).toEqual(expected)
     })
   })
 

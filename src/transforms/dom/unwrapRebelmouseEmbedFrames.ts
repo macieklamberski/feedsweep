@@ -2,7 +2,13 @@ import { getQueryParam, isAnyOf } from 'trousse'
 import { hosts as jwplayerHosts } from '../../embeds/jwplayer.js'
 import { composeTwitterStatusUrl } from '../../embeds/twitter.js'
 import type { DomTransform, TransformContext } from '../../types.js'
-import { digitsRegex, getUrlHooks, parseRepairedUrl, parseUrlOnHosts } from '../../utils/urls.js'
+import {
+  completeNestedHost,
+  digitsRegex,
+  getUrlHooks,
+  parseRepairedUrl,
+  parseUrlOnHosts,
+} from '../../utils/urls.js'
 import { getNestedBaseUrl, matchNestedUrl, matchUrl, readCarrierUrl } from '../../utils/widgets.js'
 
 const playerPath = '/res/scraper/embed/'
@@ -20,10 +26,12 @@ const readPlayerUrl = (wrapper: URL, context: TransformContext): string | undefi
       return
     }
 
-    return resolveUrl(scriptUrl, baseUrl)
+    return resolveUrl(completeNestedHost(scriptUrl), baseUrl)
   }
 
-  return resolveUrl(getQueryParam(wrapper, 'video_url'), baseUrl)
+  const frameUrl = getQueryParam(wrapper, 'video_url')
+
+  return frameUrl && resolveUrl(completeNestedHost(frameUrl), baseUrl)
 }
 
 const readTweetUrl = (wrapper: URL): string | undefined => {
