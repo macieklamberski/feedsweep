@@ -1,3 +1,4 @@
+import { stripUrlIgnorableChars } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { getUrlHooks } from '../../utils/urls.js'
 
@@ -21,7 +22,8 @@ export const cleanAnchorUrls: DomTransform = (context) => {
       for (const element of document.querySelectorAll(selector)) {
         const url = element.getAttribute(attribute)
 
-        if (!url) {
+        // stripDeadAnchors unwraps a link with a blank href, and keeps one with no href.
+        if (!url || !stripUrlIgnorableChars(url)) {
           continue
         }
 
