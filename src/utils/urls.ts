@@ -299,14 +299,14 @@ export const completeNestedHost = (url: string): string => {
   return completed
 }
 
-// A parameter whose value holds a path and a query of its own.
-const nestedQueryRegex = /([?&][^=&?#]+=)([^&?#/:]+\/[^&?#]*\?)/
+// A parameter whose value goes on into a query of its own.
+const nestedQueryRegex = /([?&][^=&?#]+=[^&?#:]+)\?/g
 
 // `?href=www.facebook.com/watch/?v=1` written unencoded. The repair reads the second `?` as an
 // `&` unless a scheme marks the nested url, and the nested url then loses its query.
-export const completeNestedQueryHost = (url: string): string => {
-  return url.replace(nestedQueryRegex, (_match, parameter: string, nested: string) => {
-    return `${parameter}${completeNestedHost(nested)}`
+export const escapeNestedQuery = (url: string): string => {
+  return url.replace(nestedQueryRegex, (match, parameter: string) => {
+    return parameter.includes('/') ? `${parameter}%3F` : match
   })
 }
 
