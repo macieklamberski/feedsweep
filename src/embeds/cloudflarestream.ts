@@ -8,13 +8,8 @@ import {
 } from 'trousse'
 import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { parseUrlOnHosts } from '../utils/urls.js'
-import {
-  createMarkupEmbedResolver,
-  createUrlEmbedResolver,
-  matchUrl,
-  resolveNestedUrl,
-} from '../utils/widgets.js'
+import { getUrlHooks, parseUrlOnHosts } from '../utils/urls.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'cloudflarestream'
 
@@ -62,7 +57,8 @@ export const cloudflarestreamResolveEmbed: ResolveUrlEmbed = (url, _element, con
   // `iframe.videodelivery.net/{videoId}/thumbnails/thumbnail.jpg` answers with the player page.
   // The image is served from the bare host.
   const thumbnailHost = isDelivery ? 'videodelivery.net' : url.hostname
-  const poster = resolveNestedUrl(getQueryParam(url, 'poster'), url, context)
+  // A relative `poster` would resolve against the feed, not the player, so it is not read.
+  const poster = getUrlHooks(context).resolveUrl(getQueryParam(url, 'poster'))
 
   return {
     provider,
