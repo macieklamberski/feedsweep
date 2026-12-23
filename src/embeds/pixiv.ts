@@ -117,8 +117,8 @@ export const pixivScriptEmbedResolver = createMarkupEmbedResolver(
     }
 
     // The credits name the same work and would show as a second caption under the frame.
-    if (work) {
-      fallback?.remove()
+    if (work && fallback) {
+      return { ...result, companions: [fallback] }
     }
 
     return result

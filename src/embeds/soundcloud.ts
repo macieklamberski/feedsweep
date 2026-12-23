@@ -10,6 +10,7 @@ import {
   trimObject,
 } from 'trousse'
 import type {
+  Companions,
   EmbedRenderHint,
   EmbedResolverResult,
   FieldCleaner,
@@ -245,7 +246,10 @@ const soundcloudResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const streamTrackId = streamPathRegex.exec(url.pathname)?.[1]
   const queryToken = readQueryToken(url, inner)
   const startTrack = getQueryParam(url, 'start_track')
-  const result: EmbedResolverResult = { provider, src: readWrittenCarrierUrl(url, element) }
+  const result: EmbedResolverResult & Companions = {
+    provider,
+    src: readWrittenCarrierUrl(url, element),
+  }
 
   if (reference) {
     result.id = `${referenceKind}/${reference[2]}`
@@ -337,9 +341,7 @@ const soundcloudResolveEmbed: ResolveUrlEmbed = (url, element) => {
     result.title = text(track) ?? result.title
     result.url = attr(track, 'href')
 
-    for (const node of credit) {
-      node.remove()
-    }
+    result.companions = credit
   }
 
   return result

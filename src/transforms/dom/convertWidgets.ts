@@ -119,6 +119,12 @@ const carrierOrShell = (element: Element): Element => {
   return shell
 }
 
+const removeCompanions = (companions: Array<ChildNode> = []): void => {
+  for (const companion of companions) {
+    companion.remove()
+  }
+}
+
 // Ghost's video card already lands inside a figure carrying the author's own caption, which is
 // the case the ancestor check leaves alone.
 const captionMedia = (
@@ -221,13 +227,16 @@ export const convertWidgets: DomTransform = (context) => {
           continue
         }
 
-        const metadata = await resolver.extract(element, context)
+        const result = await resolver.extract(element, context)
 
-        if (!metadata) {
+        if (!result) {
           continue
         }
 
+        const { companions, ...metadata } = result
+
         if (isCiteResult(metadata)) {
+          removeCompanions(companions)
           element.replaceWith(
             createCitePlaceholder(document, prepareCiteMetadata(metadata, context)),
           )
@@ -241,6 +250,8 @@ export const convertWidgets: DomTransform = (context) => {
             keepRefused(element, metadata.src)
             continue
           }
+
+          removeCompanions(companions)
 
           const poster = cleanUrl(metadata.poster, context)
           const mediaElement = createMediaElement(document, { ...metadata, src, poster })
@@ -267,6 +278,8 @@ export const convertWidgets: DomTransform = (context) => {
         if (!metadata.src && !metadata.id) {
           continue
         }
+
+        removeCompanions(companions)
 
         const placeholder = createEmbedPlaceholder(document, prepared)
         const target = carrierOrShell(element)

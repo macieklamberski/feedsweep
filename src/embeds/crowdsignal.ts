@@ -94,7 +94,7 @@ export const crowdsignalScriptEmbedResolver = createMarkupEmbedResolver(
     const fallback = element.nextElementSibling
 
     if (fallback?.localName === 'noscript' && readFallbackPollId(fallback, context) === pollId) {
-      fallback.remove()
+      return { ...composeEmbed(pollId), companions: [fallback] }
     }
 
     return composeEmbed(pollId)

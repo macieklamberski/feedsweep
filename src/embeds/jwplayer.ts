@@ -209,9 +209,11 @@ export const jwplayerLibraryEmbedResolver = createMarkupEmbedResolver(
       return
     }
 
-    setup.remove()
-
-    return { ...composeJwplayerEmbed(mediaId), ...readJwpppBox(element, mediaId) }
+    return {
+      ...composeJwplayerEmbed(mediaId),
+      ...readJwpppBox(element, mediaId),
+      companions: [setup],
+    }
   },
 )
 

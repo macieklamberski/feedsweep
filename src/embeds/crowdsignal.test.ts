@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
 import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { EmbedResolverResult } from '../types.js'
+import { convertWidgets } from '../transforms/dom/convertWidgets.js'
+import type { EmbedResolverResult, TransformContext } from '../types.js'
 import {
   crowdsignalFlashEmbedResolver,
   crowdsignalIframeEmbedResolver,
@@ -245,6 +246,11 @@ describeForEachParser('crowdsignalScriptEmbedResolver', (parseHtml) => {
   // The pipeline surfaces a poll.fm frame out of its <noscript> before the loader is read, so
   // only the resolver alone reaches a <noscript> that still holds the frame.
   describe('the noscript after the loader', () => {
+    const context: TransformContext = {
+      ...baseContext,
+      widgetResolvers: [crowdsignalScriptEmbedResolver],
+    }
+
     it('should remove a noscript holding the same poll frame', async () => {
       const value = html`
         <div>
@@ -253,9 +259,8 @@ describeForEachParser('crowdsignalScriptEmbedResolver', (parseHtml) => {
         </div>
       `
       const document = parseHtml(value)
-      const loader = document.querySelector('script') as Element
 
-      await crowdsignalScriptEmbedResolver.extract(loader, baseContext)
+      await convertWidgets(context)(document)
 
       expect(document.querySelector('noscript')).toBeNull()
     })
@@ -268,9 +273,8 @@ describeForEachParser('crowdsignalScriptEmbedResolver', (parseHtml) => {
         </div>
       `
       const document = parseHtml(value)
-      const loader = document.querySelector('script') as Element
 
-      await crowdsignalScriptEmbedResolver.extract(loader, baseContext)
+      await convertWidgets(context)(document)
 
       expect(document.querySelector('noscript')).not.toBeNull()
     })
@@ -283,9 +287,8 @@ describeForEachParser('crowdsignalScriptEmbedResolver', (parseHtml) => {
         </div>
       `
       const document = parseHtml(value)
-      const loader = document.querySelector('script') as Element
 
-      await crowdsignalScriptEmbedResolver.extract(loader, baseContext)
+      await convertWidgets(context)(document)
 
       expect(document.querySelector('noscript')).toBeNull()
     })

@@ -167,12 +167,14 @@ export const vkWidgetEmbedResolver = createMarkupEmbedResolver(
         continue
       }
 
+      const result = composeWidgetEmbed(call.groups, app)
+
       // One script can fill several divs, so it goes only when this div is all it fills.
-      if (calls.length === 1) {
-        script.remove()
+      if (!result || calls.length > 1) {
+        return result
       }
 
-      return composeWidgetEmbed(call.groups, app)
+      return { ...result, companions: [script] }
     }
   },
 )

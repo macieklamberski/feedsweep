@@ -1,5 +1,5 @@
 import { encodePathSegment, getPathSegments, getQueryParam, isAnyOf, type Nullish } from 'trousse'
-import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import type { Companions, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, find, text } from '../utils/dom.js'
 import { isFileName, parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
@@ -205,7 +205,7 @@ const readSplitCaption = (player: Element, slug: string): Partial<EmbedResolverR
 
 // Blogger lets a post run on inside the caption block, so only the run from the deck's link to
 // the owner's goes, with any link to SlideShare's home page in the block.
-const removeAttribution = (caption: Element, page: Element, owner: Element): void => {
+const findAttribution = (caption: Element, page: Element, owner: Element): Array<ChildNode> => {
   let container = page
 
   while (!container.contains(owner) && container.parentElement) {
@@ -216,23 +216,19 @@ const removeAttribution = (caption: Element, page: Element, owner: Element): voi
   const pageIndex = nodes.findIndex((node) => node.contains(page))
   const ownerIndex = nodes.findIndex((node) => node.contains(owner))
 
-  for (const node of nodes.slice(pageIndex, ownerIndex + 1)) {
-    node.remove()
-  }
-
-  for (const anchor of Array.from(caption.querySelectorAll(captionLinkSelector))) {
+  const homeLinks = Array.from(caption.querySelectorAll(captionLinkSelector)).filter((anchor) => {
     const parsed = parseUrlOnHosts(attr(anchor, 'href'), hosts)
 
-    if (parsed && getPathSegments(parsed).length === 0) {
-      anchor.remove()
-    }
-  }
+    return parsed && getPathSegments(parsed).length === 0
+  })
+
+  return [...nodes.slice(pageIndex, ownerIndex + 1), ...homeLinks]
 }
 
 const consumeCaption = (
   element: Nullish<Element>,
   wrapper: Nullish<Element>,
-): Partial<EmbedResolverResult> => {
+): Partial<EmbedResolverResult> & Companions => {
   if (!element) {
     return {}
   }
@@ -248,7 +244,7 @@ const consumeCaption = (
 
   // Removing the __ss_{id} wrapper would take the player inside it with the caption.
   if (!wrapper && page && owner && fields.author) {
-    removeAttribution(caption, page, owner)
+    return { ...fields, companions: findAttribution(caption, page, owner) }
   }
 
   return fields
