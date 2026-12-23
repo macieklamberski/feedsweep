@@ -11,20 +11,14 @@ import type { DomTransform, EmbedResolverResult, Enclosure, TransformContext } f
 import {
   buildUrlFingerprint,
   enclosureMarker,
+  hasMediaFilePath,
   isEnclosureKind,
   isFileElement,
   prepareEnclosures,
   readEnclosure,
 } from '../../utils/enclosures.js'
 import { findPosterEvidence, getImageFingerprint } from '../../utils/images.js'
-import {
-  cleanLoadedUrl,
-  cleanUrl,
-  flashFileRegex,
-  imageFileRegex,
-  isMediaFile,
-  isMediaWikiFilePage,
-} from '../../utils/urls.js'
+import { cleanLoadedUrl, cleanUrl, flashFileRegex, imageFileRegex } from '../../utils/urls.js'
 import {
   createCaptionedFigure,
   createEmbedPlaceholder,
@@ -79,7 +73,7 @@ const isRefusedPage = async (
   const { url, playerUrl } = enclosure
   const source = playerUrl ?? url
 
-  if (!source || (url && isMediaFile(url) && !isMediaWikiFilePage(url))) {
+  if (!source || hasMediaFilePath(enclosure)) {
     return false
   }
 

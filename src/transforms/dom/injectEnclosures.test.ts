@@ -654,6 +654,68 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
+    it('should inject nothing for a page url whose player resolveUrlFn refuses', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/watch/one',
+            medium: 'video',
+            playerUrl: 'https://player.example.org/one',
+          },
+        ]),
+        resolveUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    it('should inject nothing for a page url whose player is an rtmp stream', async () => {
+      const value = '<p>Notes</p>'
+      const context = withEnclosures([
+        {
+          url: 'https://example.com/watch/one',
+          medium: 'video',
+          playerUrl: 'rtmp://stream.example.org/one',
+        },
+      ])
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    it('should inject the image of an enclosure whose player url holds only a control character', async () => {
+      const value = '<p>Notes</p>'
+      const context = withEnclosures([
+        { url: 'https://example.com/photo.jpg', type: 'image/jpeg', playerUrl: '\u0001' },
+      ])
+      const expected = html`
+        <img src="https://example.com/photo.jpg" data-enclosure="">
+        <p>Notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject a file known by its extension when its player is refused', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/one.mp4',
+            medium: 'video',
+            playerUrl: 'https://player.example.org/one',
+          },
+        ]),
+        cleanUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = html`
+        <video src="https://example.com/one.mp4" controls data-enclosure=""></video>
+        <p>Notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
     it('should inject the file of a group whose page member has a refused player', async () => {
       const value = '<p>Notes</p>'
       const context: TransformContext = {

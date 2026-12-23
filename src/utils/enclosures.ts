@@ -1,4 +1,10 @@
-import { isString, type NormalizeOptions, normalizeUrl, parseUrl } from 'trousse'
+import {
+  isString,
+  type NormalizeOptions,
+  normalizeUrl,
+  parseUrl,
+  stripUrlIgnorableChars,
+} from 'trousse'
 import type { Enclosure, TransformContext } from '../types.js'
 import { setInnerHtml } from './dom.js'
 import { getImageFingerprint, getSizeKeywordRank, getUrlSizeHint } from './images.js'
@@ -92,14 +98,14 @@ const isFileEnclosure = (enclosure: Enclosure): boolean => {
 }
 
 // A page can name a file in its query, as `/watch?file=one.mp4` does, or in a wiki's `File:` path.
-const isPlayableFile = (enclosure: Enclosure): boolean => {
-  if (playableTypeRegex.test(enclosure.type ?? '')) {
-    return true
-  }
-
+export const hasMediaFilePath = (enclosure: Enclosure): boolean => {
   const pathname = parseUrl(enclosure.url)?.pathname ?? ''
 
   return isMediaFile(pathname) && !isMediaWikiFilePage(pathname)
+}
+
+const isPlayableFile = (enclosure: Enclosure): boolean => {
+  return playableTypeRegex.test(enclosure.type ?? '') || hasMediaFilePath(enclosure)
 }
 
 const isPreferredVariant = (incoming: Enclosure, kept: Enclosure): boolean => {
@@ -404,6 +410,13 @@ export const readEnclosure = (
   // the embed does, has no file, and without its refused player would go into a <video>.
   if (enclosure.url && isPlayableFile(resolved) && !cleanUrl(playerUrl, context)) {
     return { ...resolved, playerUrl: undefined }
+  }
+
+  const statedPlayerUrl = isString(extracted.playerUrl) ? extracted.playerUrl : ''
+
+  // Without the player the resolver refused, the page would read as an enclosure of its own.
+  if (!playerUrl && stripUrlIgnorableChars(statedPlayerUrl)) {
+    return { ...resolved, url: undefined }
   }
 
   return resolved
