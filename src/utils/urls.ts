@@ -301,12 +301,18 @@ export const completeNestedHost = (url: string): string => {
 
 // A parameter whose value goes on into a query of its own.
 const nestedQueryRegex = /([?&][^=&?#]+=[^&?#:]+)\?/g
+// `title=0/`, a plain value with a stray slash behind it.
+const strayEndSlashRegex = /=[\w-]+\/$/
 
 // `?href=www.facebook.com/watch/?v=1` written unencoded. The repair reads the second `?` as an
 // `&` unless a scheme marks the nested url, and the nested url then loses its query.
 export const escapeNestedQuery = (url: string): string => {
   return url.replace(nestedQueryRegex, (match, parameter: string) => {
-    return parameter.includes('/') ? `${parameter}%3F` : match
+    if (!parameter.includes('/') || strayEndSlashRegex.test(parameter)) {
+      return match
+    }
+
+    return `${parameter}%3F`
   })
 }
 
