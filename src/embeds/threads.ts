@@ -37,7 +37,7 @@ const readPostUrl = (value: string | undefined, context: TransformContext): Post
 // Where the post is named: the attribute the dialog writes, then any anchor in the quote, which
 // a sanitized copy leaves as the only trace.
 const findPost = (element: Element, context: TransformContext): Post | undefined => {
-  const permalink = matchUrl(attr(element, 'data-text-post-permalink'), context)
+  const permalink = attr(element, 'data-text-post-permalink')
   const declared = readPostUrl(permalink, context)
 
   if (declared) {

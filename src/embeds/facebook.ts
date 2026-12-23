@@ -26,6 +26,7 @@ import {
   createUrlEmbedResolver,
   matchNestedUrl,
   matchUrl,
+  parseWrittenUrlOnHosts,
   readWrittenCarrierUrl,
   resolveNestedUrl,
 } from '../utils/widgets.js'
@@ -156,7 +157,7 @@ const extractEmbed = (
   attribute = 'data-href',
 ): EmbedResolverResult | undefined => {
   const href = attr(element, attribute)
-  const parsed = parseUrlOnHosts(matchUrl(href, context), hosts)
+  const parsed = parseWrittenUrlOnHosts(href, matchUrl(href, context), hosts)
 
   if (!parsed) {
     return
@@ -269,7 +270,7 @@ export const facebookResolveEmbed: ResolveUrlEmbed = (url, element, context) => 
   }
 
   const href = getQueryParam(url, 'href')
-  const target = parseUrlOnHosts(matchNestedUrl(href, url, context), hosts)
+  const target = parseWrittenUrlOnHosts(href, matchNestedUrl(href, url, context), hosts)
 
   if (!target) {
     return

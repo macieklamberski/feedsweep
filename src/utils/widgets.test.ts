@@ -16,7 +16,7 @@ import type {
   TransformContext,
   WidgetResolver,
 } from '../types.js'
-import { placeholderBaseUrl } from './urls.js'
+import { getUrlHooks, placeholderBaseUrl } from './urls.js'
 import {
   atUsername,
   createCaptionedFigure,
@@ -37,6 +37,7 @@ import {
   matchNestedUrl,
   matchUrl,
   normalizeEmbedFields,
+  parseWrittenUrlOnHosts,
   prepareCiteMetadata,
   prepareEmbedMetadata,
   readCarrierUrl,
@@ -1895,6 +1896,31 @@ describe('matchUrl', () => {
 
       expect<string>(matchUrl(rewritten, context)).toBe('https://www.youtube.com/embed/M7lc1UVf-VE')
     })
+  })
+})
+
+describe('parseWrittenUrlOnHosts', () => {
+  it('should read a url on the hosts as written', () => {
+    const value = 'https://forms.example.com/1?name=ann'
+    const matched = getUrlHooks({
+      ...baseContext,
+      matchUrlFn: () => 'https://forms.example.com/1',
+    }).matchUrl(value)
+    const parsed = parseWrittenUrlOnHosts(value, matched, 'example.com')
+
+    expect(parsed?.href).toBe(value)
+  })
+
+  it('should read a wrapped url as the matcher opens it', () => {
+    const value = 'https://redirect.example.org/?u=https://forms.example.com/1'
+    const matched = getUrlHooks({
+      ...baseContext,
+      matchUrlFn: createProxyUnwrapFn('redirect.example.org', 'u'),
+    }).matchUrl(value)
+    const parsed = parseWrittenUrlOnHosts(value, matched, 'example.com')
+    const expected = 'https://forms.example.com/1'
+
+    expect(parsed?.href).toBe(expected)
   })
 })
 
