@@ -11,20 +11,15 @@ import type { DomTransform, EmbedResolverResult, Enclosure, TransformContext } f
 import {
   buildUrlFingerprint,
   enclosureMarker,
+  hasMediaFilePath,
   isEnclosureKind,
   isFileElement,
+  isPlayableFile,
   prepareEnclosures,
   readEnclosure,
 } from '../../utils/enclosures.js'
 import { findPosterEvidence, getImageFingerprint } from '../../utils/images.js'
-import {
-  cleanLoadedUrl,
-  cleanUrl,
-  flashFileRegex,
-  imageFileRegex,
-  isMediaFile,
-  isMediaWikiFilePage,
-} from '../../utils/urls.js'
+import { cleanLoadedUrl, cleanUrl, flashFileRegex, imageFileRegex } from '../../utils/urls.js'
 import {
   createCaptionedFigure,
   createEmbedPlaceholder,
@@ -69,17 +64,35 @@ const resolveEnclosure = (
   return resolveEmbedProbe(probe, context.widgetResolvers, context)
 }
 
-// Whether a hook refuses the enclosure's player and its own url is no file to show instead. A url
-// a resolver claims, such as `youtube.com/watch`, is a page, even when the feed calls it a video.
+// Whether the enclosure's own url leads to a page. One a resolver claims, such as
+// `youtube.com/watch`, does, and so does a video by medium alone with no file in its path.
+const isPageEnclosure = async (
+  enclosure: Enclosure,
+  document: Document,
+  context: TransformContext,
+): Promise<boolean> => {
+  if (!enclosure.url || hasMediaFilePath(enclosure)) {
+    return false
+  }
+
+  const isMedia = mediaTags.some((tag) => isEnclosureKind(enclosure, tag))
+
+  if (isMedia && !isPlayableFile(enclosure)) {
+    return true
+  }
+
+  return !!(await resolveEnclosure(enclosure.url, enclosure, document, context))
+}
+
+// Whether a hook refuses the enclosure's player and its own url is nothing to show instead.
 const isRefusedPage = async (
   enclosure: Enclosure,
   document: Document,
   context: TransformContext,
 ): Promise<boolean> => {
-  const { url, playerUrl } = enclosure
-  const source = playerUrl ?? url
+  const source = enclosure.playerUrl ?? enclosure.url
 
-  if (!source || (url && isMediaFile(url) && !isMediaWikiFilePage(url))) {
+  if (!source) {
     return false
   }
 
@@ -89,11 +102,7 @@ const isRefusedPage = async (
     return false
   }
 
-  if (!playerUrl || !url) {
-    return true
-  }
-
-  return !!(await resolveEnclosure(url, enclosure, document, context))
+  return !cleanUrl(enclosure.url, context) || isPageEnclosure(enclosure, document, context)
 }
 
 // TODO: render the enclosure title and description, <audio> and <video> have no caption slot.
@@ -113,7 +122,6 @@ const createNativeMediaElement = (
   })
 }
 
-// An image enclosure never carries a player url, so the src the loop cleaned is its own.
 const injectImageEnclosure = (
   document: Document,
   enclosure: Enclosure,
@@ -290,11 +298,11 @@ export const injectEnclosures: DomTransform = (context) => {
 
       // A Flash file carries a medium or a type that would send it to the audio or video branch,
       // where the reader gets a player pointed at bytes it cannot decode.
-      if (!mediaSource || (enclosure.url && flashFileRegex.test(enclosure.url))) {
+      if (!mediaSource || !enclosure.url || flashFileRegex.test(enclosure.url)) {
         continue
       }
 
-      if (isPlayerRefused && (await isRefusedPage(enclosure, document, context))) {
+      if (isPlayerRefused && (await isPageEnclosure(enclosure, document, context))) {
         continue
       }
 
@@ -302,11 +310,6 @@ export const injectEnclosures: DomTransform = (context) => {
 
       if (mediaTag) {
         created.push(createNativeMediaElement(document, mediaTag, mediaSource, enclosure, context))
-        continue
-      }
-
-      // Without its player, a url such as `youtube.com/watch` is a page and no file to download.
-      if (isPlayerRefused) {
         continue
       }
 
@@ -327,8 +330,8 @@ export const injectEnclosures: DomTransform = (context) => {
       // WordPress attaches the author's gravatar as a per-item media:content image, and Substack
       // fills the enclosure of a post with no cover with the publication logo.
       if (
-        isHostOrSubdomainOf(embedSource, context.avatarImageHosts) ||
-        feedImageFingerprints.has(getImageFingerprint(embedSource, context))
+        isHostOrSubdomainOf(enclosure.url, context.avatarImageHosts) ||
+        feedImageFingerprints.has(getImageFingerprint(enclosure.url, context))
       ) {
         continue
       }

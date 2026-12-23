@@ -2,7 +2,13 @@ import { isString, type NormalizeOptions, normalizeUrl, parseUrl } from 'trousse
 import type { Enclosure, TransformContext } from '../types.js'
 import { setInnerHtml } from './dom.js'
 import { getImageFingerprint, getSizeKeywordRank, getUrlSizeHint } from './images.js'
-import { absoluteUrlRegex, cleanUrl, getUrlHooks } from './urls.js'
+import {
+  absoluteUrlRegex,
+  cleanUrl,
+  getUrlHooks,
+  isMediaFile,
+  isMediaWikiFilePage,
+} from './urls.js'
 import { getEmbedSize } from './widgets.js'
 
 // Marks an injected element so a repeat run skips it and stripDuplicateEnclosures (an
@@ -15,6 +21,7 @@ const enclosureKinds = ['audio', 'video', 'image'] as const
 // A JSON-escaped `&` that lost its backslash, `\u0026` or `\u0026amp;` without its semicolon,
 // anywhere after the `?`. A file name can carry the text `u0026` as written.
 const strippedJsonAmpersandRegex = /(?<=\?.*)u0026(?:amp)?/g
+const playableTypeRegex = /^(?:audio|video)\//i
 
 // The server never sees a url's hash, so a file's hash cannot name another file. A player page's
 // script reads its hash, which can name the item, as Issuu's `embed.html#{configId}` does.
@@ -82,6 +89,17 @@ export const isEnclosureKind = (
 // An enclosure of a media kind names a file, and an untyped one may name a player page.
 const isFileEnclosure = (enclosure: Enclosure): boolean => {
   return enclosureKinds.some((kind) => isEnclosureKind(enclosure, kind))
+}
+
+// A page can name a file in its query, as `/watch?file=one.mp4` does, or in a wiki's `File:` path.
+export const hasMediaFilePath = (enclosure: Enclosure): boolean => {
+  const pathname = parseUrl(enclosure.url)?.pathname ?? ''
+
+  return isMediaFile(pathname) && !isMediaWikiFilePage(pathname)
+}
+
+export const isPlayableFile = (enclosure: Enclosure): boolean => {
+  return playableTypeRegex.test(enclosure.type ?? '') || hasMediaFilePath(enclosure)
 }
 
 const isPreferredVariant = (incoming: Enclosure, kept: Enclosure): boolean => {
