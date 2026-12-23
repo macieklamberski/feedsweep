@@ -2,7 +2,7 @@ import { composeUrlHooks, isString, type NormalizeOptions, normalizeUrl, parseUr
 import type { Enclosure, TransformContext } from '../types.js'
 import { setInnerHtml } from './dom.js'
 import { getImageFingerprint, getSizeKeywordRank, getUrlSizeHint } from './images.js'
-import { absoluteUrlRegex, cleanUrl, isMediaFile } from './urls.js'
+import { absoluteUrlRegex, cleanUrl, isMediaFile, isMediaWikiFilePage } from './urls.js'
 import { getEmbedSize } from './widgets.js'
 
 // Marks an injected element so a repeat run skips it and stripDuplicateEnclosures (an
@@ -85,8 +85,15 @@ const isFileEnclosure = (enclosure: Enclosure): boolean => {
   return enclosureKinds.some((kind) => isEnclosureKind(enclosure, kind))
 }
 
+// A page can name a file in its query, as `/watch?file=one.mp4` does, or in a wiki's `File:` path.
 const isPlayableFile = (enclosure: Enclosure): boolean => {
-  return playableTypeRegex.test(enclosure.type ?? '') || isMediaFile(enclosure.url ?? '')
+  if (playableTypeRegex.test(enclosure.type ?? '')) {
+    return true
+  }
+
+  const pathname = parseUrl(enclosure.url)?.pathname ?? ''
+
+  return isMediaFile(pathname) && !isMediaWikiFilePage(pathname)
 }
 
 const isPreferredVariant = (incoming: Enclosure, kept: Enclosure): boolean => {
@@ -387,9 +394,9 @@ const readEnclosure = (
   const playerUrl = resolveUrl(extracted.playerUrl, context.baseUrl)
   const resolved: Enclosure = { ...extracted, url: resolveUrl(url, context.baseUrl), playerUrl }
 
-  // A player a hook refuses leaves the enclosure's own file. A url naming a page has no file, and
-  // without its refused player that page would go into a <video>.
-  if (isPlayableFile(resolved) && !cleanUrl(playerUrl, context)) {
+  // A player a hook refuses leaves the enclosure's own file. A url naming a page, as one read from
+  // the embed does, has no file, and without its refused player would go into a <video>.
+  if (enclosure.url && isPlayableFile(resolved) && !cleanUrl(playerUrl, context)) {
     return { ...resolved, playerUrl: undefined }
   }
 
@@ -436,8 +443,10 @@ const mergePlayerEnclosures = (
       const file = result[fileIndex]
       // A player page often carries the display size the file entry lacks.
       const merged: Enclosure = { ...player, ...file, playerUrl: file.playerUrl ?? player.url }
+      const isPageRefused =
+        !file.playerUrl && isPlayableFile(file) && !cleanUrl(player.url, context)
 
-      result[Math.min(playerIndex, fileIndex)] = cleanUrl(player.url, context) ? merged : file
+      result[Math.min(playerIndex, fileIndex)] = isPageRefused ? file : merged
       removed.add(Math.max(playerIndex, fileIndex))
       break
     }
