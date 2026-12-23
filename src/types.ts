@@ -176,13 +176,13 @@ export type WidgetResolver = {
   ) => MaybePromise<WidgetResolverResult | undefined>
 }
 
-/** @deprecated Use `WidgetResolver`. */
+/** @deprecated Use `WidgetResolver` instead. Removed in 3.0.0. */
 export type EmbedResolver = WidgetResolver
 
-/** @deprecated Use `WidgetResolver`. */
+/** @deprecated Use `WidgetResolver` instead. Removed in 3.0.0. */
 export type MediaResolver = WidgetResolver
 
-/** @deprecated Use `WidgetResolver`. */
+/** @deprecated Use `WidgetResolver` instead. Removed in 3.0.0. */
 export type CiteResolver = WidgetResolver
 
 export type EmojiResolverResult =
