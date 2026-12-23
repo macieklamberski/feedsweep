@@ -900,6 +900,17 @@ describeForEachParser('transformContent', (parseHtml) => {
     expect(result).toEqualHtml(expected)
   })
 
+  it('should resolve a relative link against a base url with no scheme', async () => {
+    const value = '<p><a href="/about">About</a></p>'
+    const expected = '<p><a href="https://www.example.org/about">About</a></p>'
+    const result = await transformContent(value, {
+      parseHtmlFn: parseHtml,
+      baseUrl: 'www.example.org/post',
+    })
+
+    expect(result).toEqualHtml(expected)
+  })
+
   it('should remove hidden elements', async () => {
     const value = '<p>Keep</p><div hidden>Gone</div><p style="display:none">Also gone</p>'
     const expected = '<p>Keep</p>'

@@ -3,7 +3,6 @@ import {
   decodePathSegment,
   getPathSegments,
   isHostOrSubdomainOf,
-  isString,
   type Nullish,
   parseUrl,
   trimString,
@@ -23,13 +22,7 @@ import {
   prepareEnclosures,
 } from '../../utils/enclosures.js'
 import { findPosterEvidence, getImageFingerprint } from '../../utils/images.js'
-import {
-  cleanUrl,
-  flashFileRegex,
-  imageFileRegex,
-  resolveOrDropUrl,
-  skipBlankUrl,
-} from '../../utils/urls.js'
+import { cleanUrl, flashFileRegex, imageFileRegex, isMediaFile } from '../../utils/urls.js'
 import {
   createCaptionedFigure,
   createEmbedPlaceholder,
@@ -37,7 +30,6 @@ import {
   createImage,
   createMediaElement,
   prepareEmbedMetadata,
-  prepareMediaMetadata,
   resolveEmbedProbe,
   setDimensions,
 } from '../../utils/widgets.js'
@@ -83,28 +75,17 @@ const createNativeMediaElement = (
   src: string,
   enclosure: Enclosure,
   context: TransformContext,
-): HTMLElement | undefined => {
-  const metadata = prepareMediaMetadata(
-    {
-      tag,
-      src,
-      poster: enclosure.thumbnails?.[0]?.url,
-      width: enclosure.width,
-      height: enclosure.height,
-    },
-    context,
-  )
-
-  if (!metadata) {
-    return
-  }
-
-  return createMediaElement(document, metadata)
+): HTMLElement => {
+  return createMediaElement(document, {
+    tag,
+    src,
+    poster: cleanUrl(enclosure.thumbnails?.[0]?.url, context),
+    width: enclosure.width,
+    height: enclosure.height,
+  })
 }
 
-// The src arrives resolved from the loop, the way createNativeMediaElement takes its own: an
-// image enclosure never carries a player url, so what the loop resolved is this enclosure's own
-// url and resolving it a second time here would only be a second chance to disagree.
+// An image enclosure never carries a player url, so the src the loop cleaned is its own.
 const injectImageEnclosure = (
   document: Document,
   enclosure: Enclosure,
@@ -160,10 +141,11 @@ const readImageCaption = (
 const mergeEnclosureMetadata = (
   resolved: EmbedResolverResult | undefined,
   enclosure: Enclosure,
+  context: TransformContext,
 ): Partial<EmbedResolverResult> => {
   return {
     ...(resolved ?? { width: enclosure.width, height: enclosure.height }),
-    thumbnail: skipBlankUrl(enclosure.thumbnails?.[0]?.url) ?? resolved?.thumbnail,
+    thumbnail: cleanUrl(enclosure.thumbnails?.[0]?.url, context) ?? resolved?.thumbnail,
     title: enclosure.title ?? resolved?.title,
     description: enclosure.description ?? resolved?.description,
     duration: enclosure.duration ?? resolved?.duration,
@@ -206,7 +188,7 @@ export const injectEnclosures: DomTransform = (context) => {
   }
 
   const feedImageFingerprints = new Set(
-    context.feedImageUrls?.map((url) => getImageFingerprint(url, context)).filter(Boolean),
+    context.feedImageUrls?.map((url) => getImageFingerprint(url, context)),
   )
 
   return async (document) => {
@@ -223,13 +205,13 @@ export const injectEnclosures: DomTransform = (context) => {
       // doesn't honor the required-`url` type, so guard before any URL handling.
       const embedSource = enclosure.playerUrl ?? enclosure.url
 
-      if (!isString(embedSource) || !embedSource) {
+      if (!embedSource) {
         continue
       }
 
       // Whatever this enclosure becomes, a player or a native element, the reader loads this url,
-      // so an enclosure stating one that will not resolve is not injected at all.
-      const src = resolveOrDropUrl(embedSource, context)
+      // so an enclosure stating one the caller's hooks refuse is not injected at all.
+      const src = cleanUrl(embedSource, context)
 
       if (!src) {
         continue
@@ -249,26 +231,27 @@ export const injectEnclosures: DomTransform = (context) => {
       const framesFlash =
         !resolved && !!enclosure.playerUrl && flashFileRegex.test(enclosure.playerUrl)
 
+      let isPlayerRefused = false
+
       // A resolver match, or an explicit player URL (embeddable by the Media RSS spec even
       // when no resolver claims it), produces an embed placeholder.
       if (resolved || (enclosure.playerUrl && !framesFlash)) {
-        const metadata = mergeEnclosureMetadata(resolved, enclosure)
+        const metadata = mergeEnclosureMetadata(resolved, enclosure, context)
 
         // A resolver rebuilds the src from the parsed id. Without one the enclosure's own
         // URL stands in.
-        const mintedSrc = resolveOrDropUrl(metadata.src, context)
-        const prepared = prepareEmbedMetadata({ ...metadata, src: mintedSrc ?? src }, context)
+        const prepared = prepareEmbedMetadata(metadata, context)
+        isPlayerRefused = !!metadata.src && !prepared.src
 
-        if (prepared.src) {
-          created.push(createEmbedPlaceholder(document, prepared))
+        if (!isPlayerRefused) {
+          created.push(createEmbedPlaceholder(document, { ...prepared, src: prepared.src ?? src }))
+          continue
         }
-
-        continue
       }
 
       // The enclosure's own file is what is left to render, and a dropped Flash player means
       // `src` is the console's url, not the file's.
-      const mediaSource = framesFlash ? resolveOrDropUrl(enclosure.url, context) : src
+      const mediaSource = framesFlash || isPlayerRefused ? cleanUrl(enclosure.url, context) : src
 
       // A Flash file carries a medium or a type that would send it to the audio or video branch,
       // where the reader gets a player pointed at bytes it cannot decode.
@@ -276,21 +259,21 @@ export const injectEnclosures: DomTransform = (context) => {
         continue
       }
 
-      const mediaTag = mediaTags.find((tag) => isEnclosureKind(enclosure, tag))
-
-      if (mediaTag) {
-        const player = createNativeMediaElement(document, mediaTag, mediaSource, enclosure, context)
-
-        if (player) {
-          created.push(player)
-        }
-
+      // A url a resolver claimed, such as `youtube.com/watch`, is a page and no file to play, even
+      // when the feed calls it a video.
+      if (isPlayerRefused && !enclosure.playerUrl && !isMediaFile(embedSource)) {
         continue
       }
 
-      const cleaned = cleanUrl(mediaSource, context)
+      const mediaTag = mediaTags.find((tag) => isEnclosureKind(enclosure, tag))
 
-      if (!cleaned) {
+      if (mediaTag) {
+        created.push(createNativeMediaElement(document, mediaTag, mediaSource, enclosure, context))
+        continue
+      }
+
+      // Without its player, a url such as `youtube.com/watch` is a page and no file to download.
+      if (isPlayerRefused) {
         continue
       }
 
@@ -299,7 +282,7 @@ export const injectEnclosures: DomTransform = (context) => {
       if (!isEnclosureKind(enclosure, 'image')) {
         files.push(
           createFilePlaceholder(document, {
-            url: cleaned,
+            url: mediaSource,
             name: getFileName(enclosure, mediaSource),
             type: enclosure.type ?? enclosure.medium,
             size: enclosure.length,
@@ -328,7 +311,7 @@ export const injectEnclosures: DomTransform = (context) => {
         continue
       }
 
-      const imageElement = injectImageEnclosure(document, enclosure, cleaned)
+      const imageElement = injectImageEnclosure(document, enclosure, mediaSource)
 
       if (!imageElement) {
         continue
@@ -364,10 +347,6 @@ export const injectEnclosures: DomTransform = (context) => {
       }
 
       const fingerprint = buildUrlFingerprint(source, isFileElement(element), context)
-
-      if (!fingerprint) {
-        return true
-      }
 
       if (injectedSources.has(fingerprint)) {
         return false

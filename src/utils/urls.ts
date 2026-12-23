@@ -1,5 +1,4 @@
 import {
-  addMissingScheme,
   audioExtensions,
   type ComposedUrlHooks,
   collapseSlashRuns,
@@ -15,7 +14,6 @@ import {
   type Nullish,
   parseMatchedUrl,
   parseUrl,
-  stripUrlIgnorableChars,
   trimUrlValues,
   videoExtensions,
   webAudioExtensions,
@@ -246,80 +244,30 @@ export const parseRepairedUrl = (url: Nullish<string>): URL | undefined => {
   return parseCarrierUrl(repairUrl(url))
 }
 
-const urlHooksByContext = new WeakMap<TransformContext, ComposedUrlHooks>()
-
-// The context's url hooks, composed once per context.
-export const getUrlHooks = (context: TransformContext): ComposedUrlHooks => {
-  let hooks = urlHooksByContext.get(context)
-
-  if (!hooks) {
-    hooks = composeUrlHooks({
-      resolveUrlFn: context.resolveUrlFn,
-      matchUrlFn: context.matchUrlFn,
-      cleanUrlFn: context.cleanUrlFn,
-    })
-    urlHooksByContext.set(context, hooks)
+// A url the resolver refuses stays as written, and so does an absolute one: a repair is a guess on
+// a site no resolver knows, and only the caller's cleaner may change a url passed through.
+export const resolveOrKeepUrl = (url: string, context: TransformContext): string => {
+  if (absoluteUrlRegex.test(url)) {
+    return url
   }
 
-  return hooks
+  return composeUrlHooks(context).resolveUrl(url, context.baseUrl) ?? url
 }
 
-// Overloaded so a definite URL returns a string, with no undefined fallback needed at the call
-// site. Only a possibly-undefined input widens the result.
-type ResolveOrKeepUrl = {
-  (url: string, context: TransformContext): string
-  (url: string | undefined, context: TransformContext): string | undefined
+// The url written to the output. One the resolver refuses is cleaned as published. Undefined means
+// the cleaner rejected it.
+export const cleanUrl = (url: Nullish<string>, context: TransformContext): string | undefined => {
+  return composeUrlHooks(context).cleanUrl(url, context.baseUrl)
 }
 
-export const resolveOrKeepUrl: ResolveOrKeepUrl = ((url, context: TransformContext) => {
-  if (!url || absoluteUrlRegex.test(url)) {
-    return url || undefined
-  }
-
-  return getUrlHooks(context).resolveUrl(url, context.baseUrl) ?? url
-}) as ResolveOrKeepUrl
-
-export const resolveOrDropUrl = (
-  url: string | undefined,
+// The url of a player or a file the reader loads: cleaned, or nothing when a hook refuses it.
+export const cleanLoadedUrl = (
+  url: Nullish<string>,
   context: TransformContext,
 ): string | undefined => {
-  if (!url) {
-    return
-  }
+  const hooks = composeUrlHooks(context)
 
-  return getUrlHooks(context).resolveUrl(url, context.baseUrl)
-}
-
-// The url written to the output. A url the resolver refuses is cleaned as published, so a caller
-// that must not write one checks resolveOrDropUrl first. Undefined means the cleaner rejected it.
-export const cleanUrl = (
-  url: string | undefined,
-  context: TransformContext,
-): string | undefined => {
-  if (!url) {
-    return
-  }
-
-  return getUrlHooks(context).cleanUrl(url, context.baseUrl)
-}
-
-// A blank url names nothing, so a pick between two urls passes over it.
-export const skipBlankUrl = (url: Nullish<string>): string | undefined => {
-  if (!url || !stripUrlIgnorableChars(url)) {
-    return
-  }
-
-  return url
-}
-
-const defaultUrlHooks = composeUrlHooks()
-
-// The form two urls are compared by, never written. An empty answer names no url, so it equals
-// nothing, another empty answer included.
-export const getComparedUrl = (url: string, context?: TransformContext): string => {
-  const hooks = context ? getUrlHooks(context) : defaultUrlHooks
-
-  return skipBlankUrl(hooks.matchUrl(url, context?.baseUrl)) ?? ''
+  return hooks.cleanUrl(hooks.resolveUrl(url, context.baseUrl))
 }
 
 export const isSamePage = (
@@ -331,19 +279,11 @@ export const isSamePage = (
     return true
   }
 
-  if (!pageUrl) {
-    return false
-  }
-
   // A caller can name its page as `example.com/post`.
-  const absolutePageUrl = addMissingScheme(pageUrl)
-
-  if (!hooks.resolveUrl(href, absolutePageUrl) || !hooks.resolveUrl(absolutePageUrl)) {
-    return false
-  }
-
-  const target = parseMatchedUrl(hooks.matchUrl(href, absolutePageUrl))
-  const page = parseMatchedUrl(hooks.matchUrl(absolutePageUrl))
+  const resolvedPageUrl = hooks.resolveTypedUrl(pageUrl)
+  const resolvedHref = hooks.resolveUrl(href, resolvedPageUrl)
+  const target = parseMatchedUrl(hooks.matchUrl(resolvedHref))
+  const page = parseMatchedUrl(hooks.matchUrl(resolvedPageUrl))
 
   if (!target || !page) {
     return false

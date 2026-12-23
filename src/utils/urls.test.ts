@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'bun:test'
-import { isHostOf, type Nullish } from 'trousse'
+import { isHostOf } from 'trousse'
 import { baseContext } from '../tests.js'
 import type { TransformContext } from '../types.js'
 import {
+  cleanLoadedUrl,
   cleanUrl,
-  getComparedUrl,
   parseUrlOnHosts,
   repairCarrierUrl,
   repairUrl,
-  resolveOrDropUrl,
   resolveOrKeepUrl,
-  skipBlankUrl,
 } from './urls.js'
 
 describe('parseUrlOnHosts', () => {
@@ -179,34 +177,40 @@ describe('resolveOrKeepUrl', () => {
 
     expect(resolveOrKeepUrl(valueUrl, { ...baseContext, baseUrl: undefined })).toBe(valueUrl)
   })
-
-  it('should return undefined for an undefined url', () => {
-    const baseUrl = 'https://example.com'
-
-    expect(resolveOrKeepUrl(undefined, { ...baseContext, baseUrl })).toBeUndefined()
-  })
 })
 
-describe('resolveOrDropUrl', () => {
+describe('cleanLoadedUrl', () => {
+  it('should return what the cleaner answers for the resolved url', () => {
+    const value = '/img.jpg?utm_source=feed'
+    const context: TransformContext = {
+      ...baseContext,
+      baseUrl: 'https://example.com/post/',
+      cleanUrlFn: (url) => url.split('?')[0],
+    }
+    const expected = 'https://example.com/img.jpg'
+
+    expect(cleanLoadedUrl(value, context)).toBe(expected)
+  })
+
   it('should resolve a relative url against the base', () => {
     const valueUrl = '/img.jpg'
     const baseUrl = 'https://example.com/post/'
     const expectedUrl = 'https://example.com/img.jpg'
 
-    expect(resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl })).toBe(expectedUrl)
+    expect(cleanLoadedUrl(valueUrl, { ...baseContext, baseUrl })).toBe(expectedUrl)
   })
 
   it('should drop a relative url when there is no base', () => {
     const valueUrl = '/img.jpg'
 
-    expect(resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl: undefined })).toBeUndefined()
+    expect(cleanLoadedUrl(valueUrl, { ...baseContext, baseUrl: undefined })).toBeUndefined()
   })
 
   it('should drop a url whose scheme the resolver refuses', () => {
     const valueUrl = 'javascript:alert(1)'
     const baseUrl = 'https://example.com'
 
-    expect(resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl })).toBeUndefined()
+    expect(cleanLoadedUrl(valueUrl, { ...baseContext, baseUrl })).toBeUndefined()
   })
 
   // A whitespace-only attribute would otherwise resolve to the base url itself, so the element
@@ -215,13 +219,13 @@ describe('resolveOrDropUrl', () => {
     const valueUrl = '   '
     const baseUrl = 'https://example.com/post/'
 
-    expect(resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl })).toBeUndefined()
+    expect(cleanLoadedUrl(valueUrl, { ...baseContext, baseUrl })).toBeUndefined()
   })
 
   it('should return undefined for an undefined url', () => {
     const baseUrl = 'https://example.com'
 
-    expect(resolveOrDropUrl(undefined, { ...baseContext, baseUrl })).toBeUndefined()
+    expect(cleanLoadedUrl(undefined, { ...baseContext, baseUrl })).toBeUndefined()
   })
 })
 
@@ -325,59 +329,6 @@ describe('cleanUrl', () => {
 
     expect(cleanUrl(undefined, { ...baseContext, cleanUrlFn })).toBeUndefined()
     expect(called).toBe(false)
-  })
-})
-
-describe('getComparedUrl', () => {
-  it('should resolve the url before the matcher reads it', () => {
-    const value = '/redirect/episode.mp3'
-    const context: TransformContext = {
-      ...baseContext,
-      baseUrl: 'https://example.com/post',
-      matchUrlFn: (url) => url.replace('https://example.com/redirect/', 'https://example.org/'),
-    }
-    const expected = 'https://example.org/episode.mp3'
-
-    expect(getComparedUrl(value, context)).toBe(expected)
-  })
-
-  it('should read the url through the cleaner when there is no matcher', () => {
-    const value = 'https://example.com/episode.mp3?utm_source=feed'
-    const context: TransformContext = {
-      ...baseContext,
-      cleanUrlFn: (url) => url.split('?')[0],
-    }
-    const expected = 'https://example.com/episode.mp3'
-
-    expect(getComparedUrl(value, context)).toBe(expected)
-  })
-
-  it('should return an empty string when the matcher answers with whitespace', () => {
-    const value = 'https://example.com/episode.mp3'
-    const context: TransformContext = { ...baseContext, matchUrlFn: () => ' ' }
-
-    expect(getComparedUrl(value, context)).toBe('')
-  })
-
-  it('should repair the url without a context', () => {
-    const value = 'https://example.com/episode.mp3?a=1&amp;b=2'
-    const expected = 'https://example.com/episode.mp3?a=1&b=2'
-
-    expect(getComparedUrl(value)).toBe(expected)
-  })
-})
-
-describe('skipBlankUrl', () => {
-  it('should return a url as written', () => {
-    const value = 'https://example.com/episode.mp3'
-
-    expect(skipBlankUrl(value)).toBe(value)
-  })
-
-  const blankValues: Array<[Nullish<string>]> = [[''], ['  '], ['\u0001'], [undefined]]
-
-  it.each(blankValues)('should return undefined for %p', (value) => {
-    expect(skipBlankUrl(value)).toBeUndefined()
   })
 })
 

@@ -66,13 +66,6 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
 
       expect(await transform(value, context)).toEqualHtml(expected)
     })
-
-    it('should leave a link whose match form is empty', async () => {
-      const value = '<p><a href="https://example.com/blog/post#sec">jump</a></p>'
-      const context: TransformContext = { ...pageContext, matchUrlFn: () => '' }
-
-      expect(await transform(value, context)).toEqualHtml(value)
-    })
   })
 
   describe('leaves untouched', () => {

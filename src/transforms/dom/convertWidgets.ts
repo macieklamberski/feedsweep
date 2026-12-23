@@ -3,7 +3,7 @@ import { removeHatenaPlayerCitation } from '../../cites/hatena.js'
 import { isSoundcloudStream } from '../../embeds/soundcloud.js'
 import type { DomTransform, TransformContext, WidgetResolver } from '../../types.js'
 import { attr, isElement, isNonWhitespaceText } from '../../utils/dom.js'
-import { cleanUrl, flashFileRegex, resolveOrDropUrl } from '../../utils/urls.js'
+import { cleanLoadedUrl, cleanUrl, flashFileRegex } from '../../utils/urls.js'
 import {
   createCaptionedFigure,
   createCitePlaceholder,
@@ -19,7 +19,6 @@ import {
   isResolvedIframe,
   prepareCiteMetadata,
   prepareEmbedMetadata,
-  prepareMediaMetadata,
   readPlayer,
   readPublishedCarrierUrl,
   resolveEmbedProbe,
@@ -221,19 +220,14 @@ export const convertWidgets: DomTransform = (context) => {
         }
 
         if (isMediaResult(metadata)) {
-          const src = resolveOrDropUrl(metadata.src, context)
+          const src = cleanLoadedUrl(metadata.src, context)
 
           if (!src) {
             continue
           }
 
-          const prepared = prepareMediaMetadata({ ...metadata, src }, context)
-
-          if (!prepared) {
-            continue
-          }
-
-          const mediaElement = createMediaElement(document, prepared)
+          const poster = cleanUrl(metadata.poster, context)
+          const mediaElement = createMediaElement(document, { ...metadata, src, poster })
           const target = carrierOrShell(element)
 
           target.replaceWith(captionMedia(document, mediaElement, target, metadata.title))
@@ -274,11 +268,9 @@ export const convertWidgets: DomTransform = (context) => {
         continue
       }
 
-      // resolveUrlFn rejects `about:blank`.
-      const resolved = resolveOrDropUrl(readPublishedCarrierUrl(element), context)
-      // This src is the publisher's own URL, not one minted from a parsed id, so it arrives
-      // with whatever tracking params they pasted.
-      const cleaned = cleanUrl(resolved, context)
+      // resolveUrlFn rejects `about:blank`. This src is the publisher's own URL, not one minted from
+      // a parsed id, so it arrives with whatever tracking params they pasted.
+      const cleaned = cleanLoadedUrl(readPublishedCarrierUrl(element), context)
 
       if (!cleaned) {
         continue

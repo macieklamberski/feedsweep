@@ -1,15 +1,8 @@
-import { isString, type NormalizeOptions, normalizeUrl, parseUrl } from 'trousse'
+import { composeUrlHooks, isString, type NormalizeOptions, normalizeUrl, parseUrl } from 'trousse'
 import type { Enclosure, TransformContext } from '../types.js'
 import { setInnerHtml } from './dom.js'
 import { getImageFingerprint, getSizeKeywordRank, getUrlSizeHint } from './images.js'
-import {
-  absoluteUrlRegex,
-  cleanUrl,
-  getComparedUrl,
-  resolveOrDropUrl,
-  resolveOrKeepUrl,
-  skipBlankUrl,
-} from './urls.js'
+import { absoluteUrlRegex, cleanUrl } from './urls.js'
 import { getEmbedSize } from './widgets.js'
 
 // Marks an injected element so a repeat run skips it and stripDuplicateEnclosures (an
@@ -49,13 +42,7 @@ export const buildUrlFingerprint = (
   isFile: boolean,
   context?: TransformContext,
 ): string => {
-  const compared = getComparedUrl(url, context)
-
-  if (!compared) {
-    return ''
-  }
-
-  return normalizeUrl(compared, {
+  return normalizeUrl(composeUrlHooks(context).matchUrl(url, context?.baseUrl), {
     ...mediaFingerprintOptions,
     stripFragment: isFile,
   })
@@ -70,9 +57,7 @@ export const buildMediaFingerprint = (element: Element, context?: TransformConte
   // An image fingerprint is already folded and carries no scheme. Only a host with a port parses,
   // as a scheme, and that only sorts its query.
   if (element.localName === 'img') {
-    const fingerprint = getImageFingerprint(src, context)
-
-    return fingerprint && normalizeUrl(fingerprint, mediaFingerprintOptions)
+    return normalizeUrl(getImageFingerprint(src, context), mediaFingerprintOptions)
   }
 
   return buildUrlFingerprint(src, isFileElement(element), context)
@@ -147,11 +132,6 @@ const dedupeImageEnclosures = (
     const key = getImageFingerprint(enclosure.url, context)
     const existingIndex = indexByKey.get(key)
 
-    if (!key) {
-      result.push(enclosure)
-      continue
-    }
-
     if (existingIndex === undefined) {
       indexByKey.set(key, result.length)
       result.push(enclosure)
@@ -217,30 +197,11 @@ const outranksRendition = (incoming: Enclosure, kept: Enclosure): boolean => {
   return false
 }
 
-// Whether the caller's hooks let the url an enclosure renders from through.
-const isAcceptedEnclosure = (enclosure: Enclosure, context: TransformContext): boolean => {
-  const url = resolveOrDropUrl(enclosure.playerUrl ?? enclosure.url, context)
-
-  return !!cleanUrl(url, context)
-}
-
-// The enclosure's own file stands in for a player the caller's hooks refuse.
-const dropRefusedPlayer = (enclosure: Enclosure, context: TransformContext): Enclosure => {
-  if (!enclosure.playerUrl || !enclosure.url || isAcceptedEnclosure(enclosure, context)) {
-    return enclosure
-  }
-
-  return { ...enclosure, playerUrl: undefined }
-}
-
-// A media group is one thing in several renditions, so only one of them renders. A group with
-// nothing to load renders nothing.
+// A media group is one thing in several renditions, so only one of them renders.
 const pickGroupRendition = (renditions: ReadonlyArray<Enclosure>): Enclosure | undefined => {
-  const renderable = renditions.filter((rendition) => rendition.url ?? rendition.playerUrl)
+  let picked = renditions[0]
 
-  let picked = renderable[0]
-
-  for (const rendition of renderable) {
+  for (const rendition of renditions) {
     if (outranksRendition(rendition, picked)) {
       picked = rendition
     }
@@ -261,9 +222,7 @@ const foldEqualMembers = (
     if (enclosure.groupIndex !== undefined && isString(enclosure.url)) {
       const fingerprint = buildUrlFingerprint(enclosure.url, isFileEnclosure(enclosure), context)
 
-      if (fingerprint) {
-        members.set(fingerprint, enclosure)
-      }
+      members.set(fingerprint, enclosure)
     }
   }
 
@@ -339,8 +298,9 @@ const collapseGroups = (
       continue
     }
 
-    const accepted = renditions.filter((rendition) => isAcceptedEnclosure(rendition, context))
-    const rendition = pickGroupRendition(accepted.length ? accepted : renditions)
+    // A group whose every url the caller's hooks refuse renders nothing.
+    const accepted = renditions.filter(({ playerUrl, url }) => cleanUrl(playerUrl ?? url, context))
+    const rendition = pickGroupRendition(accepted)
 
     if (rendition) {
       collapsed.push(rendition)
@@ -372,7 +332,11 @@ const extractNestedUrls = (url: string): Array<string> => {
 
 // rawvoice:embed carries the player as raw embed HTML: an iframe, or a native <audio> for the
 // enclosure's own file, or plain text.
-const extractEnclosureFromEmbed = (enclosure: Enclosure, document: Document): Enclosure => {
+const extractEnclosureFromEmbed = (
+  enclosure: Enclosure,
+  document: Document,
+  context: TransformContext,
+): Enclosure => {
   if (!enclosure.playerEmbed) {
     return enclosure
   }
@@ -390,12 +354,13 @@ const extractEnclosureFromEmbed = (enclosure: Enclosure, document: Document): En
   // The size moves whole from whichever source states one, the enclosure's own Media RSS
   // dimensions first and the frame's otherwise: a width the feed stated beside a height the iframe
   // stated is a box neither describes. A lone height is the size a fixed-height player states.
+  const { resolveUrl } = composeUrlHooks(context)
   const frameSize = getEmbedSize(frame, 0)
   const stated = rest.width || rest.height ? rest : frameSize
 
   return {
     ...rest,
-    url: skipBlankUrl(rest.url) ?? frame.getAttribute('src') ?? undefined,
+    url: resolveUrl(rest.url, context.baseUrl) ?? frame.getAttribute('src') ?? undefined,
     ...(stated.width && { width: stated.width }),
     ...(stated.height && { height: stated.height }),
   }
@@ -406,20 +371,22 @@ const readEnclosure = (
   document: Document,
   context: TransformContext,
 ): Enclosure => {
-  const extracted = extractEnclosureFromEmbed(enclosure, document)
+  const extracted = extractEnclosureFromEmbed(enclosure, document, context)
   let url = extracted.url
 
   if (isString(url)) {
     url = url.replace(strippedJsonAmpersandRegex, '&')
   }
 
-  const read: Enclosure = {
-    ...extracted,
-    url: resolveOrKeepUrl(url, context),
-    playerUrl: resolveOrKeepUrl(skipBlankUrl(extracted.playerUrl), context),
-  }
+  const { resolveUrl } = composeUrlHooks(context)
+  const playerUrl = resolveUrl(extracted.playerUrl, context.baseUrl)
 
-  return dropRefusedPlayer(read, context)
+  // A player a hook refuses is as good as absent, which leaves the enclosure's own file.
+  return {
+    ...extracted,
+    url: resolveUrl(url, context.baseUrl),
+    playerUrl: cleanUrl(playerUrl, context) ? playerUrl : undefined,
+  }
 }
 
 // A podcast host pairs a plain <enclosure> with a player page carrying the file url in a query
@@ -438,9 +405,10 @@ const mergePlayerEnclosures = (
       }
 
       // A url read out of a player page's query may name a page, so both keep their hash.
-      const fingerprint = buildUrlFingerprint(candidate.url, false, context)
-
-      return !!fingerprint && fingerprint === buildUrlFingerprint(nestedUrl, false, context)
+      return (
+        buildUrlFingerprint(candidate.url, false, context) ===
+        buildUrlFingerprint(nestedUrl, false, context)
+      )
     })
   }
 
@@ -459,10 +427,11 @@ const mergePlayerEnclosures = (
       }
 
       const file = result[fileIndex]
+      const pageUrl = cleanUrl(player.url, context) ? player.url : undefined
       // A player page often carries the display size the file entry lacks.
-      const merged: Enclosure = { ...player, ...file, playerUrl: file.playerUrl ?? player.url }
+      const merged: Enclosure = { ...player, ...file, playerUrl: file.playerUrl ?? pageUrl }
 
-      result[Math.min(playerIndex, fileIndex)] = dropRefusedPlayer(merged, context)
+      result[Math.min(playerIndex, fileIndex)] = merged
       removed.add(Math.max(playerIndex, fileIndex))
       break
     }

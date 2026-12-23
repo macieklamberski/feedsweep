@@ -197,11 +197,10 @@ describe('getImageFingerprint', () => {
     expect(wrapped).toBe(bare)
   })
 
-  it('should return an empty key when the matcher answers with nothing', () => {
-    const value = 'https://example.com/photo.jpg'
-    const context: TransformContext = { ...baseContext, matchUrlFn: () => '' }
+  it('should return an empty key for a blank url', () => {
+    const value = ' '
 
-    expect(getImageFingerprint(value, context)).toBe('')
+    expect(getImageFingerprint(value)).toBe('')
   })
 
   it('should drop the query so resize variants collapse', () => {

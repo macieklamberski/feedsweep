@@ -1,4 +1,3 @@
-import { resolveUrl } from 'trousse'
 import { hljsHighlightFn } from '../highlighters/hljs.js'
 import { assignVideoPosters } from '../transforms/dom/assignVideoPosters.js'
 import { canonicalizeAlignment } from '../transforms/dom/canonicalizeAlignment.js'
@@ -107,7 +106,7 @@ import { stripControlChars } from '../transforms/string/stripControlChars.js'
 import { stripOversizedBase64Sources } from '../transforms/string/stripOversizedBase64Sources.js'
 import { unwrapCdataComments } from '../transforms/string/unwrapCdataComments.js'
 import { unwrapCdataMarkers } from '../transforms/string/unwrapCdataMarkers.js'
-import type { DomTransform, ResolveUrlFn, StringTransform } from '../types.js'
+import type { DomTransform, StringTransform } from '../types.js'
 
 export const defaultStringTransforms: Array<StringTransform> = [
   stripControlChars,
@@ -422,8 +421,6 @@ export const defaultAllDomTransforms: Array<DomTransform> = defaultStandardDomTr
     return transform === injectEnclosures ? [transform, ...heuristicDomTransforms] : [transform]
   },
 )
-
-export const defaultResolveUrlFn: ResolveUrlFn = resolveUrl
 
 // Default code highlighter: highlight.js. Swap it via the highlightFn option.
 export const defaultHighlightFn = hljsHighlightFn

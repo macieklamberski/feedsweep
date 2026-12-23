@@ -2,6 +2,7 @@ import {
   coerceArray,
   collapseSlashRuns,
   composeQuery,
+  composeUrlHooks,
   fixEscapedAmpersands,
   isAnyOf,
   isString,
@@ -37,13 +38,11 @@ import {
 } from './dom.js'
 import {
   audioFileRegex,
+  cleanLoadedUrl,
   cleanUrl,
-  getComparedUrl,
   isMediaWikiFilePage,
   parseUrlOnHosts,
   repairUrl,
-  resolveOrDropUrl,
-  resolveOrKeepUrl,
   videoFileRegex,
 } from './urls.js'
 
@@ -150,18 +149,14 @@ type MatchUrl = {
 const matchedUrls = new WeakMap<TransformContext, Map<string, string>>()
 
 const applyMatcher = (url: string, context: TransformContext): string => {
-  if (!context.matchUrlFn && !context.cleanUrlFn) {
-    return url
-  }
+  const { resolveUrl, matchUrl } = composeUrlHooks(context)
+  // The query some platforms glue onto the path is no query to a matcher until it is opened.
+  const repaired = repairUrl(url)
+  const matched = matchUrl(repaired, context.baseUrl)
 
-  // A matcher reads the host, which a protocol-relative or site-relative url names only once
-  // resolved.
-  const resolved = repairUrl(resolveOrKeepUrl(repairUrl(url), context))
-  const matched = getComparedUrl(resolved, context)
-
-  // A matcher that changes nothing past the repairs leaves the url as written, which is what a
-  // resolver reads with no matcher.
-  if (matched === resolved) {
+  // A matcher that changes nothing leaves the value as written, which is what a resolver reads with
+  // no matcher. It can be a bare id, which resolves to a page of the site.
+  if (matched === (resolveUrl(repaired, context.baseUrl) ?? repaired)) {
     return url
   }
 
@@ -471,24 +466,6 @@ export const createIframe = (document: Document, src: string): HTMLElement => {
   return iframe
 }
 
-// Undefined when the caller's cleaner rejects the file.
-export const prepareMediaMetadata = (
-  metadata: MediaResolverResult,
-  context: TransformContext,
-): MediaResolverResult | undefined => {
-  const src = cleanUrl(metadata.src, context)
-
-  if (!src) {
-    return
-  }
-
-  return {
-    ...metadata,
-    src,
-    poster: cleanUrl(metadata.poster, context),
-  }
-}
-
 // The one native player every pass mints, whether the media came out of the markup or out of an
 // enclosure. The poster and the dimensions are written only on video, which is the only tag they
 // are valid on. Urls arrive resolved: a caller knows what its own source is relative to.
@@ -738,8 +715,8 @@ export const prepareEmbedMetadata = (
 ): Partial<EmbedResolverResult> => {
   return {
     ...cleanResultFields(metadata, context),
-    src: cleanUrl(resolveOrDropUrl(metadata.src, context), context),
-    url: cleanUrl(resolveOrDropUrl(metadata.url, context), context),
+    src: cleanLoadedUrl(metadata.src, context),
+    url: cleanLoadedUrl(metadata.url, context),
     thumbnail: cleanUrl(metadata.thumbnail, context),
     avatar: cleanUrl(metadata.avatar, context),
     date: parseOrKeepDate(metadata.date, context.parseDateFn),
