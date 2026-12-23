@@ -819,6 +819,20 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should keep the query of an href with no scheme', async () => {
+      const value =
+        '<iframe src="https://www.facebook.com/plugins/video.php?href=www.facebook.com/watch/?v=10153231379946729"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/video.php?v=10153231379946729',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=10153231379946729',
+        url: 'https://www.facebook.com/watch/?v=10153231379946729',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should keep the host of an href with no scheme as written', async () => {
       const value =
         '<iframe src="https://www.facebook.com/plugins/post.php?href=www.facebook.com/PageName/posts/123"></iframe>'

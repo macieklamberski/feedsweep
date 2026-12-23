@@ -6,6 +6,7 @@ import {
   cleanLoadedUrl,
   cleanUrl,
   completeNestedHost,
+  completeNestedQueryHost,
   getUrlHooks,
   parseHostedUrl,
   parseUrlOnHosts,
@@ -216,6 +217,32 @@ describe('completeNestedHost', () => {
 
   it.each(otherValues)('should keep %s as written', (value) => {
     expect(completeNestedHost(value)).toBe(value)
+  })
+})
+
+describe('completeNestedQueryHost', () => {
+  it('should complete a nested host whose url holds a query of its own', () => {
+    const value = 'https://www.facebook.com/plugins/video.php?href=www.facebook.com/watch/?v=12'
+    const expected =
+      'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=12'
+
+    expect(completeNestedQueryHost(value)).toBe(expected)
+  })
+
+  const keptUrls: Array<string> = [
+    'https://example.com/player?file=audio/one.mp3?autoplay=1',
+    'https://example.com/player?url=https://example.net/watch/?v=12',
+    'https://example.com/player?url=www.example.net/watch/',
+  ]
+
+  it.each(keptUrls)('should keep %s', (value) => {
+    expect(completeNestedQueryHost(value)).toBe(value)
+  })
+
+  it('should read a long run of parameters with no nested query', () => {
+    const value = `https://example.com/player?${'a=b/'.repeat(50_000)}`
+
+    expect(completeNestedQueryHost(value)).toBe(value)
   })
 })
 
