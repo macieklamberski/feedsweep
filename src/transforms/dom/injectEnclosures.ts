@@ -261,7 +261,7 @@ export const injectEnclosures: DomTransform = (context) => {
 
       // A url a resolver claimed, such as `youtube.com/watch`, is a page and no file to play, even
       // when the feed calls it a video.
-      if (isPlayerRefused && !enclosure.playerUrl && !isMediaFile(mediaSource)) {
+      if (isPlayerRefused && !enclosure.playerUrl && !isMediaFile(embedSource)) {
         continue
       }
 

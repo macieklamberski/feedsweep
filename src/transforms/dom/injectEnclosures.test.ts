@@ -611,6 +611,32 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(value)
     })
 
+    it('should inject the file when cleanUrlFn refuses its player and rewrites its url to one with no extension', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://feeds.soundcloud.com/stream/2386923495-linear-digressions-ai.mp3',
+            type: 'audio/mpeg',
+          },
+        ]),
+        widgetResolvers: [soundcloudEmbedResolver],
+        cleanUrlFn: (url) => {
+          if (url.includes('w.soundcloud.com')) {
+            return
+          }
+
+          return url.startsWith('https://proxy.example.com/') ? url : 'https://proxy.example.com/1'
+        },
+      }
+      const expected = html`
+        <audio src="https://proxy.example.com/1" controls data-enclosure=""></audio>
+        <p>Notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
     it('should inject the file when cleanUrlFn refuses the player built from its player url', async () => {
       const value = '<p>Notes</p>'
       const context: TransformContext = {
