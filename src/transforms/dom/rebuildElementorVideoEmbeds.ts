@@ -1,10 +1,11 @@
-import { composeUrlHooks, isString, toMap } from 'trousse'
+import { isString, toMap } from 'trousse'
 import { readDailymotionEmbedSrc } from '../../embeds/dailymotion.js'
 import { readVideopressEmbedSrc } from '../../embeds/videopress.js'
 import { readVimeoEmbedSrc } from '../../embeds/vimeo.js'
 import { readYoutubeEmbedSrc } from '../../embeds/youtube.js'
 import type { DomTransform } from '../../types.js'
 import { jsonAttr } from '../../utils/dom.js'
+import { getUrlHooks } from '../../utils/urls.js'
 import { createIframe } from '../../utils/widgets.js'
 
 const iframeSources = toMap({
@@ -17,7 +18,7 @@ const iframeSources = toMap({
 // Elementor's video widget ships an empty player div with the url only in a settings JSON.
 // A self-hosted source ships server-side as a real <video>, so only the embed sources are read.
 export const rebuildElementorVideoEmbeds: DomTransform = (context) => (document) => {
-  const { resolveTypedUrl } = composeUrlHooks(context)
+  const { resolveTypedUrl } = getUrlHooks(context)
 
   for (const widget of document.querySelectorAll('.elementor-widget-video[data-settings]')) {
     // The attribute reads back as decoded JSON, since the parser unescapes the entities.

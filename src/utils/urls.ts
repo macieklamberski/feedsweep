@@ -191,7 +191,7 @@ const parseCarrierUrl = (url: string): URL | undefined => {
 
 // The one reading of every url a reader gets, whatever carried it. The host is checked on the url
 // as written, with `isHostOf` where a platform's subdomains serve other sites, and the glued-query
-// and whitespace repairs run after it, so a frame no resolver claims keeps `readCarrierUrl`'s url.
+// and whitespace repairs run after it, so a frame no resolver claims keeps its published url.
 export const parseUrlOnHosts = (
   url: Nullish<string | URL>,
   hosts: string | ReadonlyArray<string>,
@@ -244,6 +244,25 @@ export const parseRepairedUrl = (url: Nullish<string>): URL | undefined => {
   return parseCarrierUrl(repairUrl(url))
 }
 
+const defaultUrlHooks = composeUrlHooks()
+const urlHooksByContext = new WeakMap<TransformContext, ComposedUrlHooks>()
+
+// The caller's url hooks, composed once per context.
+export const getUrlHooks = (context?: TransformContext): ComposedUrlHooks => {
+  if (!context) {
+    return defaultUrlHooks
+  }
+
+  let hooks = urlHooksByContext.get(context)
+
+  if (!hooks) {
+    hooks = composeUrlHooks(context)
+    urlHooksByContext.set(context, hooks)
+  }
+
+  return hooks
+}
+
 // A url the resolver refuses stays as written, and so does an absolute one: a repair is a guess on
 // a site no resolver knows, and only the caller's cleaner may change a url passed through.
 export const resolveOrKeepUrl = (url: string, context: TransformContext): string => {
@@ -251,13 +270,13 @@ export const resolveOrKeepUrl = (url: string, context: TransformContext): string
     return url
   }
 
-  return composeUrlHooks(context).resolveUrl(url, context.baseUrl) ?? url
+  return getUrlHooks(context).resolveUrl(url, context.baseUrl) ?? url
 }
 
 // The url written to the output. One the resolver refuses is cleaned as published. Undefined means
 // the cleaner rejected it.
 export const cleanUrl = (url: Nullish<string>, context: TransformContext): string | undefined => {
-  return composeUrlHooks(context).cleanUrl(url, context.baseUrl)
+  return getUrlHooks(context).cleanUrl(url, context.baseUrl)
 }
 
 // The url of a player or a file the reader loads: cleaned, or nothing when a hook refuses it.
@@ -265,7 +284,7 @@ export const cleanLoadedUrl = (
   url: Nullish<string>,
   context: TransformContext,
 ): string | undefined => {
-  const hooks = composeUrlHooks(context)
+  const hooks = getUrlHooks(context)
 
   return hooks.cleanUrl(hooks.resolveUrl(url, context.baseUrl))
 }

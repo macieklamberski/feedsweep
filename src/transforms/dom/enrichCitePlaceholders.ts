@@ -1,6 +1,6 @@
-import { composeUrlHooks } from 'trousse'
 import type { CiteRef, DomTransform } from '../../types.js'
 import { attr } from '../../utils/dom.js'
+import { getUrlHooks } from '../../utils/urls.js'
 import {
   createPlaceholderEnricher,
   prepareCiteMetadata,
@@ -10,7 +10,7 @@ import {
 // A cite placeholder carrying only the provider and url the feed markup gave it.
 export const enrichCitePlaceholders: DomTransform = (context) => {
   const { enrichCiteFn, baseUrl } = context
-  const { resolveUrl } = composeUrlHooks(context)
+  const { resolveUrl } = getUrlHooks(context)
 
   if (!enrichCiteFn) {
     return () => {}

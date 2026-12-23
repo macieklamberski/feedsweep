@@ -1,6 +1,5 @@
 import { parseSrcset as parseRawSrcset } from 'srcset'
 import {
-  composeUrlHooks,
   decodePercent,
   escapeRegex,
   getPathSegments,
@@ -14,7 +13,13 @@ import {
 import { extractVideoId, hosts as youtubeHosts } from '../embeds/youtube.js'
 import type { TransformContext } from '../types.js'
 import { pixelDimensionLimit } from './dom.js'
-import { isFileName, isUsableSrc, parseUrlOnHosts, placeholderBaseUrl } from './urls.js'
+import {
+  getUrlHooks,
+  isFileName,
+  isUsableSrc,
+  parseUrlOnHosts,
+  placeholderBaseUrl,
+} from './urls.js'
 
 // The parser reads a bare `225w` with no url as that candidate's url, and a proxy 404s on it.
 // Jetpack's feed export keeps only the first url, `…768w, 225w, 563w`, while the page has them all.
@@ -150,7 +155,7 @@ const dimensionSuffixRegex = /[-_]\d{1,5}x\d{1,5}(\.[a-z0-9]+)$/i
 // A key two renditions of one image share, whatever their size or crop. A proxied copy shares it
 // when the caller's matchUrlFn unwraps the proxy. An empty key names no image and equals no other.
 export const getImageFingerprint = (rawUrl: string, context?: TransformContext): string => {
-  const compared = composeUrlHooks(context).matchUrl(rawUrl, context?.baseUrl)
+  const compared = getUrlHooks(context).matchUrl(rawUrl, context?.baseUrl)
 
   // With stripScheme the result would not parse, so the scheme goes when the key is built.
   const normalized = normalizeUrl(compared, {

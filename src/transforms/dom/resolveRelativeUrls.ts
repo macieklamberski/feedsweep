@@ -1,9 +1,9 @@
 import { stringifySrcset } from 'srcset'
-import { collapseSlashRuns, composeUrlHooks, isString } from 'trousse'
+import { collapseSlashRuns, isString } from 'trousse'
 import type { DomTransform, TransformContext } from '../../types.js'
 import { svgHrefAttribute } from '../../utils/dom.js'
 import { countSrcsetCandidates, parseSrcset } from '../../utils/images.js'
-import { absoluteUrlRegex, resolveOrKeepUrl, urlAttributes } from '../../utils/urls.js'
+import { absoluteUrlRegex, getUrlHooks, resolveOrKeepUrl, urlAttributes } from '../../utils/urls.js'
 import { paramObjectSelector } from '../../utils/widgets.js'
 
 const hostPrefixedUrlRegex =
@@ -60,7 +60,7 @@ const resolveSrcset = (element: Element, context: TransformContext): void => {
 
   const resolved = entries.map((entry) => ({
     ...entry,
-    url: composeUrlHooks(context).resolveUrl(entry.url, context.baseUrl) ?? entry.url,
+    url: getUrlHooks(context).resolveUrl(entry.url, context.baseUrl) ?? entry.url,
   }))
 
   element.setAttribute('srcset', stringifySrcset(resolved))

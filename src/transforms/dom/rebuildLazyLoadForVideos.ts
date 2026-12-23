@@ -1,9 +1,8 @@
-import { composeUrlHooks } from 'trousse'
 import { hosts as vimeoHosts, vimeoResolveEmbed } from '../../embeds/vimeo.js'
 import { hosts as youtubeHosts, youtubeResolveEmbed } from '../../embeds/youtube.js'
 import type { DomTransform } from '../../types.js'
 import { attr } from '../../utils/dom.js'
-import { parseUrlOnHosts } from '../../utils/urls.js'
+import { getUrlHooks, parseUrlOnHosts } from '../../utils/urls.js'
 import { createIframe } from '../../utils/widgets.js'
 
 const vimeoOrigin = 'https://vimeo.com'
@@ -25,7 +24,7 @@ const readPlayerSrc = (url: string | undefined): string | undefined => {
 
 // Lazy Load for Videos ships a facade anchor with the watch url and builds the iframe on click.
 export const rebuildLazyLoadForVideos: DomTransform = (context) => (document) => {
-  const { resolveUrl } = composeUrlHooks(context)
+  const { resolveUrl } = getUrlHooks(context)
 
   for (const anchor of document.querySelectorAll('a.preview-lazyload')) {
     // The plugin writes Vimeo's api path, `/videos/{id}`, in data-video-uri, which names no host.
