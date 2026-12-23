@@ -299,6 +299,17 @@ export const completeNestedHost = (url: string): string => {
   return completed
 }
 
+// A parameter whose value holds a path and a query of its own.
+const nestedQueryRegex = /([?&][^=&?#]+=)([^&?#/:]+\/[^&?#]*\?)/
+
+// `?href=www.facebook.com/watch/?v=1` written unencoded. The repair reads the second `?` as an
+// `&` unless a scheme marks the nested url, and the nested url then loses its query.
+export const completeNestedQueryHost = (url: string): string => {
+  return url.replace(nestedQueryRegex, (_match, parameter: string, nested: string) => {
+    return `${parameter}${completeNestedHost(nested)}`
+  })
+}
+
 const urlHooksByContext = new WeakMap<TransformContext, ComposedUrlHooks>()
 
 // The caller's url hooks, composed once per context.

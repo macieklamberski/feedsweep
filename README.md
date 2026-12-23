@@ -176,14 +176,10 @@ const result = tidyContent(html, {
   // trousse `repairUrl` repaired, and only an absolute http(s) answer is kept.
   resolveUrlFn: (url, baseUrl) => resolve(url, baseUrl),
   // Rewrite the links and the embed, cite and enclosure urls feedsweep writes: unwrap redirects and strip tracking params.
-  // It gets the resolved url, or a link resolveUrlFn refuses, such as `mailto:`, as published. Return a url it cannot
-  // read unchanged. An empty answer or `undefined` drops the url: a link loses its href and an enclosure is not injected.
   cleanUrlFn: purifyUrl,
   // Give the form a url is compared by in every duplicate check, and recognised by as a player or an emoji. It is never
   // written to the output. Defaults to cleanUrlFn. The image proxy unwrappers, such as Jetpack's, Blogger's, Gmail's and
-  // Invision Community's, let a resized copy match its source and a proxied emoji be recognised. The trousse repairs let
-  // `/a//b.mp3` match `/a/b.mp3`. They can break a working url, so keep them out of cleanUrlFn, and run them after the
-  // unwrap, which reads the `//`.
+  // Invision Community's, let a resized copy match its source and a proxied emoji be recognised.
   matchUrlFn: (url) => {
     const unwrappers = [...defaultUnwrappers, ...downloadMeasurementUnwrappers, ...imageProxyUnwrappers]
     let unwrapped = url
@@ -208,8 +204,7 @@ const result = tidyContent(html, {
   // src when the placeholder has them; answer positionally, one entry per embed in the same order,
   // undefined where nothing was found.
   enrichEmbedFn: (embeds) => Promise.all(embeds.map(({ provider, id, url }) => fetchMetadata(provider, id, url))),
-  // Populate cite placeholder fields the card markup does not carry. Positional, like enrichEmbedFn. A cite whose url
-  // resolveUrlFn refuses is not sent.
+  // Populate cite placeholder fields the card markup does not carry. Positional, like enrichEmbedFn.
   enrichCiteFn: (cites) => Promise.all(cites.map(({ provider, url }) => fetchCite(provider, url))),
   // Normalize a cite card's site-formatted display date (e.g. "2018.10.14"); return
   // undefined to keep the raw string verbatim.
