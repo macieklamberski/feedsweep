@@ -479,4 +479,14 @@ describeForEachParser('normalizeAnchoredHeadings', (parseHtml) => {
 
     expect(twice).toEqualHtml(once)
   })
+
+  describe('a permalink written wrong', () => {
+    it('should read a permalink percent-encoded as a whole', async () => {
+      const value =
+        '<h2>Tools<a href="https%3A%2F%2Fthu-le.com%2Fblog%2Fhow-i-track-my-finances%23tools">#</a></h2>'
+      const expected = '<h2><a id="tools" href="#tools"></a>Tools</h2>'
+
+      expect(await transform(value, samePageContext)).toEqualHtml(expected)
+    })
+  })
 })

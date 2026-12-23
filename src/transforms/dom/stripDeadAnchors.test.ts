@@ -192,6 +192,13 @@ describeForEachParser('stripDeadAnchors', (parseHtml) => {
 
     expect(twice).toEqualHtml(once)
   })
+
+  it('should unwrap a javascript: href behind a non-breaking space', async () => {
+    const value = '<p><a href="&nbsp;javascript:void(0)">action</a></p>'
+    const expected = '<p>action</p>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
 })
 
 describeForEachParser('stripDeadAnchors in the pipeline', (parseHtml) => {

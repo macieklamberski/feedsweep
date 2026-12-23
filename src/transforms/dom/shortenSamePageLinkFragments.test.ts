@@ -168,6 +168,15 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
 
     expect(twice).toEqualHtml(once)
   })
+
+  describe('with a link written wrong', () => {
+    it('should shorten a same-page link percent-encoded as a whole', async () => {
+      const value = '<p><a href="https%3A%2F%2Fexample.com%2Fblog%2Fpost%23sec">jump</a></p>'
+      const expected = '<p><a href="#sec">jump</a></p>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+  })
 })
 
 describeForEachParser('shortenSamePageLinkFragments after the url passes', (parseHtml) => {

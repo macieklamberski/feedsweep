@@ -42,7 +42,7 @@ export const shortenSamePageLinkFragments: DomTransform = (context) => {
     let targetFragments: Set<string> | undefined
 
     for (const anchor of document.querySelectorAll('a[href]')) {
-      const href = anchor.getAttribute('href')
+      const href = hooks.repairUrl(anchor.getAttribute('href'))
 
       if (!href || href.startsWith('#')) {
         continue
