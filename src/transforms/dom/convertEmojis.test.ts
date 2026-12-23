@@ -414,6 +414,23 @@ describeForEachParser('convertEmojis', (parseHtml) => {
       expect(await transformMatching(value, matchUrlFn)).toEqualHtml(expected)
     })
 
+    it('should hand matchUrlFn the relative src of a proxied emoji resolved', async () => {
+      const value = '<p><img src="/proxy/2764.png" alt=""></p>'
+      const context: TransformContext = {
+        ...baseContext,
+        baseUrl: 'https://example.com/post',
+        matchUrlFn: (url) => {
+          return url === 'https://example.com/proxy/2764.png'
+            ? 'https://static.xx.fbcdn.net/images/emoji.php/v9/t6c/1/16/2764.png'
+            : url
+        },
+      }
+      const expected = '<p>❤️</p>'
+      const document = parseHtml(value)
+
+      expect(await applyDomTransforms(document, [convertEmojis(context)])).toEqualHtml(expected)
+    })
+
     it('should mark a kept picture and keep the src matchUrlFn maps as written', async () => {
       const value = html`
         <p>
