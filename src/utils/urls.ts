@@ -1,3 +1,4 @@
+// biome-ignore-all lint/plugin/noUrlHookBypass: The url module: it holds the only parse of a raw url.
 import {
   audioExtensions,
   type ComposedUrlHooks,
@@ -11,6 +12,7 @@ import {
   getQueryParam,
   imageExtensions,
   isHostOrSubdomainOf,
+  type MatchedUrl,
   type Nullish,
   parseMatchedUrl,
   parseUrl,
@@ -89,7 +91,7 @@ export const isMediaWikiFilePage = (value: string): boolean => {
     return false
   }
 
-  const title = getQueryParam(parseUrl(value, placeholderBaseUrl), 'title')
+  const title = getQueryParam(parseWrittenUrl(value), 'title')
 
   return title?.includes(':') ?? false
 }
@@ -189,11 +191,11 @@ const parseCarrierUrl = (url: string): URL | undefined => {
   return parseUrl(url) ?? parseUrl(url, placeholderBaseUrl)
 }
 
-// The one reading of every url a reader gets, whatever carried it. The host is checked on the url
-// as written, with `isHostOf` where a platform's subdomains serve other sites, and the glued-query
+// The one reading of every url a reader gets, whatever carried it. The host is checked on the
+// matched url, with `isHostOf` where a platform's subdomains serve other sites, and the glued-query
 // and whitespace repairs run after it, so a frame no resolver claims keeps its published url.
 export const parseUrlOnHosts = (
-  url: Nullish<string | URL>,
+  url: Nullish<MatchedUrl | URL>,
   hosts: string | ReadonlyArray<string>,
   isOnHost: (url: URL, hosts: string | ReadonlyArray<string>) => boolean = isHostOrSubdomainOf,
 ): URL | undefined => {
@@ -236,7 +238,7 @@ export const repairUrl = (url: string): string => {
 
 // A carrier url on any host, read through the class repairs `parseUrlOnHosts` runs after its
 // host check: a pass that unwraps a proxy on whatever site hosts it has no host list to check.
-export const parseRepairedUrl = (url: Nullish<string>): URL | undefined => {
+export const parseRepairedUrl = (url: Nullish<MatchedUrl>): URL | undefined => {
   if (!url) {
     return
   }
@@ -244,7 +246,22 @@ export const parseRepairedUrl = (url: Nullish<string>): URL | undefined => {
   return parseCarrierUrl(repairUrl(url))
 }
 
+// The same reading for a player any site can host, where a url naming no host is no player.
+export const parseHostedUrl = (url: Nullish<MatchedUrl>): URL | undefined => {
+  if (!url) {
+    return
+  }
+
+  return parseUrl(repairUrl(url))
+}
+
 const defaultUrlHooks = composeUrlHooks()
+
+// A url read for the file name, format or size it states, which a caller's matcher may drop.
+export const parseWrittenUrl = (url: Nullish<string>): URL | undefined => {
+  return parseMatchedUrl(defaultUrlHooks.matchUrl(url), placeholderBaseUrl)
+}
+
 const urlHooksByContext = new WeakMap<TransformContext, ComposedUrlHooks>()
 
 // The caller's url hooks, composed once per context.
@@ -265,12 +282,16 @@ export const getUrlHooks = (context?: TransformContext): ComposedUrlHooks => {
 
 // A url the resolver refuses stays as written, and so does an absolute one: a repair is a guess on
 // a site no resolver knows, and only the caller's cleaner may change a url passed through.
-export const resolveOrKeepUrl = (url: string, context: TransformContext): string => {
+export const resolveOrKeepUrl = (
+  url: string,
+  context: TransformContext | undefined,
+  baseUrl = context?.baseUrl,
+): string => {
   if (absoluteUrlRegex.test(url)) {
     return url
   }
 
-  return getUrlHooks(context).resolveUrl(url, context.baseUrl) ?? url
+  return getUrlHooks(context).resolveUrl(url, baseUrl) ?? url
 }
 
 // The url written to the output. One the resolver refuses is cleaned as published. Undefined means

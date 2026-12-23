@@ -56,13 +56,15 @@ const readFallbackPollId = (fallback: Element, context: TransformContext): strin
   const named = fallback.querySelector('a[href], iframe[src]')
   const url =
     named?.localName === 'iframe' ? matchUrl(readCarrierUrl(named), context) : attr(named, 'href')
-  const frame = parseUrlOnHosts(url, 'poll.fm')
+  const frame = parseUrlOnHosts(matchUrl(url, context), 'poll.fm')
 
   if (frame) {
     return crowdsignalResolveEmbed(frame)?.id
   }
 
-  return retiredPollPathRegex.exec(parseUrlOnHosts(url, 'polldaddy.com')?.pathname ?? '')?.[1]
+  return retiredPollPathRegex.exec(
+    parseUrlOnHosts(matchUrl(url, context), 'polldaddy.com')?.pathname ?? '',
+  )?.[1]
 }
 
 // Crowdsignal's loader script, `secure.polldaddy.com/p/{id}.js` or the same path on
@@ -71,7 +73,7 @@ const readFallbackPollId = (fallback: Element, context: TransformContext): strin
 export const crowdsignalScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="polldaddy.com/p/" i]',
   (element, context) => {
-    const loader = parseUrlOnHosts(attr(element, 'src'), 'polldaddy.com')
+    const loader = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), 'polldaddy.com')
     const pollId = loaderPathRegex.exec(loader?.pathname ?? '')?.[1]
 
     if (!pollId) {

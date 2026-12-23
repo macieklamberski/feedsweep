@@ -1,8 +1,13 @@
 import { encodePathSegment, getPathSegments, getQueryParam, isAnyOf, type Nullish } from 'trousse'
-import type { Companions, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import type {
+  Companions,
+  EmbedResolverResult,
+  ResolveUrlEmbed,
+  TransformContext,
+} from '../types.js'
 import { attr, find, text } from '../utils/dom.js'
 import { isFileName, parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'slideshare'
 
@@ -62,8 +67,11 @@ export const slideshareResolveEmbed: ResolveUrlEmbed = (url) => {
 
 const captionLinkSelector = 'a[href*="slideshare.net/" i]'
 
-const readPageSegments = (anchor: Nullish<Element>): Array<string> => {
-  const parsed = parseUrlOnHosts(attr(anchor, 'href'), hosts)
+const readPageSegments = (
+  anchor: Nullish<Element>,
+  context: TransformContext | undefined,
+): Array<string> => {
+  const parsed = parseUrlOnHosts(matchUrl(attr(anchor, 'href'), context), hosts)
 
   return parsed ? getPathSegments(parsed) : []
 }
@@ -73,19 +81,22 @@ const readPageSegments = (anchor: Nullish<Element>): Array<string> => {
 // sentence.
 type CaptionLinks = { page?: Element; owner?: Element }
 
-const findCaptionLinks = (caption: Nullish<Element>): CaptionLinks => {
+const findCaptionLinks = (
+  caption: Nullish<Element>,
+  context: TransformContext | undefined,
+): CaptionLinks => {
   // A blog plugin captions the iframe with a link to the player url, its text `slideshare.net`.
   const page = find(caption, captionLinkSelector, (anchor) => {
-    const segments = readPageSegments(anchor)
+    const segments = readPageSegments(anchor, context)
 
     return segments.length > 1 && !segments.some((segment) => isAnyOf(segment, 'embed_code'))
   })
-  const [account] = readPageSegments(page)
+  const [account] = readPageSegments(page, context)
   // A route word has the shape of a handle: the 2008 caption offers `slideshare.net/upload` one
   // anchor after the deck it names.
   const owner = account
     ? find(caption, captionLinkSelector, (anchor) => {
-        const segments = readPageSegments(anchor)
+        const segments = readPageSegments(anchor, context)
         const [handle] = segments
 
         return segments.length === 1 && handle === account
@@ -95,8 +106,11 @@ const findCaptionLinks = (caption: Nullish<Element>): CaptionLinks => {
   return { page, owner }
 }
 
-const readCaption = ({ page, owner }: CaptionLinks): Partial<EmbedResolverResult> => {
-  const [account] = readPageSegments(owner)
+const readCaption = (
+  { page, owner }: CaptionLinks,
+  context: TransformContext | undefined,
+): Partial<EmbedResolverResult> => {
+  const [account] = readPageSegments(owner, context)
 
   return {
     url: attr(page, 'href'),
@@ -123,7 +137,11 @@ const skipEmptyBlocks = (node: Nullish<Element>): Nullish<Element> => {
 // The pre-2015 snippets wrap the player and the caption in one `__ss_{id}` div named for the deck.
 // The share dialog dropped that wrapper and ships the caption as the block right after the
 // iframe, where Blogger and WordPress leave it.
-const findCaption = (element: Element, wrapper: Nullish<Element>): Nullish<Element> => {
+const findCaption = (
+  element: Element,
+  wrapper: Nullish<Element>,
+  context: TransformContext | undefined,
+): Nullish<Element> => {
   if (wrapper) {
     return wrapper
   }
@@ -140,7 +158,7 @@ const findCaption = (element: Element, wrapper: Nullish<Element>): Nullish<Eleme
     (parent?.lastElementChild === element ? skipEmptyBlocks(parent.nextElementSibling) : undefined)
 
   // A block naming a deck without its owner is prose about the next deck as often as a caption.
-  if (!readCaption(findCaptionLinks(candidate)).author) {
+  if (!readCaption(findCaptionLinks(candidate, context), context).author) {
     return
   }
 
@@ -150,7 +168,11 @@ const findCaption = (element: Element, wrapper: Nullish<Element>): Nullish<Eleme
 // An editor that rewrote the snippet moved its player out of the __ss_ div: the deck's link stays
 // before the player and the owner's line after it, each beside the player or beside the block
 // holding it. The deck's link is the one naming the slug the swf query names.
-const readSplitCaption = (player: Element, slug: string): Partial<EmbedResolverResult> => {
+const readSplitCaption = (
+  player: Element,
+  slug: string,
+  context: TransformContext | undefined,
+): Partial<EmbedResolverResult> => {
   const listSiblings = (
     direction: 'previousElementSibling' | 'nextElementSibling',
   ): Array<Nullish<Element>> => {
@@ -183,13 +205,13 @@ const readSplitCaption = (player: Element, slug: string): Partial<EmbedResolverR
   const before = listSiblings('previousElementSibling')
   const after = listSiblings('nextElementSibling')
   const page = findAnchor(before, (anchor) => {
-    const [, pageSlug] = readPageSegments(anchor)
+    const [, pageSlug] = readPageSegments(anchor, context)
 
     return pageSlug === slug
   })
-  const [account] = readPageSegments(page)
+  const [account] = readPageSegments(page, context)
   const owner = findAnchor([...before, ...after], (anchor) => {
-    const segments = readPageSegments(anchor)
+    const segments = readPageSegments(anchor, context)
     const [handle] = segments
 
     return segments.length === 1 && handle === account
@@ -200,12 +222,17 @@ const readSplitCaption = (player: Element, slug: string): Partial<EmbedResolverR
     return {}
   }
 
-  return readCaption({ page, owner })
+  return readCaption({ page, owner }, context)
 }
 
 // Blogger lets a post run on inside the caption block, so only the run from the deck's link to
 // the owner's goes, with any link to SlideShare's home page in the block.
-const findAttribution = (caption: Element, page: Element, owner: Element): Array<ChildNode> => {
+const findAttribution = (
+  caption: Element,
+  page: Element,
+  owner: Element,
+  context: TransformContext | undefined,
+): Array<ChildNode> => {
   let container = page
 
   while (!container.contains(owner) && container.parentElement) {
@@ -217,7 +244,7 @@ const findAttribution = (caption: Element, page: Element, owner: Element): Array
   const ownerIndex = nodes.findIndex((node) => node.contains(owner))
 
   const homeLinks = Array.from(caption.querySelectorAll(captionLinkSelector)).filter((anchor) => {
-    const parsed = parseUrlOnHosts(attr(anchor, 'href'), hosts)
+    const parsed = parseUrlOnHosts(matchUrl(attr(anchor, 'href'), context), hosts)
 
     return parsed && getPathSegments(parsed).length === 0
   })
@@ -228,23 +255,24 @@ const findAttribution = (caption: Element, page: Element, owner: Element): Array
 const consumeCaption = (
   element: Nullish<Element>,
   wrapper: Nullish<Element>,
+  context: TransformContext | undefined,
 ): Partial<EmbedResolverResult> & Companions => {
   if (!element) {
     return {}
   }
 
-  const caption = findCaption(element, wrapper)
+  const caption = findCaption(element, wrapper, context)
 
   if (!caption) {
     return {}
   }
 
-  const { page, owner } = findCaptionLinks(caption)
-  const fields = readCaption({ page, owner })
+  const { page, owner } = findCaptionLinks(caption, context)
+  const fields = readCaption({ page, owner }, context)
 
   // Removing the __ss_{id} wrapper would take the player inside it with the caption.
   if (!wrapper && page && owner && fields.author) {
-    return { ...fields, companions: findAttribution(caption, page, owner) }
+    return { ...fields, companions: findAttribution(caption, page, owner, context) }
   }
 
   return fields
@@ -291,7 +319,7 @@ const readWrapper = (element: Nullish<Element>): DeckWrapper => {
 
 // The embed url names the deck and nothing else, so its page, its name and its owner come from
 // the caption the snippet ships with the iframe, the same one the Flash repair reads.
-const slideshareResolveIframeEmbed: ResolveUrlEmbed = (url, element) => {
+const slideshareResolveIframeEmbed: ResolveUrlEmbed = (url, element, context) => {
   const resolved = slideshareResolveEmbed(url)
 
   if (!resolved) {
@@ -299,7 +327,7 @@ const slideshareResolveIframeEmbed: ResolveUrlEmbed = (url, element) => {
   }
 
   const { wrapper } = readWrapper(element)
-  const caption = consumeCaption(element, wrapper)
+  const caption = consumeCaption(element, wrapper, context)
   const title = caption.title ?? attr(element, 'title')
 
   return { ...resolved, ...caption, title }
@@ -314,7 +342,7 @@ export const slideshareIframeEmbedResolver = createUrlEmbedResolver(
 // Flash died in 2020 and these embeds have rendered nothing since, but the markup is still in
 // old posts and their feeds. The numeric id in the wrapper is the same id the modern embed
 // route accepts, so the dead player can be replaced by one that works.
-const slideshareFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
+const slideshareFlashResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   if (!flashPlayerPathRegex.test(url.pathname)) {
     return
   }
@@ -338,7 +366,9 @@ const slideshareFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // The player names the deck itself only once the __ss_ div around it is gone.
   const isPlayer = wrapper?.localName === 'object' || wrapper?.localName === 'embed'
   const caption =
-    wrapper && slug && isPlayer ? readSplitCaption(wrapper, slug) : consumeCaption(element, wrapper)
+    wrapper && slug && isPlayer
+      ? readSplitCaption(wrapper, slug, context)
+      : consumeCaption(element, wrapper, context)
 
   return composeEmbed(deck, { ...caption, url: caption.url ?? composed })
 }

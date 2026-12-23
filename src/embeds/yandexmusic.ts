@@ -1,8 +1,8 @@
-import { encodePathSegment, getPathSegments, isAnyOf, parseUrl } from 'trousse'
-import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import { encodePathSegment, getPathSegments, isAnyOf } from 'trousse'
+import type { EmbedResolverResult, ResolveUrlEmbed, TransformContext } from '../types.js'
 import { attr, setInnerHtml, text } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'yandexmusic'
 
@@ -90,7 +90,7 @@ const readYandexMusicItem = (url: URL): YandexMusicItem | undefined => {
   // The old share dialog put the route in the hash, `/iframe/#album/{album}`, which the player
   // still reads and redirects onto its path.
   if (rest.length === 0) {
-    const hash = parseUrl(url)?.hash.slice(1) ?? ''
+    const hash = url.hash.slice(1)
 
     return readRoute(hash.split('/').filter(Boolean))
   }
@@ -160,8 +160,8 @@ const readFallbackAnchors = (element: Element | undefined): Array<Element> => {
   return Array.from(container.querySelectorAll('a[href]'))
 }
 
-const readAnchorRoute = (anchor: Element): string => {
-  const parsed = parseUrlOnHosts(attr(anchor, 'href'), hosts)
+const readAnchorRoute = (anchor: Element, context: TransformContext | undefined): string => {
+  const parsed = parseUrlOnHosts(matchUrl(attr(anchor, 'href'), context), hosts)
 
   if (!parsed) {
     return ''
@@ -172,10 +172,15 @@ const readAnchorRoute = (anchor: Element): string => {
   return route
 }
 
-const readFallback = (element: Element | undefined): Partial<EmbedResolverResult> => {
+const readFallback = (
+  element: Element | undefined,
+  context: TransformContext | undefined,
+): Partial<EmbedResolverResult> => {
   const anchors = readFallbackAnchors(element)
-  const title = anchors.find((anchor) => isAnyOf(readAnchorRoute(anchor), ['album', 'track']))
-  const artist = anchors.find((anchor) => isAnyOf(readAnchorRoute(anchor), 'artist'))
+  const title = anchors.find((anchor) =>
+    isAnyOf(readAnchorRoute(anchor, context), ['album', 'track']),
+  )
+  const artist = anchors.find((anchor) => isAnyOf(readAnchorRoute(anchor, context), 'artist'))
 
   return {
     title: text(title),
@@ -183,14 +188,14 @@ const readFallback = (element: Element | undefined): Partial<EmbedResolverResult
   }
 }
 
-const yandexMusicResolveEmbed: ResolveUrlEmbed = (url, element) => {
+const yandexMusicResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   const item = readYandexMusicItem(url)
 
   if (!item) {
     return
   }
 
-  return { ...composeYandexMusicEmbed(item), ...readFallback(element) }
+  return { ...composeYandexMusicEmbed(item), ...readFallback(element, context) }
 }
 
 // Yandex Music's player iframe, on its path or hash route, and its retired Flash track player in

@@ -1,7 +1,7 @@
-import { getQueryParam, parseUrl } from 'trousse'
+import { getQueryParam } from 'trousse'
 import type { WidgetResolver } from '../types.js'
-import { audioFileRegex, placeholderBaseUrl } from '../utils/urls.js'
-import { readRepairedCarrierUrl } from '../utils/widgets.js'
+import { audioFileRegex, parseRepairedUrl } from '../utils/urls.js'
+import { matchUrl, readCarrierUrl, resolveNestedUrl } from '../utils/widgets.js'
 
 // A Tumblr audio post frames its player page, which a native <audio> cannot play. The page url
 // names the file in its `audio_file` query value, so the file plays as the native element.
@@ -10,8 +10,8 @@ export const tumblrMediaResolver: WidgetResolver = {
   kind: 'media',
   selector: 'iframe.tumblr_audio_player',
   extract: (element, context) => {
-    const parsed = parseUrl(readRepairedCarrierUrl(element, context), placeholderBaseUrl)
-    const file = getQueryParam(parsed, 'audio_file')
+    const player = parseRepairedUrl(matchUrl(readCarrierUrl(element), context))
+    const file = player && resolveNestedUrl(getQueryParam(player, 'audio_file'), player, context)
 
     if (!file || !audioFileRegex.test(file)) {
       return

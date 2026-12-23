@@ -1,8 +1,13 @@
 import { getPathSegments, isAnyOf, isHostOf, isLocaleOrRegion } from 'trousse'
-import type { Companions, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import type {
+  Companions,
+  EmbedResolverResult,
+  ResolveUrlEmbed,
+  TransformContext,
+} from '../types.js'
 import { attr, isElement, isWhitespaceText, text } from '../utils/dom.js'
 import { lettersRegex, parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'yumpu'
 
@@ -22,6 +27,7 @@ const documentPathRegex = /^\/[a-z]+\/document\/view\/\d+(?:\/|$)/i
 // prose that follows stays a link.
 const readCompanion = (
   element: Element | undefined,
+  context: TransformContext | undefined,
 ): (Partial<EmbedResolverResult> & Companions) | undefined => {
   let node = element?.nextSibling
 
@@ -31,7 +37,7 @@ const readCompanion = (
 
   const anchor = isElement(node) ? node : undefined
   const href = attr(anchor, 'href')
-  const page = parseUrlOnHosts(href, hosts, isHostOf)
+  const page = parseUrlOnHosts(matchUrl(href, context), hosts, isHostOf)
 
   if (!anchor || !page || !documentPathRegex.test(page.pathname)) {
     return
@@ -54,7 +60,7 @@ const readHash = (segments: Array<string>): string | undefined => {
   }
 }
 
-const yumpuResolveEmbed: ResolveUrlEmbed = (url, element) => {
+const yumpuResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   const segments = getPathSegments(url)
   const [localeOrRoute = ''] = segments
   const isLocaleless = isAnyOf(localeOrRoute, 'embed')
@@ -77,7 +83,7 @@ const yumpuResolveEmbed: ResolveUrlEmbed = (url, element) => {
     id: hash,
     src: `https://www.yumpu.com/${locale}/embed/view/${hash}`,
     ...sizes.document,
-    ...readCompanion(element),
+    ...readCompanion(element, context),
   }
 }
 

@@ -2,7 +2,7 @@ import { encodePathSegment } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, keepIfMatches } from '../utils/dom.js'
 import { alphanumericRegex, parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'vidyard'
 
@@ -66,9 +66,9 @@ export const vidyardImageEmbedResolver = createMarkupEmbedResolver(
 // player in its own place. The script does not survive a feed, so nothing renders.
 export const vidyardScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/" i]`).join(', '),
-  (element) => {
+  (element, context) => {
     // The selector matches a substring any host can carry, so the host is checked here.
-    const parsed = parseUrlOnHosts(attr(element, 'src'), hosts)
+    const parsed = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
     const uuid = scriptPathRegex.exec(parsed?.pathname ?? '')?.[1]
 
     if (!uuid) {

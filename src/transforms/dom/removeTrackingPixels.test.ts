@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { defaultTrackingUrls } from '../../defaults.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { baseContext, createProxyUnwrapFn, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { removeTrackingPixels } from './removeTrackingPixels.js'
@@ -538,6 +538,20 @@ describeForEachParser('removeTrackingPixels', (parseHtml) => {
       const value = '<img src="http://[invalid">'
 
       expect(await transform(value)).toEqualHtml(value)
+    })
+  })
+
+  describe('a pixel behind an image proxy matchUrlFn unwraps', () => {
+    it('should remove an image whose unwrapped url sits on a tracking host', async () => {
+      const value =
+        '<img src="https://proxy.example.com/?url=https://pixel.wp.com/b.gif%3Fhost%3Dexample.com">'
+      const context: TransformContext = {
+        ...baseContext,
+        trackingUrls: [{ host: 'pixel.wp.com' }],
+        matchUrlFn: createProxyUnwrapFn('proxy.example.com', 'url'),
+      }
+
+      expect(await transform(value, context)).toEqualHtml('')
     })
   })
 

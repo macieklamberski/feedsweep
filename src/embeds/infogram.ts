@@ -3,7 +3,7 @@ import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../t
 import { attr, keepIfMatches } from '../utils/dom.js'
 import { readIframeResizeHeight } from '../utils/hints.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'infogram'
 
@@ -67,8 +67,8 @@ export const infogramWidgetEmbedResolver = createMarkupEmbedResolver(
 // when it runs. A reader never runs it, so the chart is lost.
 export const infogramScriptEmbedResolver = createMarkupEmbedResolver(
   'script[id^="infogram_" i]',
-  (element) => {
-    if (!parseUrlOnHosts(attr(element, 'src'), hosts)) {
+  (element, context) => {
+    if (!parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)) {
       return
     }
 

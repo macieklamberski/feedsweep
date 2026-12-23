@@ -96,4 +96,21 @@ describeForEachParser('tumblrMediaResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
   })
+
+  describe('a file not written in full', () => {
+    it('should play a file whose scheme lost its colon', async () => {
+      const value = html`
+        <iframe
+          class="tumblr_audio_player"
+          src="https://example.tumblr.com/post/138955950803/audio_player_iframe/example/tumblr_o297fiIHk11so8a6o?audio_file=https//a.tumblr.com/tumblr_o297fiIHk11so8a6oo1.mp3"
+        ></iframe>
+      `
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'https://a.tumblr.com/tumblr_o297fiIHk11so8a6oo1.mp3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
 })

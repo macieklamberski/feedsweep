@@ -551,7 +551,7 @@ export const flickrAnchorEmbedResolver = createMarkupEmbedResolver(
   'a[data-flickr-embed="true"][href]',
   (element, context) => {
     const image = find(element, 'img')
-    const url = parseUrlOnHosts(attr(element, 'href'), hosts)
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'href'), context), hosts)
 
     if (!image || !url) {
       return

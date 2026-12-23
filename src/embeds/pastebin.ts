@@ -2,7 +2,7 @@ import { encodePathSegment, getPathSegments, getQueryParam, isAnyOf } from 'trou
 import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'pastebin'
 
@@ -59,8 +59,8 @@ export const pastebinIframeEmbedResolver = createUrlEmbedResolver(hosts, pastebi
 // The same paste as a script that writes its markup inline, which a reader never runs.
 export const pastebinScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/embed_js" i]`).join(', '),
-  (element) => {
-    const url = parseUrlOnHosts(attr(element, 'src'), hosts)
+  (element, context) => {
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
 
     if (!url) {
       return

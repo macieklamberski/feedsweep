@@ -168,6 +168,22 @@ describeForEachParser('podbeanFlashMediaResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
   })
+
+  describe('a file not written in full', () => {
+    it('should resolve a relative file against the player host', async () => {
+      const value = html`
+        <embed
+          src="https://www.podbean.com/podcast-audio-video-blog-player/mp3playerlightsmallv3.swf?audioPath=/mf/play/xv83p8/Episode.mp3"
+        />
+      `
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'https://www.podbean.com/mf/play/xv83p8/Episode.mp3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
 })
 
 describeForEachParser('podbean Flash players through the pipeline', (parseHtml) => {

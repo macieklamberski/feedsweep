@@ -1,33 +1,29 @@
-import { getQueryParam, isAnyOf, isHostOrSubdomainOf, isHttpUrl, parseUrl } from 'trousse'
+import { getQueryParam, isAnyOf } from 'trousse'
 import { hosts as jwplayerHosts } from '../../embeds/jwplayer.js'
 import { composeTwitterStatusUrl } from '../../embeds/twitter.js'
-import type { DomTransform } from '../../types.js'
-import { digitsRegex, placeholderBaseUrl } from '../../utils/urls.js'
-import { readRepairedCarrierUrl } from '../../utils/widgets.js'
+import type { DomTransform, TransformContext } from '../../types.js'
+import { digitsRegex, getUrlHooks, parseRepairedUrl, parseUrlOnHosts } from '../../utils/urls.js'
+import { getNestedBaseUrl, matchNestedUrl, matchUrl, readCarrierUrl } from '../../utils/widgets.js'
 
 const playerPath = '/res/scraper/embed/'
 const tweetPath = '/res/community/twitter_embed/'
 
 // The wrapper writes `jwplayer_video_url` into a script, so only a JW script is let through.
 // It writes `video_url` into an iframe, so any http url is framed as written.
-const readPlayerUrl = (wrapper: URL): string | undefined => {
+const readPlayerUrl = (wrapper: URL, context: TransformContext): string | undefined => {
+  const { resolveUrl } = getUrlHooks(context)
+  const baseUrl = getNestedBaseUrl(wrapper, context)
   const scriptUrl = getQueryParam(wrapper, 'jwplayer_video_url')
 
   if (scriptUrl) {
-    if (!isHttpUrl(scriptUrl) || !isHostOrSubdomainOf(scriptUrl, jwplayerHosts)) {
+    if (!parseUrlOnHosts(matchNestedUrl(scriptUrl, wrapper, context), jwplayerHosts)) {
       return
     }
 
-    return scriptUrl
+    return resolveUrl(scriptUrl, baseUrl)
   }
 
-  const frameUrl = getQueryParam(wrapper, 'video_url')
-
-  if (!frameUrl || !isHttpUrl(frameUrl)) {
-    return
-  }
-
-  return frameUrl
+  return resolveUrl(getQueryParam(wrapper, 'video_url'), baseUrl)
 }
 
 const readTweetUrl = (wrapper: URL): string | undefined => {
@@ -41,15 +37,15 @@ const readTweetUrl = (wrapper: URL): string | undefined => {
   return composeTwitterStatusUrl(handle, id)
 }
 
-const readInnerUrl = (src: string): string | undefined => {
-  const wrapper = parseUrl(src, placeholderBaseUrl)
+const readInnerUrl = (iframe: Element, context: TransformContext): string | undefined => {
+  const wrapper = parseRepairedUrl(matchUrl(readCarrierUrl(iframe), context))
 
   if (!wrapper) {
     return
   }
 
   if (isAnyOf(wrapper.pathname, playerPath)) {
-    return readPlayerUrl(wrapper)
+    return readPlayerUrl(wrapper, context)
   }
 
   if (isAnyOf(wrapper.pathname, tweetPath)) {
@@ -63,7 +59,7 @@ const readInnerUrl = (src: string): string | undefined => {
 export const unwrapRebelmouseEmbedFrames: DomTransform = (context) => {
   return (document) => {
     for (const iframe of document.querySelectorAll('iframe[src]')) {
-      const url = readInnerUrl(readRepairedCarrierUrl(iframe, context))
+      const url = readInnerUrl(iframe, context)
 
       if (!url) {
         continue

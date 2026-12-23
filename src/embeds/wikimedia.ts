@@ -1,13 +1,13 @@
-import { composeQuery, decodePathSegment, getOrigin, parseUrl } from 'trousse'
+import { composeQuery, decodePathSegment, getOrigin } from 'trousse'
 import type { EmbedResolverResult, WidgetResolver } from '../types.js'
 import { attr } from '../utils/dom.js'
 import {
   isMediaWikiFilePage,
   parseMediaWikiFileName,
-  placeholderBaseUrl,
+  parseRepairedUrl,
   videoFileRegex,
 } from '../utils/urls.js'
-import { createMarkupEmbedResolver, readRepairedCarrierUrl } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, matchUrl, readCarrierUrl } from '../utils/widgets.js'
 
 const provider = 'wikimedia'
 
@@ -33,36 +33,32 @@ export const composeFileTitle = (fileName: string): string | undefined => {
 // signature and no expiry. The wiki that framed the file serves it whether or not the upload
 // lives on Commons, so the host comes from the carrier rather than from a fixed host.
 export const composeFilePathUrl = (
-  url: string,
+  url: URL,
   fileName: string,
   width?: number,
 ): string | undefined => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-
-  if (!parsed || !getOrigin(parsed)) {
+  if (!getOrigin(url)) {
     return
   }
 
   const query = composeQuery(width ? { width } : {})
 
-  return `https://${parsed.hostname}/wiki/Special:FilePath/${fileName}${query}`
+  return `https://${url.hostname}/wiki/Special:FilePath/${fileName}${query}`
 }
 
 // The file's description page on the wiki that framed it. `File:` is the namespace name every
 // wiki answers to.
-const composeFilePageUrl = (url: string, fileName: string): string | undefined => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-
-  if (!parsed || !getOrigin(parsed)) {
+const composeFilePageUrl = (url: URL, fileName: string): string | undefined => {
+  if (!getOrigin(url)) {
     return
   }
 
-  return `https://${parsed.hostname}/wiki/File:${fileName}`
+  return `https://${url.hostname}/wiki/File:${fileName}`
 }
 
 // The url Commons' "Embed this file" dialog writes. Without `embedplayer` the same address answers
 // with the file's description page.
-const composePlayerUrl = (url: string, fileName: string): string | undefined => {
+const composePlayerUrl = (url: URL, fileName: string): string | undefined => {
   const page = composeFilePageUrl(url, fileName)
 
   return page && `${page}?embedplayer=yes`
@@ -73,13 +69,13 @@ const composePlayerUrl = (url: string, fileName: string): string | undefined => 
 export const wikimediaEmbedResolver: WidgetResolver = createMarkupEmbedResolver(
   'iframe',
   (element, context): EmbedResolverResult | undefined => {
-    const source = readRepairedCarrierUrl(element, context)
+    const source = parseRepairedUrl(matchUrl(readCarrierUrl(element), context))
 
-    if (!source || !isMediaWikiFilePage(source) || !videoFileRegex.test(source)) {
+    if (!source || !isMediaWikiFilePage(source.href) || !videoFileRegex.test(source.href)) {
       return
     }
 
-    const fileName = parseMediaWikiFileName(source)
+    const fileName = parseMediaWikiFileName(source.href)
     const src = fileName && composePlayerUrl(source, fileName)
 
     if (!fileName || !src) {

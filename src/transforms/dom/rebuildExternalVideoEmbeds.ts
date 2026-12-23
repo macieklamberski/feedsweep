@@ -32,7 +32,7 @@ const findConfigScript = (loader: Element): Element | undefined => {
 // Seesaa's and Sakura's blog video block is an inline config beside a loader script that writes
 // the player client-side, so the pipeline drops the loader and no player is left. The config
 // names a YouTube or Nicovideo page.
-export const rebuildExternalVideoEmbeds: DomTransform = () => {
+export const rebuildExternalVideoEmbeds: DomTransform = (context) => {
   return (document) => {
     for (const loader of document.querySelectorAll(loaderSelector)) {
       const script = findConfigScript(loader)
@@ -47,7 +47,8 @@ export const rebuildExternalVideoEmbeds: DomTransform = () => {
         continue
       }
 
-      const src = readYoutubeEmbedSrc(config.url) ?? readNicovideoEmbedSrc(config.url)
+      const src =
+        readYoutubeEmbedSrc(config.url, context) ?? readNicovideoEmbedSrc(config.url, context)
 
       if (!src) {
         continue

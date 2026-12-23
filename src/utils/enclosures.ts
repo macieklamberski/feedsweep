@@ -1,21 +1,16 @@
-import {
-  isString,
-  type NormalizeOptions,
-  normalizeUrl,
-  parseUrl,
-  stripUrlIgnorableChars,
-} from 'trousse'
+import { isString, type NormalizeOptions, normalizeUrl, stripUrlIgnorableChars } from 'trousse'
 import type { Enclosure, TransformContext } from '../types.js'
 import { setInnerHtml } from './dom.js'
 import { getImageFingerprint, getSizeKeywordRank, getUrlSizeHint } from './images.js'
 import {
-  absoluteUrlRegex,
   cleanUrl,
   getUrlHooks,
   isMediaFile,
   isMediaWikiFilePage,
+  isUrlShaped,
+  parseWrittenUrl,
 } from './urls.js'
-import { getEmbedSize } from './widgets.js'
+import { getEmbedSize, resolveNestedUrl } from './widgets.js'
 
 // Marks an injected element so a repeat run skips it and stripDuplicateEnclosures (an
 // opt-in heuristic) can tell it from the item's own inline content.
@@ -99,7 +94,7 @@ const isFileEnclosure = (enclosure: Enclosure): boolean => {
 
 // A page can name a file in its query, as `/watch?file=one.mp4` does, or in a wiki's `File:` path.
 export const hasMediaFilePath = (enclosure: Enclosure): boolean => {
-  const pathname = parseUrl(enclosure.url)?.pathname ?? ''
+  const pathname = parseWrittenUrl(enclosure.url)?.pathname ?? ''
 
   return isMediaFile(pathname) && !isMediaWikiFilePage(pathname)
 }
@@ -334,10 +329,10 @@ const collapseGroups = (
   return collapsed
 }
 
-// Query param values that are themselves absolute URLs, e.g. the file URL inside
-// a player page like player.example.com/?media_url=<file>.
-const extractNestedUrls = (url: string): Array<string> => {
-  const parsed = parseUrl(url)
+// Query param values that are themselves urls, e.g. the file url inside a player page like
+// player.example.com/?media_url=<file>.
+const extractNestedUrls = (url: string, context: TransformContext): Array<string> => {
+  const parsed = parseWrittenUrl(url)
 
   if (!parsed) {
     return []
@@ -346,8 +341,10 @@ const extractNestedUrls = (url: string): Array<string> => {
   const nested: Array<string> = []
 
   for (const value of parsed.searchParams.values()) {
-    if (absoluteUrlRegex.test(value)) {
-      nested.push(value)
+    const nestedUrl = isUrlShaped(value) ? resolveNestedUrl(value, parsed, context) : undefined
+
+    if (nestedUrl) {
+      nested.push(nestedUrl)
     }
   }
 
@@ -452,7 +449,7 @@ const mergePlayerEnclosures = (
       continue
     }
 
-    for (const nested of extractNestedUrls(player.url)) {
+    for (const nested of extractNestedUrls(player.url, context)) {
       const fileIndex = findFileIndex(nested, playerIndex)
 
       if (fileIndex === -1) {

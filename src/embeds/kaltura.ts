@@ -14,7 +14,7 @@ import type {
 } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'kaltura'
 
@@ -114,8 +114,8 @@ export const kalturaIframeEmbedResolver = createUrlEmbedResolver(hosts, kalturaR
 // the script, and the emptied div dies as an empty tag with the video.
 export const kalturaScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/p/" i]`).join(', '),
-  (element) => {
-    const scriptUrl = parseUrlOnHosts(attr(element, 'src'), hosts)
+  (element, context) => {
+    const scriptUrl = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
     const entry = readEntry(scriptUrl)
 
     if (!entry || !isAnyOf(getQueryParam(entry.parsed, 'autoembed'), 'true')) {

@@ -2,7 +2,7 @@ import { composeQuery, getQueryParam, isAnyOf, trimObject } from 'trousse'
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'podetize'
 
@@ -44,11 +44,11 @@ export const podetizeResolveEmbed: ResolveUrlEmbed = (url) => {
 // Podetize's ShowCastR loader script mounts the player where it stands, and a reader strips it.
 export const podetizeScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/loadShowcasePlayer.js" i][data]`).join(', '),
-  (element) => {
+  (element, context) => {
     const id = attr(element, 'data')
 
     // The selector matches a substring any host can carry, so the host is checked here.
-    if (!parseUrlOnHosts(attr(element, 'src'), hosts) || !id) {
+    if (!parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts) || !id) {
       return
     }
 

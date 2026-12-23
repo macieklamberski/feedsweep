@@ -1,8 +1,8 @@
 import { composeQuery, getPathSegments, getQueryParams, isAnyOf, isPlainObject } from 'trousse'
-import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
+import type { EmbedRenderHint, ResolveUrlEmbed, TransformContext } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'nicovideo'
 
@@ -75,8 +75,11 @@ export const nicovideoResolveEmbed: ResolveUrlEmbed = (url) => {
 }
 
 // The player url for a caller holding a url nothing has checked, such as a page builder's config.
-export const readNicovideoEmbedSrc = (link: string): string | undefined => {
-  const url = parseUrlOnHosts(link, hosts)
+export const readNicovideoEmbedSrc = (
+  link: string,
+  context: TransformContext,
+): string | undefined => {
+  const url = parseUrlOnHosts(matchUrl(link, context), hosts)
 
   if (!url) {
     return
@@ -96,8 +99,8 @@ export const nicovideoScriptEmbedResolver = createMarkupEmbedResolver(
     ...hosts.map((host) => `script[src*="${host}/thumb_watch" i]`),
     'script[src*="embed.nicovideo.jp/watch" i]',
   ].join(', '),
-  (element) => {
-    const url = parseUrlOnHosts(attr(element, 'src'), hosts)
+  (element, context) => {
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
 
     if (!url) {
       return

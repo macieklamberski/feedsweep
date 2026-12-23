@@ -84,7 +84,7 @@ export const normalizeAnchoredHeadings: DomTransform = (context) => {
       let permalinkFragment: string | null = null
 
       for (const anchor of anchors) {
-        const href = anchor.getAttribute('href')
+        const href = hooks.repairUrl(anchor.getAttribute('href')) ?? null
         const hashIndex = href?.indexOf('#') ?? -1
         const visible = text(anchor) ?? ''
 

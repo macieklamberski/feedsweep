@@ -1,7 +1,7 @@
 import { composeQuery, getPathSegments, getQueryParam, getQueryParams, isAnyOf } from 'trousse'
-import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import type { EmbedResolverResult, ResolveUrlEmbed, TransformContext } from '../types.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchNestedUrl } from '../utils/widgets.js'
 
 const provider = 'radioradicale'
 
@@ -27,8 +27,9 @@ const composeEmbed = (id: string, query = ''): EmbedResolverResult => {
 
 // The Flowplayer configuration, `/scheda/embedcfg/{id}/{clip}`, that the Flash object names in its
 // `config` query. The clip picks a stretch of the recording whose seconds only that config holds.
-const readFlashId = (parsed: URL): string | undefined => {
-  const config = parseUrlOnHosts(getQueryParam(parsed, 'config'), hosts)
+const readFlashId = (parsed: URL, context: TransformContext | undefined): string | undefined => {
+  const nested = matchNestedUrl(getQueryParam(parsed, 'config'), parsed, context)
+  const config = parseUrlOnHosts(nested, hosts)
 
   if (!config) {
     return
@@ -46,8 +47,8 @@ const readFlashId = (parsed: URL): string | undefined => {
 // Radio Radicale's archive player, `/scheda/{id}/iframe`, which 301s to the same path with the
 // recording's slug inserted. The page `/scheda/{id}` does the same. The server folds the case of
 // the route words. The Flash player took the same id, so it is rebuilt onto the current one.
-export const radioradicaleResolveEmbed: ResolveUrlEmbed = (url) => {
-  const flashId = readFlashId(url)
+export const radioradicaleResolveEmbed: ResolveUrlEmbed = (url, _element, context) => {
+  const flashId = readFlashId(url, context)
 
   if (flashId) {
     return composeEmbed(flashId)

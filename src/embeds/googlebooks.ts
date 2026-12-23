@@ -5,10 +5,9 @@ import {
   getQueryParams,
   isAnyOf,
   isHostOf,
-  parseUrl,
 } from 'trousse'
-import { placeholderBaseUrl } from '../utils/urls.js'
-import { createMarkupEmbedResolver, readRepairedCarrierUrl } from '../utils/widgets.js'
+import { parseRepairedUrl } from '../utils/urls.js'
+import { createMarkupEmbedResolver, matchUrl, readCarrierUrl } from '../utils/widgets.js'
 
 const provider = 'googlebooks'
 
@@ -36,7 +35,7 @@ const sizes = {
 export const googlebooksEmbedResolver = createMarkupEmbedResolver(
   'iframe[src]',
   (element, context) => {
-    const parsed = parseUrl(readRepairedCarrierUrl(element, context), placeholderBaseUrl)
+    const parsed = parseRepairedUrl(matchUrl(readCarrierUrl(element), context))
 
     if (!parsed || !isHostOf(parsed, viewerHostRegex)) {
       return

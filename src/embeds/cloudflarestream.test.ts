@@ -251,15 +251,14 @@ describe('cloudflarestreamResolveEmbed', () => {
       expect(cloudflarestreamResolveEmbed(new URL(value))).toEqual(expected)
     })
 
-    it('should compose the thumbnail when the poster is relative', () => {
+    it('should read a relative poster on the player host', () => {
       const value =
         'https://customer-2haawx7cuvbfttcn.cloudflarestream.com/35d8788a685e8cd8db81e6f3e2269e2a/iframe?poster=%2Fthumb.jpg'
       const expected: EmbedResolverResult = {
         provider: 'cloudflarestream',
         id: '35d8788a685e8cd8db81e6f3e2269e2a',
         src: 'https://customer-2haawx7cuvbfttcn.cloudflarestream.com/35d8788a685e8cd8db81e6f3e2269e2a/iframe',
-        thumbnail:
-          'https://customer-2haawx7cuvbfttcn.cloudflarestream.com/35d8788a685e8cd8db81e6f3e2269e2a/thumbnails/thumbnail.jpg',
+        thumbnail: 'https://customer-2haawx7cuvbfttcn.cloudflarestream.com/thumb.jpg',
         ratio: '16/9',
       }
 

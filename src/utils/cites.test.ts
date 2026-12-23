@@ -147,4 +147,16 @@ describe('buildCite', () => {
       expect(buildCite(blankTitle)).toBeUndefined()
     })
   })
+
+  describe('a url written wrong', () => {
+    it('should cite nothing when the url goes nowhere once repaired', () => {
+      const value = {
+        provider: 'stub',
+        url: '&#35;',
+        title: 'Page title',
+      }
+
+      expect(buildCite(value)).toBeUndefined()
+    })
+  })
 })

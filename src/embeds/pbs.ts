@@ -7,12 +7,17 @@ import {
   isAnyOf,
   isHostOf,
   type Nullish,
+  parseMatchedUrl,
   toMap,
 } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  ResolveUrlEmbed,
+  TransformContext,
+} from '../types.js'
 import { flashVars, readFlashQuery } from '../utils/dom.js'
-import { absoluteUrlRegex } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'pbs'
 
@@ -92,7 +97,11 @@ const composeEmbed = (
 // serves or as a station portal's url. It reads `start` and `end` from its flashvars as the viral
 // player reads them from its query.
 // Every carrier writes `player=viral`, so no other player is known to map onto it.
-const readFlashCarrier = (url: URL, element?: Element): EmbedResolverResult | undefined => {
+const readFlashCarrier = (
+  url: URL,
+  element: Element | undefined,
+  context: TransformContext | undefined,
+): EmbedResolverResult | undefined => {
   const params = readFlashQuery(element)
 
   if (
@@ -110,8 +119,10 @@ const readFlashCarrier = (url: URL, element?: Element): EmbedResolverResult | un
   const query = composeQuery(Object.fromEntries(picked))
 
   // A station portal's url holds the numeric id or the partner slug after its route word.
-  if (video && absoluteUrlRegex.test(video)) {
-    const [portalRoute = '', videoId] = getPathSegments(video)
+  const portal = parseMatchedUrl(matchUrl(video, context))
+
+  if (portal) {
+    const [portalRoute = '', videoId] = getPathSegments(portal)
     const route = flashPortalRoutes.get(portalRoute.toLowerCase())
 
     if (!route) {
@@ -126,9 +137,9 @@ const readFlashCarrier = (url: URL, element?: Element): EmbedResolverResult | un
 }
 
 // PBS's offsite player, which renders on its own but names no page and no poster.
-export const pbsResolveEmbed: ResolveUrlEmbed = (url, element) => {
+export const pbsResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   if (isHostOf(url, flashHosts)) {
-    return readFlashCarrier(url, element)
+    return readFlashCarrier(url, element, context)
   }
 
   const segments = getPathSegments(url)

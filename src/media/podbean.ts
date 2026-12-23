@@ -2,7 +2,12 @@ import { getPathSegments, getQueryParam, isAnyOf } from 'trousse'
 import type { WidgetResolver } from '../types.js'
 import { paramValue } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { matchUrl, pluginCarrierSelector, readCarrierUrl } from '../utils/widgets.js'
+import {
+  matchUrl,
+  pluginCarrierSelector,
+  readCarrierUrlOnHosts,
+  resolveNestedUrl,
+} from '../utils/widgets.js'
 
 const hosts = ['podbean.com']
 const playerRoute = 'podcast-audio-video-blog-player'
@@ -18,13 +23,9 @@ export const podbeanFlashMediaResolver: WidgetResolver = {
     'object[classid]',
   ].join(', '),
   extract: (element, context) => {
-    let playerUrl: string | undefined = matchUrl(readCarrierUrl(element), context)
-
-    if (!playerUrl) {
-      playerUrl = matchUrl(paramValue(element, 'movie'), context)
-    }
-
-    const player = parseUrlOnHosts(playerUrl, hosts)
+    const player =
+      readCarrierUrlOnHosts(element, hosts, context) ??
+      parseUrlOnHosts(matchUrl(paramValue(element, 'movie'), context), hosts)
 
     if (!player) {
       return
@@ -36,7 +37,7 @@ export const podbeanFlashMediaResolver: WidgetResolver = {
       return
     }
 
-    const src = getQueryParam(player, 'audioPath')
+    const src = resolveNestedUrl(getQueryParam(player, 'audioPath'), player, context)
 
     if (!src) {
       return

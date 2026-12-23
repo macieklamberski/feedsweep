@@ -6,10 +6,10 @@ import {
   isAnyOf,
   isHostOf,
 } from 'trousse'
-import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
+import type { EmbedRenderHint, ResolveUrlEmbed, TransformContext } from '../types.js'
 import { attr, keepIfMatches, readFlashQuery } from '../utils/dom.js'
 import { digitsRegex, parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'ted'
 
@@ -49,6 +49,7 @@ const adKeysTalkRegex = /(?:^|;)talk=([^;]+)/i
 const readFlashTalk = (
   url: URL,
   element: Element | undefined,
+  context: TransformContext | undefined,
 ): { slug: string; thumbnail?: string } | undefined => {
   // The Flash player's url is the same file for every talk, and the player is dead, so these
   // embeds render nothing. The talk is only in the flashVars: as a slug in the ad targeting keys,
@@ -75,14 +76,14 @@ const readFlashTalk = (
   // The slug comes out of the flashvars decoded, and it goes into a path beside the raw spelling.
   return {
     slug: encodePathSegment(slug),
-    thumbnail: parseUrlOnHosts(poster, hosts) ? poster : undefined,
+    thumbnail: parseUrlOnHosts(matchUrl(poster, context), hosts) ? poster : undefined,
   }
 }
 
 // TED's embed.ted.com iframe, and the dead Flash player that names the talk only in its flashVars.
-export const tedResolveEmbed: ResolveUrlEmbed = (url, element) => {
+export const tedResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   const slug = extractTedTalk(url)
-  const talk = slug ? { slug } : readFlashTalk(url, element)
+  const talk = slug ? { slug } : readFlashTalk(url, element, context)
 
   if (!talk) {
     return

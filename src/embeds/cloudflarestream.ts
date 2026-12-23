@@ -7,9 +7,14 @@ import {
   isHostOrSubdomainOf,
 } from 'trousse'
 import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
-import { attr, keepIfMatches } from '../utils/dom.js'
-import { absoluteUrlRegex, parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { attr } from '../utils/dom.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
+import {
+  createMarkupEmbedResolver,
+  createUrlEmbedResolver,
+  matchUrl,
+  resolveNestedUrl,
+} from '../utils/widgets.js'
 
 const provider = 'cloudflarestream'
 
@@ -45,7 +50,7 @@ const readVideoId = (parsed: URL): string | undefined => {
   }
 }
 
-export const cloudflarestreamResolveEmbed: ResolveUrlEmbed = (url) => {
+export const cloudflarestreamResolveEmbed: ResolveUrlEmbed = (url, _element, context) => {
   const videoId = readVideoId(url)
 
   if (!videoId) {
@@ -57,8 +62,7 @@ export const cloudflarestreamResolveEmbed: ResolveUrlEmbed = (url) => {
   // `iframe.videodelivery.net/{videoId}/thumbnails/thumbnail.jpg` answers with the player page.
   // The image is served from the bare host.
   const thumbnailHost = isDelivery ? 'videodelivery.net' : url.hostname
-  // A relative `poster` would resolve against the feed, not the player, so it is not read.
-  const poster = keepIfMatches(getQueryParam(url, 'poster'), absoluteUrlRegex)
+  const poster = resolveNestedUrl(getQueryParam(url, 'poster'), url, context)
 
   return {
     provider,
@@ -80,9 +84,9 @@ export const cloudflarestreamIframeEmbedResolver = createUrlEmbedResolver(
 // runs no script, so the video is only in the loader's own `?video=`.
 export const cloudflarestreamScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="videodelivery.net/embed/" i], script[src*="cloudflarestream.com/embed/" i]',
-  (element) => {
+  (element, context) => {
     // The selector matches a substring any host can carry, so the host is checked here.
-    const parsed = parseUrlOnHosts(attr(element, 'src'), hosts)
+    const parsed = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
     const videoId = getQueryParam(parsed, 'video')
 
     if (!videoId) {

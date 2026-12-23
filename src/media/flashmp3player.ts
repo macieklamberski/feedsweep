@@ -1,7 +1,7 @@
 import { getPathSegments, getQueryParam, isAnyOf } from 'trousse'
 import type { WidgetResolver } from '../types.js'
 import { flashVar } from '../utils/dom.js'
-import { pluginCarrierSelector, readCarrierUrlOnHosts } from '../utils/widgets.js'
+import { pluginCarrierSelector, readCarrierUrlOnHosts, resolveNestedUrl } from '../utils/widgets.js'
 
 const hosts = ['flash-mp3-player.net']
 
@@ -24,7 +24,8 @@ export const flashMp3PlayerMediaResolver: WidgetResolver = {
       return
     }
 
-    const declared = flashVar(element, 'mp3') ?? getQueryParam(parsed, 'mp3')
+    const declared =
+      flashVar(element, 'mp3') ?? resolveNestedUrl(getQueryParam(parsed, 'mp3'), parsed, context)
     if (!declared) {
       return
     }

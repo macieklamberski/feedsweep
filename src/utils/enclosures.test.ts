@@ -856,6 +856,24 @@ describeForEachParser('prepareEnclosures', (parseHtml) => {
       expect(prepareUrls(enclosures)).toEqual(expected)
     })
   })
+
+  describe('a player page naming its file by a path', () => {
+    it('should merge the page with the file on its own host', () => {
+      const enclosures: Array<Enclosure> = [
+        { url: 'https://player.example.com/?media_url=/media/episode.mp3' },
+        { url: 'https://player.example.com/media/episode.mp3', type: 'audio/mpeg' },
+      ]
+      const expected = [
+        {
+          url: 'https://player.example.com/media/episode.mp3',
+          type: 'audio/mpeg',
+          playerUrl: 'https://player.example.com/?media_url=/media/episode.mp3',
+        },
+      ]
+
+      expect(prepare(enclosures)).toEqual(expected)
+    })
+  })
 })
 
 describe('isEnclosureKind', () => {

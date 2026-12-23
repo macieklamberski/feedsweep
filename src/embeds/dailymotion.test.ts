@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { carrierUrl, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import {
+  baseContext,
+  carrierUrl,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
   dailymotionIframeEmbedResolver,
@@ -528,7 +534,7 @@ describe('readDailymotionEmbedSrc', () => {
     const value = 'https://dai.ly/x7tgad0'
     const expected = 'https://geo.dailymotion.com/player/xpiw2.html?video=x7tgad0'
 
-    expect(readDailymotionEmbedSrc(value)).toBe(expected)
+    expect(readDailymotionEmbedSrc(value, baseContext)).toBe(expected)
   })
 
   // Constructed: the transforms reading urls here get no repair from the resolver factory.
@@ -536,21 +542,21 @@ describe('readDailymotionEmbedSrc', () => {
     const value = 'https://geo.dailymotion.com/player.html?video=x7tgad0/'
     const expected = 'https://geo.dailymotion.com/player/xpiw2.html?video=x7tgad0'
 
-    expect(readDailymotionEmbedSrc(value)).toBe(expected)
+    expect(readDailymotionEmbedSrc(value, baseContext)).toBe(expected)
   })
 
   it('should build the playlist player from a playlist page, as the resolver does', () => {
     const value = 'http://www.dailymotion.com/playlist/x1cubo_jpchevenement_congres-mrc-2010'
     const expected = 'https://geo.dailymotion.com/player/xpiw2.html?playlist=x1cubo'
 
-    expect(readDailymotionEmbedSrc(value)).toBe(expected)
+    expect(readDailymotionEmbedSrc(value, baseContext)).toBe(expected)
   })
 
   it('should carry the start time of the url into the player, as the resolver does', () => {
     const value = 'http://www.dailymotion.com/embed/video/x28favj?autoplay=0&start=0'
     const expected = 'https://geo.dailymotion.com/player/xpiw2.html?video=x28favj&startTime=0'
 
-    expect(readDailymotionEmbedSrc(value)).toBe(expected)
+    expect(readDailymotionEmbedSrc(value, baseContext)).toBe(expected)
   })
 })
 

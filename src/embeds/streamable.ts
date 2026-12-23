@@ -2,7 +2,7 @@ import { composeQuery, getPathSegments, getQueryParams, isAnyOf, isHostOf } from
 import type { EmbedRenderHint, FieldCleaner, ResolveUrlEmbed } from '../types.js'
 import { attr, find } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'streamable'
 
@@ -81,9 +81,9 @@ export const streamableIframeEmbedResolver = createUrlEmbedResolver(hosts, strea
 // legacy `/c-{id}` page is left: the slug in the frame is not the one in the link.
 export const streamableMlbEmbedResolver = createMarkupEmbedResolver(
   'div.mlb\\.com-embed, div.mlb-com-embed',
-  (element) => {
+  (element, context) => {
     const href = attr(find(element, 'a[href]'), 'href')
-    const parsed = parseUrlOnHosts(href, 'www.mlb.com', isHostOf)
+    const parsed = parseUrlOnHosts(matchUrl(href, context), 'www.mlb.com', isHostOf)
 
     if (!parsed) {
       return
@@ -110,9 +110,9 @@ export const streamableMlbEmbedResolver = createMarkupEmbedResolver(
 // that link alone.
 export const streamableWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.streamable-embed',
-  (element) => {
+  (element, context) => {
     const href = attr(find(element, 'a[href]'), 'href')
-    const url = parseUrlOnHosts(href, hosts, isHostOf)
+    const url = parseUrlOnHosts(matchUrl(href, context), hosts, isHostOf)
 
     if (!url) {
       return

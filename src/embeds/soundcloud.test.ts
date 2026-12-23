@@ -17,19 +17,19 @@ describe('isSoundcloudStream', () => {
     const value =
       'https://feeds.soundcloud.com/stream/829184995-arizona-capitol-times-the-breakdown-the-breakdown-a-sine-die-surprise.mp3'
 
-    expect(isSoundcloudStream(value)).toBe(true)
+    expect(isSoundcloudStream(value, baseContext)).toBe(true)
   })
 
   it('should answer false for the stream path on another host', () => {
     const value = 'https://evil.test/stream/829184995-a-sine-die-surprise.mp3'
 
-    expect(isSoundcloudStream(value)).toBe(false)
+    expect(isSoundcloudStream(value, baseContext)).toBe(false)
   })
 
   it('should answer false for a stream path behind a prefix', () => {
     const value = 'https://feeds.soundcloud.com/podcast/stream/829184995-a-sine-die-surprise.mp3'
 
-    expect(isSoundcloudStream(value)).toBe(false)
+    expect(isSoundcloudStream(value, baseContext)).toBe(false)
   })
 })
 
