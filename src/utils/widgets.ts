@@ -42,7 +42,7 @@ import {
   cleanLoadedUrl,
   cleanUrl,
   completeNestedHost,
-  completeNestedQueryHost,
+  escapeNestedQuery,
   getUrlHooks,
   isMediaWikiFilePage,
   parseUrlOnHosts,
@@ -148,7 +148,7 @@ export const readPublishedCarrierUrl = (element: Element): string => {
 export const readCarrierUrl = (element: Element): string => {
   const url = collapseSlashRuns(fixEscapedAmpersands(readPublishedCarrierUrl(element)))
 
-  return completeNestedQueryHost(url)
+  return escapeNestedQuery(url)
 }
 
 type MatchUrl = {

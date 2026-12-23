@@ -6,7 +6,7 @@ import {
   cleanLoadedUrl,
   cleanUrl,
   completeNestedHost,
-  completeNestedQueryHost,
+  escapeNestedQuery,
   getUrlHooks,
   parseHostedUrl,
   parseUrlOnHosts,
@@ -220,29 +220,50 @@ describe('completeNestedHost', () => {
   })
 })
 
-describe('completeNestedQueryHost', () => {
-  it('should complete a nested host whose url holds a query of its own', () => {
+describe('escapeNestedQuery', () => {
+  it('should escape the query of a nested url that starts with a host', () => {
     const value = 'https://www.facebook.com/plugins/video.php?href=www.facebook.com/watch/?v=12'
     const expected =
-      'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=12'
+      'https://www.facebook.com/plugins/video.php?href=www.facebook.com/watch/%3Fv=12'
 
-    expect(completeNestedQueryHost(value)).toBe(expected)
+    expect(escapeNestedQuery(value)).toBe(expected)
+  })
+
+  it('should escape the query of a nested url that starts with a slash', () => {
+    const value = 'https://www.facebook.com/plugins/video.php?href=/watch/?v=12'
+    const expected = 'https://www.facebook.com/plugins/video.php?href=/watch/%3Fv=12'
+
+    expect(escapeNestedQuery(value)).toBe(expected)
+  })
+
+  it('should escape the query of a nested url whose scheme misses its colon', () => {
+    const value = 'https://example.com/player?url=https//example.net/watch/?v=12'
+    const expected = 'https://example.com/player?url=https//example.net/watch/%3Fv=12'
+
+    expect(escapeNestedQuery(value)).toBe(expected)
+  })
+
+  it('should escape the query of every nested url', () => {
+    const value = 'https://example.com/player?url=example.net/a?v=1&poster=example.net/b?w=2'
+    const expected = 'https://example.com/player?url=example.net/a%3Fv=1&poster=example.net/b%3Fw=2'
+
+    expect(escapeNestedQuery(value)).toBe(expected)
   })
 
   const keptUrls: Array<string> = [
-    'https://example.com/player?file=audio/one.mp3?autoplay=1',
+    'https://example.com/player?v=12?autoplay=1',
     'https://example.com/player?url=https://example.net/watch/?v=12',
     'https://example.com/player?url=www.example.net/watch/',
   ]
 
   it.each(keptUrls)('should keep %s', (value) => {
-    expect(completeNestedQueryHost(value)).toBe(value)
+    expect(escapeNestedQuery(value)).toBe(value)
   })
 
   it('should read a long run of parameters with no nested query', () => {
     const value = `https://example.com/player?${'a=b/'.repeat(50_000)}`
 
-    expect(completeNestedQueryHost(value)).toBe(value)
+    expect(escapeNestedQuery(value)).toBe(value)
   })
 })
 
