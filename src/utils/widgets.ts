@@ -41,6 +41,7 @@ import {
   audioFileRegex,
   cleanLoadedUrl,
   cleanUrl,
+  completeNestedHost,
   getUrlHooks,
   isMediaWikiFilePage,
   parseUrlOnHosts,
@@ -236,7 +237,7 @@ export const matchNestedUrl = (
     return
   }
 
-  return getUrlHooks(context).matchUrl(url, getNestedBaseUrl(outer, context))
+  return getUrlHooks(context).matchUrl(completeNestedHost(url), getNestedBaseUrl(outer, context))
 }
 
 // The same url handed to the output, which knows only the page's base url.
@@ -249,7 +250,7 @@ export const resolveNestedUrl = (
     return
   }
 
-  return resolveOrKeepUrl(url, context, getNestedBaseUrl(outer, context))
+  return resolveOrKeepUrl(completeNestedHost(url), context, getNestedBaseUrl(outer, context))
 }
 
 // The url a resolver hands back whole, read from the carrier as written: the matcher may unwrap a

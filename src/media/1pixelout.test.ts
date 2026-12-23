@@ -412,6 +412,17 @@ describeForEachParser('onePixelOutFlashMediaResolver', (parseHtml) => {
       expect(await extractOnPage(value)).toEqual(expected)
     })
 
+    it('should read a host written with no scheme as a host', async () => {
+      const value =
+        '<embed src="https://example.org/player.swf?soundFile=www.example.net/episode.mp3">'
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'https://www.example.net/episode.mp3',
+      }
+
+      expect(await extractOnPage(value)).toEqual(expected)
+    })
+
     it('should resolve a file the flashvars name against the page', async () => {
       const value = html`
         <embed src="https://example.org/player.swf" flashvars="soundFile=/media/episode.mp3">

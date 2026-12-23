@@ -87,6 +87,14 @@ describeForEachParser('unwrapRebelmouseEmbedFrames', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(expected)
     })
 
+    it('should point the frame at a player whose host has no scheme', async () => {
+      const value =
+        '<iframe src="https://example.com/res/scraper/embed/?video_url=www.youtube.com/embed/dQw4w9WgXcQ"></iframe>'
+      const expected = '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
     it('should point the tweet frame at the status its id and screen_name name', async () => {
       const value = html`
         <iframe

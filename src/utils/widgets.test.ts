@@ -1963,6 +1963,13 @@ describe('matchNestedUrl', () => {
     expect<string | undefined>(matchNestedUrl(value, outer, baseContext)).toBe(expected)
   })
 
+  it('should read a host written with no scheme as a host', () => {
+    const value = 'www.example.com/episode.mp3'
+    const expected = 'https://www.example.com/episode.mp3'
+
+    expect<string | undefined>(matchNestedUrl(value, outer, baseContext)).toBe(expected)
+  })
+
   it('should give the url matchUrlFn unwraps', () => {
     const value = 'https://redirect.example.org/?u=https://example.com/episode.mp3'
     const context: TransformContext = {
@@ -1985,6 +1992,13 @@ describe('resolveNestedUrl', () => {
   it('should resolve a relative url against the outer host', () => {
     const value = '/episode.mp3'
     const expected = 'https://player.example.org/episode.mp3'
+
+    expect(resolveNestedUrl(value, outer, baseContext)).toBe(expected)
+  })
+
+  it('should read a host written with no scheme as a host', () => {
+    const value = 'www.example.com/episode.mp3'
+    const expected = 'https://www.example.com/episode.mp3'
 
     expect(resolveNestedUrl(value, outer, baseContext)).toBe(expected)
   })
