@@ -1,7 +1,8 @@
 import { getPathSegments, getQueryParam, isAnyOf } from 'trousse'
 import type { WidgetResolver } from '../types.js'
 import { flashVar } from '../utils/dom.js'
-import { pluginCarrierSelector, readCarrierUrlOnHosts, resolveNestedUrl } from '../utils/widgets.js'
+import { completeNestedHost } from '../utils/urls.js'
+import { pluginCarrierSelector, readCarrierUrlOnHosts } from '../utils/widgets.js'
 
 const hosts = ['flash-mp3-player.net']
 
@@ -24,15 +25,16 @@ export const flashMp3PlayerMediaResolver: WidgetResolver = {
       return
     }
 
-    const declared =
-      flashVar(element, 'mp3') ?? resolveNestedUrl(getQueryParam(parsed, 'mp3'), parsed, context)
+    // The post's site holds a relative file, in the swf's query as in the flashvars.
+    const declared = flashVar(element, 'mp3') ?? getQueryParam(parsed, 'mp3')
+
     if (!declared) {
       return
     }
 
     return {
       tag: 'audio',
-      src: declared,
+      src: completeNestedHost(declared),
     }
   },
 }
