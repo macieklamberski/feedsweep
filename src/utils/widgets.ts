@@ -199,8 +199,9 @@ export const matchUrl: MatchUrl = ((url: Nullish<string>, context: Nullish<Trans
   return matched
 }) as MatchUrl
 
-// A url a resolver writes into the player it builds. One on the platform's hosts is read as written,
-// since the matcher's answer stays out of the output, and a wrapped one as the matcher opens it.
+// A url a resolver writes into the player it builds. One on the platform's hosts is read as
+// written, since the matcher's answer stays out of the output, and a wrapped one as the matcher
+// opens it.
 export const parseWrittenUrlOnHosts = (
   url: Nullish<string>,
   matched: Nullish<MatchedUrl>,
