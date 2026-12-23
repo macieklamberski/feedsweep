@@ -7,22 +7,24 @@ import {
   parseUrl,
   trimString,
 } from 'trousse'
-import type {
-  DomTransform,
-  EmbedResolverResult,
-  Enclosure,
-  TransformContext,
-  WidgetResolver,
-} from '../../types.js'
+import type { DomTransform, EmbedResolverResult, Enclosure, TransformContext } from '../../types.js'
 import {
   buildUrlFingerprint,
   enclosureMarker,
   isEnclosureKind,
   isFileElement,
   prepareEnclosures,
+  readEnclosure,
 } from '../../utils/enclosures.js'
 import { findPosterEvidence, getImageFingerprint } from '../../utils/images.js'
-import { cleanUrl, flashFileRegex, imageFileRegex, isMediaFile } from '../../utils/urls.js'
+import {
+  cleanLoadedUrl,
+  cleanUrl,
+  flashFileRegex,
+  imageFileRegex,
+  isMediaFile,
+  isMediaWikiFilePage,
+} from '../../utils/urls.js'
 import {
   createCaptionedFigure,
   createEmbedPlaceholder,
@@ -51,7 +53,6 @@ const fileNameRegex = /^[\w.-]*[\d_-][\w.-]*$/
 const resolveEnclosure = (
   url: string,
   enclosure: Enclosure,
-  resolvers: ReadonlyArray<WidgetResolver>,
   document: Document,
   context: TransformContext,
 ): Promise<EmbedResolverResult | undefined> => {
@@ -65,7 +66,34 @@ const resolveEnclosure = (
     probe.setAttribute('type', enclosure.type)
   }
 
-  return resolveEmbedProbe(probe, resolvers, context)
+  return resolveEmbedProbe(probe, context.widgetResolvers, context)
+}
+
+// Whether a hook refuses the enclosure's player and its own url is no file to show instead. A url
+// a resolver claims, such as `youtube.com/watch`, is a page, even when the feed calls it a video.
+const isRefusedPage = async (
+  enclosure: Enclosure,
+  document: Document,
+  context: TransformContext,
+): Promise<boolean> => {
+  const { url, playerUrl } = enclosure
+  const source = playerUrl ?? url
+
+  if (!source || (url && isMediaFile(url) && !isMediaWikiFilePage(url))) {
+    return false
+  }
+
+  const player = await resolveEnclosure(source, enclosure, document, context)
+
+  if (!player?.src || cleanLoadedUrl(player.src, context)) {
+    return false
+  }
+
+  if (!playerUrl || !url) {
+    return true
+  }
+
+  return !!(await resolveEnclosure(url, enclosure, document, context))
 }
 
 // TODO: render the enclosure title and description, <audio> and <video> have no caption slot.
@@ -199,7 +227,20 @@ export const injectEnclosures: DomTransform = (context) => {
     const hasContentImage = !!document.querySelector('img[src], picture')
     const thumbnailed = [...document.querySelectorAll('[data-embed-thumbnail]')]
 
-    for (const enclosure of prepareEnclosures(enclosures, document, context)) {
+    const accepted: Array<Enclosure> = []
+
+    for (const enclosure of enclosures) {
+      const read = readEnclosure(enclosure, document, context)
+
+      // A group shows one member, so a page whose player is refused must not win over a file.
+      if (read.groupIndex !== undefined && (await isRefusedPage(read, document, context))) {
+        continue
+      }
+
+      accepted.push(read)
+    }
+
+    for (const enclosure of prepareEnclosures(accepted, context)) {
       // The embeddable URL: a media:player console (when present) is the canonical thing to
       // embed, otherwise the content URL. Enclosures come from untrusted feed data that
       // doesn't honor the required-`url` type, so guard before any URL handling.
@@ -217,13 +258,7 @@ export const injectEnclosures: DomTransform = (context) => {
         continue
       }
 
-      const resolved = await resolveEnclosure(
-        embedSource,
-        enclosure,
-        context.widgetResolvers,
-        document,
-        context,
-      )
+      const resolved = await resolveEnclosure(embedSource, enclosure, document, context)
 
       // Only an enclosure no resolver claimed reaches the Flash checks, and a resolver rebuilds
       // the console url of every platform it knows. What is left is a .swf, and no browser has
@@ -259,9 +294,7 @@ export const injectEnclosures: DomTransform = (context) => {
         continue
       }
 
-      // A url a resolver claimed, such as `youtube.com/watch`, is a page and no file to play, even
-      // when the feed calls it a video.
-      if (isPlayerRefused && !enclosure.playerUrl && !isMediaFile(embedSource)) {
+      if (isPlayerRefused && (await isRefusedPage(enclosure, document, context))) {
         continue
       }
 

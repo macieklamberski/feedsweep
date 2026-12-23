@@ -1,8 +1,14 @@
-import { composeUrlHooks, isString, type NormalizeOptions, normalizeUrl, parseUrl } from 'trousse'
+import { isString, type NormalizeOptions, normalizeUrl, parseUrl } from 'trousse'
 import type { Enclosure, TransformContext } from '../types.js'
 import { setInnerHtml } from './dom.js'
 import { getImageFingerprint, getSizeKeywordRank, getUrlSizeHint } from './images.js'
-import { absoluteUrlRegex, cleanUrl, isMediaFile, isMediaWikiFilePage } from './urls.js'
+import {
+  absoluteUrlRegex,
+  cleanUrl,
+  getUrlHooks,
+  isMediaFile,
+  isMediaWikiFilePage,
+} from './urls.js'
 import { getEmbedSize } from './widgets.js'
 
 // Marks an injected element so a repeat run skips it and stripDuplicateEnclosures (an
@@ -43,7 +49,7 @@ export const buildUrlFingerprint = (
   isFile: boolean,
   context?: TransformContext,
 ): string => {
-  return normalizeUrl(composeUrlHooks(context).matchUrl(url, context?.baseUrl), {
+  return normalizeUrl(getUrlHooks(context).matchUrl(url, context?.baseUrl), {
     ...mediaFingerprintOptions,
     stripFragment: isFile,
   })
@@ -366,7 +372,7 @@ const extractEnclosureFromEmbed = (
   // The size moves whole from whichever source states one, the enclosure's own Media RSS
   // dimensions first and the frame's otherwise: a width the feed stated beside a height the iframe
   // stated is a box neither describes. A lone height is the size a fixed-height player states.
-  const { resolveUrl } = composeUrlHooks(context)
+  const { resolveUrl } = getUrlHooks(context)
   const frameSize = getEmbedSize(frame, 0)
   const stated = rest.width || rest.height ? rest : frameSize
 
@@ -378,7 +384,7 @@ const extractEnclosureFromEmbed = (
   }
 }
 
-const readEnclosure = (
+export const readEnclosure = (
   enclosure: Enclosure,
   document: Document,
   context: TransformContext,
@@ -390,7 +396,7 @@ const readEnclosure = (
     url = url.replace(strippedJsonAmpersandRegex, '&')
   }
 
-  const { resolveUrl } = composeUrlHooks(context)
+  const { resolveUrl } = getUrlHooks(context)
   const playerUrl = resolveUrl(extracted.playerUrl, context.baseUrl)
   const resolved: Enclosure = { ...extracted, url: resolveUrl(url, context.baseUrl), playerUrl }
 
@@ -455,15 +461,13 @@ const mergePlayerEnclosures = (
   return result.filter((_, index) => !removed.has(index))
 }
 
-// Reads the enclosures and gets them into the shape injection works with: one rendition per
-// group, image variants collapsed, player pages merged with their files.
+// Gets the read enclosures into the shape injection works with: one rendition per group, image
+// variants collapsed, player pages merged with their files.
 export const prepareEnclosures = (
   enclosures: ReadonlyArray<Enclosure>,
-  document: Document,
   context: TransformContext,
 ): Array<Enclosure> => {
-  const resolved = enclosures.map((enclosure) => readEnclosure(enclosure, document, context))
-  const collapsed = collapseGroups(resolved, context)
+  const collapsed = collapseGroups(enclosures, context)
   const deduped = dedupeImageEnclosures(collapsed, context)
 
   return mergePlayerEnclosures(deduped, context)

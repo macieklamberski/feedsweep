@@ -57,6 +57,16 @@ describeForEachParser('cleanAnchorUrls', (parseHtml) => {
     expect(await transform(value, context)).toEqualHtml(expected)
   })
 
+  const citingTags = ['q', 'ins', 'del']
+
+  it.each(citingTags)('should clean the cite of a <%s>', async (tag) => {
+    const value = `<${tag} cite="https://example.com/source?utm_source=feed">Text</${tag}>`
+    const context: TransformContext = { ...baseContext, cleanUrlFn: stripQueryFn }
+    const expected = `<${tag} cite="https://example.com/source">Text</${tag}>`
+
+    expect(await transform(value, context)).toEqualHtml(expected)
+  })
+
   it('should leave form targets as published when the cleaner rejects them', async () => {
     const value = html`
       <form action="https://example.com/subscribe?utm_source=feed">

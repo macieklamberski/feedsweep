@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { defaultWidgetResolvers } from '../../defaults.js'
+import { vimeoIframeEmbedResolver } from '../../embeds/vimeo.js'
 import { youtubeIframeEmbedResolver } from '../../embeds/youtube.js'
 import { tumblrMediaResolver } from '../../media/tumblr.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
@@ -915,6 +916,41 @@ describeForEachParser('convertWidgets', (parseHtml) => {
         cleanUrlFn: () => '',
       }
       const value = '<iframe src="https://example.com/e/x"></iframe>'
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    const refusedPlayers = [
+      '<iframe src="https://www.youtube.com/watch?v=dQw4w9WgXcQ"></iframe>',
+      '<embed src="https://vimeo.com/moogaloop.swf?clip_id=76979871">',
+      '<video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" controls></video>',
+    ]
+
+    it.each(refusedPlayers)('should keep %s when cleanUrlFn refuses its player', async (value) => {
+      const context: TransformContext = {
+        ...baseContext,
+        widgetResolvers: [youtubeIframeEmbedResolver, vimeoIframeEmbedResolver],
+        cleanUrlFn: (url) => {
+          return url.includes('/embed/') || url.includes('player.vimeo.com') ? undefined : url
+        },
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    it('should keep the frame when cleanUrlFn refuses the file its resolver reads', async () => {
+      const fileResolver: WidgetResolver = {
+        step: 'block',
+        kind: 'media',
+        selector: 'iframe[src*="example.com"]',
+        extract: () => ({ tag: 'audio', src: 'https://example.com/one.mp3' }),
+      }
+      const context: TransformContext = {
+        ...baseContext,
+        widgetResolvers: [fileResolver],
+        cleanUrlFn: (url) => (url.endsWith('.mp3') ? undefined : url),
+      }
+      const value = '<iframe src="https://example.com/player/one"></iframe>'
 
       expect(await transform(value, context)).toEqualHtml(value)
     })

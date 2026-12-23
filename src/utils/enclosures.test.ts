@@ -2,14 +2,22 @@ import { describe, expect, it } from 'bun:test'
 import { fixMalformedQuery } from 'trousse'
 import { baseContext, describeForEachParser } from '../tests.js'
 import type { Enclosure, TransformContext } from '../types.js'
-import { buildMediaFingerprint, isEnclosureKind, prepareEnclosures } from './enclosures.js'
+import {
+  buildMediaFingerprint,
+  isEnclosureKind,
+  prepareEnclosures,
+  readEnclosure,
+} from './enclosures.js'
 
 describeForEachParser('prepareEnclosures', (parseHtml) => {
   const prepare = (
     enclosures: Array<Enclosure>,
     context: TransformContext = baseContext,
   ): Array<Enclosure> => {
-    return prepareEnclosures(enclosures, parseHtml(''), context)
+    const document = parseHtml('')
+    const read = enclosures.map((enclosure) => readEnclosure(enclosure, document, context))
+
+    return prepareEnclosures(read, context)
   }
 
   const prepareUrls = (
@@ -659,6 +667,18 @@ describeForEachParser('prepareEnclosures', (parseHtml) => {
           playerUrl: 'https://player.example.com/?media_url=https%3A%2F%2Fexample.com%2Fep.mp3',
         },
       ]
+
+      expect(prepare(enclosures)).toEqual(expected)
+    })
+
+    it('should read the frame of a playerEmbed enclosure whose own url the resolver refuses', () => {
+      const enclosures: Array<Enclosure> = [
+        {
+          url: 'mailto:show@example.com',
+          playerEmbed: '<iframe src="https://player.example.com/one"></iframe>',
+        },
+      ]
+      const expected: Array<Enclosure> = [{ url: 'https://player.example.com/one' }]
 
       expect(prepare(enclosures)).toEqual(expected)
     })

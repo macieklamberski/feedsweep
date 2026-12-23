@@ -3,7 +3,7 @@ import { removeHatenaPlayerCitation } from '../../cites/hatena.js'
 import { isSoundcloudStream } from '../../embeds/soundcloud.js'
 import type { DomTransform, TransformContext, WidgetResolver } from '../../types.js'
 import { attr, isElement, isNonWhitespaceText } from '../../utils/dom.js'
-import { cleanLoadedUrl, cleanUrl, flashFileRegex } from '../../utils/urls.js'
+import { cleanLoadedUrl, cleanUrl, flashFileRegex, getUrlHooks } from '../../utils/urls.js'
 import {
   createCaptionedFigure,
   createCitePlaceholder,
@@ -197,12 +197,27 @@ export const convertWidgets: DomTransform = (context) => {
       media.replaceWith(frame)
     }
 
+    // Players whose url the caller's hooks refuse, which keep their published markup.
+    const refused: Array<Element> = []
+
+    const keepRefused = (element: Element, src: string): void => {
+      // A src no hook could load is not the caller's refusal, so the carrier is framed below.
+      if (!getUrlHooks().resolveUrl(src, context.baseUrl)) {
+        return
+      }
+
+      const found = pageMedia.find(({ frame }) => frame === element)
+
+      refused.push(element)
+      found?.frame.replaceWith(found.media)
+    }
+
     for (const resolver of widgetResolvers) {
       for (const element of elementsFor(resolver.selector)) {
         // Legacy Flash pairs an `<object>` with a nested `<embed>` and a url-keyed resolver
         // matches both. Replacing the outer one detaches the inner, which is still in this
         // snapshot.
-        if (!element.parentNode) {
+        if (!element.parentNode || refused.includes(element)) {
           continue
         }
 
@@ -223,6 +238,7 @@ export const convertWidgets: DomTransform = (context) => {
           const src = cleanLoadedUrl(metadata.src, context)
 
           if (!src) {
+            keepRefused(element, metadata.src)
             continue
           }
 
@@ -241,9 +257,14 @@ export const convertWidgets: DomTransform = (context) => {
           context,
         )
 
-        // A src the resolver or the cleaner refuses drops the embed. No src at all names a player
-        // only a fetch can find, which enrichment fills in from the provider and id.
-        if (metadata.src ? !prepared.src : !metadata.id) {
+        if (metadata.src && !prepared.src) {
+          keepRefused(element, metadata.src)
+          continue
+        }
+
+        // No src at all names a player only a fetch can find, which enrichment fills in from the
+        // provider and id.
+        if (!metadata.src && !metadata.id) {
           continue
         }
 
@@ -264,12 +285,12 @@ export const convertWidgets: DomTransform = (context) => {
     // the snapshot, including the inner half of an <object>/<embed> pair, so a detached one
     // is already handled.
     for (const element of elementsFor(embedCarrierSelector)) {
-      if (!element.parentNode) {
+      if (!element.parentNode || refused.includes(element)) {
         continue
       }
 
-      // resolveUrlFn rejects `about:blank`. This src is the publisher's own URL, not one minted from
-      // a parsed id, so it arrives with whatever tracking params they pasted.
+      // resolveUrlFn rejects `about:blank`. This src is the publisher's own URL, not one minted
+      // from a parsed id, so it arrives with whatever tracking params they pasted.
       const cleaned = cleanLoadedUrl(readPublishedCarrierUrl(element), context)
 
       if (!cleaned) {

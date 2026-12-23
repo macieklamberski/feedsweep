@@ -2,7 +2,6 @@ import {
   coerceArray,
   collapseSlashRuns,
   composeQuery,
-  composeUrlHooks,
   fixEscapedAmpersands,
   isAnyOf,
   isString,
@@ -40,6 +39,7 @@ import {
   audioFileRegex,
   cleanLoadedUrl,
   cleanUrl,
+  getUrlHooks,
   isMediaWikiFilePage,
   parseUrlOnHosts,
   repairUrl,
@@ -149,7 +149,7 @@ type MatchUrl = {
 const matchedUrls = new WeakMap<TransformContext, Map<string, string>>()
 
 const applyMatcher = (url: string, context: TransformContext): string => {
-  const { resolveUrl, matchUrl } = composeUrlHooks(context)
+  const { resolveUrl, matchUrl } = getUrlHooks(context)
   // The query some platforms glue onto the path is no query to a matcher until it is opened.
   const repaired = repairUrl(url)
   const matched = matchUrl(repaired, context.baseUrl)
@@ -191,7 +191,7 @@ export const matchUrl: MatchUrl = ((url: Nullish<string>, context: Nullish<Trans
 }) as MatchUrl
 
 // The carrier url a resolver recognises, matched, with the class repairs applied. A frame no
-// resolver claims keeps the url `readCarrierUrl` gives.
+// resolver claims keeps the url `readPublishedCarrierUrl` gives.
 export const readRepairedCarrierUrl = (element: Element, context: TransformContext): string => {
   return repairUrl(matchUrl(readCarrierUrl(element), context))
 }

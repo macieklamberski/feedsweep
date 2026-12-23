@@ -1,5 +1,5 @@
-import { composeUrlHooks } from 'trousse'
 import type { DomTransform } from '../../types.js'
+import { getUrlHooks } from '../../utils/urls.js'
 
 // The links a click or a citation leads to. A form that loses its action submits to the page it is
 // read on, so form targets stay as published.
@@ -15,7 +15,7 @@ export const cleanAnchorUrls: DomTransform = (context) => {
       return
     }
 
-    const hooks = composeUrlHooks(context)
+    const hooks = getUrlHooks(context)
 
     for (const { selector, attribute } of linkAttributes) {
       for (const element of document.querySelectorAll(selector)) {
