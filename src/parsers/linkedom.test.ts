@@ -117,6 +117,13 @@ describe('parseHtml', () => {
       expect(parentTagName).toBe('svg')
     })
 
+    it('should keep a path beside a self-closing tag with a prefixed name', () => {
+      const document = parseHtml('<svg><sodipodi:namedview /><path d="M0 0" /></svg>')
+      const parentTagName = queryElement(document, 'path').parentElement?.tagName.toLowerCase()
+
+      expect(parentTagName).toBe('svg')
+    })
+
     it('should expand an svg before an unclosed one', () => {
       const document = parseHtml('<svg><title /><path d="M0 0" /></svg><svg><title />')
       const parentTagName = queryElement(document, 'path').parentElement?.tagName.toLowerCase()
