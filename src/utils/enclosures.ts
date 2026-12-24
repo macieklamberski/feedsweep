@@ -1,4 +1,4 @@
-import { isString, type NormalizeOptions, normalizeUrl } from 'trousse'
+import { isString, type NormalizeOptions, normalizeUrl, stripUrlIgnorableChars } from 'trousse'
 import type { Enclosure, TransformContext } from '../types.js'
 import { setInnerHtml } from './dom.js'
 import { getImageFingerprint, getSizeKeywordRank, getUrlSizeHint } from './images.js'
@@ -351,6 +351,10 @@ const extractNestedUrls = (url: string, context: TransformContext): Array<string
   return nested
 }
 
+const hasPlayerUrl = ({ playerUrl }: Enclosure): boolean => {
+  return isString(playerUrl) && !!stripUrlIgnorableChars(playerUrl)
+}
+
 // rawvoice:embed carries the player as raw embed HTML: an iframe, or a native <audio> for the
 // enclosure's own file, or plain text.
 const extractEnclosureFromEmbed = (
@@ -378,10 +382,12 @@ const extractEnclosureFromEmbed = (
   const { resolveUrl } = getUrlHooks(context)
   const frameSize = getEmbedSize(frame, 0)
   const stated = rest.width || rest.height ? rest : frameSize
+  // The frame is a player page, so it is no file to show in place of the stated player.
+  const frameUrl = hasPlayerUrl(rest) ? undefined : (frame.getAttribute('src') ?? undefined)
 
   return {
     ...rest,
-    url: resolveUrl(rest.url, context.baseUrl) ?? frame.getAttribute('src') ?? undefined,
+    url: resolveUrl(rest.url, context.baseUrl) ?? frameUrl,
     ...(stated.width && { width: stated.width }),
     ...(stated.height && { height: stated.height }),
   }
@@ -400,12 +406,16 @@ export const readEnclosure = (
   }
 
   const { resolveUrl } = getUrlHooks(context)
+  const { playerUrl } = extracted
 
-  // A url the resolver refuses is as good as absent, so a refused player leaves the file.
+  // A player url the resolver refuses stays as published, so the enclosure still counts as one
+  // with a player: without it a page of a video would go into a <video>.
   return {
     ...extracted,
     url: resolveUrl(url, context.baseUrl),
-    playerUrl: resolveUrl(extracted.playerUrl, context.baseUrl),
+    playerUrl: hasPlayerUrl(extracted)
+      ? (resolveUrl(playerUrl, context.baseUrl) ?? playerUrl)
+      : undefined,
   }
 }
 
@@ -447,10 +457,16 @@ const mergePlayerEnclosures = (
       }
 
       const file = result[fileIndex]
-      // A player page often carries the display size the file entry lacks.
-      const merged: Enclosure = { ...player, ...file, playerUrl: file.playerUrl ?? player.url }
+      const isPageRefused = !file.playerUrl && !cleanUrl(player.url, context)
+      // A player page often carries the display size the file entry lacks. A refused one names a
+      // player that is not shown, so its size is not the file's.
+      const page = isPageRefused ? {} : player
 
-      result[Math.min(playerIndex, fileIndex)] = merged
+      result[Math.min(playerIndex, fileIndex)] = {
+        ...page,
+        ...file,
+        playerUrl: file.playerUrl ?? player.url,
+      }
       removed.add(Math.max(playerIndex, fileIndex))
       break
     }

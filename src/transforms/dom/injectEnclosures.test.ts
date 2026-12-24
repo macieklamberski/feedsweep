@@ -582,6 +582,386 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
+    it('should inject the file when cleanUrlFn refuses the player url', async () => {
+      const value = '<p>Episode notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/one.mp3',
+            type: 'audio/mpeg',
+            playerUrl: 'https://player.example.org/one',
+          },
+        ]),
+        cleanUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = html`
+        <audio src="https://example.com/one.mp3" controls data-enclosure=""></audio>
+        <p>Episode notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject the file when resolveUrlFn refuses the player url', async () => {
+      const value = '<p>Episode notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/one.mp3',
+            type: 'audio/mpeg',
+            playerUrl: 'https://player.example.org/one',
+          },
+        ]),
+        resolveUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = html`
+        <audio src="https://example.com/one.mp3" controls data-enclosure=""></audio>
+        <p>Episode notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject the file when cleanUrlFn refuses the player page listed beside it', async () => {
+      const value = '<p>Episode notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          { url: 'https://example.com/one.mp3', type: 'audio/mpeg' },
+          { url: 'https://player.example.org/?media_url=https%3A%2F%2Fexample.com%2Fone.mp3' },
+        ]),
+        cleanUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = html`
+        <audio src="https://example.com/one.mp3" controls data-enclosure=""></audio>
+        <p>Episode notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject nothing for a page url whose player cleanUrlFn refuses', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/watch/one',
+            medium: 'video',
+            playerUrl: 'https://player.example.org/one',
+          },
+        ]),
+        cleanUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = '<p>Notes</p>'
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject nothing for a page url whose player resolveUrlFn refuses', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/watch/one',
+            medium: 'video',
+            playerUrl: 'https://player.example.org/one',
+          },
+        ]),
+        resolveUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    it('should inject nothing for a page url whose player is an rtmp stream', async () => {
+      const value = '<p>Notes</p>'
+      const context = withEnclosures([
+        {
+          url: 'https://example.com/watch/one',
+          medium: 'video',
+          playerUrl: 'rtmp://stream.example.org/one',
+        },
+      ])
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    it('should inject the image of an enclosure whose player url holds only a control character', async () => {
+      const value = '<p>Notes</p>'
+      const context = withEnclosures([
+        { url: 'https://example.com/photo.jpg', type: 'image/jpeg', playerUrl: '\u0001' },
+      ])
+      const expected = html`
+        <img src="https://example.com/photo.jpg" data-enclosure="">
+        <p>Notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    const unusablePlayerUrls = ['rtmp://stream.example.org/one', 'https://refused.example.org/one']
+
+    it.each(unusablePlayerUrls)(
+      'should inject the image beside the player %s',
+      async (playerUrl) => {
+        const value = '<p>Notes</p>'
+        const context: TransformContext = {
+          ...withEnclosures([
+            { url: 'https://example.com/photo.jpg', type: 'image/jpeg', playerUrl },
+          ]),
+          cleanUrlFn: (url) => (refusedUrlRegex.test(url) ? undefined : url),
+        }
+        const expected = html`
+        <img src="https://example.com/photo.jpg" data-enclosure="">
+        <p>Notes</p>
+      `
+
+        expect(await transform(value, context)).toEqualHtml(expected)
+      },
+    )
+
+    it.each(unusablePlayerUrls)(
+      'should link the document beside the player %s',
+      async (playerUrl) => {
+        const value = '<p>Notes</p>'
+        const context: TransformContext = {
+          ...withEnclosures([
+            { url: 'https://example.com/slides.pdf', type: 'application/pdf', playerUrl },
+          ]),
+          cleanUrlFn: (url) => (refusedUrlRegex.test(url) ? undefined : url),
+        }
+        const expected = html`
+        <p>Notes</p>
+        <div
+          data-enclosure=""
+          data-file-url="https://example.com/slides.pdf"
+          data-file-name="slides.pdf"
+          data-file-type="application/pdf"
+        ></div>
+      `
+
+        expect(await transform(value, context)).toEqualHtml(expected)
+      },
+    )
+
+    it('should link the document listed beside its refused player page', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          { url: 'https://example.com/slides.pdf', type: 'application/pdf' },
+          { url: 'https://refused.example.org/?file=https%3A%2F%2Fexample.com%2Fslides.pdf' },
+        ]),
+        cleanUrlFn: (url) => (refusedUrlRegex.test(url) ? undefined : url),
+      }
+      const expected = html`
+        <p>Notes</p>
+        <div
+          data-enclosure=""
+          data-file-url="https://example.com/slides.pdf"
+          data-file-name="slides.pdf"
+          data-file-type="application/pdf"
+        ></div>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject no frame in place of a url the resolver refuses when the player is refused', async () => {
+      const value = '<p>Notes</p>'
+      const context = withEnclosures([
+        {
+          url: 'mailto:show@example.com',
+          type: 'audio/mpeg',
+          playerEmbed: '<iframe src="https://example.net/player/one"></iframe>',
+          playerUrl: 'rtmp://stream.example.org/one',
+        },
+      ])
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    it('should inject a file known by its extension when its player is refused', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/one.mp4',
+            medium: 'video',
+            playerUrl: 'https://player.example.org/one',
+          },
+        ]),
+        cleanUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = html`
+        <video src="https://example.com/one.mp4" controls data-enclosure=""></video>
+        <p>Notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject the file of a group whose page member has a refused player', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/watch/one',
+            medium: 'video',
+            height: 1080,
+            playerUrl: 'https://player.example.org/one',
+            groupIndex: 0,
+          },
+          { url: 'https://example.com/one.mp4', type: 'video/mp4', height: 480, groupIndex: 0 },
+        ]),
+        cleanUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = html`
+        <video
+          src="https://example.com/one.mp4"
+          controls
+          height="480"
+          data-enclosure=""
+        ></video>
+        <p>Notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject a typed file without an extension when its player is refused', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/episodes/one',
+            type: 'audio/mpeg',
+            playerUrl: 'https://player.example.org/one',
+          },
+        ]),
+        cleanUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = html`
+        <audio src="https://example.com/episodes/one" controls data-enclosure=""></audio>
+        <p>Notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should not give the file the size of a player page cleanUrlFn refuses', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          { url: 'https://example.com/one.mp4', type: 'video/mp4' },
+          {
+            url: 'https://player.example.org/?media_url=https%3A%2F%2Fexample.com%2Fone.mp4',
+            height: 138,
+          },
+        ]),
+        cleanUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = html`
+        <video src="https://example.com/one.mp4" controls data-enclosure=""></video>
+        <p>Notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject nothing for a page naming a file in its query when its player is refused', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/watch?file=one.mp4',
+            medium: 'video',
+            playerUrl: 'https://player.example.org/one',
+          },
+        ]),
+        cleanUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = '<p>Notes</p>'
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject nothing for a wiki file page when its player is refused', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://commons.wikimedia.org/wiki/File:Example.webm',
+            medium: 'video',
+            playerUrl: 'https://player.example.org/one',
+          },
+        ]),
+        cleanUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = '<p>Notes</p>'
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject nothing for the frame of an enclosure without a url when its player is refused', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            type: 'audio/mpeg',
+            playerEmbed: '<iframe src="https://example.net/embed/one"></iframe>',
+            playerUrl: 'https://player.example.org/one',
+          },
+        ]),
+        cleanUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = '<p>Notes</p>'
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject nothing for a page listed beside its refused player page', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          { url: 'https://example.com/watch/one', medium: 'video' },
+          { url: 'https://player.example.org/?url=https%3A%2F%2Fexample.com%2Fwatch%2Fone' },
+        ]),
+        cleanUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = '<p>Notes</p>'
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should keep the size and title of a refused player page beside an accepted player', async () => {
+      const value = '<p>Notes</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/one.mp4',
+            type: 'video/mp4',
+            playerUrl: 'https://example.net/embed/one',
+          },
+          {
+            url: 'https://player.example.org/?media_url=https%3A%2F%2Fexample.com%2Fone.mp4',
+            height: 138,
+            title: 'Episode one',
+          },
+        ]),
+        cleanUrlFn: (url) => (url.includes('player.example.org') ? undefined : url),
+      }
+      const expected = html`
+        <div
+          data-enclosure=""
+          data-embed-src="https://example.net/embed/one"
+          data-embed-height="138"
+          data-embed-title="Episode one"
+        ></div>
+        <p>Notes</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
     it('should inject nothing when resolveUrlFn refuses the player built from a page url', async () => {
       const value = '<p>Notes</p>'
       const context: TransformContext = {

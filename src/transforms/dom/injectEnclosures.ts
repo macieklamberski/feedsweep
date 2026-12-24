@@ -85,6 +85,24 @@ const isPageEnclosure = async (
   return !!(await resolveEnclosure(enclosure.url, enclosure, document, context))
 }
 
+// An enclosure whose player url a hook refuses is left with its own url, and one whose url is a
+// page is left with nothing.
+const dropRefusedPlayer = async (
+  enclosure: Enclosure,
+  document: Document,
+  context: TransformContext,
+): Promise<Enclosure | undefined> => {
+  if (!enclosure.playerUrl || cleanLoadedUrl(enclosure.playerUrl, context)) {
+    return enclosure
+  }
+
+  if (!isPlayableFile(enclosure) && (await isPageEnclosure(enclosure, document, context))) {
+    return
+  }
+
+  return { ...enclosure, playerUrl: undefined }
+}
+
 // Whether a hook refuses the enclosure's player and its own url is nothing to show instead.
 const isRefusedPage = async (
   enclosure: Enclosure,
@@ -238,7 +256,12 @@ export const injectEnclosures: DomTransform = (context) => {
     const accepted: Array<Enclosure> = []
 
     for (const enclosure of enclosures) {
-      const read = readEnclosure(enclosure, document, context)
+      const published = readEnclosure(enclosure, document, context)
+      const read = await dropRefusedPlayer(published, document, context)
+
+      if (!read) {
+        continue
+      }
 
       // A group shows one member, so a page whose player is refused must not win over a file.
       if (read.groupIndex !== undefined && (await isRefusedPage(read, document, context))) {
@@ -248,7 +271,14 @@ export const injectEnclosures: DomTransform = (context) => {
       accepted.push(read)
     }
 
-    for (const enclosure of prepareEnclosures(accepted, context)) {
+    for (const prepared of prepareEnclosures(accepted, context)) {
+      // A player page listed beside its file becomes the file's player url only here.
+      const enclosure = await dropRefusedPlayer(prepared, document, context)
+
+      if (!enclosure) {
+        continue
+      }
+
       // The embeddable URL: a media:player console (when present) is the canonical thing to
       // embed, otherwise the content URL. Enclosures come from untrusted feed data that
       // doesn't honor the required-`url` type, so guard before any URL handling.
