@@ -3064,6 +3064,18 @@ describe('prepareCiteMetadata', () => {
     expect(prepareCiteMetadata(value, context)).toEqual(expected)
   })
 
+  it('should not call the parser without a date', () => {
+    const value: Partial<CiteResolverResult> = {
+      provider: 'example',
+    }
+    const context = {
+      ...baseContext,
+      parseDateFn: () => '2026-03-03T00:00:00.000Z',
+    }
+
+    expect(prepareCiteMetadata(value, context)).toEqual(value)
+  })
+
   it('should keep a date the parser rejects', () => {
     const value: Partial<CiteResolverResult> = {
       provider: 'example',

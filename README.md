@@ -293,6 +293,7 @@ Feedsweep no longer opens an Embedly, Iframely or Drupal frame to reach the play
 
 ```typescript
 import { tidyContent } from 'feedsweep'
+import { parseHtml } from 'feedsweep/linkedom'
 import { defaultUnwrappers, embedProxyUnwrappers, purifyUrl } from 'urlpurifier'
 
 const unwrappers = [...defaultUnwrappers, ...embedProxyUnwrappers]
@@ -314,15 +315,36 @@ In 2.x an empty string kept the original url. In 3.x it removes the url: a link 
 
 `tidyContent` rejects with a `TypeError` when `resolveUrlFn`, `cleanUrlFn` or `matchUrlFn` returns a promise. An answer from `resolveUrlFn` that is not an absolute http(s) url is dropped.
 
-#### A url with no scheme needs `baseUrl`
+#### Some url repairs moved to your hooks
 
-Without a `baseUrl`, a url such as `example.com/a.mp3` is read as a relative path. In 2.x it got `https://` in front. Pass the item's url as `baseUrl`.
+A doubled slash, a malformed query or a trailing encoded space stays as written. Without a `baseUrl`, a url such as `example.com/a.mp3` is read as a relative path, where 2.x put `https://` in front. This `resolveUrlFn` repairs them as 2.x did, with helpers from trousse:
+
+```typescript
+import {
+  addMissingScheme,
+  collapseSlashRuns,
+  fixMalformedQuery,
+  resolveUrl,
+  trimUrlValues,
+} from 'trousse'
+
+const resolveUrlFn = (url: string, baseUrl?: string) => {
+  const absoluteUrl = resolveUrl(baseUrl ? url : addMissingScheme(url), baseUrl)
+
+  return absoluteUrl && trimUrlValues(fixMalformedQuery(collapseSlashRuns(absoluteUrl)))
+}
+```
+
+#### Custom transforms and resolvers
+
+- `context.resolveUrlFn` is `undefined` unless you pass one, so a transform that calls it needs a fallback.
+- `extract` on a `WidgetResolver` takes the context as its second argument.
 
 #### Removed exports
 
 | 2.x | 3.x |
 | --- | --- |
-| `convertCiteCards` | `convertWidgets`, which converts cites too |
+| `convertCiteCards` | `convertWidgets`, which converts cites, players and media |
 | `EmbedResolver`, `MediaResolver`, `CiteResolver` | `WidgetResolver` |
 | `unwrapDrupalOembedIframes` | `embedProxyUnwrappers` from urlpurifier, in a url hook |
-| `defaultResolveUrlFn` | `resolveUrl` from trousse |
+| `defaultResolveUrlFn` | `resolveUrl` from trousse, after `repairUrl` |
