@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { createProxyUnwrapFn, describeForEachParser, html } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { createProxyUnwrapFn, describeForEachParser, html } from '../utils/tests.js'
 
 const unwrapDrupalFn = createProxyUnwrapFn('example.com', 'url')
 

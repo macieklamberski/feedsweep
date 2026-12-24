@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { defaultTrackingUrls } from '../../defaults.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { defaultTrackingUrls } from '../../defaults/hosts.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { removeTrackingPixels } from './removeTrackingPixels.js'
 

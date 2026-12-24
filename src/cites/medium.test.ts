@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import { convertWidgets } from '../transforms/dom/convertWidgets.js'
 import type { CiteResolverResult, TransformContext } from '../types.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { applyDomTransforms } from '../utils/transforms.js'
 import { mediumCiteResolver } from './medium.js'
 

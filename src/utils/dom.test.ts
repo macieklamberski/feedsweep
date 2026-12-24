@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html, queryElement } from '../tests.js'
 import type { ScopedAttribute } from '../types.js'
 import {
   attr,
@@ -32,6 +31,7 @@ import {
   textNode,
   walkElements,
 } from './dom.js'
+import { describeForEachParser, html, queryElement } from './tests.js'
 
 describeForEachParser('isPercentageSized', (parseHtml) => {
   it('should read a percentage pair the style states', () => {

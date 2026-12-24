@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { describeForEachParser, html, jsonAttrValue, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, jsonAttrValue, resolverExtractor } from '../utils/tests.js'
 import {
   readTwitterHeight,
   twitterAmpEmbedResolver,

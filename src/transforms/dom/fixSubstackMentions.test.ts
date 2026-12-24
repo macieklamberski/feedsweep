@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../../index.js'
-import { baseContext, describeForEachParser, html, jsonAttrValue } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html, jsonAttrValue } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { fixSubstackMentions } from './fixSubstackMentions.js'
 

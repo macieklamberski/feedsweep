@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { html, queryElement } from '../tests.js'
+import { html, queryElement } from '../utils/tests.js'
 import { parseHtml } from './linkedom.js'
 
 describe('parseHtml', () => {

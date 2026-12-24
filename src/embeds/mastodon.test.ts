@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test'
+import type { EmbedResolverResult, TransformContext } from '../types.js'
 import {
   baseContext,
   createProxyUnwrapFn,
   describeForEachParser,
   html,
   resolverExtractor,
-} from '../tests.js'
-import type { EmbedResolverResult, TransformContext } from '../types.js'
+} from '../utils/tests.js'
 import { matchUrl } from '../utils/widgets.js'
 import {
   type MastodonStatus,

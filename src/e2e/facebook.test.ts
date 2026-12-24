@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { describeForEachParser, html } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { describeForEachParser, html } from '../utils/tests.js'
 
 describeForEachParser('Facebook', (parseHtml) => {
   // Five carriers reach the same plugins.php placeholder. facebookWidgetEmbedResolver claims the

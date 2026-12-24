@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
+import { tidyContent } from '../tidy.js'
+import type { EmbedResolverResult, TransformContext } from '../types.js'
 import {
   baseContext,
   createProxyUnwrapFn,
   describeForEachParser,
   html,
   resolverExtractor,
-} from '../tests.js'
-import type { EmbedResolverResult, TransformContext } from '../types.js'
+} from '../utils/tests.js'
 import { threeSixtyCitiesEmbedResolver, threeSixtyCitiesResolveEmbed } from './360cities.js'
 
 describe('threeSixtyCitiesResolveEmbed', () => {

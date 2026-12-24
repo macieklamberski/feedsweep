@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
+import { tidyContent } from '../tidy.js'
+import type { MediaResolverResult, TransformContext } from '../types.js'
 import {
   baseContext,
   createProxyUnwrapFn,
   describeForEachParser,
   html,
   resolverExtractor,
-} from '../tests.js'
-import type { MediaResolverResult, TransformContext } from '../types.js'
+} from '../utils/tests.js'
 import { podbeanFlashMediaResolver } from './podbean.js'
 
 describeForEachParser('podbeanFlashMediaResolver', (parseHtml) => {

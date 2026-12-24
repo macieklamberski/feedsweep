@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { describeForEachParser, html } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { describeForEachParser, html } from '../utils/tests.js'
 
 describeForEachParser('WordPress', (parseHtml) => {
   // convertWidgets claims the embed carriers inside the oEmbed wrapper figures, with

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../../index.js'
-import { baseContext, describeForEachParser } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser } from '../../utils/tests.js'
 import { stripControlChars } from './stripControlChars.js'
 
 describe('stripControlChars', () => {

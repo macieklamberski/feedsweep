@@ -1,13 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test'
 import { isHostOf } from 'trousse'
-import { tidyContent } from '../index.js'
-import {
-  baseContext,
-  createProxyUnwrapFn,
-  describeForEachParser,
-  html,
-  resolverExtractor,
-} from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type {
   CiteResolverResult,
   CleanUrlFn,
@@ -16,6 +9,13 @@ import type {
   TransformContext,
   WidgetResolver,
 } from '../types.js'
+import {
+  baseContext,
+  createProxyUnwrapFn,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from './tests.js'
 import { getUrlHooks, placeholderBaseUrl } from './urls.js'
 import {
   atUsername,

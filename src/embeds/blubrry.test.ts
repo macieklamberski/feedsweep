@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { CleanUrlFn, EmbedResolverResult, MatchUrlFn } from '../types.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   type BlubrryPlayer,
   blubrryIframeEmbedResolver,

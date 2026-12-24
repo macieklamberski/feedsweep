@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { MediaResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { flashMp3PlayerMediaResolver } from './flashmp3player.js'
 
 describeForEachParser('flashMp3PlayerMediaResolver', (parseHtml) => {

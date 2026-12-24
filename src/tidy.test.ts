@@ -1,10 +1,10 @@
 import { expect, it } from 'bun:test'
 import { parseHttpUrl, resolveUrl } from 'trousse'
-import { defaultStandardDomTransforms } from './defaults.js'
-import { tidyContent } from './index.js'
-import { describeForEachParser, html } from './tests.js'
+import { defaultStandardDomTransforms } from './defaults/transforms.js'
+import { tidyContent } from './tidy.js'
 import { enrichEmbedPlaceholders } from './transforms/dom/enrichEmbedPlaceholders.js'
 import type { Enclosure, TidyContentOptions } from './types.js'
+import { describeForEachParser, html } from './utils/tests.js'
 
 const lineBreakAfterBraceRegex = /\{\n\s+/
 const preOpenTagRegex = /<pre /g

@@ -1,8 +1,8 @@
 import { expect, it } from 'bun:test'
-import { defaultLazyIframeAttributes } from '../../defaults.js'
-import { tidyContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { defaultLazyIframeAttributes } from '../../defaults/attributes.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { fixLazyIframes } from './fixLazyIframes.js'
 

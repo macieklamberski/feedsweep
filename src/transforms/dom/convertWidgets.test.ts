@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { defaultWidgetResolvers } from '../../defaults.js'
+import { defaultWidgetResolvers } from '../../defaults/resolvers.js'
 import { soundcloudEmbedResolver } from '../../embeds/soundcloud.js'
 import { vimeoIframeEmbedResolver } from '../../embeds/vimeo.js'
 import { youtubeIframeEmbedResolver } from '../../embeds/youtube.js'
 import { tumblrMediaResolver } from '../../media/tumblr.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext, WidgetResolver } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { convertWidgets } from './convertWidgets.js'
 

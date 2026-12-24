@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { describeForEachParser, html } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { describeForEachParser, html } from '../utils/tests.js'
 
 describeForEachParser('Ghost', (parseHtml) => {
   // ghostMediaResolver rebuilds the kg-video-card and kg-audio-card players and

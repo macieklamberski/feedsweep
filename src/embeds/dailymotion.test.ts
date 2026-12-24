@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
+import { tidyContent } from '../tidy.js'
+import type { EmbedResolverResult } from '../types.js'
 import {
   baseContext,
   carrierUrl,
   describeForEachParser,
   html,
   resolverExtractor,
-} from '../tests.js'
-import type { EmbedResolverResult } from '../types.js'
+} from '../utils/tests.js'
 import {
   dailymotionIframeEmbedResolver,
   dailymotionRenderHint,

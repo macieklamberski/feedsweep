@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test'
 import { fixMalformedQuery, type Nullish } from 'trousse'
-import { baseContext, describeForEachParser, html } from '../tests.js'
 import type { TransformContext } from '../types.js'
 import {
   countSrcsetCandidates,
@@ -15,6 +14,7 @@ import {
   sizeKeywordLiterals,
   widestSrcsetUrl,
 } from './images.js'
+import { baseContext, describeForEachParser, html } from './tests.js'
 
 describe('parseSrcset', () => {
   it('should keep well-formed width and density candidates', () => {

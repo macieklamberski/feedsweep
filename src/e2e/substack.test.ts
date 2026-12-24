@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { createProxyUnwrapFn, describeForEachParser, html, jsonAttrValue } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { createProxyUnwrapFn, describeForEachParser, html, jsonAttrValue } from '../utils/tests.js'
 
 const unwrapIframelyFn = createProxyUnwrapFn('cdn.iframe.ly', 'url')
 
