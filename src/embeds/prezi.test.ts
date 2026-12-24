@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { preziEmbedResolver, preziResolveEmbed } from './prezi.js'
@@ -466,7 +466,7 @@ describeForEachParser('preziEmbedResolver', (parseHtml) => {
 
 describeForEachParser('the Flash object other Flash readers could claim first', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should turn the Flash player into a placeholder onto the current embed route', async () => {

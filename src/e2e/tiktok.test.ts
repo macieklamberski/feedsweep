@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html } from '../tests.js'
 
 describeForEachParser('TikTok', (parseHtml) => {
@@ -52,7 +52,7 @@ describeForEachParser('TikTok', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A blockquote a CMS stripped of its data attributes names only the account, and its caption is
@@ -82,7 +82,7 @@ describeForEachParser('TikTok', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The pasted snippet states a landscape box on a player taller than it is wide, so the
@@ -108,7 +108,7 @@ describeForEachParser('TikTok', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The watch page refuses framing, so the frame a wrapper wrote renders nothing. Its path names
@@ -131,7 +131,7 @@ describeForEachParser('TikTok', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A hashtag is neither a clip nor an account, so there is nothing to mint and the quoted text
@@ -153,7 +153,7 @@ describeForEachParser('TikTok', (parseHtml) => {
       </blockquote>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // An account is resolved from what a blockquote names, never from a tiktok.com page framed as
@@ -162,7 +162,7 @@ describeForEachParser('TikTok', (parseHtml) => {
     const value = '<iframe src="https://www.tiktok.com/@cookingwithlynja"></iframe>'
     const expected = '<div data-embed-src="https://www.tiktok.com/@cookingwithlynja"></div>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A forum's s9e helper frame names the clip in its fragment, and tiktokS9eEmbedResolver reads
@@ -183,7 +183,7 @@ describeForEachParser('TikTok', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // MetaSlider Pro writes every slide but the first hidden, and its TikTok slide is a poster and
@@ -247,6 +247,6 @@ describeForEachParser('TikTok', (parseHtml) => {
       </ul>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 })

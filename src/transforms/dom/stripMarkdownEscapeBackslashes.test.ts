@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
@@ -76,7 +76,7 @@ describeForEachParser('stripMarkdownEscapeBackslashes', (parseHtml) => {
 
 describeForEachParser('stripMarkdownEscapeBackslashes before stripEmptyTags', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml })
+    return tidyContent(value, { parseHtmlFn: parseHtml })
   }
 
   it('should remove a lone-backslash paragraph', async () => {

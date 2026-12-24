@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { officeEmbedResolver, officeResolveEmbed } from './office.js'
@@ -244,7 +244,7 @@ describeForEachParser('officeEmbedResolver', (parseHtml) => {
 // The plugin writes a protocol-relative src, which the pipeline resolves against the feed first.
 describeForEachParser('the office viewer on an http feed', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'http://cutsarah.blog.uma.ac.id/post',
     })

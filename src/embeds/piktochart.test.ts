@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { piktochartIframeEmbedResolver } from './piktochart.js'
@@ -174,7 +174,7 @@ describeForEachParser('piktochartIframeEmbedResolver', (parseHtml) => {
 
 describeForEachParser('piktochart through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should rebuild the frame on the retired host onto the current one', async () => {

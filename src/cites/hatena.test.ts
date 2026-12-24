@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import { convertWidgets } from '../transforms/dom/convertWidgets.js'
-import type { CiteResolverResult, EmbedResolver, TransformContext } from '../types.js'
+import type { CiteResolverResult, TransformContext, WidgetResolver } from '../types.js'
 import { applyDomTransforms } from '../utils/transforms.js'
 import { hatenaCiteResolver } from './hatena.js'
 
 const playerOrShortLinkRegex = /^https:\/\/(?:example\.org\/embed|example\.net)\/(\w+)$/
 
 // A player at example.org/embed/{id} whose short link is example.net/{id}.
-const playerResolver: EmbedResolver = {
+const playerResolver: WidgetResolver = {
   kind: 'embed',
   selector: 'iframe',
   extract: (element) => {
@@ -321,7 +321,7 @@ describeForEachParser('hatenaCiteResolver', (parseHtml) => {
 // wrote there, and the citation that follows the card goes with it.
 describeForEachParser('hatena cards beside the prose they sit in', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should keep the prose written beside the card', async () => {

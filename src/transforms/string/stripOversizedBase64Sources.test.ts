@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import { stripOversizedBase64Sources } from './stripOversizedBase64Sources.js'
 
@@ -119,7 +119,7 @@ describe('stripOversizedBase64Sources', () => {
 
 describeForEachParser('stripOversizedBase64Sources before parsing', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should drop an oversized payload before the parser holds it', async () => {

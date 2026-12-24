@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
@@ -187,7 +187,7 @@ describeForEachParser('rebuildLazyLoadForVideos', (parseHtml) => {
         data-embed-ratio="16/9"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -219,7 +219,7 @@ describeForEachParser('rebuildLazyLoadForVideos', (parseHtml) => {
         data-embed-title="Glass Beach"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { MatchUrlFn, MediaResolverResult } from '../types.js'
 import { weeblyFlashMediaResolver, weeblyVideoMediaResolver } from './weebly.js'
@@ -341,7 +341,7 @@ describeForEachParser('weeblyFlashMediaResolver', (parseHtml) => {
 // once the media pass has placed it.
 describeForEachParser('weebly blocks through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml })
+    return tidyContent(value, { parseHtmlFn: parseHtml })
   }
 
   it('should give the video and its poster a scheme', async () => {

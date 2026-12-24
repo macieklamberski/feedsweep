@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { createProxyUnwrapFn, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { CleanUrlFn, EmbedRenderHint, EmbedResolverResult } from '../types.js'
 import { readIframeResizeHeight } from '../utils/hints.js'
@@ -390,7 +390,7 @@ describeForEachParser('codesandboxIframeEmbedResolver', (parseHtml) => {
 // or unwrapped them, so the assertion belongs at the end of the pipeline.
 describeForEachParser('codesandbox shapes the pipeline repairs first', (parseHtml) => {
   const convert = (value: string, cleanUrlFn?: CleanUrlFn): Promise<string> => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       cleanUrlFn,
@@ -479,7 +479,7 @@ describeForEachParser('codesandbox through the pipeline', (parseHtml) => {
       <p>Body</p>
     `
 
-    const result = await transformContent('<p>Body</p>', {
+    const result = await tidyContent('<p>Body</p>', {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

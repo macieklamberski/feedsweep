@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { parseHtml } from '../../parsers/linkedom.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
@@ -414,7 +414,7 @@ describe('stripInterBlockBreaks in a colgroup', () => {
 
 describeForEachParser('stripInterBlockBreaks after convertEmojis', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml })
+    return tidyContent(value, { parseHtmlFn: parseHtml })
   }
 
   it('should remove br between two block elements', async () => {

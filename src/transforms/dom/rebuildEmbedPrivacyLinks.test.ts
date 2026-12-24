@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildEmbedPrivacyLinks } from './rebuildEmbedPrivacyLinks.js'
@@ -94,7 +94,7 @@ describeForEachParser('rebuildEmbedPrivacyLinks', (parseHtml) => {
 
 describeForEachParser('Embed Privacy links the pipeline rebuilds', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should bring an embed block back as the YouTube placeholder', async () => {

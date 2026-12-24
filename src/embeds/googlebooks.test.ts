@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { googlebooksEmbedResolver } from './googlebooks.js'
@@ -327,7 +327,7 @@ describeForEachParser('googlebooksEmbedResolver', (parseHtml) => {
 
 describeForEachParser('googlebooks carriers the resolver never claims', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should drop the previewlib loader and leave the button call behind', async () => {
@@ -355,7 +355,7 @@ describeForEachParser('googlebooks carriers the resolver never claims', (parseHt
 
 describeForEachParser('googlebooks enclosures', (parseHtml) => {
   const convert = (value: string, enclosures: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

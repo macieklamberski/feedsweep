@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { anchorEmbedResolver, anchorResolveEmbed, extractAnchorEpisode } from './anchor.js'
@@ -445,7 +445,7 @@ describeForEachParser('anchorEmbedResolver', (parseHtml) => {
 // anchor.fm serves the episode files too, and an enclosure is offered to every url resolver.
 describeForEachParser('anchor through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

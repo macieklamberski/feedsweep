@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildPublicalbumGalleries } from './rebuildPublicalbumGalleries.js'
@@ -207,7 +207,7 @@ describeForEachParser('rebuildPublicalbumGalleries', (parseHtml) => {
         </figcaption>
       </figure>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })

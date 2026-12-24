@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import {
   baseContext,
   createProxyUnwrapFn,
@@ -424,7 +424,7 @@ describeForEachParser('facebookWidgetEmbedResolver', (parseHtml) => {
         ></div>
       `
 
-      expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+      expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
     })
   })
 
@@ -1698,7 +1698,7 @@ describe('facebookRenderHint', () => {
 // passes that know nothing about each other.
 describeForEachParser('facebook through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   // `<fb:post>` is an empty element, so the widget pass has to claim it before the empty-tag

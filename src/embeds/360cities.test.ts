@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import {
   baseContext,
   createProxyUnwrapFn,
@@ -267,7 +267,7 @@ describeForEachParser('threeSixtyCitiesEmbedResolver', (parseHtml) => {
 
 describeForEachParser('the Flash object the pipeline leaves as markup', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should turn the whole Flash object into a placeholder onto the frame', async () => {

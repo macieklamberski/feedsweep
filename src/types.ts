@@ -181,15 +181,6 @@ export type WidgetResolver = {
   ) => MaybePromise<(WidgetResolverResult & Companions) | undefined>
 }
 
-/** @deprecated Use `WidgetResolver` instead. Removed in 3.0.0. */
-export type EmbedResolver = WidgetResolver
-
-/** @deprecated Use `WidgetResolver` instead. Removed in 3.0.0. */
-export type MediaResolver = WidgetResolver
-
-/** @deprecated Use `WidgetResolver` instead. Removed in 3.0.0. */
-export type CiteResolver = WidgetResolver
-
 export type EmojiResolverResult =
   | { glyph: string } // Replaced by the text
   | { text: string } // Fallback text, wrapped in a span carrying data-emoji
@@ -290,6 +281,3 @@ export type TidyContentOptions = {
   // enclosures and duplicate leading images). Ignored when `domTransforms` is set explicitly.
   heuristics?: boolean
 }
-
-/** @deprecated Use `TidyContentOptions`. Removed in 3.0.0. */
-export type TransformContentOptions = TidyContentOptions

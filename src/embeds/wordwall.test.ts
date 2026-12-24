@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { wordwallEmbedResolver } from './wordwall.js'
@@ -302,7 +302,7 @@ describeForEachParser('wordwall through the pipeline', (parseHtml) => {
       <img data-enclosure="" src="https://screens.cdn.wordwall.net/800/51a2b39355314290be5b0e908a65c6fa_54">
       <p>Body</p>
     `
-    const result = await transformContent('<p>Body</p>', {
+    const result = await tidyContent('<p>Body</p>', {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

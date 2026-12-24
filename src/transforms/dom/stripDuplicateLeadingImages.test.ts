@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
@@ -320,7 +320,7 @@ describeForEachParser('stripDuplicateLeadingImages', (parseHtml) => {
 
 describeForEachParser('stripDuplicateLeadingImages under heuristics', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, heuristics: true })
+    return tidyContent(value, { parseHtmlFn: parseHtml, heuristics: true })
   }
 
   it('should remove a leading image repeated as the next image', async () => {

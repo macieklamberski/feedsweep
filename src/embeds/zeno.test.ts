@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { zenoEmbedResolver, zenoResolveEmbed } from './zeno.js'
@@ -153,7 +153,7 @@ describeForEachParser('zenoEmbedResolver', (parseHtml) => {
 // the station's stream on `stream.zeno.fm` reaches the resolver as an enclosure.
 describeForEachParser('zeno through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import {
   baseContext,
   createProxyUnwrapFn,
@@ -188,7 +188,7 @@ describeForEachParser('podbeanFlashMediaResolver', (parseHtml) => {
 
 describeForEachParser('podbean Flash players through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should turn the object and embed pair into one audio element', async () => {

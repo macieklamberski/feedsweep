@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { carrierUrl, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
@@ -336,7 +336,7 @@ describe('nicovideoResolveEmbed', () => {
 // pipeline emits from it rather than the resolver's return value alone.
 describeForEachParser('nicovideo through the pipeline', (parseHtml) => {
   const placeholder = async (value: string): Promise<Record<string, string>> => {
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })

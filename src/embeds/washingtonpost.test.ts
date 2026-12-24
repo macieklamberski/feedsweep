@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { washingtonpostEmbedResolver, washingtonpostResolveEmbed } from './washingtonpost.js'
@@ -183,7 +183,7 @@ describeForEachParser('washingtonpostEmbedResolver', (parseHtml) => {
 
 describeForEachParser('washingtonpost through the pipeline', (parseHtml) => {
   const convert = (value: string): Promise<string> => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should turn the embed frame into a placeholder', async () => {

@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html } from '../tests.js'
 
 describeForEachParser('Mastodon', (parseHtml) => {
@@ -20,7 +20,7 @@ describeForEachParser('Mastodon', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should keep the break after a custom emoji image', async () => {
@@ -41,6 +41,6 @@ describeForEachParser('Mastodon', (parseHtml) => {
       </p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 })

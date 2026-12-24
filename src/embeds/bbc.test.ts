@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult, MatchUrlFn } from '../types.js'
 import { bbcIframeEmbedResolver, bbcResolveEmbed } from './bbc.js'
@@ -483,7 +483,7 @@ describeForEachParser('bbcIframeEmbedResolver', (parseHtml) => {
 // playable file from becoming a placeholder no reader can play.
 describeForEachParser('bbc through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

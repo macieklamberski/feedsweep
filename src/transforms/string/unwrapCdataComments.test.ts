@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import { unwrapCdataComments } from './unwrapCdataComments.js'
 
@@ -133,7 +133,7 @@ describe('unwrapCdataComments', () => {
 
 describeForEachParser('unwrapCdataComments before comment stripping', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should keep the content of a CDATA comment', async () => {

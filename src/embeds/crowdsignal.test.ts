@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import { convertWidgets } from '../transforms/dom/convertWidgets.js'
 import type { EmbedResolverResult, TransformContext } from '../types.js'
@@ -406,7 +406,7 @@ describeForEachParser('crowdsignalFlashEmbedResolver', (parseHtml) => {
 // shows what each comes out as.
 describeForEachParser('crowdsignal snippets through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should turn the loader and its noscript link into one placeholder', async () => {

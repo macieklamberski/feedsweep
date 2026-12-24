@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { yumpuEmbedResolver } from './yumpu.js'
@@ -383,7 +383,7 @@ describeForEachParser('yumpuEmbedResolver', (parseHtml) => {
 
 describeForEachParser('yumpu through the pipeline', (parseHtml) => {
   const convert = (value: string): Promise<string> => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should state the platform size over the box the publisher declared and drop the resizer script', async () => {

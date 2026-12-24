@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test'
 import { parseHttpUrl, resolveUrl } from 'trousse'
 import { defaultStandardDomTransforms } from './defaults.js'
-import { tidyContent, transformContent } from './index.js'
+import { tidyContent } from './index.js'
 import { describeForEachParser, html } from './tests.js'
 import { enrichEmbedPlaceholders } from './transforms/dom/enrichEmbedPlaceholders.js'
 import type { Enclosure, TidyContentOptions } from './types.js'
@@ -9,13 +9,13 @@ import type { Enclosure, TidyContentOptions } from './types.js'
 const lineBreakAfterBraceRegex = /\{\n\s+/
 const preOpenTagRegex = /<pre /g
 
-describeForEachParser('transformContent', (parseHtml) => {
+describeForEachParser('tidyContent', (parseHtml) => {
   it('should apply all default transforms', async () => {
     const value = '<div><p>Hello <img data-src="photo.jpg"></p></div>'
     // unwrapWrappers removes the outer div, fixLazyImages resolves data-src to src (keeping
     // the original attribute), and resolveRelativeUrls makes the src absolute.
     const expected = '<p>Hello <img data-src="photo.jpg" src="https://example.com/photo.jpg"></p>'
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -26,7 +26,7 @@ describeForEachParser('transformContent', (parseHtml) => {
   it('should resolve relative URLs when baseUrl is provided', async () => {
     const value = '<p><a href="/about">About</a></p>'
     const expected = '<p><a href="https://example.com/about">About</a></p>'
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post/1',
     })
@@ -37,7 +37,7 @@ describeForEachParser('transformContent', (parseHtml) => {
   it('should strip tracking parameters via cleanUrlFn', async () => {
     const value = '<p><a href="https://example.com?utm_source=feed&id=1">Link</a></p>'
     const expected = '<p><a href="https://example.com/?id=1">Link</a></p>'
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       cleanUrlFn: (url) => {
         const parsed = new URL(url)
@@ -56,7 +56,7 @@ describeForEachParser('transformContent', (parseHtml) => {
     `
     const expected = '<p>Text</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should keep a lazy image whose placeholder is sized 1x1', async () => {
@@ -74,7 +74,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       <img src="https://example.com/photo.jpg" data-src="https://example.com/photo.jpg">
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should keep a lazy image whose placeholder is sized 1x1 in inline style', async () => {
@@ -91,7 +91,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       <img src="https://example.com/photo.jpg" data-src="https://example.com/photo.jpg">
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should remove a lazy tracking pixel on a tracking host', async () => {
@@ -106,7 +106,7 @@ describeForEachParser('transformContent', (parseHtml) => {
     `
     const expected = '<p>Text</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should remove a lazy Meta Pixel image', async () => {
@@ -120,7 +120,7 @@ describeForEachParser('transformContent', (parseHtml) => {
     `
     const expected = '<p>Rehab Near Me: Troy<br>518-805-0816</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should remove a 0x0 tracking pixel', async () => {
@@ -134,7 +134,7 @@ describeForEachParser('transformContent', (parseHtml) => {
     `
     const expected = '<p>Text</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should keep a 0x0 raster image, which is content rather than a beacon', async () => {
@@ -142,7 +142,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       <p>Text</p>
       <img width="0" height="0" src="https://cdn.example.com/photo.jpg">
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toContainHtml('<img')
   })
@@ -154,7 +154,7 @@ describeForEachParser('transformContent', (parseHtml) => {
     // It is unlabeled and not JSON, so it stays plain (no highlighting, no badge).
     const expected = '<pre><code>function greet(name) {\n  return name\n}</code></pre>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should label a Medium code block with its data-code-block-lang language', async () => {
@@ -179,7 +179,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       ><code class="hljs">yum add @langchain/google</code></pre>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should keep <br>-delimited code lines multi-line and not merge adjacent blocks', async () => {
@@ -190,7 +190,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       '<pre class="language-html"><code class="language-html"><span class="highlight-line">&lt;div&gt;Hi&lt;/div&gt;</span></code></pre>',
       '<pre class="language-css"><code class="language-css"><span class="highlight-line">.error {</span><br /><span class="highlight-line">  content: "x";</span><br /><span class="highlight-line">}</span></code></pre>',
     ].join('\n')
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect((result.match(preOpenTagRegex) ?? []).length).toBe(2)
     expect(result).toContain('data-pre-label="HTML"')
@@ -216,7 +216,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       ><code class="hljs">npm install</code></pre>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should decode a multi-line double-escaped description in full', async () => {
@@ -238,7 +238,7 @@ describeForEachParser('transformContent', (parseHtml) => {
 <ul>
 <li><strong>first</strong> item</li>
 </ul>`
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -253,7 +253,7 @@ describeForEachParser('transformContent', (parseHtml) => {
     const expected = html`
       <p>Stretch the tight areas first. <a href="https://example.com/stretching">Getting in shape</a> will loosen them up.</p>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -264,7 +264,7 @@ describeForEachParser('transformContent', (parseHtml) => {
   it('should clean anchor urls with the provided cleanUrlFn', async () => {
     const value = '<p><a href="https://example.com?utm_source=feed">Link</a></p>'
     const expected = '<p><a href="https://example.com">Link</a></p>'
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       cleanUrlFn: (url) => url.split('?')[0],
     })
@@ -275,7 +275,7 @@ describeForEachParser('transformContent', (parseHtml) => {
   it('should allow overriding the dom transforms array', async () => {
     const value = '<p><a href="https://example.com?utm_source=feed">Link</a></p>'
     const expected = '<p><a href="https://example.com?utm_source=feed">Link</a></p>'
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       cleanUrlFn: (url) => url.split('?')[0],
       domTransforms: defaultStandardDomTransforms.filter((t) => t.name !== 'cleanAnchorUrls'),
@@ -285,13 +285,13 @@ describeForEachParser('transformContent', (parseHtml) => {
   })
 
   it('should handle empty string', async () => {
-    expect(await transformContent('', { parseHtmlFn: parseHtml })).toBe('')
+    expect(await tidyContent('', { parseHtmlFn: parseHtml })).toBe('')
   })
 
   it('should handle plain text by wrapping in paragraphs', async () => {
     const expected = '<p>Hello world</p>\n'
 
-    expect(await transformContent('Hello world', { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent('Hello world', { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should linkify a bare url whole when a wbr splits it', async () => {
@@ -306,7 +306,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       </p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should keep an anchored wbr url working and drop the break hint', async () => {
@@ -321,7 +321,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       </p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should inject audio/video enclosures as native media elements', async () => {
@@ -334,7 +334,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       ></audio>
       <p>Content</p>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       enclosures: [{ url: 'https://example.com/audio.mp3', type: 'audio/mpeg' }],
     })
@@ -365,7 +365,7 @@ describeForEachParser('transformContent', (parseHtml) => {
         >
       </video>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       enclosures,
       heuristics: true,
@@ -383,8 +383,8 @@ describeForEachParser('transformContent', (parseHtml) => {
       { url: 'https://example.com/uploads/photo-800x450.jpg', type: 'image/jpeg' },
     ]
 
-    const standard = await transformContent(value, { parseHtmlFn: parseHtml, enclosures })
-    const heuristic = await transformContent(value, {
+    const standard = await tidyContent(value, { parseHtmlFn: parseHtml, enclosures })
+    const heuristic = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       enclosures,
       heuristics: true,
@@ -410,8 +410,8 @@ describeForEachParser('transformContent', (parseHtml) => {
       <audio src="https://example.com/episode.mp3"></audio>
     `
 
-    const standard = await transformContent(value, { parseHtmlFn: parseHtml, enclosures })
-    const heuristic = await transformContent(value, {
+    const standard = await tidyContent(value, { parseHtmlFn: parseHtml, enclosures })
+    const heuristic = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       enclosures,
       heuristics: true,
@@ -433,7 +433,7 @@ describeForEachParser('transformContent', (parseHtml) => {
         type: 'audio/mpeg',
       },
     ]
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       enclosures,
       heuristics: true,
@@ -463,7 +463,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       ></audio>
       <p>Content</p>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       enclosures,
       heuristics: true,
@@ -491,7 +491,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       <p>World</p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should preserve empty paragraphs when stripEmptyTags is removed from the pipeline', async () => {
@@ -507,7 +507,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       <p></p>
       <p>World</p>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       domTransforms: defaultStandardDomTransforms.filter((t) => t.name !== 'stripEmptyTags'),
     })
@@ -519,7 +519,7 @@ describeForEachParser('transformContent', (parseHtml) => {
     const value = '<pre>before <!-- preserved --> after</pre>'
     const expected = '<pre><code>before <!-- preserved --> after</code></pre>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should proxy asset URLs through assetProxyFn in the default pipeline', async () => {
@@ -532,7 +532,7 @@ describeForEachParser('transformContent', (parseHtml) => {
         >
       </p>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       assetProxyFn: (url, type) => `https://proxy.example.com/${type}/${encodeURIComponent(url)}`,
     })
@@ -551,7 +551,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       ></audio>
       <p>Content</p>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       enclosures: [{ url: 'https://example.com/audio.mp3', type: 'audio/mpeg' }],
       assetProxyFn: (url, type) => `https://proxy.example.com/${type}/${encodeURIComponent(url)}`,
@@ -583,7 +583,7 @@ describeForEachParser('transformContent', (parseHtml) => {
         data-embed-duration="213"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       enrichEmbedFn: (embeds) => {
         return embeds.map((embed) => ({
@@ -609,7 +609,7 @@ describeForEachParser('transformContent', (parseHtml) => {
         data-embed-ratio="16/9"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       enrichEmbedFn: () => [],
     })
@@ -637,7 +637,7 @@ describeForEachParser('transformContent', (parseHtml) => {
         data-cite-thumbnail="https://example.com/cover.png"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       enrichCiteFn: (cites) => {
         return cites.map((cite) => ({ ...cite, thumbnail: 'https://example.com/cover.png' }))
@@ -650,7 +650,7 @@ describeForEachParser('transformContent', (parseHtml) => {
   it('should not enrich when enrichEmbedPlaceholders is removed from the pipeline', async () => {
     const value = '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>'
     let called = false
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       domTransforms: defaultStandardDomTransforms.filter(
         (transform) => transform !== enrichEmbedPlaceholders,
@@ -687,7 +687,7 @@ describeForEachParser('transformContent', (parseHtml) => {
         >
       </p>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/',
     })
@@ -714,7 +714,7 @@ describeForEachParser('transformContent', (parseHtml) => {
         >
       </p>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/',
     })
@@ -743,7 +743,7 @@ describeForEachParser('transformContent', (parseHtml) => {
         >
       </p>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/',
     })
@@ -781,7 +781,7 @@ describeForEachParser('transformContent', (parseHtml) => {
         alt="Sustituir la articulación trapecio-metacarpiana por una prótesis Touch dual mobility es una de las soluciones"
       >
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/',
     })
@@ -806,7 +806,7 @@ describeForEachParser('transformContent', (parseHtml) => {
         srcset="https://example.net/is/image/SIEPDC/ghost-of-yotei-commerce-background-desktop-01-en-17apr25?$4000px$"
       >
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/',
     })
@@ -833,7 +833,7 @@ describeForEachParser('transformContent', (parseHtml) => {
         >
       </p>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/',
     })
@@ -842,15 +842,15 @@ describeForEachParser('transformContent', (parseHtml) => {
   })
 
   it.todo('should propagate an error thrown by a dom transform', () => {
-    // A custom domTransforms entry that throws should reject the transformContent promise.
+    // A custom domTransforms entry that throws should reject the tidyContent promise.
   })
 
   it.todo('should propagate an error thrown by parseHtmlFn', () => {
-    // A rejecting parseHtmlFn should reject transformContent before any dom transform runs.
+    // A rejecting parseHtmlFn should reject tidyContent before any dom transform runs.
   })
 
   it.todo('should be idempotent when run over its own output', () => {
-    // Running transformContent twice over representative input (paragraphs, lazy
+    // Running tidyContent twice over representative input (paragraphs, lazy
     // images, embeds) should produce the same output as running it once.
   })
 
@@ -871,7 +871,7 @@ describeForEachParser('transformContent', (parseHtml) => {
   it('should strip a duplicated leading heading when articleTitle matches', async () => {
     const value = '<h1>Breaking News Today</h1><p>Article body.</p>'
     const expected = '<p>Article body.</p>'
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       articleTitle: 'Breaking News Today',
     })
@@ -891,7 +891,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       <p>Article body.</p>
     `
     const expected = '<p>Article body.</p>'
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       articleTitle: 'Breaking News Today',
@@ -903,7 +903,7 @@ describeForEachParser('transformContent', (parseHtml) => {
   it('should resolve a relative link against a base url with no scheme', async () => {
     const value = '<p><a href="/about">About</a></p>'
     const expected = '<p><a href="https://www.example.org/about">About</a></p>'
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'www.example.org/post',
     })
@@ -915,14 +915,14 @@ describeForEachParser('transformContent', (parseHtml) => {
     const value = '<p>Keep</p><div hidden>Gone</div><p style="display:none">Also gone</p>'
     const expected = '<p>Keep</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should strip non-content widget elements', async () => {
     const value = '<p>Article text</p><div class="adsbygoogle">Ad slot</div>'
     const expected = '<p>Article text</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should collapse rules left touching by an emptied block between them', async () => {
@@ -931,14 +931,14 @@ describeForEachParser('transformContent', (parseHtml) => {
     // then read as one run.
     const expected = '<hr>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should collapse a longer run of rules down to one', async () => {
     const value = '<p>First</p><hr><hr><hr><hr><p>Second</p>'
     const expected = '<p>First</p><hr><p>Second</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should collapse rules separated only by breaks', async () => {
@@ -947,7 +947,7 @@ describeForEachParser('transformContent', (parseHtml) => {
     // already dropped it as redundant between blocks, so the run still collapses.
     const expected = '<p>First</p><hr><p>Second</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should collapse rules left touching by a stripped subscribe widget', async () => {
@@ -972,14 +972,14 @@ describeForEachParser('transformContent', (parseHtml) => {
       <p>More text</p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should strip comments outside pre blocks', async () => {
     const value = '<p>Text<!-- leaked build note --></p>'
     const expected = '<p>Text</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should replace an emoji image with its alt text', async () => {
@@ -987,7 +987,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       '<p>Hello <img src="https://s.w.org/images/core/emoji/17.0.2/72x72/1f609.png" alt="\u{1F609}" class="wp-smiley"> world</p>'
     const expected = '<p>Hello \u{1F609} world</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should convert amp-img into a plain image', async () => {
@@ -1003,14 +1003,14 @@ describeForEachParser('transformContent', (parseHtml) => {
       >
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should canonicalize an alignment class into data-align', async () => {
     const value = '<img class="aligncenter" src="https://example.com/a.jpg">'
     const expected = '<img class="aligncenter" src="https://example.com/a.jpg" data-align="center">'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should promote style dimensions to width and height attributes', async () => {
@@ -1024,7 +1024,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       >
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should linkify a bare url in text', async () => {
@@ -1033,7 +1033,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       <p>See <a href="https://example.com/page">https://example.com/page</a> for details</p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   // A widget resolver reads the anchors of a noscript fallback, so links minted out of its
@@ -1063,14 +1063,14 @@ describeForEachParser('transformContent', (parseHtml) => {
       <p><noscript>&lt;p&gt;&lt;a href="http://www.pixiv.net/member_illust.php?mode=medium&amp;illust_id=21083839" target="_blank"&gt;博麗神社&lt;/a&gt; by &lt;a href="http://www.pixiv.net/member.php?id=35490" target="_blank"&gt;kirero【二日目へ-22】&lt;/a&gt; on &lt;a href="http://www.pixiv.net/" target="_blank"&gt;pixiv&lt;/a&gt;&lt;/p&gt;</noscript></p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should mark a line-leading timestamp', async () => {
     const value = '<p>01:21 - Intro</p>'
     const expected = '<p><span data-timestamp="81">01:21</span> - Intro</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   // A javascript: anchor is unwrapped by stripDeadAnchors before neutralizeUnsafeUrls
@@ -1079,28 +1079,28 @@ describeForEachParser('transformContent', (parseHtml) => {
     const value = '<p><a href="javascript:alert(1)">x</a></p>'
     const expected = '<p>x</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should neutralize an unsafe image src to the media sentinel', async () => {
     const value = '<p>Text</p><img src="javascript:alert(1)">'
     const expected = '<p>Text</p><img src="about:blank">'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should wrap a table in a scroll container', async () => {
     const value = '<table><tbody><tr><td>Cell</td></tr></tbody></table>'
     const expected = '<div data-table=""><table><tbody><tr><td>Cell</td></tr></tbody></table></div>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should demote a lone h1 to h2', async () => {
     const value = '<h1>Section</h1><p>Body</p>'
     const expected = '<h2>Section</h2><p>Body</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it.todo('should strip control characters from the raw input', () => {
@@ -1256,10 +1256,10 @@ describeForEachParser('transformContent', (parseHtml) => {
         <a id="anchored" href="#anchored"></a>Anchored</h2>
       <h3>Shared</h3>
     `
-    const result = await transformContent(value, options)
+    const result = await tidyContent(value, options)
 
     expect(result).toEqualHtml(expected)
-    expect(await transformContent(result, options)).toBe(result)
+    expect(await tidyContent(result, options)).toBe(result)
   })
 
   // The marker the standard pipeline leaves on an injected enclosure is what tells a second
@@ -1269,8 +1269,8 @@ describeForEachParser('transformContent', (parseHtml) => {
       parseHtmlFn: parseHtml,
       enclosures: [{ url: 'https://example.com/episode.mp3', type: 'audio/mpeg' }],
     }
-    const once = await transformContent('<p>Content</p>', options)
-    const twice = await transformContent(once, options)
+    const once = await tidyContent('<p>Content</p>', options)
+    const twice = await tidyContent(once, options)
 
     expect(twice).toBe(once)
   })
@@ -1307,8 +1307,8 @@ describeForEachParser('transformContent', (parseHtml) => {
         data-cite-title="Linked post"
       ></div>
     `
-    const once = await transformContent(value, options)
-    const twice = await transformContent(once, options)
+    const once = await tidyContent(value, options)
+    const twice = await tidyContent(once, options)
 
     expect(once).toEqualHtml(expected)
     expect(twice).toBe(once)
@@ -1333,7 +1333,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       <div data-embed-src="https://www.youtube.com/embed/def456"></div>
       <p> after</p>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1359,7 +1359,7 @@ describeForEachParser('transformContent', (parseHtml) => {
         data-embed-height="250"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1380,7 +1380,7 @@ describeForEachParser('transformContent', (parseHtml) => {
         <p>No video</p>
       </video>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1394,7 +1394,7 @@ describeForEachParser('transformContent', (parseHtml) => {
     const value = '<p>Install <code>npm install feedsweep\nbun add feedsweep</code> and done</p>'
     const expected =
       '<p>Install </p><pre><code>npm install feedsweep\nbun add feedsweep</code></pre><p> and done</p>'
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1415,7 +1415,7 @@ describeForEachParser('transformContent', (parseHtml) => {
       <div data-embed-src="https://ps.w.org/x"></div>
       <div data-embed-src="https://tps.org/x"></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1426,7 +1426,7 @@ describeForEachParser('transformContent', (parseHtml) => {
   it('should repair a misspelled url scheme', async () => {
     const value = '<p><iframe src="ttps://example.com/typo"></iframe></p>'
     const expected = '<div data-embed-src="https://example.com/typo"></div>'
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })

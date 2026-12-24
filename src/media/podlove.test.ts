@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { MediaResolverResult } from '../types.js'
 import { podloveMediaResolver } from './podlove.js'
@@ -457,7 +457,7 @@ describeForEachParser('podloveMediaResolver', (parseHtml) => {
 // only the pipeline gives one a scheme or a base.
 describeForEachParser('podlove shapes the pipeline repairs first', (parseHtml) => {
   const convert = (value: string, baseUrl?: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl })
   }
 
   it('should recover an episode whose script the paragraph pass has wrapped', async () => {

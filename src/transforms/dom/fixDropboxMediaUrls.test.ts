@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
@@ -96,7 +96,7 @@ describeForEachParser('fixDropboxMediaUrls', (parseHtml) => {
 
 describeForEachParser('dropbox media through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildLazyYtEmbeds } from './rebuildLazyYtEmbeds.js'
@@ -109,7 +109,7 @@ describeForEachParser('rebuildLazyYtEmbeds', (parseHtml) => {
       >
       </div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -208,7 +208,7 @@ describeForEachParser('rebuildLazyYtEmbeds', (parseHtml) => {
       <p>After</p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // `data-video_id` is not exclusive to YouTube, so the class has to name the platform.

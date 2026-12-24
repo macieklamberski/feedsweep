@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
@@ -866,7 +866,7 @@ describeForEachParser('brightcove video-js through the pipeline', (parseHtml) =>
         data-video-id="6098765432"
       ></video-js>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -895,7 +895,7 @@ describeForEachParser('brightcove video-js playlist through the pipeline', (pars
         data-embed="default"
       ></video>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1160,7 +1160,7 @@ describeForEachParser('brightcove sky widget through the pipeline', (parseHtml) 
         </div>
       </div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1303,7 +1303,7 @@ describeForEachParser('brightcove experience through the pipeline', (parseHtml) 
         <param name="@videoPlayer" value="4188894097001">
       </object>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })

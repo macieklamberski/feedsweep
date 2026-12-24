@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
@@ -396,7 +396,7 @@ describeForEachParser('cloudflarestreamScriptEmbedResolver', (parseHtml) => {
 
 describeForEachParser('the empty div the loader script writes into', (parseHtml) => {
   const convert = (value: string): Promise<string> => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should leave one player where the wrapper held a script and an empty div', async () => {
@@ -456,7 +456,7 @@ describeForEachParser('the empty div the loader script writes into', (parseHtml)
 // path where claiming a media url would cost a reader a playable element.
 describeForEachParser('the download files the player hosts also serve', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

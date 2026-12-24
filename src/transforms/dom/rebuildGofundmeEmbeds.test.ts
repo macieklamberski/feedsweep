@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildGofundmeEmbeds } from './rebuildGofundmeEmbeds.js'
@@ -242,7 +242,7 @@ describeForEachParser('rebuildGofundmeEmbeds', (parseHtml) => {
 
 describeForEachParser('rebuildGofundmeEmbeds through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should surface the widget into a placeholder and drop the loader script', async () => {

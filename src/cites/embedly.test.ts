@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { CiteResolverResult } from '../types.js'
 import { embedlyCiteResolver } from './embedly.js'
@@ -87,7 +87,7 @@ describeForEachParser('embedly card through the pipeline', (parseHtml) => {
       </blockquote>
       <script async src="//cdn.embedly.com/widgets/platform.js" charset="UTF-8"></script>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       articleTitle: 'Two Founders Launch a Venture',

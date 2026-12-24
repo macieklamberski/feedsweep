@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { unwrapWpcomWidgetFrames } from './unwrapWpcomWidgetFrames.js'
@@ -120,7 +120,7 @@ describeForEachParser('unwrapWpcomWidgetFrames', (parseHtml) => {
 // pipeline is what shows the frame ending up as the platform's placeholder or dropped.
 describeForEachParser('unwrapWpcomWidgetFrames through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
