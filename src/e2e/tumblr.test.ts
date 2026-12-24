@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { describeForEachParser, html, jsonAttrValue } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { describeForEachParser, html, jsonAttrValue } from '../utils/tests.js'
 
 describeForEachParser('Tumblr', (parseHtml) => {
   // tumblrCiteResolver owns both NPF link shapes: the bare .npf_link anchor with its

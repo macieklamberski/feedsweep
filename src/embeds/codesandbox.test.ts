@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { createProxyUnwrapFn, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { CleanUrlFn, EmbedRenderHint, EmbedResolverResult } from '../types.js'
 import { readIframeResizeHeight } from '../utils/hints.js'
+import {
+  createProxyUnwrapFn,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../utils/tests.js'
 import {
   codesandboxIframeEmbedResolver,
   codesandboxRenderHint,

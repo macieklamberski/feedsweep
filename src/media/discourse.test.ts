@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { MediaResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { discourseMediaResolver } from './discourse.js'
 
 const videoSrc = 'https://forum.example.com/uploads/original/3X/9/3/93051db2aa7c.mp4'

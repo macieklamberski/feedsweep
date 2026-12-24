@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { isHostOf } from 'trousse'
-import { baseContext } from '../tests.js'
 import type { TransformContext } from '../types.js'
+import { baseContext } from './tests.js'
 import {
   cleanLoadedUrl,
   cleanUrl,

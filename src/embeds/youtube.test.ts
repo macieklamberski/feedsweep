@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test'
+import type { EmbedResolverResult } from '../types.js'
 import {
   baseContext,
   carrierUrl,
   describeForEachParser,
   html,
   resolverExtractor,
-} from '../tests.js'
-import type { EmbedResolverResult } from '../types.js'
+} from '../utils/tests.js'
 import { matchUrl } from '../utils/widgets.js'
 import {
   composeEmbedUrl,

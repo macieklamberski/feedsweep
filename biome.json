@@ -8,7 +8,7 @@
   ],
   "overrides": [
     {
-      "includes": ["src/tests.ts"],
+      "includes": ["src/utils/tests.ts"],
       "linter": {
         "rules": {
           "style": {

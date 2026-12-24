@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
+import { tidyContent } from '../tidy.js'
+import { convertWidgets } from '../transforms/dom/convertWidgets.js'
+import type { EmbedResolverResult } from '../types.js'
 import {
   baseContext,
   describeForEachParser,
   html,
   jsonAttrValue,
   resolverExtractor,
-} from '../tests.js'
-import { convertWidgets } from '../transforms/dom/convertWidgets.js'
-import type { EmbedResolverResult } from '../types.js'
+} from '../utils/tests.js'
 import { applyDomTransforms } from '../utils/transforms.js'
 import { isSoundcloudStream, soundcloudEmbedResolver } from './soundcloud.js'
 

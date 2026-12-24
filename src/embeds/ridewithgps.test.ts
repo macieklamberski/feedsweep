@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { ridewithgpsEmbedResolver } from './ridewithgps.js'
 
 // Every `data-embed-*` field the placeholder carries, for the shapes that only resolve once the

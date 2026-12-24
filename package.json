@@ -31,9 +31,10 @@
       "default": "./dist/defaults.mjs"
     },
     "./linkedom": {
-      "types": "./dist/parsers/linkedom.d.mts",
-      "default": "./dist/parsers/linkedom.mjs"
-    }
+      "types": "./dist/linkedom.d.mts",
+      "default": "./dist/linkedom.mjs"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist"
@@ -43,7 +44,7 @@
   },
   "scripts": {
     "prepare": "lefthook install",
-    "build": "tsdown src/index.ts src/defaults.ts src/parsers/linkedom.ts --format esm --dts --clean --unbundle",
+    "build": "tsdown --entry.index src/exports/index.ts --entry.defaults src/exports/defaults.ts --entry.linkedom src/exports/linkedom.ts --format esm --dts --clean --unbundle --root src",
     "test": "bun test",
     "test:linkedom": "DOM_LIBRARY=linkedom bun test",
     "test:jsdom": "DOM_LIBRARY=jsdom bun test"

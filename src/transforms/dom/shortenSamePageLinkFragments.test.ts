@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { parseUrl } from 'trousse'
-import { tidyContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
 import type { MatchUrlFn, TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { shortenSamePageLinkFragments } from './shortenSamePageLinkFragments.js'
 

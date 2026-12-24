@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
+import { tidyContent } from '../tidy.js'
+import type { CiteResolverResult, TransformContext } from '../types.js'
 import {
   baseContext,
   createProxyUnwrapFn,
   describeForEachParser,
   html,
   resolverExtractor,
-} from '../tests.js'
-import type { CiteResolverResult, TransformContext } from '../types.js'
+} from '../utils/tests.js'
 import { nytimesCiteResolver } from './nytimes.js'
 
 describeForEachParser('nytimesCiteResolver', (parseHtml) => {

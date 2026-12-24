@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { parseHtml } from '../../parsers/linkedom.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { linkifyUrls } from './linkifyUrls.js'
 

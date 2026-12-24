@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { describeForEachParser, emojiConverters, html } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { describeForEachParser, emojiConverters, html } from '../utils/tests.js'
 
 describeForEachParser('invisionEmojiResolver', (parseHtml) => {
   const { transform, transformKeeping } = emojiConverters(parseHtml)

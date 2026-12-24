@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { CiteResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { buddypressCiteResolver } from './buddypress.js'
 
 describeForEachParser('buddypressCiteResolver', (parseHtml) => {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
-import { defaultRevealableSelectors } from '../../defaults.js'
-import { tidyContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { defaultRevealableSelectors } from '../../defaults/selectors.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { stripHiddenElements } from './stripHiddenElements.js'
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
 import { iframeResizerHeightRequest, readIframeResizerHeight } from '../utils/hints.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { tickettailorRenderHint, tickettailorScriptEmbedResolver } from './tickettailor.js'
 
 describeForEachParser('tickettailorScriptEmbedResolver', (parseHtml) => {

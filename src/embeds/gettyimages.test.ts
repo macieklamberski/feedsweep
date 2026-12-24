@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { composeEmbedUrl, gettyImagesEmbedResolver, readWidgetConfig } from './gettyimages.js'
 
 // The config is a JavaScript object literal rather than JSON, so it is read key by key. No

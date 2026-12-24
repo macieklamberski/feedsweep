@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { describeForEachParser, queryElement } from '../tests.js'
 import * as styles from './styles.js'
+import { describeForEachParser, queryElement } from './tests.js'
 
 describeForEachParser('bgImage', (parseHtml) => {
   it('should return the url from an unquoted background-image', () => {

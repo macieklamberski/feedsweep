@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test'
 import { fixMalformedQuery } from 'trousse'
-import { baseContext, describeForEachParser } from '../tests.js'
 import type { Enclosure, TransformContext } from '../types.js'
 import {
   buildMediaFingerprint,
@@ -8,6 +7,7 @@ import {
   prepareEnclosures,
   readEnclosure,
 } from './enclosures.js'
+import { baseContext, describeForEachParser } from './tests.js'
 
 describeForEachParser('prepareEnclosures', (parseHtml) => {
   const prepare = (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { parseHtml } from '../../parsers/linkedom.js'
-import { baseContext, describeForEachParser, html, queryElement } from '../../tests.js'
 import type { HighlightFn, TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html, queryElement } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { detectLanguage, highlightCode } from './highlightCode.js'
 

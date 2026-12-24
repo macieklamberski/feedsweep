@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { baseContext, describeForEachParser, emojiConverters, html } from '../../tests.js'
 import type { EmojiResolver, TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, emojiConverters, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { convertEmojis } from './convertEmojis.js'
 

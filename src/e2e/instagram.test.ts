@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { describeForEachParser, html, jsonAttrValue } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { describeForEachParser, html, jsonAttrValue } from '../utils/tests.js'
 
 describeForEachParser('Instagram', (parseHtml) => {
   // instagramBlockquoteEmbedResolver claims the share dialog's quote in every era and wrapper,

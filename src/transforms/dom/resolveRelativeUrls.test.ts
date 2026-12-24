@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { baseContext as defaultContext, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext as defaultContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { resolveRelativeUrls } from './resolveRelativeUrls.js'
 

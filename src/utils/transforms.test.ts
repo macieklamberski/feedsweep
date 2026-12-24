@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html } from '../tests.js'
+import { describeForEachParser, html } from './tests.js'
 import { applyDomTransforms, applyStringTransforms } from './transforms.js'
 
 describeForEachParser('applyDomTransforms', (parseHtml) => {

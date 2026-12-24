@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test'
-import { tidyContent } from '../index.js'
-import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import { convertWidgets } from '../transforms/dom/convertWidgets.js'
 import { rebuildWistiaEmbeds } from '../transforms/dom/rebuildWistiaEmbeds.js'
 import type { EmbedResolverResult, TransformContext } from '../types.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { applyDomTransforms } from '../utils/transforms.js'
 import { extractWistiaEmbed, wistiaEmbedResolver, wistiaResolveEmbed } from './wistia.js'
 
