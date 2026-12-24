@@ -2,7 +2,7 @@ import { isHostOf } from 'trousse'
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, text } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'pollmaker'
 
@@ -64,7 +64,7 @@ export const pollmakerIframeEmbedResolver = createUrlEmbedResolver(hosts, pollma
 // inert text. A publisher can type a post into the `div#qp_all{n}` wrapper, so it stays.
 export const pollmakerFormEmbedResolver = createMarkupEmbedResolver(
   'div[id^="qp_main"]',
-  (element) => {
+  (element, context) => {
     const pollNumber = snippetIdRegex.exec(attr(element, 'id') ?? '')?.groups?.number
 
     if (!pollNumber) {
@@ -72,7 +72,7 @@ export const pollmakerFormEmbedResolver = createMarkupEmbedResolver(
     }
 
     const form = element.querySelector(`#qp_form${pollNumber}[action]`)
-    const actionUrl = parseUrlOnHosts(attr(form, 'action'), hosts, isHostOf)
+    const actionUrl = parseUrlOnHosts(matchUrl(attr(form, 'action'), context), hosts, isHostOf)
     const pollId = readPollId(actionUrl)
 
     if (!form || !pollId) {

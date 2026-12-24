@@ -37,6 +37,18 @@ describeForEachParser('wikimediaMediaResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should keep a letter outside ASCII in the file name as written', async () => {
+      const value =
+        '<iframe src="https://commons.wikimedia.org/wiki/File:Köln_Dom.ogg?embedplayer=yes"></iframe>'
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'https://commons.wikimedia.org/wiki/Special:FilePath/Köln_Dom.ogg',
+        title: 'Köln Dom',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should prefer the title the publisher wrote on the frame', async () => {
       const value = html`
         <iframe

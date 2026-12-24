@@ -39,6 +39,19 @@ describeForEachParser('fixLazyImages', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should keep a picture whose url matchUrlFn drops beside a noscript of another picture', async () => {
+    const value = html`
+      <img src="https://example.com/a.jpg">
+      <noscript><img src="https://example.org/pixel.jpg"></noscript>
+    `
+    const context: TransformContext = {
+      ...baseContext,
+      matchUrlFn: (url) => (url.endsWith('/a.jpg') ? '' : url),
+    }
+
+    expect(await transform(value, context)).toEqualHtml(value)
+  })
+
   it('should normalize attribute case on images extracted from noscript', async () => {
     const value = html`
       <img data-src="real.jpg">

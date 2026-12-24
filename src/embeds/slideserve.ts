@@ -1,8 +1,8 @@
 import { getPathSegments, getQueryParam, isAnyOf, isHostOf } from 'trousse'
-import type { ResolveUrlEmbed } from '../types.js'
+import type { ResolveUrlEmbed, TransformContext } from '../types.js'
 import { flashVar } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchNestedUrl } from '../utils/widgets.js'
 
 const provider = 'slideserve'
 
@@ -30,22 +30,23 @@ const readEmbedId = (parsed: URL): string | undefined => {
 
 // The retired Flash player names the deck's movie, `/video/{id}.swf`, whose id the embed page
 // takes.
-const readFlashId = (parsed: URL): string | undefined => {
+const readFlashId = (parsed: URL, context: TransformContext | undefined): string | undefined => {
   const [file] = getPathSegments(parsed)
 
   if (!isAnyOf(file, 'player.swf')) {
     return
   }
 
-  const movie = parseUrlOnHosts(getQueryParam(parsed.searchParams, 'moviePath'), hosts, isHostOf)
+  const nested = matchNestedUrl(getQueryParam(parsed, 'moviePath'), parsed, context)
+  const movie = parseUrlOnHosts(nested, hosts, isHostOf)
 
   return movieFileRegex.exec(movie?.pathname ?? '')?.[1]
 }
 
 // No `url` and no `thumbnail`: the deck page is `/{user}/{slug}`, and the slide images sit on a
 // numbered cdn host, neither of which the id composes.
-const slideserveResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const id = readEmbedId(url) ?? readFlashId(url)
+const slideserveResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
+  const id = readEmbedId(url) ?? readFlashId(url, context)
 
   if (!id) {
     return

@@ -1,4 +1,12 @@
-import { getPathSegments, isAnyOf, isPlainObject, isString, parseJson, parseUrl } from 'trousse'
+import {
+  getPathSegments,
+  isAnyOf,
+  isPlainObject,
+  isString,
+  parseBuiltUrl,
+  parseJson,
+  toBuiltUrl,
+} from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
 import { attr, find } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
@@ -59,16 +67,16 @@ export const tumblrPostEmbedResolver = createMarkupEmbedResolver(
 
     // The anchor under the div is the post page. Its text is that url again, never a title.
     const href = attr(find(element, 'a'), 'href')
-    const postUrl = parseUrlOnHosts(href, postHosts)
+    const isPostUrl = parseUrlOnHosts(matchUrl(href, context), postHosts)
 
-    return { ...result, url: postUrl?.href }
+    return { ...result, url: isPostUrl ? href : undefined }
   },
 )
 
 // A forum's s9e MediaEmbed helper frame, naming the post as `{blogKey}/{postId}` in its url
 // fragment.
 export const tumblrS9eEmbedResolver = createS9eEmbedResolver('tumblr', (fragment) => {
-  return readPostEmbed(parseUrl(`https://embed.tumblr.com/embed/post/${fragment}`))
+  return readPostEmbed(parseBuiltUrl(toBuiltUrl(`https://embed.tumblr.com/embed/post/${fragment}`)))
 })
 
 // The frame posts its height unasked, as a JSON string whose `args` holds the body's scroll

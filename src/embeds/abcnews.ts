@@ -22,7 +22,7 @@ export const abcnewsResolveEmbed: ResolveUrlEmbed = (url) => {
     return
   }
 
-  const id = getQueryParam(url.searchParams, 'id')
+  const id = getQueryParam(url, 'id')
 
   if (!id) {
     return

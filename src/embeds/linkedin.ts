@@ -1,4 +1,4 @@
-import { decodeSegment, encodePathSegment, getPathSegments, isAnyOf } from 'trousse'
+import { decodePathSegment, encodePathSegment, getPathSegments, isAnyOf } from 'trousse'
 import type { ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
@@ -22,7 +22,7 @@ const linkedinResolveEmbed: ResolveUrlEmbed = (url) => {
   }
 
   // Some carriers escape the colons, `urn%3Ali%3Ashare%3A…`, and LinkedIn serves both alike.
-  const postUrn = decodeSegment(urn)
+  const postUrn = decodePathSegment(urn)
 
   if (!postUrn) {
     return

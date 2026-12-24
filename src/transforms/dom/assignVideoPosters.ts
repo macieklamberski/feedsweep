@@ -3,8 +3,8 @@ import type { DomTransform, TransformContext, UrlPattern } from '../../types.js'
 import { attr, removeWithEmptyWrappers } from '../../utils/dom.js'
 import { buildMediaFingerprint, enclosureMarker } from '../../utils/enclosures.js'
 import { findPosterEvidence, getVideoThumbnail } from '../../utils/images.js'
-import { isUsableSrc, prepareUrl } from '../../utils/urls.js'
-import { updateEmbedPlaceholder } from '../../utils/widgets.js'
+import { cleanUrl, isUsableSrc } from '../../utils/urls.js'
+import { matchUrl, updateEmbedPlaceholder } from '../../utils/widgets.js'
 
 // A player without a resolver, like JW Player, carries no data-embed-provider to match on, and
 // a provider names no kind, so the video players are listed by the urls their resolvers mint.
@@ -57,13 +57,16 @@ const findRepeats = (players: Array<Element>, context: TransformContext): Set<El
 
 // The video element of a video-led item: a native <video>, or an embed
 // (placeholder/iframe) pointing at a known video host.
-const findVideoElement = (players: Array<Element>): Element | undefined => {
+const findVideoElement = (
+  players: Array<Element>,
+  context: TransformContext,
+): Element | undefined => {
   const isNative = (player: Element) => {
     return player.localName === 'video' && player.matches('video[src], video:has(> source[src])')
   }
   const isHostedEmbed = (player: Element) => {
     const src = player.getAttribute('data-embed-src') ?? player.getAttribute('src') ?? ''
-    return player.localName !== 'video' && matchesHostPattern(src, videoPlayers)
+    return player.localName !== 'video' && matchesHostPattern(matchUrl(src, context), videoPlayers)
   }
 
   return players.find(isNative) ?? players.find(isHostedEmbed)
@@ -78,16 +81,18 @@ const moveImageToVideoPoster = (
   context: TransformContext,
   overwrite = false,
 ): void => {
-  const url = prepareUrl(attr(image, 'src'), context)
+  const url = cleanUrl(attr(image, 'src'), context)
 
-  if (url) {
-    if (video.localName === 'video') {
-      if (overwrite || !isUsableSrc(video.getAttribute('poster'))) {
-        video.setAttribute('poster', url)
-      }
-    } else if (overwrite || !isUsableSrc(video.getAttribute('data-embed-thumbnail'))) {
-      updateEmbedPlaceholder(video, { thumbnail: url })
+  if (!url) {
+    return
+  }
+
+  if (video.localName === 'video') {
+    if (overwrite || !isUsableSrc(video.getAttribute('poster'))) {
+      video.setAttribute('poster', url)
     }
+  } else if (overwrite || !isUsableSrc(video.getAttribute('data-embed-thumbnail'))) {
+    updateEmbedPlaceholder(video, { thumbnail: url })
   }
 
   // injectEnclosures hangs a captioned image in a figure, and the caption describes the image.
@@ -128,7 +133,7 @@ export const assignVideoPosters: DomTransform = (context) => (document) => {
 
   // (B) An injected image enclosure on a video-led item with no inline image of its own. An
   // enclosure sits outside the body, so the first one is the poster of a player with none.
-  const video = findVideoElement(videos)
+  const video = findVideoElement(videos, context)
   if (!video || document.querySelector(`img[src]:not([${enclosureMarker}])`)) {
     return
   }

@@ -1,7 +1,7 @@
 import type { DomTransform, TransformContext } from '../../types.js'
 import { attr, jsonAttr } from '../../utils/dom.js'
-import { videoFileRegex } from '../../utils/urls.js'
-import { createMediaElement, prepareMediaMetadata } from '../../utils/widgets.js'
+import { cleanUrl, videoFileRegex } from '../../utils/urls.js'
+import { createMediaElement } from '../../utils/widgets.js'
 
 type SetupConfig = {
   sources?: Array<{ src?: string }>
@@ -21,16 +21,15 @@ const buildVideo = (
     .find((source) => source && videoFileRegex.test(source))
   const source = child ?? setup?.sources?.find(({ src }) => src && videoFileRegex.test(src))?.src
 
-  if (!source) {
+  const src = cleanUrl(source, context)
+
+  if (!src) {
     return
   }
 
-  const metadata = prepareMediaMetadata(
-    { tag: 'video', src: source, poster: attr(element, 'poster') ?? setup?.poster },
-    context,
-  )
+  const poster = cleanUrl(attr(element, 'poster') ?? setup?.poster, context)
 
-  return createMediaElement(document, metadata)
+  return createMediaElement(document, { tag: 'video', src, poster })
 }
 
 // <video-js> is a custom element that renders as nothing until the Video.js script upgrades it.

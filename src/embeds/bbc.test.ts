@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
 import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { CleanUrlFn, EmbedResolverResult } from '../types.js'
+import type { EmbedResolverResult, MatchUrlFn } from '../types.js'
 import { bbcIframeEmbedResolver, bbcResolveEmbed } from './bbc.js'
 
 describe('bbcResolveEmbed', () => {
@@ -167,7 +167,7 @@ describeForEachParser('bbcIframeEmbedResolver', (parseHtml) => {
 
   describe('a poster behind an image proxy matchUrlFn unwraps', () => {
     // An image proxy, `proxy.example.com/{host}/{path}`, the caller's matchUrlFn unwraps.
-    const unwrapImageProxyFn: CleanUrlFn = (url) => {
+    const unwrapImageProxyFn: MatchUrlFn = (url) => {
       return url.replace('https://proxy.example.com/', 'http://')
     }
     const extractMatched = resolverExtractor(parseHtml, bbcIframeEmbedResolver, {

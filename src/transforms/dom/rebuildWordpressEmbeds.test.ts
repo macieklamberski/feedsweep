@@ -358,6 +358,23 @@ describeForEachParser('rebuildWordpressEmbeds', (parseHtml) => {
     })
   })
 
+  describe('a link written unlike its text', () => {
+    it('should rebuild the frame when the href is escaped twice', async () => {
+      const value = html`
+        <div class="wp-block-embed__wrapper">
+          <a href="https://www.youtube.com/watch?v=KFbeFLLJbWo&amp;amp;t=5">https://www.youtube.com/watch?v=KFbeFLLJbWo&amp;t=5</a>
+        </div>
+      `
+      const expected = html`
+        <div class="wp-block-embed__wrapper">
+          <iframe src="https://www.youtube.com/watch?v=KFbeFLLJbWo&amp;t=5"></iframe>
+        </div>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+  })
+
   describe('edge cases', () => {
     it('should rebuild a url autolinked onto itself with a trailing space', async () => {
       const value = html`

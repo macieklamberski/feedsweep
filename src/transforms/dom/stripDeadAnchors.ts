@@ -1,8 +1,11 @@
 import { isDeadHref } from 'trousse'
 import type { DomTransform } from '../../types.js'
+import { getUrlHooks } from '../../utils/urls.js'
 
 // An anchor whose href goes nowhere, which still looks clickable.
-export const stripDeadAnchors: DomTransform = () => {
+export const stripDeadAnchors: DomTransform = (context) => {
+  const { repairUrl } = getUrlHooks(context)
+
   return (document) => {
     const anchors = document.querySelectorAll('a')
 
@@ -10,7 +13,8 @@ export const stripDeadAnchors: DomTransform = () => {
       const href = anchor.getAttribute('href')
 
       // An anchor with no href is a named target other links scroll to.
-      if (href === null || !isDeadHref(href)) {
+      // The repair empties a href of only a non-breaking space, which is a relative path.
+      if (href === null || !isDeadHref(repairUrl(href) || href)) {
         continue
       }
 

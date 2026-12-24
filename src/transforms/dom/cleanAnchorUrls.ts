@@ -1,26 +1,42 @@
+import { stripUrlIgnorableChars } from 'trousse'
 import type { DomTransform } from '../../types.js'
-import { cleanUrl } from '../../utils/urls.js'
+import { getUrlHooks } from '../../utils/urls.js'
 
-// Anchor hrefs as the publisher pasted them, redirect wrappers and tracking params included.
+// The links a click or a citation leads to. A form that loses its action submits to the page it is
+// read on, so form targets stay as published.
+const linkAttributes = [
+  { selector: 'a[href], area[href]', attribute: 'href' },
+  { selector: 'blockquote[cite], q[cite], ins[cite], del[cite]', attribute: 'cite' },
+]
+
+// Links as the publisher pasted them, redirect wrappers and tracking params included.
 export const cleanAnchorUrls: DomTransform = (context) => {
   return (document) => {
     if (!context.cleanUrlFn) {
       return
     }
 
-    const anchors = document.querySelectorAll('a[href]')
+    const hooks = getUrlHooks(context)
 
-    for (const anchor of anchors) {
-      const href = anchor.getAttribute('href')
+    for (const { selector, attribute } of linkAttributes) {
+      for (const element of document.querySelectorAll(selector)) {
+        const url = element.getAttribute(attribute)
 
-      if (!href) {
-        continue
-      }
+        // stripDeadAnchors unwraps a link with a blank href, and keeps one with no href.
+        if (!url || !stripUrlIgnorableChars(url)) {
+          continue
+        }
 
-      const cleaned = cleanUrl(href, context)
+        const cleaned = hooks.cleanUrl(url, context.baseUrl)
 
-      if (cleaned !== href) {
-        anchor.setAttribute('href', cleaned)
+        if (!cleaned) {
+          element.removeAttribute(attribute)
+          continue
+        }
+
+        if (cleaned !== url) {
+          element.setAttribute(attribute, cleaned)
+        }
       }
     }
   }

@@ -185,6 +185,13 @@ describeForEachParser('stripDeadAnchors', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
+  it('should unwrap a javascript: href behind a non-breaking space', async () => {
+    const value = '<p><a href="&nbsp;javascript:void(0)">action</a></p>'
+    const expected = '<p>action</p>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
   it('should be idempotent', async () => {
     const value = '<p><a href="">click me</a></p>'
     const once = await transform(value)

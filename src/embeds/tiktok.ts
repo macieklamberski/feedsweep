@@ -51,8 +51,13 @@ const profilePathRegex = /^\/@([^/]+)\/?$/
 // The account's opaque id, which TikTok writes where a handle goes.
 const secUidPrefix = 'MS4wLjABAAAA'
 
-const readProfileHandle = (anchor: Element | undefined): string | undefined => {
-  return profilePathRegex.exec(parseUrlOnHosts(attr(anchor, 'href'), hosts)?.pathname ?? '')?.[1]
+const readProfileHandle = (
+  anchor: Element | undefined,
+  context: TransformContext,
+): string | undefined => {
+  return profilePathRegex.exec(
+    parseUrlOnHosts(matchUrl(attr(anchor, 'href'), context), hosts)?.pathname ?? '',
+  )?.[1]
 }
 
 const resolveClip = (
@@ -67,7 +72,7 @@ const resolveClip = (
 
   for (const anchor of element.querySelectorAll('a[href]')) {
     const href = attr(anchor, 'href')
-    const clip = readWatchUrl(parseUrlOnHosts(href, hosts))
+    const clip = readWatchUrl(parseUrlOnHosts(matchUrl(href, context), hosts))
 
     if (clip.videoId) {
       linked = clip
@@ -85,9 +90,9 @@ const resolveClip = (
   // The declared id comes out of its attribute decoded, and it goes into a path.
   const segment = encodePathSegment(videoId)
 
-  const profile = find(element, 'section a[href]', (anchor) => !!readProfileHandle(anchor))
+  const profile = find(element, 'section a[href]', (anchor) => !!readProfileHandle(anchor, context))
   const byline = text(profile)
-  const profileHandle = readProfileHandle(profile)
+  const profileHandle = readProfileHandle(profile, context)
   // Where the link holds a secUid, the account name survives only in the link's `title`, as
   // `@{name}`, which is not always the handle.
   const author = profileHandle?.startsWith(secUidPrefix) ? attr(profile, 'title') : profileHandle
@@ -121,7 +126,10 @@ const resolveClip = (
 // The account a blockquote names, from `data-unique-id` where the creator widget declares it,
 // otherwise from the profile anchor, the only source the half-encoded shape keeps. The attribute
 // comes out decoded, and the anchor's path is already a segment.
-const readHandle = (element: Element): { handle: string; segment: string } | undefined => {
+const readHandle = (
+  element: Element,
+  context: TransformContext,
+): { handle: string; segment: string } | undefined => {
   const declared = attr(element, 'data-unique-id')
 
   if (declared) {
@@ -129,7 +137,7 @@ const readHandle = (element: Element): { handle: string; segment: string } | und
   }
 
   for (const anchor of element.querySelectorAll('a[href]')) {
-    const handle = readProfileHandle(anchor)
+    const handle = readProfileHandle(anchor, context)
 
     if (handle) {
       return { handle, segment: handle }
@@ -141,7 +149,7 @@ const resolveAccount = (
   element: Element,
   context: TransformContext,
 ): EmbedResolverResult | undefined => {
-  const account = readHandle(element)
+  const account = readHandle(element, context)
 
   if (!account) {
     return

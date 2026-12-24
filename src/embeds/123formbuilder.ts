@@ -3,7 +3,7 @@ import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../t
 import { attr } from '../utils/dom.js'
 import { iframeResizerHeightRequest, readIframeResizerHeight } from '../utils/hints.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = '123formbuilder'
 
@@ -40,8 +40,8 @@ export const oneTwoThreeFormBuilderResolveEmbed: ResolveUrlEmbed = (url) => {
 // the loader writes carries the host page's address in `ref`, so the form page is minted instead.
 export const oneTwoThreeFormBuilderScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/embed/" i]`).join(', '),
-  (element) => {
-    const loader = parseUrlOnHosts(attr(element, 'src'), hosts)
+  (element, context) => {
+    const loader = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
     const formId = loaderPathRegex.exec(loader?.pathname ?? '')?.[1]
 
     if (!loader || !formId) {
@@ -52,7 +52,7 @@ export const oneTwoThreeFormBuilderScriptEmbedResolver = createMarkupEmbedResolv
     // in an overlay from a text link, which is chrome.
     if (
       !isAnyOf(attr(element, 'data-role'), 'form') ||
-      isAnyOf(getQueryParam(loader.searchParams, 'type'), 'lightbox')
+      isAnyOf(getQueryParam(loader, 'type'), 'lightbox')
     ) {
       return
     }

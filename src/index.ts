@@ -1,8 +1,8 @@
+import { composeUrlHooks } from 'trousse'
 import { defaultContext } from './defaults/context.js'
 import {
   defaultAllDomTransforms,
   defaultHighlightFn,
-  defaultResolveUrlFn,
   defaultStandardDomTransforms,
   defaultStringTransforms,
 } from './defaults.js'
@@ -12,11 +12,12 @@ import { applyDomTransforms, applyStringTransforms } from './utils/transforms.js
 export const tidyContent = async (html: string, options: TidyContentOptions): Promise<string> => {
   const context: TransformContext = {
     ...defaultContext,
-    baseUrl: options.baseUrl,
+    // A caller can name its page as `example.com/post`.
+    baseUrl: composeUrlHooks(options).resolveTypedUrl(options.baseUrl),
     sameSiteUrls: options.sameSiteUrls,
     feedImageUrls: options.feedImageUrls,
     enclosures: options.enclosures,
-    resolveUrlFn: options.resolveUrlFn ?? defaultResolveUrlFn,
+    resolveUrlFn: options.resolveUrlFn,
     cleanUrlFn: options.cleanUrlFn,
     matchUrlFn: options.matchUrlFn,
     assetProxyFn: options.assetProxyFn,
@@ -55,7 +56,6 @@ export {
   defaultEmbedRenderHints,
   defaultFieldCleaners,
   defaultHighlightFn,
-  defaultResolveUrlFn,
   defaultStandardDomTransforms,
   defaultStringTransforms,
   heuristicDomTransforms,
@@ -175,6 +175,7 @@ export type {
   CiteResolver,
   CiteResolverResult,
   CleanUrlFn,
+  Companions,
   DomTransform,
   EmbedRef,
   EmbedRenderHint,
@@ -189,6 +190,7 @@ export type {
   FieldCleaner,
   HighlightFn,
   IsSafeUrlFn,
+  MatchUrlFn,
   MediaResolver,
   MediaResolverResult,
   ParseDateFn,

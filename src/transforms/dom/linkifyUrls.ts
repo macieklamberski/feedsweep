@@ -50,10 +50,16 @@ export const linkifyUrls: DomTransform = (context) => {
 
         // cleanAnchorUrls ran before these anchors existed, so this is their only cleaning pass.
         const cleaned = cleanUrl(link.href, context)
+        lastIndex = link.end
+
+        if (!cleaned) {
+          parts.push(document.createTextNode(link.value))
+          continue
+        }
+
         // The text is the URL as written. Show the cleaned one instead when cleaning
         // changed it, so a visible URL never points somewhere else.
         parts.push(createLink(document, cleaned, cleaned === link.href ? link.value : cleaned))
-        lastIndex = link.end
       }
 
       if (lastIndex < text.length) {

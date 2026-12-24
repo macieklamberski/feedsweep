@@ -56,6 +56,24 @@ describeForEachParser('enrichCitePlaceholders', (parseHtml) => {
     ])
   })
 
+  it('should not hand over a url the resolver refuses', async () => {
+    const value = html`
+      <div data-cite-provider="ghost" data-cite-url="mailto:x@example.com"></div>
+      <div data-cite-provider="tumblr" data-cite-url="https://example.com/post"></div>
+    `
+    const fn: EnrichCiteFn = (cites) => cites.map(() => ({ title: `One of ${cites.length}` }))
+    const expected = html`
+      <div data-cite-provider="ghost" data-cite-url="mailto:x@example.com"></div>
+      <div
+        data-cite-provider="tumblr"
+        data-cite-url="https://example.com/post"
+        data-cite-title="One of 1"
+      ></div>
+    `
+
+    expect(await transform(value, withFn(fn))).toEqualHtml(expected)
+  })
+
   it('should write returned fields as data-cite-* attributes', async () => {
     const value = '<div data-cite-provider="tumblr" data-cite-url="https://example.com/post"></div>'
     const fn: EnrichCiteFn = () => {

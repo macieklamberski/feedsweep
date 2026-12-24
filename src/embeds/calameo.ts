@@ -1,6 +1,6 @@
 import { composeQuery, encodePathSegment, getQueryParam, isAnyOf, trimObject } from 'trousse'
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
-import { attr, flashVars, parseFlashVars } from '../utils/dom.js'
+import { attr, readFlashQuery } from '../utils/dom.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'calameo'
@@ -17,13 +17,13 @@ const libraryPathRegex = /^\/library\/?$/i
 // draws its shelves 185 pixels a row at its default thumbnail size. It reads `rows` with
 // `parseInt`, and a count below one fills the frame, which at that height is one row.
 const resolveLibrary = (url: URL): EmbedResolverResult | undefined => {
-  const accountId = getQueryParam(url.searchParams, 'id')
+  const accountId = getQueryParam(url, 'id')
 
-  if (!isAnyOf(getQueryParam(url.searchParams, 'type'), 'account') || !accountId) {
+  if (!isAnyOf(getQueryParam(url, 'type'), 'account') || !accountId) {
     return
   }
 
-  const rows = getQueryParam(url.searchParams, 'rows')
+  const rows = getQueryParam(url, 'rows')
   const rowCount = Number.parseInt(rows ?? '', 10)
   const query = composeQuery(
     trimObject({ type: 'account', id: accountId, rows }, { keep: Boolean }),
@@ -46,11 +46,7 @@ export const calameoResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return resolveLibrary(url)
   }
 
-  const urlParams = url.searchParams
-  const params =
-    urlParams && getQueryParam(urlParams, 'bkcode') !== undefined
-      ? urlParams
-      : parseFlashVars(flashVars(element))
+  const params = getQueryParam(url, 'bkcode') !== undefined ? url : readFlashQuery(element)
   const code = getQueryParam(params, 'bkcode')
 
   if (!code) {

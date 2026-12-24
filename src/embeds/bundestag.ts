@@ -2,7 +2,7 @@ import { composeQuery, encodePathSegment, getPathSegments, getQueryParam, toMap 
 import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'bundestag'
 
@@ -27,7 +27,7 @@ export const bundestagResolveEmbed: ResolveUrlEmbed = (url) => {
     return
   }
 
-  const id = getQueryParam(url.searchParams, name)
+  const id = getQueryParam(url, name)
 
   if (!id) {
     return
@@ -49,8 +49,8 @@ export const bundestagIframeEmbedResolver = createUrlEmbedResolver(hosts, bundes
 
 export const bundestagScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/player/" i]`).join(', '),
-  (element) => {
-    const url = parseUrlOnHosts(attr(element, 'src'), hosts)
+  (element, context) => {
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
 
     if (!url) {
       return

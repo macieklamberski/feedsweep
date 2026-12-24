@@ -1,7 +1,7 @@
 import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'condenast'
 
@@ -40,8 +40,8 @@ export const condenastIframeEmbedResolver = createUrlEmbedResolver(hosts, conden
 // The script embed, which writes a frame with no `src` and renders nothing in a feed.
 export const condenastScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="cnevids.com/" i]',
-  (element) => {
-    const url = parseUrlOnHosts(attr(element, 'src'), hosts)
+  (element, context) => {
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
 
     if (!url) {
       return

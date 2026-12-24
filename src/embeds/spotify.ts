@@ -13,10 +13,11 @@ import type {
   EmbedResolverResult,
   FieldCleaner,
   ResolveUrlEmbed,
+  TransformContext,
 } from '../types.js'
 import { attr, jsonAttr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchNestedUrl, matchUrl } from '../utils/widgets.js'
 
 // The player is fluid-width and fixed-height: a compact bar for a single item, a taller box for
 // a collection.
@@ -58,7 +59,11 @@ const publisherTypes = ['show', 'episode']
 
 // Substack renders the player inside its own iframe and hangs the item's card on the same
 // element as JSON.
-const readSubstackItem = (element: Element, type: string): Partial<EmbedResolverResult> => {
+const readSubstackItem = (
+  element: Element,
+  type: string,
+  context: TransformContext | undefined,
+): Partial<EmbedResolverResult> => {
   const attributes = jsonAttr<SubstackItemAttributes>(element, 'data-attrs')
 
   if (!attributes) {
@@ -76,7 +81,9 @@ const readSubstackItem = (element: Element, type: string): Partial<EmbedResolver
     publisher: isPublisherType ? attributes.subtitle : undefined,
     // Some payloads carry an empty description string.
     description: trimString(attributes.description),
-    thumbnail: parseUrlOnHosts(attributes.image, imageHosts) ? attributes.image : undefined,
+    thumbnail: parseUrlOnHosts(matchUrl(attributes.image, context), imageHosts)
+      ? attributes.image
+      : undefined,
   }
 }
 
@@ -106,25 +113,24 @@ const readPathPair = (url: URL | undefined): [string, string] | undefined => {
 }
 
 // Spotify's player iframe, in the modern path form and the pre-2017 embed.spotify.com/?uri= form.
-export const spotifyResolveEmbed: ResolveUrlEmbed = (url, element) => {
+export const spotifyResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   // The `uri` parameter also carries an open.spotify.com url, in every spelling the carrier's own
   // path has: the `intl-{lang}` prefix, an `/embed/` prefix and the `user/{handle}/playlist/{id}`
   // ownership form.
-  const uri = getQueryParam(url.searchParams, 'uri')
+  const uri = getQueryParam(url, 'uri')
   const legacy = legacyUriRegex.exec(uri ?? '')
+  const page = parseUrlOnHosts(matchNestedUrl(uri, url, context), hosts)
   // The type and id are taken as a pair from whichever source names both, never one from each:
   // a path stating a type and no id would otherwise take its id from the parameter and mint one
   // resource's id under another's type.
-  const pair =
-    readPathPair(url) ??
-    (legacy ? [legacy[1], legacy[2]] : readPathPair(parseUrlOnHosts(uri, hosts)))
+  const pair = readPathPair(url) ?? (legacy ? [legacy[1], legacy[2]] : readPathPair(page))
   const [type, id] = pair ?? []
 
   if (!type || !id || !spotifyHeights.has(type.toLowerCase())) {
     return
   }
 
-  const card = element ? readSubstackItem(element, type) : {}
+  const card = element ? readSubstackItem(element, type, context) : {}
 
   return {
     provider,

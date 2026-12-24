@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { composeEmbedUrl, documentcloudEmbedResolver } from './documentcloud.js'
 
@@ -10,14 +10,14 @@ describe('composeEmbedUrl', () => {
       const value = 'http://www.documentcloud.org/documents/409020-udo-pc-review-august-14.js'
       const expected = 'https://embed.documentcloud.org/documents/409020-udo-pc-review-august-14/'
 
-      expect(composeEmbedUrl(value)).toBe(expected)
+      expect(composeEmbedUrl(value, baseContext)).toBe(expected)
     })
 
     it('should read a protocol-relative url', () => {
       const value = '//www.documentcloud.org/documents/683522-calvin-shaw-indictment.js'
       const expected = 'https://embed.documentcloud.org/documents/683522-calvin-shaw-indictment/'
 
-      expect(composeEmbedUrl(value)).toBe(expected)
+      expect(composeEmbedUrl(value, baseContext)).toBe(expected)
     })
   })
 
@@ -25,23 +25,23 @@ describe('composeEmbedUrl', () => {
     it('should ignore a foreign host carrying the same path', () => {
       const value = 'https://evil.test/documents/409020-udo-pc-review-august-14.js'
 
-      expect(composeEmbedUrl(value)).toBeUndefined()
+      expect(composeEmbedUrl(value, baseContext)).toBeUndefined()
     })
 
     it('should ignore a project, which is a second id space', () => {
       const value = 'https://www.documentcloud.org/projects/2345-jail-records.js'
 
-      expect(composeEmbedUrl(value)).toBeUndefined()
+      expect(composeEmbedUrl(value, baseContext)).toBeUndefined()
     })
 
     it('should ignore a segment with no hyphen, which the loader skips', () => {
       const value = 'https://www.documentcloud.org/documents/409020.js'
 
-      expect(composeEmbedUrl(value)).toBeUndefined()
+      expect(composeEmbedUrl(value, baseContext)).toBeUndefined()
     })
 
     it('should ignore a missing url', () => {
-      expect(composeEmbedUrl(undefined)).toBeUndefined()
+      expect(composeEmbedUrl(undefined, baseContext)).toBeUndefined()
     })
   })
 
@@ -50,7 +50,7 @@ describe('composeEmbedUrl', () => {
       const value = 'https://www.documentcloud.org/documents/1262997-mark-tomas.regan-indictment.js'
       const expected = 'https://embed.documentcloud.org/documents/1262997-mark-tomas/'
 
-      expect(composeEmbedUrl(value)).toBe(expected)
+      expect(composeEmbedUrl(value, baseContext)).toBe(expected)
     })
 
     it('should keep the slug in the case the snippet spells it', () => {
@@ -58,14 +58,14 @@ describe('composeEmbedUrl', () => {
       const expected =
         'https://embed.documentcloud.org/documents/2702333-Appropriate-and-Responsible/'
 
-      expect(composeEmbedUrl(value)).toBe(expected)
+      expect(composeEmbedUrl(value, baseContext)).toBe(expected)
     })
 
     it('should read the last two segments only, as the loader does', () => {
       const value = 'https://www.documentcloud.org/x/documents/409020-udo-pc-review-august-14.js'
       const expected = 'https://embed.documentcloud.org/documents/409020-udo-pc-review-august-14/'
 
-      expect(composeEmbedUrl(value)).toBe(expected)
+      expect(composeEmbedUrl(value, baseContext)).toBe(expected)
     })
   })
 })

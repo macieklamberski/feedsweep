@@ -1,4 +1,4 @@
-import { decodeBase64Binary, decodeSegment } from 'trousse'
+import { decodeBase64Binary, decodePathSegment } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { setInnerHtml } from '../../utils/dom.js'
 import { isUrlShaped } from '../../utils/urls.js'
@@ -42,7 +42,7 @@ const parkedCarriers = [
   {
     selector: 'div.load-later[data-content]',
     attribute: 'data-content',
-    decode: decodeSegment,
+    decode: decodePathSegment,
     hasOwnContent: false,
   },
 

@@ -43,14 +43,12 @@ const composeResult = (type: string, id: string): EmbedResolverResult | undefine
 // NetEase Cloud Music's outchain player, and the Flash widget it replaced, which names the song
 // as `sid` and renders nothing today.
 export const neteaseResolveEmbed: ResolveUrlEmbed = (url) => {
-  const query = url.searchParams
-
   if (playerPathRegex.test(url.pathname)) {
-    return composeResult(getQueryParam(query, 'type') ?? '', getQueryParam(query, 'id') ?? '')
+    return composeResult(getQueryParam(url, 'type') ?? '', getQueryParam(url, 'id') ?? '')
   }
 
   if (isAnyOf(url.pathname, '/style/swf/widget.swf')) {
-    return composeResult(getQueryParam(query, 'type') ?? '', getQueryParam(query, 'sid') ?? '')
+    return composeResult(getQueryParam(url, 'type') ?? '', getQueryParam(url, 'sid') ?? '')
   }
 }
 

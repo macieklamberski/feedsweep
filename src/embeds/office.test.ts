@@ -147,7 +147,7 @@ describe('officeResolveEmbed', () => {
         'https://view.officeapps.live.com/op/embed.aspx?src=%2F%2Fslac.uconn.edu%2Ffiles%2FGrantWritingSICSFLAGS.pptx'
       const expected: EmbedResolverResult = {
         provider: 'office',
-        src: 'https://view.officeapps.live.com/op/embed.aspx?src=//slac.uconn.edu/files/GrantWritingSICSFLAGS.pptx',
+        src: 'https://view.officeapps.live.com/op/embed.aspx?src=https://slac.uconn.edu/files/GrantWritingSICSFLAGS.pptx',
         url: '//slac.uconn.edu/files/GrantWritingSICSFLAGS.pptx',
         ratio: '8/5',
         title: 'GrantWritingSICSFLAGS.pptx',

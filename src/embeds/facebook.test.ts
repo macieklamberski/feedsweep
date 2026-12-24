@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test'
 import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import {
+  baseContext,
+  createProxyUnwrapFn,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../tests.js'
 import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
 import {
   facebookAmpEmbedResolver,
@@ -400,6 +406,51 @@ describeForEachParser('facebookWidgetEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
   })
+
+  describe('a data-href written wrong', () => {
+    it('should read a post whose scheme lost its colon', async () => {
+      const value = html`
+        <div
+          class="fb-post"
+          data-href="https//www.facebook.com/BlowflyOfficial/posts/10153426898243990"
+        ></div>
+      `
+      const expected = html`
+        <div
+          data-embed-provider="facebook"
+          data-embed-id="https://www.facebook.com/BlowflyOfficial/posts/10153426898243990"
+          data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/BlowflyOfficial/posts/10153426898243990"
+          data-embed-url="https://www.facebook.com/BlowflyOfficial/posts/10153426898243990"
+        ></div>
+      `
+
+      expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    })
+  })
+
+  describe('a post behind a redirect matchUrlFn unwraps', () => {
+    const extractMatched = resolverExtractor(parseHtml, facebookWidgetEmbedResolver, {
+      ...baseContext,
+      matchUrlFn: createProxyUnwrapFn('redirect.example.org', 'u'),
+    })
+
+    it('should build the player from the post and keep the url as written', async () => {
+      const value = html`
+        <div
+          class="fb-post"
+          data-href="https://redirect.example.org/?u=https://www.facebook.com/BlowflyOfficial/posts/10153426898243990"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/BlowflyOfficial/posts/10153426898243990',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/BlowflyOfficial/posts/10153426898243990',
+        url: 'https://redirect.example.org/?u=https://www.facebook.com/BlowflyOfficial/posts/10153426898243990',
+      }
+
+      expect(await extractMatched(value)).toEqual(expected)
+    })
+  })
 })
 
 describeForEachParser('facebookXfbmlEmbedResolver', (parseHtml) => {
@@ -768,6 +819,37 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should keep the query of an href with no scheme', async () => {
+      const value =
+        '<iframe src="https://www.facebook.com/plugins/video.php?href=www.facebook.com/watch/?v=10153231379946729"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/video.php?v=10153231379946729',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=10153231379946729',
+        url: 'https://www.facebook.com/watch/?v=10153231379946729',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep the host of an href with no scheme as written', async () => {
+      const value =
+        '<iframe src="https://www.facebook.com/plugins/post.php?href=www.facebook.com/PageName/posts/123"></iframe>'
+      const extractMatched = resolverExtractor(parseHtml, facebookIframeEmbedResolver, {
+        ...baseContext,
+        matchUrlFn: (url) => url.replace('://www.', '://'),
+      })
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/PageName/posts/123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
+        url: 'https://www.facebook.com/PageName/posts/123',
+      }
+
+      expect(await extractMatched(value)).toEqual(expected)
+    })
+
     // The href rides as a query value, which `resolveUrlFn` never descends into, so the resolver
     // is the only thing that can give it a scheme. Refused outright it took the whole embed with
     // it, since the plugin url is what names the provider. The rebuilt src spells it in full.
@@ -781,7 +863,7 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
         provider: 'facebook',
         id: 'https://www.facebook.com/PageName/posts/123',
         src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
-        url: '//www.facebook.com/PageName/posts/123',
+        url: 'https://www.facebook.com/PageName/posts/123',
       }
 
       expect(await extract(value)).toEqual(expected)

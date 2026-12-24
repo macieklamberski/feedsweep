@@ -497,23 +497,20 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
 
   it('should keep the site host before a double slash followed by a file name with a hash route', async () => {
     const value = '<iframe src="https://example.com//widget.html#/player"></iframe>'
-    const expected = '<iframe src="https://example.com/widget.html#/player"></iframe>'
 
-    expect(await transform(value)).toEqualHtml(expected)
+    expect(await transform(value)).toEqualHtml(value)
   })
 
   it('should keep the site host before a double slash followed by a segment whose last label is not letters', async () => {
     const value = '<iframe src="https://api.site.com//v1.0/x"></iframe>'
-    const expected = '<iframe src="https://api.site.com/v1.0/x"></iframe>'
 
-    expect(await transform(value)).toEqualHtml(expected)
+    expect(await transform(value)).toEqualHtml(value)
   })
 
   it('should keep the site host before a double slash followed by a segment whose last label holds a digit', async () => {
     const value = '<iframe src="https://api.site.com//v1.10/x"></iframe>'
-    const expected = '<iframe src="https://api.site.com/v1.10/x"></iframe>'
 
-    expect(await transform(value)).toEqualHtml(expected)
+    expect(await transform(value)).toEqualHtml(value)
   })
 
   it('should strip the site host from a host-prefixed embed src', async () => {
@@ -531,20 +528,16 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
-  it('should collapse a leading double slash in an iframe src path', async () => {
+  it('should keep a leading double slash in an iframe src path', async () => {
     const value = '<iframe src="https://video.example.com//embed/player/?id=20210101abc"></iframe>'
-    const expected =
-      '<iframe src="https://video.example.com/embed/player/?id=20210101abc"></iframe>'
 
-    expect(await transform(value)).toEqualHtml(expected)
+    expect(await transform(value)).toEqualHtml(value)
   })
 
-  it('should collapse a leading run of three slashes in an iframe src path', async () => {
+  it('should keep a leading run of three slashes in an iframe src path', async () => {
     const value = '<iframe src="https://video.example.com///embed/player/?id=20210101abc"></iframe>'
-    const expected =
-      '<iframe src="https://video.example.com/embed/player/?id=20210101abc"></iframe>'
 
-    expect(await transform(value)).toEqualHtml(expected)
+    expect(await transform(value)).toEqualHtml(value)
   })
 
   it('should collapse a leading double slash in a script src path', async () => {
@@ -554,12 +547,10 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
-  it('should collapse an inner double slash in an iframe src path', async () => {
+  it('should keep an inner double slash in an iframe src path', async () => {
     const value = '<iframe src="https://video.example.com/embed//player/?id=20210101abc"></iframe>'
-    const expected =
-      '<iframe src="https://video.example.com/embed/player/?id=20210101abc"></iframe>'
 
-    expect(await transform(value)).toEqualHtml(expected)
+    expect(await transform(value)).toEqualHtml(value)
   })
 
   it('should keep a url embedded in an iframe src path', async () => {
@@ -600,16 +591,14 @@ describeForEachParser('resolveRelativeUrls', (parseHtml) => {
 
   it('should keep the site host before a double slash followed by a path segment', async () => {
     const value = '<iframe src="https://ahtary-city.ucoz.com//load/1-1-0-15"></iframe>'
-    const expected = '<iframe src="https://ahtary-city.ucoz.com/load/1-1-0-15"></iframe>'
 
-    expect(await transform(value)).toEqualHtml(expected)
+    expect(await transform(value)).toEqualHtml(value)
   })
 
   it('should keep the site host before a double slash followed by a file name', async () => {
     const value = '<iframe src="https://ahtary-city.ucoz.com//index.php?id=1"></iframe>'
-    const expected = '<iframe src="https://ahtary-city.ucoz.com/index.php?id=1"></iframe>'
 
-    expect(await transform(value)).toEqualHtml(expected)
+    expect(await transform(value)).toEqualHtml(value)
   })
 
   it('should keep a host-prefixed url nested in the query', async () => {

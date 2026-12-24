@@ -541,6 +541,49 @@ describeForEachParser('removeTrackingPixels', (parseHtml) => {
     })
   })
 
+  describe('urls the feed writes another way', () => {
+    const proxiedUrls: Array<string> = [
+      'https://i0.wp.com/no-cache.hubspot.com/cta/default/59176/x.png?ssl=1',
+      'https://res.cloudinary.com/demo/image/fetch/https://blog.hubspot.com/x.png',
+    ]
+
+    it.each(proxiedUrls)(
+      'should keep a picture proxied from a tracking host as %s',
+      async (src) => {
+        const value = `<img src="${src}">`
+        const context: TransformContext = {
+          ...baseContext,
+          matchUrlFn: () => 'https://no-cache.hubspot.com/x.png',
+        }
+
+        expect(await transform(value, context)).toEqualHtml(value)
+      },
+    )
+
+    it('should remove an image whose path starts with two slashes', async () => {
+      const value = '<img src="https://www.facebook.com//tr?id=1&ev=PageView">'
+
+      expect(await transform(value)).toEqualHtml('')
+    })
+
+    it('should remove an image whose scheme lost its colon', async () => {
+      const value = '<img src="https//www.facebook.com/tr?id=1&ev=PageView">'
+
+      expect(await transform(value)).toEqualHtml('')
+    })
+
+    it('should keep a relative image on a page of a tracking host', async () => {
+      const value = '<img src="/hero.jpg">'
+      const context: TransformContext = {
+        ...baseContext,
+        baseUrl: 'https://www.sentry.io/blog/post',
+        matchUrlFn: (url) => url.replace('://www.', '://'),
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+  })
+
   it('should be idempotent', async () => {
     const value = html`
       <p>Text</p>

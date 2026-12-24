@@ -8,13 +8,14 @@ import {
   isAnyOf,
   isHostOf,
   isHostOrSubdomainOf,
-  parseUrl,
+  parseBuiltUrl,
   setKey,
+  toBuiltUrl,
   trimObject,
 } from 'trousse'
 import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 type Item = {
   id: string
@@ -118,7 +119,7 @@ const composeWebMapSource = (url: URL, path: string, webMapId: string): string =
   // retired template moves to the classic embed viewer. Its `extent` is the same longitude and
   // latitude box OnePane wrote as `gcsextent`.
   if (path === onePanePath) {
-    const extent = getQueryParam(url.searchParams, 'gcsextent')
+    const extent = getQueryParam(url, 'gcsextent')
     const query = composeQuery(trimObject({ webmap: webMapId, extent }, { keep: Boolean }))
 
     return `https://www.arcgis.com${embedViewerPath}${query}`
@@ -135,7 +136,7 @@ const readPortalItem = (url: URL): Item | undefined => {
   const webMapPath = getAnyOf(url.pathname, webMapPaths)
 
   if (webMapPath) {
-    const webMapId = getQueryParam(url.searchParams, 'webmap')
+    const webMapId = getQueryParam(url, 'webmap')
 
     if (!webMapId) {
       return
@@ -154,7 +155,7 @@ const readPortalItem = (url: URL): Item | undefined => {
   const template = instantPathRegex.exec(url.pathname)?.[1]
 
   if (template) {
-    const appId = getQueryParam(url.searchParams, 'appid')
+    const appId = getQueryParam(url, 'appid')
 
     if (!appId) {
       return
@@ -226,7 +227,7 @@ export const arcgisIframeEmbedResolver = createUrlEmbedResolver(hosts, arcgisRes
 // first.
 export const arcgisWidgetEmbedResolver = createMarkupEmbedResolver(
   'arcgis-embedded-map, arcgis-map[item-id]',
-  (element) => {
+  (element, context) => {
     const itemId = attr(element, 'item-id')
 
     if (!itemId) {
@@ -243,8 +244,8 @@ export const arcgisWidgetEmbedResolver = createMarkupEmbedResolver(
       }
     }
 
-    const portalUrl = attr(element, 'portal-url') ?? defaultPortalUrl
-    const url = parseUrl(`${mapViewerPath}${composeQuery(params)}`, portalUrl)
+    const portalUrl = matchUrl(attr(element, 'portal-url'), context) ?? defaultPortalUrl
+    const url = parseBuiltUrl(toBuiltUrl(`${mapViewerPath}${composeQuery(params)}`), portalUrl)
 
     if (!url) {
       return

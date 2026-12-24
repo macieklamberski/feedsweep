@@ -21,7 +21,6 @@ export {
 export {
   defaultAllDomTransforms,
   defaultHighlightFn,
-  defaultResolveUrlFn,
   defaultStandardDomTransforms,
   defaultStringTransforms,
   heuristicDomTransforms,

@@ -1,15 +1,8 @@
-import {
-  composeQuery,
-  getPathSegments,
-  includesAnyOf,
-  isHostOf,
-  parseUrl,
-  startsWithAnyOf,
-} from 'trousse'
-import type { DomTransform } from '../../types.js'
+import { composeQuery, getPathSegments, includesAnyOf, isHostOf, startsWithAnyOf } from 'trousse'
+import type { DomTransform, TransformContext } from '../../types.js'
 import { attr } from '../../utils/dom.js'
-import { parseUrlOnHosts, placeholderBaseUrl } from '../../utils/urls.js'
-import { createLinkedImage } from '../../utils/widgets.js'
+import { parseUrlOnHosts, parseWrittenUrl } from '../../utils/urls.js'
+import { createLinkedImage, matchUrl } from '../../utils/widgets.js'
 
 // Listed exactly: a www.sandbox.paypal.com form is a test button that takes no real payment.
 const paypalHosts = ['paypal.com', 'www.paypal.com']
@@ -19,14 +12,18 @@ const donateFormSelector = [
   'form[action*="paypal.com/donate" i]',
 ].join(', ')
 
-const readDonateButtonId = (form: Element, imageSrc: string): string | undefined => {
-  const action = parseUrlOnHosts(attr(form, 'action'), paypalHosts, isHostOf)
+const readDonateButtonId = (
+  form: Element,
+  imageSrc: string,
+  context: TransformContext,
+): string | undefined => {
+  const action = parseUrlOnHosts(matchUrl(attr(form, 'action'), context), paypalHosts, isHostOf)
 
   if (!action) {
     return
   }
 
-  const imageUrl = parseUrl(imageSrc, placeholderBaseUrl) ?? ''
+  const imageUrl = parseWrittenUrl(imageSrc) ?? ''
   const imageFileName = getPathSegments(imageUrl).at(-1) ?? ''
 
   // On `/cgi-bin/webscr` a hosted button is a donation, a sale, a cart or a subscription alike,
@@ -43,7 +40,7 @@ const readDonateButtonId = (form: Element, imageSrc: string): string | undefined
 
 // A PayPal donate button: a form posting a hosted button id to PayPal, which a reader cannot
 // submit. PayPal's donate page takes the same id as a link.
-export const linkifyPaypalDonateForms: DomTransform = () => (document) => {
+export const linkifyPaypalDonateForms: DomTransform = (context) => (document) => {
   for (const form of document.querySelectorAll(donateFormSelector)) {
     const image = form.querySelector('input[type="image"]')
     const imageSrc = attr(image, 'src')
@@ -52,7 +49,7 @@ export const linkifyPaypalDonateForms: DomTransform = () => (document) => {
       continue
     }
 
-    const buttonId = readDonateButtonId(form, imageSrc)
+    const buttonId = readDonateButtonId(form, imageSrc, context)
 
     if (!buttonId) {
       continue

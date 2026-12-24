@@ -31,7 +31,7 @@ const readVideoId = (url: URL, element?: Element): string | undefined => {
     return
   }
 
-  const flashId = getQueryParam(url.searchParams, 'vID') ?? flashVar(element, 'vID')
+  const flashId = getQueryParam(url, 'vID') ?? flashVar(element, 'vID')
 
   // The Flash id comes out of its query or flashvars decoded, and it goes into a path.
   if (!flashId) {

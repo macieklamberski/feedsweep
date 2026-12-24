@@ -16,6 +16,7 @@ import type {
   TransformContext,
   WidgetResolver,
 } from '../types.js'
+import { getUrlHooks, placeholderBaseUrl } from './urls.js'
 import {
   atUsername,
   createCaptionedFigure,
@@ -32,8 +33,11 @@ import {
   embedCarrierSelector,
   findBareHandle,
   getEmbedSize,
+  getNestedBaseUrl,
+  matchNestedUrl,
   matchUrl,
   normalizeEmbedFields,
+  parseWrittenUrlOnHosts,
   prepareCiteMetadata,
   prepareEmbedMetadata,
   readCarrierUrl,
@@ -41,6 +45,7 @@ import {
   readS9eFragment,
   readWrittenCarrierUrl,
   resolveEmbedProbe,
+  resolveNestedUrl,
   setDimensions,
   toPlayerKey,
   updateCitePlaceholder,
@@ -507,7 +512,7 @@ describeForEachParser('readS9eFragment', (parseHtml) => {
       return
     }
 
-    return readS9eFragment(element)
+    return readS9eFragment(element, baseContext)
   }
 
   it('should read the first fragment of a helper frame', () => {
@@ -1814,7 +1819,9 @@ describe('matchUrl', () => {
 
   describe('happy paths', () => {
     it('should give the url cleanUrlFn unwraps an embed proxy to, with no matchUrlFn', () => {
-      expect(clean(embedlyUrl, unwrapEmbedlyFn)).toBe('https://www.youtube.com/embed/dQw4w9WgXcQ')
+      expect<string>(clean(embedlyUrl, unwrapEmbedlyFn)).toBe(
+        'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      )
     })
 
     it('should give the url matchUrlFn unwraps an embed proxy to, ahead of cleanUrlFn', () => {
@@ -1824,46 +1831,64 @@ describe('matchUrl', () => {
         matchUrlFn: unwrapEmbedlyFn,
       }
 
-      expect(matchUrl(embedlyUrl, context)).toBe('https://www.youtube.com/embed/dQw4w9WgXcQ')
+      expect<string>(matchUrl(embedlyUrl, context)).toBe(
+        'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      )
     })
 
     it('should resolve a protocol-relative url before the cleaner reads its host', () => {
       const value =
         '//cdn.embedly.com/widgets/media.html?src=https%3A%2F%2Fwww.youtube.com%2Fembed%2FdQw4w9WgXcQ'
 
-      expect(clean(value, unwrapEmbedlyFn)).toBe('https://www.youtube.com/embed/dQw4w9WgXcQ')
+      expect<string>(clean(value, unwrapEmbedlyFn)).toBe(
+        'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      )
     })
 
     it('should resolve a site-relative url before the cleaner reads its host', () => {
       const value = '/media/oembed?url=https%3A//www.youtube.com/watch%3Fv%3DdQw4w9WgXcQ'
 
-      expect(clean(value, unwrapDrupalFn)).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+      expect<string>(clean(value, unwrapDrupalFn)).toBe(
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      )
     })
   })
 
   describe('sad paths', () => {
     it('should give the url as written without a cleanUrlFn', () => {
-      expect(clean(embedlyUrl)).toBe(embedlyUrl)
+      expect<string>(clean(embedlyUrl)).toBe(embedlyUrl)
     })
 
     it('should give the url as written without a context', () => {
-      expect(matchUrl(embedlyUrl, undefined)).toBe(embedlyUrl)
+      expect<string>(matchUrl(embedlyUrl, undefined)).toBe(embedlyUrl)
     })
 
-    it('should give the url as written when the cleaner keeps it, its repairs included', () => {
+    it('should give the url repaired when the cleaner keeps it', () => {
       const value = 'https://example.org/embed/123&amp;autoplay=1'
+      const expected = 'https://example.org/embed/123&autoplay=1'
 
-      expect(clean(value, stripUtmSourceFn)).toBe(value)
+      expect<string>(clean(value, stripUtmSourceFn)).toBe(expected)
     })
 
     it('should give the url as written when a run of slashes only shows once resolved', () => {
       const value = '"//example.org/player?id=1"'
 
-      expect(clean(value, stripUtmSourceFn)).toBe(value)
+      expect<string>(clean(value, stripUtmSourceFn)).toBe(value)
     })
   })
 
   describe('edge cases', () => {
+    it('should keep a bare id when the matcher rewrites the page url', () => {
+      const value = 'podigee'
+      const context: TransformContext = {
+        ...baseContext,
+        baseUrl: 'https://www.example.com/post',
+        matchUrlFn: (url) => url.replace('://www.', '://'),
+      }
+
+      expect<string>(matchUrl(value, context)).toBe(value)
+    })
+
     it('should call the cleaner once for a url read twice', () => {
       const context: TransformContext = { ...baseContext, cleanUrlFn: mock(unwrapEmbedlyFn) }
 
@@ -1880,8 +1905,116 @@ describe('matchUrl', () => {
 
       matchUrl(embedlyUrl, context)
 
-      expect(matchUrl(rewritten, context)).toBe('https://www.youtube.com/embed/M7lc1UVf-VE')
+      expect<string>(matchUrl(rewritten, context)).toBe('https://www.youtube.com/embed/M7lc1UVf-VE')
     })
+  })
+})
+
+describe('parseWrittenUrlOnHosts', () => {
+  it('should read a url on the hosts as written', () => {
+    const value = 'https://forms.example.com/1?name=ann'
+    const matched = getUrlHooks({
+      ...baseContext,
+      matchUrlFn: () => 'https://forms.example.com/1',
+    }).matchUrl(value)
+    const parsed = parseWrittenUrlOnHosts(value, matched, 'example.com')
+
+    expect(parsed?.href).toBe(value)
+  })
+
+  it('should read a wrapped url as the matcher opens it', () => {
+    const value = 'https://redirect.example.org/?u=https://forms.example.com/1'
+    const matched = getUrlHooks({
+      ...baseContext,
+      matchUrlFn: createProxyUnwrapFn('redirect.example.org', 'u'),
+    }).matchUrl(value)
+    const parsed = parseWrittenUrlOnHosts(value, matched, 'example.com')
+    const expected = 'https://forms.example.com/1'
+
+    expect(parsed?.href).toBe(expected)
+  })
+})
+
+describe('getNestedBaseUrl', () => {
+  const context: TransformContext = { ...baseContext, baseUrl: 'https://example.com/post' }
+
+  it('should give the host the outer url sits on', () => {
+    const value = new URL('https://player.example.org/embed?file=/episode.mp3')
+    const expected = 'https://player.example.org'
+
+    expect(getNestedBaseUrl(value, context)).toBe(expected)
+  })
+
+  it('should give the page url when the outer url names no host', () => {
+    const value = new URL('/embed?file=/episode.mp3', placeholderBaseUrl)
+    const expected = 'https://example.com/post'
+
+    expect(getNestedBaseUrl(value, context)).toBe(expected)
+  })
+})
+
+describe('matchNestedUrl', () => {
+  const outer = new URL('https://player.example.org/embed')
+
+  it('should resolve a relative url against the outer host', () => {
+    const value = '/episode.mp3'
+    const expected = 'https://player.example.org/episode.mp3'
+
+    expect<string | undefined>(matchNestedUrl(value, outer, baseContext)).toBe(expected)
+  })
+
+  it('should read a host written with no scheme as a host', () => {
+    const value = 'www.example.com/episode.mp3'
+    const expected = 'https://www.example.com/episode.mp3'
+
+    expect<string | undefined>(matchNestedUrl(value, outer, baseContext)).toBe(expected)
+  })
+
+  it('should give the url matchUrlFn unwraps', () => {
+    const value = 'https://redirect.example.org/?u=https://example.com/episode.mp3'
+    const context: TransformContext = {
+      ...baseContext,
+      matchUrlFn: createProxyUnwrapFn('redirect.example.org', 'u'),
+    }
+    const expected = 'https://example.com/episode.mp3'
+
+    expect<string | undefined>(matchNestedUrl(value, outer, context)).toBe(expected)
+  })
+
+  it('should return undefined when the outer url names none', () => {
+    expect(matchNestedUrl(undefined, outer, baseContext)).toBeUndefined()
+  })
+})
+
+describe('resolveNestedUrl', () => {
+  const outer = new URL('https://player.example.org/embed')
+
+  it('should resolve a relative url against the outer host', () => {
+    const value = '/episode.mp3'
+    const expected = 'https://player.example.org/episode.mp3'
+
+    expect(resolveNestedUrl(value, outer, baseContext)).toBe(expected)
+  })
+
+  it('should read a host written with no scheme as a host', () => {
+    const value = 'www.example.com/episode.mp3'
+    const expected = 'https://www.example.com/episode.mp3'
+
+    expect(resolveNestedUrl(value, outer, baseContext)).toBe(expected)
+  })
+
+  it('should keep a whole url as written', () => {
+    const value = 'https://redirect.example.org/?u=https://example.com/episode.mp3'
+    const context: TransformContext = {
+      ...baseContext,
+      matchUrlFn: createProxyUnwrapFn('redirect.example.org', 'u'),
+    }
+
+    expect(resolveNestedUrl(value, outer, context)).toBe(value)
+  })
+
+  it('should return undefined when the outer url names none', () => {
+    expect(resolveNestedUrl(undefined, outer, baseContext)).toBeUndefined()
   })
 })
 
@@ -2745,17 +2878,18 @@ describe('prepareEmbedMetadata', () => {
     expect(prepareEmbedMetadata(value, context)).toEqual(value)
   })
 
-  it('should keep the resolved url when the cleaner answers with nothing', () => {
+  it('should drop the url when the cleaner answers with nothing', () => {
     const value: Partial<EmbedResolverResult> = {
       provider: 'example',
       url: 'https://blog.example.com/watch/abc',
     }
+    const expected: Partial<EmbedResolverResult> = { provider: 'example' }
     const context = {
       ...baseContext,
       cleanUrlFn: () => '',
     }
 
-    expect(prepareEmbedMetadata(value, context)).toEqual(value)
+    expect(prepareEmbedMetadata(value, context)).toEqual(expected)
   })
 
   it('should hand the date to the parser', () => {
@@ -2899,17 +3033,18 @@ describe('prepareCiteMetadata', () => {
     expect(prepareCiteMetadata(value, context)).toEqual(expected)
   })
 
-  it('should keep the resolved url when the cleaner answers with nothing', () => {
+  it('should drop the url when the cleaner answers with nothing', () => {
     const value: Partial<CiteResolverResult> = {
       provider: 'example',
       url: 'https://blog.example.com/article',
     }
+    const expected: Partial<CiteResolverResult> = { provider: 'example' }
     const context = {
       ...baseContext,
       cleanUrlFn: () => '',
     }
 
-    expect(prepareCiteMetadata(value, context)).toEqual(value)
+    expect(prepareCiteMetadata(value, context)).toEqual(expected)
   })
 
   it('should hand the date to the parser', () => {

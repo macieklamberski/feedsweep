@@ -1,10 +1,11 @@
-import { addMissingScheme, isString, toMap } from 'trousse'
+import { isString, toMap } from 'trousse'
 import { readDailymotionEmbedSrc } from '../../embeds/dailymotion.js'
 import { readVideopressEmbedSrc } from '../../embeds/videopress.js'
 import { readVimeoEmbedSrc } from '../../embeds/vimeo.js'
 import { readYoutubeEmbedSrc } from '../../embeds/youtube.js'
 import type { DomTransform } from '../../types.js'
 import { jsonAttr } from '../../utils/dom.js'
+import { getUrlHooks } from '../../utils/urls.js'
 import { createIframe } from '../../utils/widgets.js'
 
 const iframeSources = toMap({
@@ -16,7 +17,9 @@ const iframeSources = toMap({
 
 // Elementor's video widget ships an empty player div with the url only in a settings JSON.
 // A self-hosted source ships server-side as a real <video>, so only the embed sources are read.
-export const rebuildElementorVideoEmbeds: DomTransform = () => (document) => {
+export const rebuildElementorVideoEmbeds: DomTransform = (context) => (document) => {
+  const { resolveTypedUrl } = getUrlHooks(context)
+
   for (const widget of document.querySelectorAll('.elementor-widget-video[data-settings]')) {
     // The attribute reads back as decoded JSON, since the parser unescapes the entities.
     const settings = jsonAttr<Record<string, unknown>>(widget, 'data-settings')
@@ -33,12 +36,10 @@ export const rebuildElementorVideoEmbeds: DomTransform = () => (document) => {
 
     // Elementor names the url after the source that owns it, `{video_type}_url`, and the type is
     // one of the four above by the time it is read. Its own script reads the url with the scheme
-    // optional, so a pasted `youtube.com/watch?v={id}` gets a player, and the scheme goes past the
-    // whitespace a pasted url can open with.
+    // optional, so a pasted `youtube.com/watch?v={id}` gets a player.
     const link = settings[`${videoType}_url`]
-    const source = isString(link)
-      ? iframeSources.get(videoType)?.(addMissingScheme(link.trim()))
-      : undefined
+    const url = isString(link) ? resolveTypedUrl(link) : undefined
+    const source = url && iframeSources.get(videoType)?.(url, context)
 
     if (!source) {
       continue

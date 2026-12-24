@@ -15,10 +15,11 @@ import type {
   EmbedResolverResult,
   FieldCleaner,
   ResolveUrlEmbed,
+  TransformContext,
 } from '../types.js'
 import { attr, flashVar, keepIfMatches } from '../utils/dom.js'
 import { digitsRegex, flashFileRegex, hexRegex, parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'vimeo'
 
@@ -201,7 +202,7 @@ const readReference = (url: URL): VimeoReference | undefined => {
   }
 
   // The Flash player carried no id in the path at all: moogaloop.swf?clip_id={id}.
-  const clipId = getQueryParam(url.searchParams, 'clip_id')
+  const clipId = getQueryParam(url, 'clip_id')
 
   if (clipId) {
     return { id: clipId }
@@ -250,7 +251,7 @@ const readReference = (url: URL): VimeoReference | undefined => {
 
   return {
     id,
-    hash: getQueryParam(url.searchParams, 'h'),
+    hash: getQueryParam(url, 'h'),
   }
 }
 
@@ -332,8 +333,8 @@ export const vimeoResolveEmbed: ResolveUrlEmbed = (url, element) => {
 
 // The player url for a caller holding a url nothing has checked: a page builder stores whatever
 // the publisher pasted, so the host is checked here the way the factory checks it for a carrier.
-export const readVimeoEmbedSrc = (link: string): string | undefined => {
-  const url = parseUrlOnHosts(link, hosts)
+export const readVimeoEmbedSrc = (link: string, context: TransformContext): string | undefined => {
+  const url = parseUrlOnHosts(matchUrl(link, context), hosts)
 
   if (!url) {
     return

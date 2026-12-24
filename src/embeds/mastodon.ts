@@ -1,4 +1,4 @@
-import { getOrigin, isPlainObject, parseUrl } from 'trousse'
+import { getOrigin, isPlainObject, type MatchedUrl, type Nullish, parseMatchedUrl } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
 import { attr, find } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
@@ -21,8 +21,10 @@ const statusPathRegex = /^\/@(?<user>[\w.-]+)\/(?<id>\d{6,})(?:\/embed)?\/?$/i
 const usersStatusPathRegex = /^\/users\/(?<user>[\w.-]+)\/statuses\/(?<id>\d{6,})(?:\/embed)?\/?$/i
 
 // Any host filing posts under an author and a number takes this shape, brunch.co.kr among them.
-export const parseMastodonStatus = (link: string): MastodonStatus | undefined => {
-  const parsed = parseUrl(link)
+export const parseMastodonStatus = (
+  link: Nullish<MatchedUrl | URL>,
+): MastodonStatus | undefined => {
+  const parsed = link instanceof URL ? link : parseMatchedUrl(link)
   const origin = getOrigin(parsed)
 
   if (!parsed || !origin) {
@@ -73,9 +75,9 @@ export const mastodonBlockquoteEmbedResolver = createMarkupEmbedResolver(
       src,
       matchUrl(attr(element, 'data-embed-url'), context),
       matchUrl(attr(element, 'url'), context),
-      attr(find(element, 'a[href]'), 'href'),
+      matchUrl(attr(find(element, 'a[href]'), 'href'), context),
     ]
-      .map((link) => (link ? parseMastodonStatus(link) : undefined))
+      .map((link) => parseMastodonStatus(link))
       .find(Boolean)
 
     if (!status) {
@@ -91,8 +93,8 @@ export const mastodonBlockquoteEmbedResolver = createMarkupEmbedResolver(
 // See: https://github.com/heiseonline/embetty/blob/master/embetty/src/embed/mastodon.ts.
 export const mastodonEmbettyEmbedResolver = createMarkupEmbedResolver(
   'embetty-mastodon[status]',
-  (element) => {
-    const status = parseMastodonStatus(attr(element, 'status') ?? '')
+  (element, context) => {
+    const status = parseMastodonStatus(matchUrl(attr(element, 'status'), context))
 
     if (!status) {
       return

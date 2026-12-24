@@ -1,4 +1,4 @@
-import { encodePathSegment, endsWithAnyOf, getQueryParam, parseUrl } from 'trousse'
+import { encodePathSegment, endsWithAnyOf, getQueryParam } from 'trousse'
 import {
   composeEmbedUrl,
   extractVideoId,
@@ -14,8 +14,8 @@ import {
   isNonWhitespaceText,
   isText,
 } from '../../utils/dom.js'
-import { parseUrlOnHosts, placeholderBaseUrl } from '../../utils/urls.js'
-import { createIframe, readRepairedCarrierUrl } from '../../utils/widgets.js'
+import { parseRepairedUrl, parseUrlOnHosts } from '../../utils/urls.js'
+import { createIframe, matchNestedUrl, matchUrl, readCarrierUrl } from '../../utils/widgets.js'
 
 // In a feed the plugin writes no facade. It writes the thumbnail linked to the post, with
 // `alt="YouTube Video"`, then `<br /> <a href="https://youtu.be/{id}">Watch this video on
@@ -29,10 +29,11 @@ const readFeedThumbnailVideoId = (
   image: Element,
   context: TransformContext,
 ): string | undefined => {
-  const src = parseUrl(readRepairedCarrierUrl(image, context), placeholderBaseUrl)
-  const cachedUrl = endsWithAnyOf(src?.pathname, '/lytecache.php')
-    ? getQueryParam(src, 'origThumbUrl')
-    : undefined
+  const src = parseRepairedUrl(matchUrl(readCarrierUrl(image), context))
+  const cachedUrl =
+    src && endsWithAnyOf(src.pathname, '/lytecache.php')
+      ? matchNestedUrl(getQueryParam(src, 'origThumbUrl'), src, context)
+      : undefined
   const videoId = readThumbnailVideoId(cachedUrl ?? src)
 
   if (videoId && isVideoId(videoId)) {
@@ -42,14 +43,14 @@ const readFeedThumbnailVideoId = (
 
 // Removes the label link that follows the thumbnail when it names the same video, with the break
 // before it and the period the plugin writes after it.
-const removeFeedLabel = (thumbnail: Element, videoId: string): void => {
+const removeFeedLabel = (thumbnail: Element, videoId: string, context: TransformContext): void => {
   const node = findNextContentSibling(thumbnail)
 
   if (!isElement(node)) {
     return
   }
 
-  const url = parseUrlOnHosts(attr(node, 'href'), 'youtu.be')
+  const url = parseUrlOnHosts(matchUrl(attr(node, 'href'), context), 'youtu.be')
 
   if (!url) {
     return
@@ -93,13 +94,13 @@ const rebuildFeedThumbnails = (document: Document, context: TransformContext): v
     // The plugin links the thumbnail to the post. A thumbnail linked to the video itself is a
     // link the author wrote.
     const href = attr(thumbnail, 'href')
-    const link = parseUrlOnHosts(href, youtubeHosts)
+    const link = parseUrlOnHosts(matchUrl(href, context), youtubeHosts)
 
     if (extractVideoId(link) === videoId) {
       continue
     }
 
-    removeFeedLabel(thumbnail, videoId)
+    removeFeedLabel(thumbnail, videoId, context)
     const iframe = createIframe(document, composeEmbedUrl(videoId))
 
     thumbnail.replaceWith(iframe)

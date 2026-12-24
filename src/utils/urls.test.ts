@@ -1,36 +1,43 @@
 import { describe, expect, it } from 'bun:test'
 import { isHostOf } from 'trousse'
 import { baseContext } from '../tests.js'
+import type { TransformContext } from '../types.js'
 import {
+  cleanLoadedUrl,
   cleanUrl,
+  completeNestedHost,
+  escapeNestedQuery,
+  getUrlHooks,
+  parseHostedUrl,
   parseUrlOnHosts,
-  prepareUrl,
+  parseWrittenUrl,
   repairCarrierUrl,
   repairUrl,
-  resolveOrDropUrl,
   resolveOrKeepUrl,
 } from './urls.js'
+
+const { matchUrl } = getUrlHooks()
 
 describe('parseUrlOnHosts', () => {
   const hosts = ['platform.example', 'other.example']
 
   it('should return the parsed url when it is on one of the hosts', () => {
     const value = 'https://platform.example/watch/123?v=1'
-    const pathname = parseUrlOnHosts(value, hosts)?.pathname
+    const pathname = parseUrlOnHosts(matchUrl(value), hosts)?.pathname
 
     expect(pathname).toBe('/watch/123')
   })
 
   it('should accept a subdomain of a host', () => {
     const value = 'https://open.platform.example/track/123'
-    const hostname = parseUrlOnHosts(value, hosts)?.hostname
+    const hostname = parseUrlOnHosts(matchUrl(value), hosts)?.hostname
 
     expect(hostname).toBe('open.platform.example')
   })
 
   it('should accept a listed host with an exact host check', () => {
     const value = 'https://platform.example/watch/123'
-    const hostname = parseUrlOnHosts(value, hosts, isHostOf)?.hostname
+    const hostname = parseUrlOnHosts(matchUrl(value), hosts, isHostOf)?.hostname
 
     expect(hostname).toBe('platform.example')
   })
@@ -38,40 +45,40 @@ describe('parseUrlOnHosts', () => {
   it('should return undefined for a subdomain with an exact host check', () => {
     const value = 'https://cdn.platform.example/watch/123'
 
-    expect(parseUrlOnHosts(value, hosts, isHostOf)).toBeUndefined()
+    expect(parseUrlOnHosts(matchUrl(value), hosts, isHostOf)).toBeUndefined()
   })
 
   it('should read a scheme followed by one slash as the host, not a path on the base', () => {
     const value = 'https:/platform.example/watch/123'
-    const hostname = parseUrlOnHosts(value, hosts)?.hostname
+    const hostname = parseUrlOnHosts(matchUrl(value), hosts)?.hostname
 
     expect(hostname).toBe('platform.example')
   })
 
   it('should accept a protocol-relative url on a host', () => {
     const value = '//platform.example/watch/123'
-    const hostname = parseUrlOnHosts(value, hosts)?.hostname
+    const hostname = parseUrlOnHosts(matchUrl(value), hosts)?.hostname
 
     expect(hostname).toBe('platform.example')
   })
 
   it('should trim whitespace around a query value', () => {
     const value = 'https://platform.example/watch?v=123 &t=10'
-    const videoId = parseUrlOnHosts(value, hosts)?.searchParams.get('v')
+    const videoId = parseUrlOnHosts(matchUrl(value), hosts)?.searchParams.get('v')
 
     expect(videoId).toBe('123')
   })
 
   it('should trim whitespace around a path segment', () => {
     const value = 'https://platform.example/watch/123%20'
-    const pathname = parseUrlOnHosts(value, hosts)?.pathname
+    const pathname = parseUrlOnHosts(matchUrl(value), hosts)?.pathname
 
     expect(pathname).toBe('/watch/123')
   })
 
   it('should repair a query glued onto the path after the host check', () => {
     const value = 'https://platform.example/v/123&t=6s'
-    const parsed = parseUrlOnHosts(value, hosts)
+    const parsed = parseUrlOnHosts(matchUrl(value), hosts)
 
     expect(parsed?.pathname).toBe('/v/123')
     expect(parsed?.searchParams.get('t')).toBe('6s')
@@ -79,7 +86,7 @@ describe('parseUrlOnHosts', () => {
 
   it('should collapse a run of slashes in the path', () => {
     const value = 'https://platform.example//watch//123'
-    const pathname = parseUrlOnHosts(value, hosts)?.pathname
+    const pathname = parseUrlOnHosts(matchUrl(value), hosts)?.pathname
 
     expect(pathname).toBe('/watch/123')
   })
@@ -93,44 +100,171 @@ describe('parseUrlOnHosts', () => {
 
   it('should fold a twice-escaped ampersand before the next parameter', () => {
     const value = 'https://platform.example/watch?v=123&amp;amp;key=abc'
-    const key = parseUrlOnHosts(value, hosts)?.searchParams.get('key')
+    const key = parseUrlOnHosts(matchUrl(value), hosts)?.searchParams.get('key')
 
     expect(key).toBe('abc')
   })
 
   it('should fold an ampersand WordPress wrote as a percent-encoded entity', () => {
     const value = 'https://platform.example/watch?v=123&%23038;key=abc'
-    const key = parseUrlOnHosts(value, hosts)?.searchParams.get('key')
+    const key = parseUrlOnHosts(matchUrl(value), hosts)?.searchParams.get('key')
 
     expect(key).toBe('abc')
   })
 
   it('should fold a percent-encoded WordPress ampersand a twice-escaped feed wrote', () => {
     const value = 'https://platform.example/watch?v=123&amp;%23038;key=abc'
-    const key = parseUrlOnHosts(value, hosts)?.searchParams.get('key')
+    const key = parseUrlOnHosts(matchUrl(value), hosts)?.searchParams.get('key')
 
     expect(key).toBe('abc')
   })
 
   it('should return undefined for a url on another host', () => {
-    expect(parseUrlOnHosts('https://elsewhere.example/watch/123', hosts)).toBeUndefined()
+    const value = matchUrl('https://elsewhere.example/watch/123')
+
+    expect(parseUrlOnHosts(value, hosts)).toBeUndefined()
   })
 
   it('should return undefined for a host that only ends with the name', () => {
-    expect(parseUrlOnHosts('https://notplatform.example/watch/123', hosts)).toBeUndefined()
+    const value = matchUrl('https://notplatform.example/watch/123')
+
+    expect(parseUrlOnHosts(value, hosts)).toBeUndefined()
   })
 
   it('should return undefined for a relative path', () => {
-    expect(parseUrlOnHosts('/watch/123', hosts)).toBeUndefined()
+    const value = matchUrl('/watch/123')
+
+    expect(parseUrlOnHosts(value, hosts)).toBeUndefined()
   })
 
   it('should return undefined for an unparseable url', () => {
-    expect(parseUrlOnHosts('http://[', hosts)).toBeUndefined()
+    const value = matchUrl('http://[')
+
+    expect(parseUrlOnHosts(value, hosts)).toBeUndefined()
   })
 
   it('should return undefined for an empty or undefined url', () => {
-    expect(parseUrlOnHosts('', hosts)).toBeUndefined()
+    const value = matchUrl('')
+
+    expect(parseUrlOnHosts(value, hosts)).toBeUndefined()
     expect(parseUrlOnHosts(undefined, hosts)).toBeUndefined()
+  })
+})
+
+describe('parseHostedUrl', () => {
+  it('should read a query glued onto the path', () => {
+    const value = matchUrl('https://video.example.org/embed/1&autoplay=1')
+    const parsed = parseHostedUrl(value)
+
+    expect(parsed?.search).toBe('?autoplay=1')
+  })
+
+  it('should return undefined for a url naming no host', () => {
+    const value = matchUrl('/videos/embed/1')
+
+    expect(parseHostedUrl(value)).toBeUndefined()
+  })
+})
+
+describe('parseWrittenUrl', () => {
+  it('should read a url whose scheme lost its colon', () => {
+    const value = 'https//example.com/photo.jpg?w=300'
+    const parsed = parseWrittenUrl(value)
+    const expected = 'https://example.com/photo.jpg?w=300'
+
+    expect(parsed?.href).toBe(expected)
+  })
+
+  it('should read the path of a relative url', () => {
+    const value = '/images/photo.jpg'
+    const parsed = parseWrittenUrl(value)
+
+    expect(parsed?.pathname).toBe(value)
+  })
+})
+
+describe('completeNestedHost', () => {
+  const hostUrls: Array<string> = [
+    'example.com',
+    'example.com?id=1',
+    'example.com/episode.mp3',
+    'www.example.com/embed/1',
+    'media.example.com:8080/episode.mp3',
+  ]
+
+  const otherValues: Array<string> = [
+    'episode.mp3',
+    'episode.mp3?id=1',
+    'audio/episode.mp3',
+    './episode.mp3',
+    '/videos/12/',
+    '//example.com/episode.mp3',
+    'my episode.mp3',
+    'config.xml',
+    'index.php/episode',
+    'v1.2/episode.mp3',
+    'example:track:1',
+    'https://example.com/episode.mp3',
+    'https%3A%2F%2Fexample.com%2Fepisode.mp3',
+    '',
+  ]
+
+  it.each(hostUrls)('should read %s as an https url', (value) => {
+    const expected = `https://${value}`
+
+    expect(completeNestedHost(value)).toBe(expected)
+  })
+
+  it.each(otherValues)('should keep %s as written', (value) => {
+    expect(completeNestedHost(value)).toBe(value)
+  })
+})
+
+describe('escapeNestedQuery', () => {
+  it('should escape the query of a nested url that starts with a host', () => {
+    const value = 'https://www.facebook.com/plugins/video.php?href=www.facebook.com/watch/?v=12'
+    const expected =
+      'https://www.facebook.com/plugins/video.php?href=www.facebook.com/watch/%3Fv=12'
+
+    expect(escapeNestedQuery(value)).toBe(expected)
+  })
+
+  it('should escape the query of a nested url that starts with a slash', () => {
+    const value = 'https://www.facebook.com/plugins/video.php?href=/watch/?v=12'
+    const expected = 'https://www.facebook.com/plugins/video.php?href=/watch/%3Fv=12'
+
+    expect(escapeNestedQuery(value)).toBe(expected)
+  })
+
+  it('should escape the query of a nested url whose scheme misses its colon', () => {
+    const value = 'https://example.com/player?url=https//example.net/watch/?v=12'
+    const expected = 'https://example.com/player?url=https//example.net/watch/%3Fv=12'
+
+    expect(escapeNestedQuery(value)).toBe(expected)
+  })
+
+  it('should escape the query of every nested url', () => {
+    const value = 'https://example.com/player?url=example.net/a?v=1&poster=example.net/b?w=2'
+    const expected = 'https://example.com/player?url=example.net/a%3Fv=1&poster=example.net/b%3Fw=2'
+
+    expect(escapeNestedQuery(value)).toBe(expected)
+  })
+
+  const keptUrls: Array<string> = [
+    'https://example.com/player?v=12?autoplay=1',
+    'https://player.vimeo.com/video/12345?title=0/?h=abcdef',
+    'https://example.com/player?url=https://example.net/watch/?v=12',
+    'https://example.com/player?url=www.example.net/watch/',
+  ]
+
+  it.each(keptUrls)('should keep %s', (value) => {
+    expect(escapeNestedQuery(value)).toBe(value)
+  })
+
+  it('should read a long run of parameters with no nested query', () => {
+    const value = `https://example.com/player?${'a=b/'.repeat(50_000)}`
+
+    expect(escapeNestedQuery(value)).toBe(value)
   })
 })
 
@@ -177,34 +311,40 @@ describe('resolveOrKeepUrl', () => {
 
     expect(resolveOrKeepUrl(valueUrl, { ...baseContext, baseUrl: undefined })).toBe(valueUrl)
   })
-
-  it('should return undefined for an undefined url', () => {
-    const baseUrl = 'https://example.com'
-
-    expect(resolveOrKeepUrl(undefined, { ...baseContext, baseUrl })).toBeUndefined()
-  })
 })
 
-describe('resolveOrDropUrl', () => {
+describe('cleanLoadedUrl', () => {
+  it('should return what the cleaner answers for the resolved url', () => {
+    const value = '/img.jpg?utm_source=feed'
+    const context: TransformContext = {
+      ...baseContext,
+      baseUrl: 'https://example.com/post/',
+      cleanUrlFn: (url) => url.split('?')[0],
+    }
+    const expected = 'https://example.com/img.jpg'
+
+    expect(cleanLoadedUrl(value, context)).toBe(expected)
+  })
+
   it('should resolve a relative url against the base', () => {
     const valueUrl = '/img.jpg'
     const baseUrl = 'https://example.com/post/'
     const expectedUrl = 'https://example.com/img.jpg'
 
-    expect(resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl })).toBe(expectedUrl)
+    expect(cleanLoadedUrl(valueUrl, { ...baseContext, baseUrl })).toBe(expectedUrl)
   })
 
   it('should drop a relative url when there is no base', () => {
     const valueUrl = '/img.jpg'
 
-    expect(resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl: undefined })).toBeUndefined()
+    expect(cleanLoadedUrl(valueUrl, { ...baseContext, baseUrl: undefined })).toBeUndefined()
   })
 
   it('should drop a url whose scheme the resolver refuses', () => {
     const valueUrl = 'javascript:alert(1)'
     const baseUrl = 'https://example.com'
 
-    expect(resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl })).toBeUndefined()
+    expect(cleanLoadedUrl(valueUrl, { ...baseContext, baseUrl })).toBeUndefined()
   })
 
   // A whitespace-only attribute would otherwise resolve to the base url itself, so the element
@@ -213,13 +353,13 @@ describe('resolveOrDropUrl', () => {
     const valueUrl = '   '
     const baseUrl = 'https://example.com/post/'
 
-    expect(resolveOrDropUrl(valueUrl, { ...baseContext, baseUrl })).toBeUndefined()
+    expect(cleanLoadedUrl(valueUrl, { ...baseContext, baseUrl })).toBeUndefined()
   })
 
   it('should return undefined for an undefined url', () => {
     const baseUrl = 'https://example.com'
 
-    expect(resolveOrDropUrl(undefined, { ...baseContext, baseUrl })).toBeUndefined()
+    expect(cleanLoadedUrl(undefined, { ...baseContext, baseUrl })).toBeUndefined()
   })
 })
 
@@ -273,12 +413,30 @@ describe('cleanUrl', () => {
     expect(cleanUrl(valueUrl, { ...baseContext, cleanUrlFn })).toBe(expectedUrl)
   })
 
-  it('should hand the cleaner the repaired url', () => {
-    const valueUrl = 'https://player.example.com/video/123?h=abc portrait=0&color=fff'
-    const cleanUrlFn = (url: string) => url
-    const expectedUrl = 'https://player.example.com/video/123?h=abc&portrait=0&color=fff'
+  it('should hand the cleaner the repaired and resolved url', () => {
+    const value = '/video/123?h=abc&amp;color=fff'
+    const context: TransformContext = {
+      ...baseContext,
+      baseUrl: 'https://player.example.com/post',
+      cleanUrlFn: (url) => `${url}#cleaned`,
+    }
+    const expected = 'https://player.example.com/video/123?h=abc&color=fff#cleaned'
 
-    expect(cleanUrl(valueUrl, { ...baseContext, cleanUrlFn })).toBe(expectedUrl)
+    expect(cleanUrl(value, context)).toBe(expected)
+  })
+
+  it('should keep a working url with a stray question mark as written', () => {
+    const value = 'https://docs.google.com/document/d/e/2PACX-1vT/pub?embedded=true?widget=1'
+    const context: TransformContext = { ...baseContext, cleanUrlFn: (url) => url }
+
+    expect(cleanUrl(value, context)).toBe(value)
+  })
+
+  it('should hand the cleaner a refused url as published', () => {
+    const value = 'mailto:x@example.com?subject=hi&amp;body=there'
+    const context: TransformContext = { ...baseContext, cleanUrlFn: (url) => url }
+
+    expect(cleanUrl(value, context)).toBe(value)
   })
 
   it('should keep the url when there is no cleaner', () => {
@@ -287,13 +445,13 @@ describe('cleanUrl', () => {
     expect(cleanUrl(valueUrl, { ...baseContext, cleanUrlFn: undefined })).toBe(valueUrl)
   })
 
-  // A cleaner that answers with an empty string has not answered. Taking it literally would put
-  // an empty href on the element, which is a link back to the reader's own page.
-  it('should keep the url when the cleaner answers with nothing', () => {
-    const valueUrl = 'https://example.com/post'
-    const cleanUrlFn = () => ''
+  const blankAnswers = ['', ' ']
 
-    expect(cleanUrl(valueUrl, { ...baseContext, cleanUrlFn })).toBe(valueUrl)
+  it.each(blankAnswers)('should return undefined when the cleaner answers "%s"', (answer) => {
+    const value = 'https://example.com/post'
+    const context: TransformContext = { ...baseContext, cleanUrlFn: () => answer }
+
+    expect(cleanUrl(value, context)).toBeUndefined()
   })
 
   it('should return undefined for an undefined url without calling the cleaner', () => {
@@ -305,21 +463,6 @@ describe('cleanUrl', () => {
 
     expect(cleanUrl(undefined, { ...baseContext, cleanUrlFn })).toBeUndefined()
     expect(called).toBe(false)
-  })
-})
-
-describe('prepareUrl', () => {
-  it('should resolve the url before cleaning it', () => {
-    const valueUrl = '/media/poster.jpg?utm_source=feed'
-    const baseUrl = 'https://example.com/post'
-    const cleanUrlFn = (url: string) => url.split('?')[0] ?? url
-    const expectedUrl = 'https://example.com/media/poster.jpg'
-
-    expect(prepareUrl(valueUrl, { ...baseContext, baseUrl, cleanUrlFn })).toBe(expectedUrl)
-  })
-
-  it('should return undefined for an undefined url', () => {
-    expect(prepareUrl(undefined, baseContext)).toBeUndefined()
   })
 })
 

@@ -7,9 +7,9 @@ const loaderSelector = 'script[src*="jsfiddle.net/" i]'
 
 // JSFiddle's loader script writes the fiddle's frame client side, so the pipeline drops it and
 // the fiddle with it.
-export const rebuildJsfiddleEmbeds: DomTransform = () => (document) => {
+export const rebuildJsfiddleEmbeds: DomTransform = (context) => (document) => {
   for (const script of document.querySelectorAll(loaderSelector)) {
-    const url = composeFiddleUrl(attr(script, 'src'))
+    const url = composeFiddleUrl(attr(script, 'src'), context)
 
     if (!url) {
       continue

@@ -245,6 +245,22 @@ describeForEachParser('wikimediaEmbedResolver', (parseHtml) => {
     })
 
     // Commons spells one file `Odia_Mobile.webmhd.webm`, two extensions deep.
+    it('should keep a letter outside ASCII in the id as written', async () => {
+      const value =
+        '<iframe src="https://commons.wikimedia.org/wiki/File:Köln_Dom.webm?embedplayer=yes"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'wikimedia',
+        id: 'Köln_Dom.webm',
+        src: 'https://commons.wikimedia.org/wiki/File:Köln_Dom.webm?embedplayer=yes',
+        url: 'https://commons.wikimedia.org/wiki/File:Köln_Dom.webm',
+        thumbnail: 'https://commons.wikimedia.org/wiki/Special:FilePath/Köln_Dom.webm?width=960',
+        ratio: '16/9',
+        title: 'Köln Dom',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should keep every extension in the id', async () => {
       const value = html`
         <iframe

@@ -5,9 +5,9 @@ import { getQueryParam, isString, type MaybePromise } from 'trousse'
 import { defaultContext } from './defaults/context.js'
 import { parseHtml as parseWithLinkedom } from './parsers/linkedom.js'
 import { convertEmojis } from './transforms/dom/convertEmojis.js'
-import type { CleanUrlFn, TransformContext } from './types.js'
+import type { MatchUrlFn, TransformContext } from './types.js'
 import { applyDomTransforms } from './utils/transforms.js'
-import { parseUrlOnHosts } from './utils/urls.js'
+import { getUrlHooks, parseUrlOnHosts } from './utils/urls.js'
 import { cleanResultFields } from './utils/widgets.js'
 
 // Test adapters are synchronous, unlike the public `ParseHtmlFn` which allows a
@@ -58,7 +58,7 @@ type ExtractFixture<Result> = (value: string) => Promise<Result | undefined>
 // The url createUrlEmbedResolver hands a reader for a carrier src on the resolver's hosts. A
 // fixture off those hosts is a mistake in the test, so it fails here and not inside the reader.
 export const carrierUrl = (value: string, hosts: string | ReadonlyArray<string>): URL => {
-  const url = parseUrlOnHosts(value, hosts)
+  const url = parseUrlOnHosts(getUrlHooks().matchUrl(value), hosts)
 
   if (!url) {
     throw new Error(`Not a carrier url on ${hosts}: ${value}.`)
@@ -72,9 +72,9 @@ export const carrierUrl = (value: string, hosts: string | ReadonlyArray<string>)
 export const createProxyUnwrapFn = (
   hosts: string | ReadonlyArray<string>,
   param: string,
-): CleanUrlFn => {
+): MatchUrlFn => {
   return (url) => {
-    return getQueryParam(parseUrlOnHosts(url, hosts)?.searchParams, param) ?? url
+    return getQueryParam(parseUrlOnHosts(getUrlHooks().matchUrl(url), hosts), param) ?? url
   }
 }
 
@@ -98,7 +98,8 @@ export const resolverExtractor = <Result>(
       return
     }
 
-    return cleanResultFields(result, context)
+    // No field of a placeholder, and a test that needs them runs the transform.
+    return { ...cleanResultFields(result, context), companions: undefined }
   }
 }
 

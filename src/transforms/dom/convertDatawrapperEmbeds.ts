@@ -1,4 +1,4 @@
-import { encodePathSegment, includesAnyOf, type Nullish } from 'trousse'
+import { encodePathSegment, includesAnyOf, type MatchedUrl, type Nullish } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { attr } from '../../utils/dom.js'
 import { parseUrlOnHosts } from '../../utils/urls.js'
@@ -14,7 +14,7 @@ const visWrapperIdRegex = /^datawrapper-vis-(.+)$/
 const resizeScriptRegex = /datawrapper-height|window\.datawrapper/
 
 // The url is read unparsed, and the chart id goes into a path.
-const getChartId = (url: Nullish<string>): string | undefined => {
+const getChartId = (url: Nullish<MatchedUrl>): string | undefined => {
   if (!parseUrlOnHosts(url, hosts)) {
     return
   }
@@ -77,7 +77,7 @@ export const convertDatawrapperEmbeds: DomTransform = (context) => (document) =>
       continue
     }
 
-    const chartId = getChartId(anchor.getAttribute('href'))
+    const chartId = getChartId(matchUrl(anchor.getAttribute('href'), context))
 
     if (!chartId) {
       continue

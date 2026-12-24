@@ -165,7 +165,7 @@ describe('extractMixcloudShow', () => {
 
   it('should keep a malformed escape as written', () => {
     const value = 'https://www.mixcloud.com/widget/iframe/?feed=%2Fuser%2F%E0%A4%A%2F'
-    const expected = 'user/%EF%BF%BD%A'
+    const expected = 'user/%E0%A4%A'
 
     expect(extractMixcloudShow(new URL(value))).toBe(expected)
   })

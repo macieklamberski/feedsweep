@@ -7,6 +7,7 @@ import {
   resolverExtractor,
 } from '../tests.js'
 import type { EmbedResolverResult, TransformContext } from '../types.js'
+import { matchUrl } from '../utils/widgets.js'
 import {
   type MastodonStatus,
   mastodonBlockquoteEmbedResolver,
@@ -470,7 +471,7 @@ describe('parseMastodonStatus', () => {
       id: '109876543210987654',
     }
 
-    expect(parseMastodonStatus(value)).toEqual(expected)
+    expect(parseMastodonStatus(matchUrl(value, baseContext))).toEqual(expected)
   })
 
   // The consequence of reading the host rather than checking it: a Medium post url files an
@@ -485,7 +486,7 @@ describe('parseMastodonStatus', () => {
       id: '116535232552529093',
     }
 
-    expect(parseMastodonStatus(value)).toEqual(expected)
+    expect(parseMastodonStatus(matchUrl(value, baseContext))).toEqual(expected)
   })
 
   it('should read the status behind the embed suffix', () => {
@@ -497,7 +498,7 @@ describe('parseMastodonStatus', () => {
       id: '111222333444555666',
     }
 
-    expect(parseMastodonStatus(value)).toEqual(expected)
+    expect(parseMastodonStatus(matchUrl(value, baseContext))).toEqual(expected)
   })
 
   it('should ignore a query and a trailing slash', () => {
@@ -509,17 +510,21 @@ describe('parseMastodonStatus', () => {
       id: '109000000000000000',
     }
 
-    expect(parseMastodonStatus(value)).toEqual(expected)
+    expect(parseMastodonStatus(matchUrl(value, baseContext))).toEqual(expected)
   })
 
   it('should reject a profile url', () => {
-    expect(parseMastodonStatus('https://mastodon.social/@Gargron')).toBeUndefined()
+    const value = matchUrl('https://mastodon.social/@Gargron', baseContext)
+
+    expect(parseMastodonStatus(value)).toBeUndefined()
   })
 
   // Every id the platform mints is an 18-digit snowflake, so a short number is some other
   // site's numbering rather than a status.
   it('should reject a path ending in a short number', () => {
-    expect(parseMastodonStatus('https://shop.example/@brand/42')).toBeUndefined()
+    const value = matchUrl('https://shop.example/@brand/42', baseContext)
+
+    expect(parseMastodonStatus(value)).toBeUndefined()
   })
 
   it('should read the ActivityPub spelling of a status url', () => {
@@ -531,7 +536,7 @@ describe('parseMastodonStatus', () => {
       id: '116535232552529093',
     }
 
-    expect(parseMastodonStatus(value)).toEqual(expected)
+    expect(parseMastodonStatus(matchUrl(value, baseContext))).toEqual(expected)
   })
 
   it('should read the ActivityPub spelling behind the embed suffix', () => {
@@ -543,27 +548,31 @@ describe('parseMastodonStatus', () => {
       id: '116535232552529093',
     }
 
-    expect(parseMastodonStatus(value)).toEqual(expected)
+    expect(parseMastodonStatus(matchUrl(value, baseContext))).toEqual(expected)
   })
 
   it('should reject the ActivityPub spelling under another path', () => {
     const value = 'https://mastodon.social/x/users/Gargron/statuses/116535232552529093'
 
-    expect(parseMastodonStatus(value)).toBeUndefined()
+    expect(parseMastodonStatus(matchUrl(value, baseContext))).toBeUndefined()
   })
 
   it('should reject the ActivityPub spelling followed by another segment', () => {
     const value = 'https://mastodon.social/users/Gargron/statuses/116535232552529093/activity'
 
-    expect(parseMastodonStatus(value)).toBeUndefined()
+    expect(parseMastodonStatus(matchUrl(value, baseContext))).toBeUndefined()
   })
 
   it('should reject a url whose scheme cannot host an embed', () => {
-    expect(parseMastodonStatus('javascript:/@user/116535232552529093/embed')).toBeUndefined()
+    const value = matchUrl('javascript:/@user/116535232552529093/embed', baseContext)
+
+    expect(parseMastodonStatus(value)).toBeUndefined()
   })
 
   it('should reject a template that never rendered', () => {
-    expect(parseMastodonStatus('{{ $status }}/embed')).toBeUndefined()
+    const value = matchUrl('{{ $status }}/embed', baseContext)
+
+    expect(parseMastodonStatus(value)).toBeUndefined()
   })
 })
 
