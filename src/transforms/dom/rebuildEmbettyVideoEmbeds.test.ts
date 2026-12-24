@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildEmbettyVideoEmbeds } from './rebuildEmbettyVideoEmbeds.js'
@@ -210,7 +210,7 @@ describeForEachParser('rebuildEmbettyVideoEmbeds', (parseHtml) => {
         >
         </div>
       `
-      const result = await transformContent(value, {
+      const result = await tidyContent(value, {
         parseHtmlFn: parseHtml,
         baseUrl: 'https://example.com',
       })
@@ -235,7 +235,7 @@ describeForEachParser('rebuildEmbettyVideoEmbeds', (parseHtml) => {
         >
         </div>
       `
-      const result = await transformContent(value, {
+      const result = await tidyContent(value, {
         parseHtmlFn: parseHtml,
         baseUrl: 'https://example.com',
       })
@@ -260,7 +260,7 @@ describeForEachParser('rebuildEmbettyVideoEmbeds', (parseHtml) => {
         >
         </div>
       `
-      const result = await transformContent(value, {
+      const result = await tidyContent(value, {
         parseHtmlFn: parseHtml,
         baseUrl: 'https://example.com',
       })
@@ -287,7 +287,7 @@ describeForEachParser('rebuildEmbettyVideoEmbeds', (parseHtml) => {
         >
         </div>
       `
-      const result = await transformContent(value, {
+      const result = await tidyContent(value, {
         parseHtmlFn: parseHtml,
         baseUrl: 'https://example.com/post',
       })

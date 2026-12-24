@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test'
 import { isHostOf } from 'trousse'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import {
   baseContext,
   createProxyUnwrapFn,
@@ -582,7 +582,7 @@ describeForEachParser('createS9eEmbedResolver', (parseHtml) => {
 // The helper page for Gist has no resolver behind it, so its frame stays the generic placeholder.
 describeForEachParser('s9e helper frames no resolver claims', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml })
+    return tidyContent(value, { parseHtmlFn: parseHtml })
   }
 
   it('should leave the Gist helper frame a generic placeholder', async () => {
@@ -2026,7 +2026,7 @@ describeForEachParser('carrier urls matched at read time', (parseHtml) => {
   }
 
   const convert = (value: string, cleanUrlFn: CleanUrlFn): Promise<string> => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       cleanUrlFn,
@@ -2139,7 +2139,7 @@ describeForEachParser('embedCarrierSelector', (parseHtml) => {
 
 describeForEachParser('objects naming their player in a movie param', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should resolve a protocol-relative movie param', async () => {

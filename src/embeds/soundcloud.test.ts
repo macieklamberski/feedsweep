@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import {
   baseContext,
   describeForEachParser,
@@ -1162,7 +1162,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
 // claiming a media url costs the reader the audio itself.
 describeForEachParser('soundcloud through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

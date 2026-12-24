@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
 import { bitchuteEmbedResolver, bitchuteRenderHint } from './bitchute.js'
@@ -132,7 +132,7 @@ describeForEachParser('bitchuteEmbedResolver', (parseHtml) => {
 // playable file from becoming a placeholder no reader can play.
 describeForEachParser('bitchute through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

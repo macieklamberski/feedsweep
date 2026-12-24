@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html, jsonAttrValue } from '../../tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildEmbedlyEmbeds } from './rebuildEmbedlyEmbeds.js'
@@ -251,7 +251,7 @@ describeForEachParser('rebuildEmbedlyEmbeds', (parseHtml) => {
         ></div>
       `
 
-      expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+      expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
     })
 
     it('should resolve a protocol-relative payload url end to end', async () => {
@@ -276,7 +276,7 @@ describeForEachParser('rebuildEmbedlyEmbeds', (parseHtml) => {
         ></div>
       `
 
-      expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+      expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
     })
 
     // The scheme floor belongs to neutralizeUnsafeUrls, which runs over every carrier the
@@ -295,7 +295,7 @@ describeForEachParser('rebuildEmbedlyEmbeds', (parseHtml) => {
       `
       const expected = '<iframe src="about:blank"></iframe>'
 
-      expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+      expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
     })
 
     it('should strip the link from a payloadless block with a dangerous src end to end', async () => {
@@ -307,7 +307,7 @@ describeForEachParser('rebuildEmbedlyEmbeds', (parseHtml) => {
       `
       const expected = '<p>javascript:alert(1)</p>'
 
-      expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+      expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
     })
 
     it('should leave a link payload reaching the cite pass end to end', async () => {
@@ -331,7 +331,7 @@ describeForEachParser('rebuildEmbedlyEmbeds', (parseHtml) => {
         ></div>
       `
 
-      expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+      expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
     })
   })
 
@@ -357,7 +357,7 @@ describeForEachParser('rebuildEmbedlyEmbeds', (parseHtml) => {
 
 describeForEachParser('rebuildEmbedlyEmbeds through the pipeline', (parseHtml) => {
   const convert = (value: string): Promise<string> => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should keep the wrapper url for a caller passing no cleanUrlFn', async () => {

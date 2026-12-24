@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { tmzEmbedResolver, tmzResolveEmbed } from './tmz.js'
@@ -137,7 +137,7 @@ describeForEachParser('tmzEmbedResolver', (parseHtml) => {
 
 describeForEachParser('tmz player through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })

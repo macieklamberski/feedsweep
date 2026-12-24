@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { composeEmbedUrl, documentcloudEmbedResolver } from './documentcloud.js'
@@ -408,7 +408,7 @@ describeForEachParser('documentcloudEmbedResolver', (parseHtml) => {
 
 describeForEachParser('documentcloud shapes the pipeline strips first', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should resolve the viewer and drop the resize helper beside it', async () => {

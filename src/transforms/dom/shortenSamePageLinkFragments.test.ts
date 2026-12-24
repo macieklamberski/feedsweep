@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { parseUrl } from 'trousse'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { MatchUrlFn, TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
@@ -181,7 +181,7 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
 
 describeForEachParser('shortenSamePageLinkFragments after the url passes', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/blog/post',
       cleanUrlFn: unwrapRedirect,

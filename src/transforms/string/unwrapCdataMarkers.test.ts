@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser } from '../../tests.js'
 import { unwrapCdataMarkers } from './unwrapCdataMarkers.js'
 
@@ -73,7 +73,7 @@ describe('unwrapCdataMarkers', () => {
 
 describeForEachParser('unwrapCdataMarkers before parsing', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should keep the content of a whole-value CDATA block', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { imdbEmbedResolver, imdbResolveEmbed } from './imdb.js'
@@ -160,7 +160,7 @@ describeForEachParser('imdbEmbedResolver', (parseHtml) => {
 
 describeForEachParser('imdb players through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should resolve the source route with its autoplay flag', async () => {

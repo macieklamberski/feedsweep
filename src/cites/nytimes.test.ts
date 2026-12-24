@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import {
   baseContext,
   createProxyUnwrapFn,
@@ -158,7 +158,7 @@ describeForEachParser('nytimes card through the pipeline', (parseHtml) => {
         data-secret="mDnypfg4do"
       ></iframe>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })

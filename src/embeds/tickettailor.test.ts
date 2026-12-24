@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
 import { iframeResizerHeightRequest, readIframeResizerHeight } from '../utils/hints.js'
@@ -325,7 +325,7 @@ describeForEachParser('tickettailorScriptEmbedResolver', (parseHtml) => {
 
 describeForEachParser('the fallback the Ticket Tailor snippet carries', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should remove the fallback that links to the same page', async () => {
@@ -407,7 +407,7 @@ describe('tickettailorRenderHint', () => {
 
 describeForEachParser('tickettailor through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })

@@ -115,7 +115,6 @@ Inventory of every transform exported from the package. Most are enabled by defa
 | `stripDuplicateEnclosures` | _Heuristic (opt-in):_ remove an injected enclosure that duplicates inline content (image size-variants, exact audio/video/embed) |
 | `stripDuplicateLeadingImages` | _Heuristic (opt-in):_ remove a leading image the body repeats as the very next image (featured-image prepends), keeping the larger copy |
 | `stripWordpressEmbedFrames` | Remove the frame of a WordPress post embed whose blockquote becomes a cite, so the post shows once |
-| `convertCiteCards` | _Deprecated:_ `convertWidgets` converts cites. Convert link-preview cards into `data-cite-*` placeholders |
 | `enrichEmbedPlaceholders` | Fill placeholder metadata via the caller's `enrichEmbedFn` (no-op unless set) |
 | `enrichCitePlaceholders` | Fill cite placeholder metadata via the caller's `enrichCiteFn` (no-op unless set) |
 | `neutralizeUnsafeUrls` | Replace dangerous-scheme URLs (and any the `isSafeUrlFn` option rejects) with an inert sentinel, keeping the element |
@@ -267,3 +266,63 @@ await tidyContent(html, {
 ```
 
 The bundled `feedsweep/linkedom` parser bakes in two workarounds for linkedom-specific spec violations (attribute case-folding and SVG XML mode). jsdom and happy-dom do not need them.
+
+## Migration
+
+### From 2.x to 3.x
+
+#### Node.js 22 is required
+
+Version 3.x requires Node.js 22 or later.
+
+#### `transformContent` is renamed to `tidyContent`
+
+The options type `TransformContentOptions` is now `TidyContentOptions`.
+
+```typescript
+// 2.x
+import { transformContent } from 'feedsweep'
+
+// 3.x
+import { tidyContent } from 'feedsweep'
+```
+
+#### Players behind an embed proxy need a url hook
+
+Feedsweep no longer opens an Embedly, Iframely or Drupal frame to reach the player inside it. Without a hook, such a frame becomes a placeholder with no provider. Unwrap them in `cleanUrlFn` with `embedProxyUnwrappers` from urlpurifier:
+
+```typescript
+import { tidyContent } from 'feedsweep'
+import { defaultUnwrappers, embedProxyUnwrappers, purifyUrl } from 'urlpurifier'
+
+const unwrappers = [...defaultUnwrappers, ...embedProxyUnwrappers]
+
+const result = await tidyContent(html, {
+  parseHtmlFn: parseHtml,
+  baseUrl,
+  cleanUrlFn: (url) => purifyUrl(url, { unwrappers }),
+})
+```
+
+If you pass your own `matchUrlFn`, add `embedProxyUnwrappers` to it too.
+
+#### An empty answer from `cleanUrlFn` drops the url
+
+In 2.x an empty string kept the original url. In 3.x it removes the url: a link loses its `href`, an enclosure is not injected and no player is built. Return the url you were given to keep it.
+
+#### Url hooks are sync
+
+`tidyContent` rejects with a `TypeError` when `resolveUrlFn`, `cleanUrlFn` or `matchUrlFn` returns a promise. An answer from `resolveUrlFn` that is not an absolute http(s) url is dropped.
+
+#### A url with no scheme needs `baseUrl`
+
+Without a `baseUrl`, a url such as `example.com/a.mp3` is read as a relative path. In 2.x it got `https://` in front. Pass the item's url as `baseUrl`.
+
+#### Removed exports
+
+| 2.x | 3.x |
+| --- | --- |
+| `convertCiteCards` | `convertWidgets`, which converts cites too |
+| `EmbedResolver`, `MediaResolver`, `CiteResolver` | `WidgetResolver` |
+| `unwrapDrupalOembedIframes` | `embedProxyUnwrappers` from urlpurifier, in a url hook |
+| `defaultResolveUrlFn` | `resolveUrl` from trousse |

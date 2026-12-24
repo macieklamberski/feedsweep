@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, createProxyUnwrapFn, describeForEachParser, html } from '../../tests.js'
 import type { CleanUrlFn } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
@@ -247,7 +247,7 @@ describeForEachParser('rebuildIframelyEmbeds', (parseHtml) => {
 // destination surviving.
 describeForEachParser('rebuildIframelyEmbeds through the pipeline', (parseHtml) => {
   const convert = (value: string, cleanUrlFn?: CleanUrlFn) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       cleanUrlFn,

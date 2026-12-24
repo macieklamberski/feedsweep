@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { wrapCargoGalleryImages } from './wrapCargoGalleryImages.js'
@@ -144,7 +144,7 @@ describeForEachParser('wrapCargoGalleryImages', (parseHtml) => {
 
 describeForEachParser('wrapCargoGalleryImages in the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should keep the caption and nav out of the images before bare inline wrapping', async () => {

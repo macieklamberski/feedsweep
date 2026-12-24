@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { canvaIframeEmbedResolver, canvaResolveEmbed, canvaWidgetEmbedResolver } from './canva.js'
@@ -303,7 +303,7 @@ describeForEachParser('canva through the pipeline', (parseHtml) => {
         type: 'image/png',
       },
     ]
-    const value = await transformContent('<p>Body</p>', {
+    const value = await tidyContent('<p>Body</p>', {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

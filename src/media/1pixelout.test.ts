@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { MediaResolverResult } from '../types.js'
 import { onePixelOutFlashMediaResolver, onePixelOutWidgetMediaResolver } from './1pixelout.js'
@@ -585,7 +585,7 @@ describeForEachParser('onePixelOutWidgetMediaResolver', (parseHtml) => {
 
 describeForEachParser('1 pixel out shapes the pipeline places', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should replace the mount with the file and its title', async () => {

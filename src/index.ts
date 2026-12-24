@@ -48,9 +48,6 @@ export const tidyContent = async (html: string, options: TidyContentOptions): Pr
   return afterDom
 }
 
-/** @deprecated Use `tidyContent`. Removed in 3.0.0. */
-export const transformContent = tidyContent
-
 export {
   defaultAllDomTransforms,
   defaultEmbedRenderHints,
@@ -68,7 +65,6 @@ export { convertAmpNativeElements } from './transforms/dom/convertAmpNativeEleme
 export { convertAsciinemaEmbeds } from './transforms/dom/convertAsciinemaEmbeds.js'
 export { convertBloggerCaptionTables } from './transforms/dom/convertBloggerCaptionTables.js'
 export { convertBreaksToParagraphs } from './transforms/dom/convertBreaksToParagraphs.js'
-export { convertCiteCards } from './transforms/dom/convertCiteCards.js'
 export { convertDatawrapperEmbeds } from './transforms/dom/convertDatawrapperEmbeds.js'
 export { convertEmojis } from './transforms/dom/convertEmojis.js'
 export { convertGiphyEmbeds } from './transforms/dom/convertGiphyEmbeds.js'
@@ -172,14 +168,12 @@ export type {
   AssetType,
   CiteKind,
   CiteRef,
-  CiteResolver,
   CiteResolverResult,
   CleanUrlFn,
   Companions,
   DomTransform,
   EmbedRef,
   EmbedRenderHint,
-  EmbedResolver,
   EmbedResolverResult,
   EmojiResolver,
   EmojiResolverResult,
@@ -191,7 +185,6 @@ export type {
   HighlightFn,
   IsSafeUrlFn,
   MatchUrlFn,
-  MediaResolver,
   MediaResolverResult,
   ParseDateFn,
   ParseHtmlFn,
@@ -200,7 +193,6 @@ export type {
   ScopedAttribute,
   StringTransform,
   TidyContentOptions,
-  TransformContentOptions,
   TransformContext,
   UrlPattern,
   UrlRole,

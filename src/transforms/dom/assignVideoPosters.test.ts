@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
@@ -540,7 +540,7 @@ describeForEachParser('assignVideoPosters', (parseHtml) => {
 
 describeForEachParser('assignVideoPosters under heuristics', (parseHtml) => {
   const convert = (value: string, enclosures: Array<{ url: string; type?: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.org/post',
       enclosures,
@@ -689,7 +689,7 @@ describeForEachParser('assignVideoPosters under heuristics', (parseHtml) => {
 
   it('should keep the image enclosure beside a body video a measured enclosure repeats', async () => {
     const value = '<video controls src="https://example.org/videos/clip.mp4"></video>'
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.org/post',
       enclosures: [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import {
   baseContext,
   carrierUrl,
@@ -1142,7 +1142,7 @@ describeForEachParser('archiveFlashEmbedResolver', (parseHtml) => {
 // to be asserted where it lands rather than one step earlier.
 describeForEachParser('archive iframe embeds through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -1248,7 +1248,7 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
         />
       </object>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1280,7 +1280,7 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
         <param name="flashvars" value="config={ loop: false, autoPlay:false, videoFile: 'http://www.archive.org/download/Eecc_twistedVideo/Twisted.flv', splashImageFile: 'http://www.archive.org/download/Eecc_twistedVideo/Eecc_twistedVideo.thumbs/Twisted_00000003.jpg' }" />
       </object>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1319,7 +1319,7 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
         >
       </object>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1351,7 +1351,7 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
         <param name="FlashVars" value="playerID=715&amp;soundFile=http://www.archive.org/download/7meNiebo/7n265_Roznice_miedzy_kobietami_a_mezczyznami.mp3">
       </object>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1374,7 +1374,7 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
 // A browser plays a details page as nothing, so these elements render an empty player today.
 describeForEachParser('archive audio elements through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

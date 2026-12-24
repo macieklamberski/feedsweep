@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult, MatchUrlFn } from '../types.js'
 import { flickrAnchorEmbedResolver, flickrIframeEmbedResolver } from './flickr.js'
@@ -2732,7 +2732,7 @@ describeForEachParser('flickrAnchorEmbedResolver', (parseHtml) => {
 // resolver.
 describeForEachParser('flickr through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { unwrapRebelmouseEmbedFrames } from './unwrapRebelmouseEmbedFrames.js'
@@ -226,7 +226,7 @@ describeForEachParser('unwrapRebelmouseEmbedFrames', (parseHtml) => {
 // a player, so the pipeline is what shows the frame ending up as that provider's placeholder.
 describeForEachParser('unwrapRebelmouseEmbedFrames through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should let the JW resolver claim a frame on any publisher domain', async () => {

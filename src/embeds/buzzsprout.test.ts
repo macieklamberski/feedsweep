@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import {
@@ -198,7 +198,7 @@ describeForEachParser('buzzsproutIframeEmbedResolver', (parseHtml) => {
 // audio on the same host as the episode page, one extension apart.
 describeForEachParser('buzzsprout through the pipeline', (parseHtml) => {
   const convert = (enclosures: Array<{ url: string; type: string }>) => {
-    return transformContent('<p>Body</p>', {
+    return tidyContent('<p>Body</p>', {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

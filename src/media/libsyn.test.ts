@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { MatchUrlFn, MediaResolverResult } from '../types.js'
 import { libsynMediaResolver } from './libsyn.js'
@@ -138,7 +138,7 @@ describeForEachParser('libsynMediaResolver', (parseHtml) => {
 // leaving with it.
 describeForEachParser('the object the libsyn snippet wraps around its embed', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should replace the whole object with one audio element', async () => {

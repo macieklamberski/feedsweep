@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
+import { tidyContent } from '../../index.js'
 import { baseContext, describeForEachParser, html } from '../../tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildJsfiddleEmbeds } from './rebuildJsfiddleEmbeds.js'
@@ -82,7 +82,7 @@ describeForEachParser('rebuildJsfiddleEmbeds', (parseHtml) => {
 
 describeForEachParser('rebuildJsfiddleEmbeds through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should keep the fiddle as a placeholder pointing at its page', async () => {

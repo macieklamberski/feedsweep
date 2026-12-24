@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { glomexElementEmbedResolver, glomexIframeEmbedResolver } from './glomex.js'
@@ -261,7 +261,7 @@ describeForEachParser('glomexElementEmbedResolver', (parseHtml) => {
 // stripped and only the pipeline proves the element outlives that and becomes a placeholder.
 describeForEachParser('the glomex element the pipeline used to pass through', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
   const placeholder = async (value: string) => {
     const element = parseHtml(await convert(value)).querySelector('[data-embed-src]')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
 import { rutubeEmbedResolver, rutubeResolveEmbed } from './rutube.js'
@@ -339,7 +339,7 @@ describeForEachParser('rutubeEmbedResolver', (parseHtml) => {
 // rutube.ru is listed for the player, and its pic. subdomain serves the video posters.
 describeForEachParser('rutube through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

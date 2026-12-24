@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../index.js'
 import { describeForEachParser, html, jsonAttrValue } from '../tests.js'
 
 describeForEachParser('Twitter', (parseHtml) => {
@@ -43,7 +43,7 @@ describeForEachParser('Twitter', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The Gutenberg wrapper, which the Jetpack, Ghost, RebelMouse and per-theme wrappers repeat
@@ -82,7 +82,7 @@ describeForEachParser('Twitter', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // An Atom payload arrives as text, so nothing is an element until the entities are decoded.
@@ -100,7 +100,7 @@ describeForEachParser('Twitter', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The component carries no text at all, so the id is everything there is to take, and
@@ -123,7 +123,7 @@ describeForEachParser('Twitter', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should convert an embetty-tweet component that carries no text', async () => {
@@ -137,7 +137,7 @@ describeForEachParser('Twitter', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // Substack renders this div client-side, so it arrives childless and stripEmptyTags takes
@@ -176,7 +176,7 @@ describeForEachParser('Twitter', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The static card Substack wrote before the Twitter2ToDOM div holds its own copy of the tweet,
@@ -242,7 +242,7 @@ describeForEachParser('Twitter', (parseHtml) => {
       <p>After.</p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // note.com ships an empty figure naming the status page, which its own client hydrates and a
@@ -268,7 +268,7 @@ describeForEachParser('Twitter', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The whole embed is parked percent-encoded in an attribute, so surfaceParkedMarkup has to
@@ -292,7 +292,7 @@ describeForEachParser('Twitter', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A copy stored after the script ran holds both carriers at once: the div the blockquote
@@ -316,7 +316,7 @@ describeForEachParser('Twitter', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A profile timeline is not a post, so nothing claims it and the link a reader can follow
@@ -338,7 +338,7 @@ describeForEachParser('Twitter', (parseHtml) => {
       </p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A read-more teaser borrows the class and names no tweet. Claiming it would swap a working
@@ -355,7 +355,7 @@ describeForEachParser('Twitter', (parseHtml) => {
       </p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A forum's s9e helper frame names the status in its fragment, and twitterS9eEmbedResolver
@@ -378,6 +378,6 @@ describeForEachParser('Twitter', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 })
