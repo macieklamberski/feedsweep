@@ -192,18 +192,18 @@ describeForEachParser('stripDeadAnchors', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should unwrap a long run of unclosed dead anchors', async () => {
+    const value = `<p>${'<a href="">word '.repeat(50_000)}</p>`
+
+    expect(await transform(value)).not.toContain('<a')
+  })
+
   it('should be idempotent', async () => {
     const value = '<p><a href="">click me</a></p>'
     const once = await transform(value)
     const twice = await transform(once)
 
     expect(twice).toEqualHtml(once)
-  })
-
-  it('should unwrap a long run of unclosed dead anchors', async () => {
-    const value = `<p>${'<a href="">word '.repeat(50_000)}</p>`
-
-    expect(await transform(value)).not.toContain('<a')
   })
 })
 
