@@ -192,6 +192,12 @@ describeForEachParser('stripDeadAnchors', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should unwrap a long run of unclosed dead anchors', async () => {
+    const value = `<p>${'<a href="">word '.repeat(50_000)}</p>`
+
+    expect(await transform(value)).not.toContain('<a')
+  })
+
   it('should be idempotent', async () => {
     const value = '<p><a href="">click me</a></p>'
     const once = await transform(value)
@@ -209,6 +215,36 @@ describeForEachParser('stripDeadAnchors in the pipeline', (parseHtml) => {
   it('should unwrap a javascript: link before neutralizeUnsafeUrls rewrites its href', async () => {
     const value = '<p><a href="javascript:void(0)">Read more</a></p>'
     const expected = '<p>Read more</p>'
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should link an anchor with a dead href to the url it shows', async () => {
+    const value = '<p>See <a href="">https://example.com/x</a>.</p>'
+    const expected = html`
+      <p>See <a href="https://example.com/x">https://example.com/x</a>.</p>
+    `
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should link the whole url when a tag splits it', async () => {
+    const value = '<p><a href="">https://example.com/<b>a</b></a></p>'
+    const expected = '<p><a href="https://example.com/a">https://example.com/<b>a</b></a></p>'
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should not link a url shortened with three dots', async () => {
+    const value = '<p><a href="#">https://example.com/news/.../a-long-title...</a></p>'
+    const expected = '<p>https://example.com/news/.../a-long-title...</p>'
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should not link a url shortened with an ellipsis', async () => {
+    const value = '<p><a href="#">https://example.com/a-long…title</a></p>'
+    const expected = '<p>https://example.com/a-long…title</p>'
 
     expect(await convert(value)).toEqualHtml(expected)
   })

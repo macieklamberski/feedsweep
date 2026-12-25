@@ -55,7 +55,7 @@ Inventory of every transform exported from the package. Most are enabled by defa
 | `unwrapHeadingBold` | Unwrap redundant bold wrapping a whole heading |
 | `normalizeAnchoredHeadings` | Strip static-site-generator permalink anchors from headings (Sphinx/MkDocs, Docusaurus, AnchorJS, Zola) |
 | `cleanAnchorUrls` | Clean links (redirects, tracking params) via the `cleanUrlFn` option: `a` and `area` hrefs and `cite` urls |
-| `stripDeadAnchors` | Unwrap links with empty, `#`, or `javascript:` hrefs |
+| `stripDeadAnchors` | Unwrap links with empty, `#`, or `javascript:` hrefs, and link one to the url it shows |
 | `stripNonContentElements` | Strip non-content chrome — subscribe/share/related widgets, ads, author bios |
 | `convertUcozSpoilerButtons` | Replace a titled uCoz spoiler button with its title in bold |
 | `stripHiddenElements` | Strip elements hidden from view (`hidden` attribute, inline `display:none` / `visibility:hidden`), and unhide the slides, spoilers, tabs and players a reader can reveal |
