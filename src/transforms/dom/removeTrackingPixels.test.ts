@@ -317,7 +317,11 @@ describeForEachParser('removeTrackingPixels', (parseHtml) => {
 
     it('should keep a content-sized image on a tracking-host subdomain', async () => {
       const value = html`
-        <img src="https://media.beehiiv.com/cdn-cgi/image/fit=scale-down/uploads/photo.png" width="1200" height="800">
+        <img
+          src="https://www.hubspot.com/hubfs/photo.png"
+          width="1200"
+          height="800"
+        >
       `
 
       expect(await transform(value)).toEqualHtml(value)
@@ -330,7 +334,7 @@ describeForEachParser('removeTrackingPixels', (parseHtml) => {
     })
 
     it('should keep a tracking-host image sized by inline style', async () => {
-      const value = '<img src="https://media.beehiiv.com/uploads/photo.png" style="width:800px">'
+      const value = '<img src="https://www.hubspot.com/hubfs/photo.png" style="width:800px">'
 
       expect(await transform(value)).toEqualHtml(value)
     })
@@ -471,6 +475,33 @@ describeForEachParser('removeTrackingPixels', (parseHtml) => {
           alt="Garden"
         >
       `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+  })
+
+  describe('beehiiv open pixel', () => {
+    it('should remove the image', async () => {
+      const value =
+        '<img src="https://link.mail.beehiiv.com/ss/o/u001.Qx7aP2/4fl/kT9bW3/ho.gif" alt="">'
+
+      expect(await transform(value)).toEqualHtml('')
+    })
+
+    it('should keep an unsized post image', async () => {
+      const value = html`
+        <img
+          src="https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/uploads/asset/file/ab22f054-9559-4c38-b4e2-f95c73b8c053/chart.png"
+          alt="Chart"
+        >
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should keep an unsized post image the feed links without the resizer', async () => {
+      const value =
+        '<img src="https://media.beehiiv.com/uploads/asset/file/ab22f054/chart.png" alt="Chart">'
 
       expect(await transform(value)).toEqualHtml(value)
     })
