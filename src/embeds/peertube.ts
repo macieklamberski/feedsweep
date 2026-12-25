@@ -1,15 +1,8 @@
-import {
-  composeQuery,
-  getOrigin,
-  getPathSegments,
-  getQueryParams,
-  isAnyOf,
-  parseUrl,
-} from 'trousse'
+import { composeQuery, getOrigin, getPathSegments, getQueryParams, isAnyOf } from 'trousse'
 import type { EmbedRenderHint } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { uuidRegex } from '../utils/urls.js'
-import { createMarkupEmbedResolver, readRepairedCarrierUrl } from '../utils/widgets.js'
+import { parseHostedUrl, uuidRegex } from '../utils/urls.js'
+import { createMarkupEmbedResolver, matchUrl, readCarrierUrl } from '../utils/widgets.js'
 
 const provider = 'peertube'
 
@@ -98,7 +91,7 @@ const peertubePlaylistParams = ['playlistPosition']
 export const peertubeEmbedResolver = createMarkupEmbedResolver(
   'iframe[src]',
   (element, context) => {
-    const url = parseUrl(readRepairedCarrierUrl(element, context))
+    const url = parseHostedUrl(matchUrl(readCarrierUrl(element), context))
 
     if (!url) {
       return

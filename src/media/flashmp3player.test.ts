@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { MediaResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { flashMp3PlayerMediaResolver } from './flashmp3player.js'
 
 describeForEachParser('flashMp3PlayerMediaResolver', (parseHtml) => {
@@ -72,6 +72,37 @@ describeForEachParser('flashMp3PlayerMediaResolver', (parseHtml) => {
       const expected: MediaResolverResult = {
         tag: 'audio',
         src: 'http://example.com/audio/track.mp3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('a file not written in full', () => {
+    it('should keep a relative file for the base url of the post', async () => {
+      const value = html`
+        <embed
+          src="http://flash-mp3-player.net/medias/player_mp3_maxi.swf?mp3=/audio/track.mp3"
+        />
+      `
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: '/audio/track.mp3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read a host written with no scheme as a host', async () => {
+      const value = html`
+        <embed
+          src="http://flash-mp3-player.net/medias/player_mp3_maxi.swf"
+          flashvars="mp3=www.example.com/audio/track.mp3"
+        />
+      `
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'https://www.example.com/audio/track.mp3',
       }
 
       expect(await extract(value)).toEqual(expected)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { linkifyPodomaticPlaylists } from './linkifyPodomaticPlaylists.js'
 
@@ -187,7 +187,7 @@ describeForEachParser('linkifyPodomaticPlaylists', (parseHtml) => {
 
 describeForEachParser('podomatic jwplayer44 through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should link the podcast a playlist player names', async () => {

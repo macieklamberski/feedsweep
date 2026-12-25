@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { toMap } from 'trousse'
 import { parseHtml } from '../parsers/linkedom.js'
-import { queryElement } from '../tests.js'
 import {
   type EmojiGlyph,
   type EmojiNameTable,
@@ -11,6 +10,7 @@ import {
   resolveEmojiImage,
   withEmojiPresentation,
 } from './emojis.js'
+import { queryElement } from './tests.js'
 
 const conflictingNameRegex = /happy/
 const capitalNameRegex = /lower case/

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { MediaResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { podomaticFlashMediaResolver } from './podomatic.js'
 
 const venitcuentoFrames: Array<[string, string]> = [

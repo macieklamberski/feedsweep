@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { describeForEachParser, html } from '../utils/tests.js'
 
 describeForEachParser('Facebook', (parseHtml) => {
   // Five carriers reach the same plugins.php placeholder. facebookWidgetEmbedResolver claims the
@@ -50,7 +50,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A video is the same carrier as the post above and differs only in the class naming which
@@ -75,7 +75,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The XFBML tag is usually pasted into a body that is otherwise plain text, so it has to be
@@ -95,7 +95,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       <p>Closing line.</p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The AMP element is empty too, and an unknown custom element survives the passes that drop
@@ -118,7 +118,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // Facebook no longer serves a comment embed, so the resolver refuses it. Nothing else claims
@@ -133,7 +133,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       ></amp-facebook>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(value)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(value)
   })
 
   // A lazy loader parks the plugin url in its own attribute and points the frame at a blank
@@ -158,7 +158,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A CMS that rewrites every url to `//` reaches both carriers, and only the pipeline shows what
@@ -191,7 +191,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The publisher kept the dialog's fallback and dropped the widget div around it. The byline is
@@ -220,7 +220,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should strip a fb-comments thread as non-content', async () => {
@@ -235,7 +235,7 @@ describeForEachParser('Facebook', (parseHtml) => {
     `
     const expected = '<p>Article text.</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The resolver takes the post and video plugins only, so a comments-plugin url falls to the
@@ -258,7 +258,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A pasted post carries its emoji as images off Facebook's own CDN, which render as broken
@@ -275,7 +275,7 @@ describeForEachParser('Facebook', (parseHtml) => {
     `
     const expected = '<p>Great news 😀 for everyone.</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should replace a Facebook emoji image with an empty alt by its filename', async () => {
@@ -290,7 +290,7 @@ describeForEachParser('Facebook', (parseHtml) => {
     `
     const expected = '<p>Great news 😀 for everyone.</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should replace a Facebook emoji image served from the main host', async () => {
@@ -306,7 +306,7 @@ describeForEachParser('Facebook', (parseHtml) => {
     `
     const expected = '<p>See you there 😉</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should replace a Facebook emoji painted as a span background', async () => {
@@ -320,7 +320,7 @@ describeForEachParser('Facebook', (parseHtml) => {
     `
     const expected = '<p>Congrats 🎉 to the team.</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A newsletter archived from Yahoo Mail keeps the webmail's proxied src, which a caller's
@@ -350,7 +350,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       matchUrlFn,
     }
 
-    expect(await transformContent(value, options)).toEqualHtml(expected)
+    expect(await tidyContent(value, options)).toEqualHtml(expected)
   })
 
   // A post pasted from the classic site paints its emoticons from a sprite sheet the feed does
@@ -367,7 +367,7 @@ describeForEachParser('Facebook', (parseHtml) => {
     `
     const expected = '<p>We are back 🙂</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The later markup wraps the painted sprite and its code, hidden at zero size, in a labelled
@@ -387,7 +387,7 @@ describeForEachParser('Facebook', (parseHtml) => {
     `
     const expected = '<p>Frist for påmelding 🙂</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // An editor clones the labelled `i` empty beside the one holding the sprite. Only the sprite
@@ -405,7 +405,7 @@ describeForEachParser('Facebook', (parseHtml) => {
     `
     const expected = '<p>das adversidades pode renascer algo ainda mais virtuoso&#160; 🙂</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // Some pastes keep the labelled `i` and its zero-size code without the sprite, so the emoticon
@@ -420,7 +420,7 @@ describeForEachParser('Facebook', (parseHtml) => {
     `
     const expected = '<p>Tot ziens 🙂</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // Facebook refuses to be framed, so a carrier holding the page itself reaches a reader as a
@@ -438,7 +438,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A page's Videos tab is a listing rather than one video, and the bare watch path is
@@ -447,10 +447,10 @@ describeForEachParser('Facebook', (parseHtml) => {
     const tab = '<iframe src="https://www.facebook.com/nasa/videos/"></iframe>'
     const hub = '<iframe src="https://www.facebook.com/watch"></iframe>'
 
-    expect(await transformContent(tab, { parseHtmlFn: parseHtml })).toEqualHtml(
+    expect(await tidyContent(tab, { parseHtmlFn: parseHtml })).toEqualHtml(
       '<div data-embed-src="https://www.facebook.com/nasa/videos/"></div>',
     )
-    expect(await transformContent(hub, { parseHtmlFn: parseHtml })).toEqualHtml(
+    expect(await tidyContent(hub, { parseHtmlFn: parseHtml })).toEqualHtml(
       '<div data-embed-src="https://www.facebook.com/watch"></div>',
     )
   })
@@ -475,7 +475,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The older Flash player names its video in flashvars `video_id`, which the watch page plays.
@@ -511,7 +511,7 @@ describeForEachParser('Facebook', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A forum's s9e helper frame names a post in its fragment, and facebookS9eEmbedResolver reads
@@ -532,6 +532,6 @@ describeForEachParser('Facebook', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 })

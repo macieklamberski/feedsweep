@@ -1,6 +1,6 @@
 import type { DomTransform, MediaResolverResult, ScopedAttribute } from '../../types.js'
 import { attr, isInScope, playableElements } from '../../utils/dom.js'
-import { prepareUrl } from '../../utils/urls.js'
+import { cleanUrl } from '../../utils/urls.js'
 import { createMediaElement, getMediaTag } from '../../utils/widgets.js'
 
 const playableSelector = playableElements.join(', ')
@@ -49,7 +49,11 @@ export const convertParkedMediaContainers: DomTransform = (context) => {
 
       // An unresolved url is kept, unlike in convertWidgets: dropping it takes the media out of the
       // item, since no browser reads a data-* url and the container renders nothing on its own.
-      const src = prepareUrl(parked.src, context)
+      const src = cleanUrl(parked.src, context)
+
+      if (!src) {
+        continue
+      }
 
       // The container often holds a caption or a track title beside the parked url.
       element.prepend(createMediaElement(document, { tag: parked.tag, src }))

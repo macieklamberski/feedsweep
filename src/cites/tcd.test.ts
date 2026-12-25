@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { parseHtml as parseWithLinkedom } from '../parsers/linkedom.js'
-import { describeForEachParser, html, parseWithJsdom, resolverExtractor } from '../tests.js'
 import type { CiteResolverResult } from '../types.js'
+import { describeForEachParser, html, parseWithJsdom, resolverExtractor } from '../utils/tests.js'
 import { tcdCiteResolver } from './tcd.js'
 
 describeForEachParser('tcdCiteResolver', (parseHtml) => {

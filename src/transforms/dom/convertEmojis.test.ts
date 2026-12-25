@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { baseContext, describeForEachParser, emojiConverters, html } from '../../tests.js'
-import type { EmojiResolver } from '../../types.js'
+import type { EmojiResolver, TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, emojiConverters, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { convertEmojis } from './convertEmojis.js'
 
@@ -32,6 +32,40 @@ describeForEachParser('convertEmojis', (parseHtml) => {
     selector: 'img',
     extract: () => {},
   }
+
+  describe('the image of a painted emoji', () => {
+    const value = '<p>Hi <span class="custom-emoji"></span></p>'
+    const paintedResolver: EmojiResolver = {
+      kind: 'emoji',
+      selector: 'span.custom-emoji',
+      extract: () => {
+        return { image: '/custom/party.png?utm_source=feed' }
+      },
+    }
+    const paintedContext: TransformContext = {
+      ...baseContext,
+      baseUrl: 'https://example.com/post',
+      emojiResolvers: [paintedResolver],
+    }
+
+    it('should be resolved and cleaned with the provided cleanUrlFn', async () => {
+      const context: TransformContext = {
+        ...paintedContext,
+        cleanUrlFn: (url) => url.split('?')[0],
+      }
+      const expected = '<p>Hi <img src="https://example.com/custom/party.png" data-emoji=""></p>'
+      const document = parseHtml(value)
+
+      expect(await applyDomTransforms(document, [convertEmojis(context)])).toEqualHtml(expected)
+    })
+
+    it('should leave the element when the cleanUrlFn answers with nothing', async () => {
+      const context: TransformContext = { ...paintedContext, cleanUrlFn: () => '' }
+      const document = parseHtml(value)
+
+      expect(await applyDomTransforms(document, [convertEmojis(context)])).toEqualHtml(value)
+    })
+  })
 
   describe('precedence', () => {
     it('should let the first resolver with a result claim the image', async () => {
@@ -378,6 +412,23 @@ describeForEachParser('convertEmojis', (parseHtml) => {
       const expected = '<p>❤️</p>'
 
       expect(await transformMatching(value, matchUrlFn)).toEqualHtml(expected)
+    })
+
+    it('should hand matchUrlFn the relative src of a proxied emoji resolved', async () => {
+      const value = '<p><img src="/proxy/2764.png" alt=""></p>'
+      const context: TransformContext = {
+        ...baseContext,
+        baseUrl: 'https://example.com/post',
+        matchUrlFn: (url) => {
+          return url === 'https://example.com/proxy/2764.png'
+            ? 'https://static.xx.fbcdn.net/images/emoji.php/v9/t6c/1/16/2764.png'
+            : url
+        },
+      }
+      const expected = '<p>❤️</p>'
+      const document = parseHtml(value)
+
+      expect(await applyDomTransforms(document, [convertEmojis(context)])).toEqualHtml(expected)
     })
 
     it('should mark a kept picture and keep the src matchUrlFn maps as written', async () => {

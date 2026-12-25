@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../tidy.js'
+import type { MediaResolverResult, TransformContext } from '../types.js'
 import {
   baseContext,
   createProxyUnwrapFn,
   describeForEachParser,
   html,
   resolverExtractor,
-} from '../tests.js'
-import type { MediaResolverResult, TransformContext } from '../types.js'
+} from '../utils/tests.js'
 import { podbeanFlashMediaResolver } from './podbean.js'
 
 describeForEachParser('podbeanFlashMediaResolver', (parseHtml) => {
@@ -168,11 +168,27 @@ describeForEachParser('podbeanFlashMediaResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
   })
+
+  describe('a file not written in full', () => {
+    it('should keep a relative file for the base url of the post', async () => {
+      const value = html`
+        <embed
+          src="https://www.podbean.com/podcast-audio-video-blog-player/mp3playerlightsmallv3.swf?audioPath=/mf/play/xv83p8/Episode.mp3"
+        />
+      `
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: '/mf/play/xv83p8/Episode.mp3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
 })
 
 describeForEachParser('podbean Flash players through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should turn the object and embed pair into one audio element', async () => {

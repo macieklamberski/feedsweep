@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { carrierUrl, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
+import {
+  baseContext,
+  carrierUrl,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../utils/tests.js'
+import { matchUrl } from '../utils/widgets.js'
 import {
   composeEmbedUrl,
   composeThumbnailUrl,
@@ -183,7 +190,7 @@ describe('readYoutubeEmbedSrc', () => {
       const value = 'https://youtu.be/QeVsMPBbBhY?si=DzWjantVNcWOd7kn&t=260'
       const expected = 'https://www.youtube.com/embed/QeVsMPBbBhY?start=260'
 
-      expect(readYoutubeEmbedSrc(value)).toBe(expected)
+      expect(readYoutubeEmbedSrc(value, baseContext)).toBe(expected)
     })
 
     // Constructed: the transforms reading urls here get no repair from the resolver factory.
@@ -191,7 +198,7 @@ describe('readYoutubeEmbedSrc', () => {
       const value = 'http://www.youtube.com/v/dQw4w9WgXcQ&hl=en_US&start=30/'
       const expected = 'https://www.youtube.com/embed/dQw4w9WgXcQ?start=30'
 
-      expect(readYoutubeEmbedSrc(value)).toBe(expected)
+      expect(readYoutubeEmbedSrc(value, baseContext)).toBe(expected)
     })
 
     it('should build the playlist player from a playlist page, as the resolver does', () => {
@@ -199,7 +206,7 @@ describe('readYoutubeEmbedSrc', () => {
       const expected =
         'https://www.youtube.com/embed/videoseries?list=PL2ISb9UZjIYjfWzI7qiacTvVu09-Z0Wxr'
 
-      expect(readYoutubeEmbedSrc(value)).toBe(expected)
+      expect(readYoutubeEmbedSrc(value, baseContext)).toBe(expected)
     })
   })
 
@@ -207,13 +214,13 @@ describe('readYoutubeEmbedSrc', () => {
     it('should ignore a youtube url that names no video', () => {
       const value = 'https://www.youtube.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw'
 
-      expect(readYoutubeEmbedSrc(value)).toBeUndefined()
+      expect(readYoutubeEmbedSrc(value, baseContext)).toBeUndefined()
     })
 
     it('should ignore a foreign host carrying a video path', () => {
       const value = 'https://evil.test/watch?v=QeVsMPBbBhY'
 
-      expect(readYoutubeEmbedSrc(value)).toBeUndefined()
+      expect(readYoutubeEmbedSrc(value, baseContext)).toBeUndefined()
     })
   })
 })
@@ -771,7 +778,7 @@ const thumbnailUrls: Array<string> = [
 describe('readThumbnailVideoId', () => {
   describe('happy paths', () => {
     it.each(thumbnailUrls)('should read the video id off %s', (value) => {
-      expect(readThumbnailVideoId(value)).toBe('dQw4w9WgXcQ')
+      expect(readThumbnailVideoId(matchUrl(value, baseContext))).toBe('dQw4w9WgXcQ')
     })
 
     it('should read the video id off a parsed url', () => {
@@ -785,25 +792,25 @@ describe('readThumbnailVideoId', () => {
     it('should ignore the channel art route', () => {
       const value = 'https://i.ytimg.com/an/cv7KJIAsiddB2YRegvrF7g/featured_channel.jpg?v=5ad3b468'
 
-      expect(readThumbnailVideoId(value)).toBeUndefined()
+      expect(readThumbnailVideoId(matchUrl(value, baseContext))).toBeUndefined()
     })
 
     it("should ignore Blogger's own poster route", () => {
       const value = 'https://i9.ytimg.com/vi_blogger/Gs4OK9-5zGb0/1.jpg'
 
-      expect(readThumbnailVideoId(value)).toBeUndefined()
+      expect(readThumbnailVideoId(matchUrl(value, baseContext))).toBeUndefined()
     })
 
     it('should ignore a static asset', () => {
       const value = 'https://s.ytimg.com/yt/img/pixel-vfl3z5WfW.gif'
 
-      expect(readThumbnailVideoId(value)).toBeUndefined()
+      expect(readThumbnailVideoId(matchUrl(value, baseContext))).toBeUndefined()
     })
 
     it('should ignore a foreign host carrying the same path', () => {
       const value = 'https://example.com/vi/dQw4w9WgXcQ/hqdefault.jpg'
 
-      expect(readThumbnailVideoId(value)).toBeUndefined()
+      expect(readThumbnailVideoId(matchUrl(value, baseContext))).toBeUndefined()
     })
 
     it('should ignore a missing url', () => {
@@ -815,11 +822,13 @@ describe('readThumbnailVideoId', () => {
     it('should read the route in any case', () => {
       const value = 'https://i.ytimg.com/VI/dQw4w9WgXcQ/hqdefault.jpg'
 
-      expect(readThumbnailVideoId(value)).toBe('dQw4w9WgXcQ')
+      expect(readThumbnailVideoId(matchUrl(value, baseContext))).toBe('dQw4w9WgXcQ')
     })
 
     it('should read back the url composeThumbnailUrl writes', () => {
-      expect(readThumbnailVideoId(composeThumbnailUrl('dQw4w9WgXcQ'))).toBe('dQw4w9WgXcQ')
+      const value = matchUrl(composeThumbnailUrl('dQw4w9WgXcQ'), baseContext)
+
+      expect(readThumbnailVideoId(value)).toBe('dQw4w9WgXcQ')
     })
   })
 })

@@ -1,8 +1,8 @@
-import { getPathSegments, isAnyOf } from 'trousse'
+import { filterQuery, getPathSegments, isAnyOf } from 'trousse'
 import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
 import { attr, keepIfMatches } from '../utils/dom.js'
 import { readIframeResizeHeight } from '../utils/hints.js'
-import { filterUrlQuery, hexRegex } from '../utils/urls.js'
+import { hexRegex } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'observable'
@@ -24,7 +24,7 @@ const observableResolveEmbed: ResolveUrlEmbed = (url, element) => {
 
   // The query names which cells the frame renders, in `cells` or a repeated `cell`, each pair
   // kept as written.
-  const cells = filterUrlQuery(url, (name) => isAnyOf(name, cellParams))
+  const cells = filterQuery(url, (name) => isAnyOf(name, cellParams))
   const src = `https://observablehq.com${url.pathname}${cells}`
 
   // `@{version}` pins one revision of a notebook rather than naming another one, and the document

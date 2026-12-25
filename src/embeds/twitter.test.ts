@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, jsonAttrValue, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, jsonAttrValue, resolverExtractor } from '../utils/tests.js'
 import {
   readTwitterHeight,
   twitterAmpEmbedResolver,
@@ -1807,7 +1807,7 @@ describeForEachParser('twitterS9eEmbedResolver', (parseHtml) => {
 // blockquote goes only in a later pass, so these survey shapes are asserted on the pipeline.
 describeForEachParser('twitter shapes asserted on the pipeline', (parseHtml) => {
   const convert = (value: string): Promise<string> => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   const placeholder = async (value: string): Promise<Record<string, string>> => {

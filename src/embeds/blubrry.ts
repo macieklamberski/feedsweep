@@ -1,19 +1,21 @@
 import {
   composeQuery,
   encodePathSegment,
+  filterQuery,
   getPathSegments,
   getQueryParam,
   isAnyOf,
-  parseUrl,
 } from 'trousse'
-import type { EmbedRenderHint, FieldCleaner, ResolveUrlEmbed } from '../types.js'
+import type { EmbedRenderHint, FieldCleaner, ResolveUrlEmbed, TransformContext } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { filterUrlQuery, repairUrl } from '../utils/urls.js'
+import { parseHostedUrl } from '../utils/urls.js'
 import {
   createMarkupEmbedResolver,
   createUrlEmbedResolver,
+  matchUrl,
   readCarrierUrl,
-  readRepairedCarrierUrl,
+  readWrittenCarrierUrl,
+  resolveNestedUrl,
 } from '../utils/widgets.js'
 
 const provider = 'blubrry'
@@ -49,7 +51,10 @@ export type BlubrryPlayer =
 // Two forms: `/id/{episodeId}/` names the episode, while `/?media_url={mp3}` names the file
 // directly. The media url is not promoted to a native <audio>: a provider's player iframe stays
 // an embed placeholder, and the raw file is only input for the enrichment hook.
-export const extractBlubrryEmbed = (url: URL): BlubrryPlayer | undefined => {
+export const extractBlubrryEmbed = (
+  url: URL,
+  context?: TransformContext,
+): BlubrryPlayer | undefined => {
   const segments = getPathSegments(url)
   const [idRoute, episodeId] = segments
 
@@ -61,7 +66,7 @@ export const extractBlubrryEmbed = (url: URL): BlubrryPlayer | undefined => {
 
   if (segments.length === 2 && keyword && route && isAnyOf(route, showRoutes)) {
     const position = isAnyOf(route, 'playlist')
-      ? filterUrlQuery(url, (name) => isAnyOf(name, playlistPositionParams))
+      ? filterQuery(url, (name) => isAnyOf(name, playlistPositionParams))
       : ''
 
     return { kind: 'show', id: keyword, route, position }
@@ -69,13 +74,13 @@ export const extractBlubrryEmbed = (url: URL): BlubrryPlayer | undefined => {
 
   // A `podcast_id` beside a media url can name another episode: one feed writes the same id
   // on ten players with ten different mp3s, so the media url wins.
-  const mediaUrl = getQueryParam(url.searchParams, 'media_url')
+  const mediaUrl = resolveNestedUrl(getQueryParam(url, 'media_url'), url, context)
 
   if (mediaUrl) {
     return { kind: 'media', id: mediaUrl }
   }
 
-  const podcastId = getQueryParam(url.searchParams, 'podcast_id')
+  const podcastId = getQueryParam(url, 'podcast_id')
 
   if (!podcastId) {
     return
@@ -86,8 +91,8 @@ export const extractBlubrryEmbed = (url: URL): BlubrryPlayer | undefined => {
 
 // Blubrry's player iframe, by episode id, media url or show. The player answers an undocumented
 // oEmbed at `?target=oembed&oembed=json` whose height the measurement does not follow.
-export const blubrryResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const player = extractBlubrryEmbed(url)
+export const blubrryResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
+  const player = extractBlubrryEmbed(url, context)
 
   if (!player) {
     return
@@ -127,27 +132,26 @@ export const blubrryIframeEmbedResolver = createUrlEmbedResolver(hosts, blubrryR
 export const blubrryPowerpressEmbedResolver = createMarkupEmbedResolver(
   'iframe[src]',
   (element, context) => {
-    const link = readRepairedCarrierUrl(element, context)
-    const url = parseUrl(link)
+    const url = parseHostedUrl(matchUrl(readCarrierUrl(element), context))
 
     if (!url) {
       return
     }
 
-    const episode = getQueryParam(url.searchParams, 'powerpress_embed')
+    const episode = getQueryParam(url, 'powerpress_embed')
 
     if (!episode) {
       return
     }
 
-    const player = getQueryParam(url.searchParams, 'powerpress_player')
+    const player = getQueryParam(url, 'powerpress_player')
     const isVideo = isAnyOf(player, powerpressVideoPlayers)
 
     return {
       provider,
       // A post id is unique only within its site, so the site travels in the id.
       id: [url.host, ...getPathSegments(url), episode].join('/'),
-      src: repairUrl(readCarrierUrl(element)),
+      src: readWrittenCarrierUrl(url, element),
       ...(isVideo ? sizes.powerpressVideo : sizes.powerpressAudio),
       title: attr(element, 'title'),
     }

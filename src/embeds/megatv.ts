@@ -21,7 +21,7 @@ const megatvResolveEmbed: ResolveUrlEmbed = (url) => {
     return
   }
 
-  const id = getQueryParam(url.searchParams, 'p')
+  const id = getQueryParam(url, 'p')
 
   if (!id) {
     return

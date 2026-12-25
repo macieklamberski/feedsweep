@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, jsonAttrValue } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { describeForEachParser, html, jsonAttrValue } from '../utils/tests.js'
 
 describeForEachParser('Bluesky', (parseHtml) => {
   // Four resolvers split the carriers. blueskyBlockquoteEmbedResolver claims the oEmbed
@@ -46,7 +46,7 @@ describeForEachParser('Bluesky', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // Feed exporters ship the blockquote inside a paragraph, which no browser accepts. The
@@ -73,7 +73,7 @@ describeForEachParser('Bluesky', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The post lives on the wrapper and the player on the iframe inside it. The resolver reads
@@ -125,7 +125,7 @@ describeForEachParser('Bluesky', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The helper page is hosted by the forum's markup library, not by Bluesky, and states the box
@@ -152,7 +152,7 @@ describeForEachParser('Bluesky', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The custom element names the post by handle rather than by did, and hides its styling in a
@@ -191,7 +191,7 @@ describeForEachParser('Bluesky', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // Some feeds strip the AT URI and the footer both, leaving nothing that names a post. The
@@ -203,7 +203,7 @@ describeForEachParser('Bluesky', (parseHtml) => {
         <p lang="en">The identifier is gone entirely.</p>
       </blockquote>
     `
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(value)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(value)
   })
 
   // The player path spelled on somebody else's host names no Bluesky post, so the generic
@@ -216,6 +216,6 @@ describeForEachParser('Bluesky', (parseHtml) => {
       <div data-embed-src="https://evil.test/embed/did:plc:ghz4agnyzcrsvpnprxrbjrpa/app.bsky.feed.post/3mgq7aeuwbg42"></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 })

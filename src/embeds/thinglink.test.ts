@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { thinglinkEmbedResolver, thinglinkResolveEmbed } from './thinglink.js'
 
 // Every `data-embed-*` field the placeholder carries, for the shapes that only resolve once the
@@ -304,7 +304,7 @@ describeForEachParser('thinglinkEmbedResolver', (parseHtml) => {
 
 describeForEachParser('thinglink shapes the pipeline repairs first', (parseHtml) => {
   const convert = (value: string): Promise<string> => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   const placeholder = async (value: string): Promise<Record<string, string>> => {

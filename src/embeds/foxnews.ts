@@ -9,7 +9,7 @@ import {
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { digitsRegex, parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const foxnewsProvider = 'foxnews'
 const foxbusinessProvider = 'foxbusiness'
@@ -64,7 +64,7 @@ const composeEmbed = (brand: FoxBrand, id: string): EmbedResolverResult => {
 // both the player and the page.
 export const foxnewsResolveEmbed: ResolveUrlEmbed = (url) => {
   const brand = foxBrands.find((brand) => isHostOf(url, brand.playerHost))
-  const id = getQueryParam(url.searchParams, 'video_id') ?? getQueryParam(url.searchParams, 'id')
+  const id = getQueryParam(url, 'video_id') ?? getQueryParam(url, 'id')
   const [route, page] = getPathSegments(url)
 
   if (!brand || !isAnyOf(route, 'v')) {
@@ -91,8 +91,8 @@ export const foxnewsResolveEmbed: ResolveUrlEmbed = (url) => {
 // Fox Business one still writes the `video-embed.html` iframe.
 export const foxnewsScriptEmbedResolver = createMarkupEmbedResolver(
   playerHosts.map((host) => `script[src*="${host}/v/embed.js" i]`).join(', '),
-  (element) => {
-    const url = parseUrlOnHosts(attr(element, 'src'), playerHosts)
+  (element, context) => {
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), playerHosts)
 
     if (!url) {
       return

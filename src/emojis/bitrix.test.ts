@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test'
-import { describeForEachParser, emojiConverters, html } from '../tests.js'
+import { describeForEachParser, emojiConverters, html } from '../utils/tests.js'
 
 describeForEachParser('bitrixEmojiResolver', (parseHtml) => {
   const { transform } = emojiConverters(parseHtml)

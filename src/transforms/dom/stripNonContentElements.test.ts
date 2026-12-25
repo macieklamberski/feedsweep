@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
-import { defaultNonContentSelectors } from '../../defaults.js'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { defaultNonContentSelectors } from '../../defaults/selectors.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { stripNonContentElements } from './stripNonContentElements.js'
 
@@ -1072,7 +1072,7 @@ describeForEachParser('stripNonContentElements through the pipeline', (parseHtml
         data-cookieblock-src="//www.facebook.com/plugins/likebox.php?href=http%3A%2F%2Fwww.facebook.com%2F354052831640272&amp;width=1200&amp;height=258&amp;show_faces=true&amp;header=false"
       ></iframe>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1088,7 +1088,7 @@ describeForEachParser('stripNonContentElements through the pipeline', (parseHtml
         </div>
       </noscript>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1112,7 +1112,7 @@ describeForEachParser('stripNonContentElements through the pipeline', (parseHtml
         </div>
       </noscript>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1123,7 +1123,7 @@ describeForEachParser('stripNonContentElements through the pipeline', (parseHtml
 
 describeForEachParser('Embed Any Document loading block through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   describe('the plugin template, whose paragraph around the buttons is never closed', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   condenastIframeEmbedResolver,
   condenastResolveEmbed,
@@ -240,7 +240,7 @@ describeForEachParser('condenastScriptEmbedResolver', (parseHtml) => {
 
 describeForEachParser('condenast through the pipeline', (parseHtml) => {
   const convert = (value: string): Promise<string> => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   const placeholder = async (value: string): Promise<Record<string, string>> => {

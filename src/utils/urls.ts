@@ -1,50 +1,43 @@
+// biome-ignore-all lint/plugin/noUrlHookBypass: The url module: it holds the only parse of a raw url.
 import {
+  addMissingScheme,
+  archiveExtensions,
   audioExtensions,
+  type ComposedUrlHooks,
+  codeExtensions,
+  collapseSlashRuns,
+  composeUrlHooks,
   documentExtensions,
   endsWithAnyOf,
+  feedExtensions,
+  fixEscapedAmpersands,
   fixMalformedQuery,
   flashExtensions,
   getQueryParam,
   imageExtensions,
+  installerExtensions,
+  isAnyOf,
   isHostOrSubdomainOf,
+  type MatchedUrl,
   type Nullish,
-  normalizeUrl,
+  pageExtensions,
+  parseMatchedUrl,
   parseUrl,
-  trimString,
+  subtitleExtensions,
   trimUrlValues,
   videoExtensions,
   webAudioExtensions,
   webImageExtensions,
   webVideoExtensions,
 } from 'trousse'
-import type { AssetType, ResolveUrlFn, TransformContext, UrlPattern, UrlRole } from '../types.js'
+import type { AssetType, TransformContext, UrlRole } from '../types.js'
 
 // A url read out of a query value or a JSON attribute often names no host of its own.
 export const placeholderBaseUrl = 'https://example.com'
 
-// Whether a url sits on one of the patterns' hosts, on a path its pattern allows. The host is
-// parsed, so a host named in another url's query or path never matches.
-export const matchesUrlPattern = (src: string, patterns: ReadonlyArray<UrlPattern>): boolean => {
-  const url = parseUrl(src, placeholderBaseUrl)
-
-  if (!url) {
-    return false
-  }
-
-  return patterns.some((pattern) => {
-    // search ignores lastIndex, so a global or sticky path regex matches every url alike.
-    return (
-      isHostOrSubdomainOf(url, pattern.host) &&
-      (!pattern.path || url.pathname.search(pattern.path) !== -1)
-    )
-  })
-}
-
 const urlShapeRegex = /[:/.]/
 const queryOrHashRegex = /[?#]/
-const pathSlashRunRegex = /^https?:\/\/[^/?#]+[^?#]*\/\//i
 const otherSchemeRegex = /^(?!https?:)[a-z][a-z\d+.-]*:/i
-const escapedAmpersandRegex = /&(?:amp;)*%23038;|&(?:amp;)+/g
 
 // Protocol-relative `//host/path` is left unmatched, so it resolves to the base url's scheme.
 export const absoluteUrlRegex = /^[a-z][a-z0-9+.-]*:/i
@@ -55,29 +48,6 @@ export const hexRegex = /^[0-9a-f]+$/i
 export const wordOrHyphenRegex = /^[\w-]+$/
 export const lettersRegex = /^[a-z]+$/i
 export const hyphenatedLettersRegex = /^[a-z]+-[a-z]+$/i
-
-// A browser trims C0 controls and spaces from both ends, so \x01javascript: runs. Inside the
-// url it drops only tabs and newlines: java\tscript: runs, java script: is a relative path.
-// See: https://url.spec.whatwg.org/#concept-basic-url-parser.
-const c0ControlOrSpaceClass = '[\\x00-\\x20]+' // C0 controls and space
-
-const urlEdgeCharsRegex = new RegExp(`^${c0ControlOrSpaceClass}|${c0ControlOrSpaceClass}$`, 'g')
-const urlTabOrNewlineRegex = /[\t\n\r]/g
-
-// The url as a browser reads its scheme, for testing it against a scheme regex.
-export const stripUrlIgnorableChars = (url: string): string => {
-  return url.replace(urlEdgeCharsRegex, '').replace(urlTabOrNewlineRegex, '')
-}
-
-const javascriptSchemeRegex = /^javascript:/i
-
-const deadHrefs = ['', '#']
-
-// An empty, bare # or javascript: href looks clickable and goes nowhere. A javascript: href is
-// left over from an interactive widget whose script context is gone.
-export const isDeadHref = (href: string): boolean => {
-  return deadHrefs.includes(href.trim()) || javascriptSchemeRegex.test(stripUrlIgnorableChars(href))
-}
 
 // No m3u8 or mpd: only Safari plays them natively, so promoting one breaks the player elsewhere.
 export const imageFileRegex = new RegExp(`\\.(${webImageExtensions.join('|')})(\\?|#|$)`, 'i')
@@ -129,7 +99,7 @@ export const isMediaWikiFilePage = (value: string): boolean => {
     return false
   }
 
-  const title = getQueryParam(parseUrl(value, placeholderBaseUrl), 'title')
+  const title = getQueryParam(parseWrittenUrl(value), 'title')
 
   return title?.includes(':') ?? false
 }
@@ -204,24 +174,6 @@ export const groupUrlAttributesByTag = <Attribute extends UrlAttribute>(
   return grouped
 }
 
-// A server answers a run of slashes in the path as one slash, and a resolver reading the path by
-// position refuses it. A url carried in the path keeps its `//`. Only an http(s) url with a run is
-// reparsed, so every other value stays byte-identical.
-export const collapseSlashRuns = (url: string): string => {
-  if (!pathSlashRunRegex.test(url)) {
-    return url
-  }
-
-  return normalizeUrl(url, { collapseSlashes: true })
-}
-
-// A feed that escapes its markup twice leaves `&amp;` in the attribute, so every pair after it
-// reads as `amp;{name}`. WordPress writes `&#038;` for `&`, and a feed that then percent-encodes
-// its `#` leaves `&%23038;`. Without the fold a resolver reads another query than the url's own.
-export const foldEscapedAmpersands = (url: string): string => {
-  return url.replace(escapedAmpersandRegex, '&')
-}
-
 // The class repairs every resolver reads a carrier url through: a query glued onto the path, and
 // whitespace around a path segment or a query value. A frame no resolver claims keeps its src.
 export const repairCarrierUrl = (url: string): string => {
@@ -247,11 +199,11 @@ const parseCarrierUrl = (url: string): URL | undefined => {
   return parseUrl(url) ?? parseUrl(url, placeholderBaseUrl)
 }
 
-// The one reading of every url a reader gets, whatever carried it. The host is checked on the url
-// as written, with `isHostOf` where a platform's subdomains serve other sites, and the glued-query
-// and whitespace repairs run after it, so a frame no resolver claims keeps `readCarrierUrl`'s url.
+// The one reading of every url a reader gets, whatever carried it. The host is checked on the
+// matched url, with `isHostOf` where a platform's subdomains serve other sites, and the glued-query
+// and whitespace repairs run after it, so a frame no resolver claims keeps its published url.
 export const parseUrlOnHosts = (
-  url: Nullish<string | URL>,
+  url: Nullish<MatchedUrl | URL>,
   hosts: string | ReadonlyArray<string>,
   isOnHost: (url: URL, hosts: string | ReadonlyArray<string>) => boolean = isHostOrSubdomainOf,
 ): URL | undefined => {
@@ -268,7 +220,7 @@ export const parseUrlOnHosts = (
     return url
   }
 
-  const unescaped = foldEscapedAmpersands(url)
+  const unescaped = fixEscapedAmpersands(url)
   const carrier = parseCarrierUrl(collapseSlashRuns(unescaped))
 
   if (!carrier || !isOnHost(carrier, hosts)) {
@@ -278,19 +230,15 @@ export const parseUrlOnHosts = (
   return parseRepairedUrl(url)
 }
 
-// The one repair chain, read through on every carrier and applied on every url handed to the
-// caller's cleaner: fold an escaped `&amp;`, collapse a run of slashes, fix a glued query and trim
-// whitespace in values. A `data:`, `mailto:` or `javascript:` value carries no query, so its
-// `&amp;` is content and the value stays as written. A repair that leaves the url unparseable is
-// dropped, and the folded url stands. A cleaner parses and re-serializes the url, which hides what
-// a repair looks for: a space where an `&` belongs is encoded to `%20`, so the value keeps the
-// rest of the query.
+// The one repair chain every carrier is read through: fold an escaped `&amp;`, collapse a run of
+// slashes, fix a glued query and trim whitespace in values. A working url can break under it, so
+// only a url a resolver recognised takes it.
 export const repairUrl = (url: string): string => {
   if (otherSchemeRegex.test(url)) {
     return url
   }
 
-  const folded = collapseSlashRuns(foldEscapedAmpersands(url))
+  const folded = collapseSlashRuns(fixEscapedAmpersands(url))
   const repaired = repairCarrierUrl(folded)
 
   return parseCarrierUrl(repaired) ? repaired : folded
@@ -298,7 +246,7 @@ export const repairUrl = (url: string): string => {
 
 // A carrier url on any host, read through the class repairs `parseUrlOnHosts` runs after its
 // host check: a pass that unwraps a proxy on whatever site hosts it has no host list to check.
-export const parseRepairedUrl = (url: Nullish<string>): URL | undefined => {
+export const parseRepairedUrl = (url: Nullish<MatchedUrl>): URL | undefined => {
   if (!url) {
     return
   }
@@ -306,155 +254,134 @@ export const parseRepairedUrl = (url: Nullish<string>): URL | undefined => {
   return parseCarrierUrl(repairUrl(url))
 }
 
-// The publisher's query with only the parameters a player reads left in it. Each pair stays as
-// written, so a repeated name and a bracketed one such as `pwc[size]` reach the player unchanged.
-export const filterUrlQuery = (url: URL, isKept: (name: string) => boolean): string => {
-  const pairs = url.search
-    .slice(1)
-    .split('&')
-    .filter((pair) => {
-      const [name] = [...new URLSearchParams(pair).keys()]
-
-      return !!name && isKept(name)
-    })
-
-  return pairs.length > 0 ? `?${pairs.join('&')}` : ''
-}
-
-// Overloaded so a definite URL returns a string, with no undefined fallback needed at the call
-// site. Only a possibly-undefined input widens the result.
-type ResolveOrKeepUrl = {
-  (url: string, context: TransformContext): string
-  (url: string | undefined, context: TransformContext): string | undefined
-}
-
-export const resolveOrKeepUrl: ResolveOrKeepUrl = ((url, context: TransformContext) => {
-  if (!url || absoluteUrlRegex.test(url)) {
-    return url || undefined
+// The same reading for a player any site can host, where a url naming no host is no player.
+export const parseHostedUrl = (url: Nullish<MatchedUrl>): URL | undefined => {
+  if (!url) {
+    return
   }
 
-  return context.resolveUrlFn(url, context.baseUrl) ?? url
-}) as ResolveOrKeepUrl
+  return parseUrl(repairUrl(url))
+}
 
-// Untrimmed, a whitespace-only url resolves to the base url itself.
-export const resolveOrDropUrl = (
-  url: string | undefined,
+const defaultUrlHooks = composeUrlHooks()
+
+// A url read for the file name, format or size it states, which a caller's matcher may drop.
+export const parseWrittenUrl = (url: Nullish<string>): URL | undefined => {
+  return parseMatchedUrl(defaultUrlHooks.matchUrl(url), placeholderBaseUrl)
+}
+
+// Every ending that tells a file name from a host, so `config.xml` and `index.php` name no host.
+const nonHostEndings = [
+  ...fileExtensions,
+  ...archiveExtensions,
+  ...codeExtensions,
+  ...feedExtensions,
+  ...flashExtensions,
+  ...installerExtensions,
+  ...pageExtensions,
+  ...subtitleExtensions,
+]
+
+// A url written inside another one may name its host and no scheme, `www.example.com/one.mp3`,
+// which a base url would swallow as a path. `one.mp3` and `audio/one.mp3` stay relative.
+export const completeNestedHost = (url: string): string => {
+  if (url.startsWith('/')) {
+    return url
+  }
+
+  const completed = addMissingScheme(url)
+  const ending = parseUrl(completed)?.hostname.split('.').at(-1)
+
+  if (completed === url || !lettersRegex.test(ending ?? '') || isAnyOf(ending, nonHostEndings)) {
+    return url
+  }
+
+  return completed
+}
+
+// A parameter whose value goes on into a query of its own.
+const nestedQueryRegex = /([?&][^=&?#]+=[^&?#:]+)\?/g
+// `title=0/`, a plain value with a stray slash behind it.
+const strayEndSlashRegex = /=[\w-]+\/$/
+
+// `?href=www.facebook.com/watch/?v=1` written unencoded. The repair reads the second `?` as an
+// `&` unless a scheme marks the nested url, and the nested url then loses its query.
+export const escapeNestedQuery = (url: string): string => {
+  return url.replace(nestedQueryRegex, (match, parameter: string) => {
+    if (!parameter.includes('/') || strayEndSlashRegex.test(parameter)) {
+      return match
+    }
+
+    return `${parameter}%3F`
+  })
+}
+
+const urlHooksByContext = new WeakMap<TransformContext, ComposedUrlHooks>()
+
+// The caller's url hooks, composed once per context.
+export const getUrlHooks = (context?: TransformContext): ComposedUrlHooks => {
+  if (!context) {
+    return defaultUrlHooks
+  }
+
+  let hooks = urlHooksByContext.get(context)
+
+  if (!hooks) {
+    hooks = composeUrlHooks(context)
+    urlHooksByContext.set(context, hooks)
+  }
+
+  return hooks
+}
+
+// A url the resolver refuses stays as written, and so does an absolute one: a repair is a guess on
+// a site no resolver knows, and only the caller's cleaner may change a url passed through.
+export const resolveOrKeepUrl = (
+  url: string,
+  context: TransformContext | undefined,
+  baseUrl = context?.baseUrl,
+): string => {
+  if (absoluteUrlRegex.test(url)) {
+    return url
+  }
+
+  return getUrlHooks(context).resolveUrl(url, baseUrl) ?? url
+}
+
+// The url written to the output. One the resolver refuses is cleaned as published. Undefined means
+// the cleaner rejected it.
+export const cleanUrl = (url: Nullish<string>, context: TransformContext): string | undefined => {
+  return getUrlHooks(context).cleanUrl(url, context.baseUrl)
+}
+
+// The url of a player or a file the reader loads: cleaned, or nothing when a hook refuses it.
+export const cleanLoadedUrl = (
+  url: Nullish<string>,
   context: TransformContext,
 ): string | undefined => {
-  const trimmed = trimString(url)
+  const hooks = getUrlHooks(context)
 
-  if (!trimmed) {
-    return
-  }
-
-  return context.resolveUrlFn(trimmed, context.baseUrl)
+  return hooks.cleanUrl(hooks.resolveUrl(url, context.baseUrl))
 }
-
-// Overloaded the same way and for the same reason as resolveOrKeepUrl: cleaning a definite url
-// answers with a definite one, so composing the two keeps whichever answer the resolve step gave.
-type CleanUrl = {
-  (url: string, context?: TransformContext): string
-  (url: string | undefined, context?: TransformContext): string | undefined
-}
-
-const applyCleaner = (url: string, isRepaired: boolean, context?: TransformContext): string => {
-  if (!context?.cleanUrlFn) {
-    return url
-  }
-
-  const cleaned = context.cleanUrlFn(isRepaired ? repairUrl(url) : url)
-
-  // An empty cleaned url keeps the input url.
-  if (!cleaned) {
-    return url
-  }
-
-  return cleaned
-}
-
-// Every url feedsweep hands to the caller's cleanUrlFn goes through here, repaired first. With no
-// cleaner the url stays as written, as a frame no resolver claims keeps its src.
-export const cleanUrl: CleanUrl = ((url, context?: TransformContext) => {
-  if (!url) {
-    return
-  }
-
-  return applyCleaner(url, true, context)
-}) as CleanUrl
-
-// A url that is only compared, never written, is repaired with no cleaner too, then goes through
-// the caller's matchUrlFn, or its cleanUrlFn. A measurement prefix such as
-// `media.blubrry.com/{show}/{file}` names the bare file.
-export const cleanMatchUrl: CleanUrl = ((url, context?: TransformContext) => {
-  if (!url) {
-    return
-  }
-
-  const repaired = repairUrl(url)
-  const matchUrlFn = context?.matchUrlFn ?? context?.cleanUrlFn
-
-  if (!matchUrlFn) {
-    return repaired
-  }
-
-  const cleaned = matchUrlFn(repaired)
-
-  // An empty cleaned url keeps the repaired url.
-  if (!cleaned) {
-    return repaired
-  }
-
-  return cleaned
-}) as CleanUrl
-
-// The src of a frame no resolver claims reaches the cleaner as written. The repairs read a url's
-// grammar the way the platforms a resolver knows write it, and on a host nobody checked an `&` or
-// a `?` can be load-bearing: a stray `?` in a Google Docs url answers 200 as written and 400
-// repaired.
-export const cleanUnclaimedUrl: CleanUrl = ((url, context?: TransformContext) => {
-  if (!url) {
-    return
-  }
-
-  return applyCleaner(url, false, context)
-}) as CleanUrl
-
-type PrepareUrl = {
-  (url: string, context: TransformContext): string
-  (url: string | undefined, context: TransformContext): string | undefined
-}
-
-// Every url a result hands on: resolved against the base, then through the caller's cleanUrlFn.
-export const prepareUrl: PrepareUrl = ((url, context: TransformContext) => {
-  return cleanUrl(resolveOrKeepUrl(url, context), context)
-}) as PrepareUrl
 
 export const isSamePage = (
   href: string,
-  baseUrl: string | undefined,
-  resolveUrlFn: ResolveUrlFn,
+  pageUrl: string | undefined,
+  hooks: ComposedUrlHooks,
 ): boolean => {
   if (href.startsWith('#')) {
     return true
   }
 
-  if (!baseUrl) {
+  // A caller can name its page as `example.com/post`.
+  const resolvedPageUrl = hooks.resolveTypedUrl(pageUrl)
+  const resolvedHref = hooks.resolveUrl(href, resolvedPageUrl)
+  const target = parseMatchedUrl(hooks.matchUrl(resolvedHref))
+  const page = parseMatchedUrl(hooks.matchUrl(resolvedPageUrl))
+
+  if (!target || !page) {
     return false
   }
 
-  const resolvedHref = resolveUrlFn(href, baseUrl)
-  const resolvedBase = resolveUrlFn(baseUrl, undefined)
-
-  if (!resolvedHref || !resolvedBase) {
-    return false
-  }
-
-  const target = parseUrl(resolvedHref)
-  const base = parseUrl(resolvedBase)
-
-  if (!target || !base) {
-    return false
-  }
-
-  return target.origin === base.origin && target.pathname === base.pathname
+  return target.origin === page.origin && target.pathname === page.pathname
 }

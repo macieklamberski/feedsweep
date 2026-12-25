@@ -1,6 +1,6 @@
-import { type PartialNullish, trimString } from 'trousse'
+import { isDeadHref, type PartialNullish, trimString } from 'trousse'
 import type { CiteResolverResult } from '../types.js'
-import { isDeadHref } from './urls.js'
+import { getUrlHooks } from './urls.js'
 
 // What a resolver scrapes: the result fields as the markup or the JSON blob carries them,
 // untrimmed and nullish wherever the field is absent.
@@ -11,7 +11,7 @@ export const buildCite = (result: RawCiteResult): CiteResolverResult | undefined
   const title = trimString(result.title)
 
   // A card whose link goes nowhere cites nothing, as a WordPress post embed's `href="#"` shows.
-  if (!url || !title || isDeadHref(url)) {
+  if (!url || !title || isDeadHref(getUrlHooks().repairUrl(url))) {
     return
   }
 

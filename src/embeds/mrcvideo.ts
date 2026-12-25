@@ -47,11 +47,14 @@ const readEmbedId = (url: URL | undefined): string | undefined => {
   return id
 }
 
-const readSharingId = (element: Element | undefined): string | undefined => {
+const readSharingId = (
+  element: Element | undefined,
+  context: TransformContext | undefined,
+): string | undefined => {
   const code = flashVar(element, 'sharing.code')
 
   const src = sharingSrcRegex.exec(code ?? '')?.[1]
-  const player = parseUrlOnHosts(src, hosts, isHostOf)
+  const player = parseUrlOnHosts(matchUrl(src, context), hosts, isHostOf)
 
   return readEmbedId(player)
 }
@@ -63,7 +66,7 @@ const readCallbackId = (
   const callback = matchUrl(flashVar(element, 'yourlytics.callback'), context)
   const parsed = parseUrlOnHosts(callback, hosts, isHostOf)
 
-  return getQueryParam(parsed?.searchParams, 'nodeid')
+  return getQueryParam(parsed, 'nodeid')
 }
 
 const mrcvideoResolveEmbed: ResolveUrlEmbed = (url) => {
@@ -88,7 +91,7 @@ const mrcvideoFlashResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
     return
   }
 
-  const id = readSharingId(element) ?? readCallbackId(element, context)
+  const id = readSharingId(element, context) ?? readCallbackId(element, context)
 
   if (!id) {
     return

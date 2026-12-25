@@ -1,6 +1,6 @@
 import {
   composeQuery,
-  decodeSegment,
+  decodePathSegment,
   encodePathSegment,
   getPathSegments,
   getQueryParam,
@@ -37,7 +37,7 @@ const readFileId = (segments: Array<string>, url: URL, isAudio?: boolean): strin
   // A query id comes out decoded, and it goes into a path beside a path id's raw spelling.
   if (isAudio && segments.length === 1 && isAnyOf(route, 'open')) {
     const drive = parseUrlOnHosts(url, 'drive.google.com')
-    const queryId = getQueryParam(drive?.searchParams, 'id') ?? ''
+    const queryId = getQueryParam(drive, 'id') ?? ''
 
     return encodePathSegment(queryId)
   }
@@ -59,7 +59,7 @@ export const getPathSegmentsWithoutWorkspace = (url: URL): Array<string> => {
 
 // The thumbnail of a link-shared Drive file, by its file id.
 export const composeDriveThumbnail = (fileId: string): string => {
-  return `https://drive.google.com/thumbnail${composeQuery({ id: decodeSegment(fileId) ?? fileId, sz: 'w640' })}`
+  return `https://drive.google.com/thumbnail${composeQuery({ id: decodePathSegment(fileId) ?? fileId, sz: 'w640' })}`
 }
 
 // `/file/d/{id}/preview` frames the file and `/file/d/{id}/view` is its page. A folder on

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { carrierUrl, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import {
+  baseContext,
+  carrierUrl,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../utils/tests.js'
 import {
   archiveAudioEmbedResolver,
   archiveFlashEmbedResolver,
@@ -16,7 +22,7 @@ describe('extractArchiveIdentifier', () => {
     const value = 'https://archive.org/embed/gov.archives.arc.1257628'
     const expected = 'gov.archives.arc.1257628'
 
-    expect(extractArchiveIdentifier(value)).toBe(expected)
+    expect(extractArchiveIdentifier(value, baseContext)).toBe(expected)
   })
 
   // The details page is the same item by the same name.
@@ -24,7 +30,7 @@ describe('extractArchiveIdentifier', () => {
     const value = 'https://archive.org/details/nasa_hubble'
     const expected = 'nasa_hubble'
 
-    expect(extractArchiveIdentifier(value)).toBe(expected)
+    expect(extractArchiveIdentifier(value, baseContext)).toBe(expected)
   })
 
   // The retired BookReader route names the same item, with the book's own file after it.
@@ -32,14 +38,14 @@ describe('extractArchiveIdentifier', () => {
     const value = 'https://archive.org/stream/hoursofdevotionb00neudrich'
     const expected = 'hoursofdevotionb00neudrich'
 
-    expect(extractArchiveIdentifier(value)).toBe(expected)
+    expect(extractArchiveIdentifier(value, baseContext)).toBe(expected)
   })
 
   it('should read the identifier from a stream url naming a file inside the item', () => {
     const value = 'https://archive.org/stream/westandunitedand006948mbp/westandunitedand006948mbp'
     const expected = 'westandunitedand006948mbp'
 
-    expect(extractArchiveIdentifier(value)).toBe(expected)
+    expect(extractArchiveIdentifier(value, baseContext)).toBe(expected)
   })
 
   // `download` serves the item's files rather than a viewer of them, so an enclosure on the
@@ -47,32 +53,32 @@ describe('extractArchiveIdentifier', () => {
   it('should return undefined for a download url', () => {
     const value = 'https://archive.org/download/nasa_hubble/nasa_hubble.mp3'
 
-    expect(extractArchiveIdentifier(value)).toBeUndefined()
+    expect(extractArchiveIdentifier(value, baseContext)).toBeUndefined()
   })
 
   it('should return undefined for an archive url naming no item', () => {
     const value = 'https://archive.org/about'
 
-    expect(extractArchiveIdentifier(value)).toBeUndefined()
+    expect(extractArchiveIdentifier(value, baseContext)).toBeUndefined()
   })
 
   it('should return undefined for a traversal that folds out of the item route', () => {
     const value = 'https://archive.org/embed/../../etc'
 
-    expect(extractArchiveIdentifier(value)).toBeUndefined()
+    expect(extractArchiveIdentifier(value, baseContext)).toBeUndefined()
   })
 
   it('should use a malformed identifier as written, even if the url answers an error', () => {
     const value = 'https://archive.org/embed/..%2Fsome_album'
     const expected = '..%2Fsome_album'
 
-    expect(extractArchiveIdentifier(value)).toEqual(expected)
+    expect(extractArchiveIdentifier(value, baseContext)).toEqual(expected)
   })
 
   it('should return undefined for a url that cannot be parsed', () => {
     const value = 'https://['
 
-    expect(extractArchiveIdentifier(value)).toBeUndefined()
+    expect(extractArchiveIdentifier(value, baseContext)).toBeUndefined()
   })
 })
 
@@ -1136,7 +1142,7 @@ describeForEachParser('archiveFlashEmbedResolver', (parseHtml) => {
 // to be asserted where it lands rather than one step earlier.
 describeForEachParser('archive iframe embeds through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -1242,7 +1248,7 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
         />
       </object>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1274,7 +1280,7 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
         <param name="flashvars" value="config={ loop: false, autoPlay:false, videoFile: 'http://www.archive.org/download/Eecc_twistedVideo/Twisted.flv', splashImageFile: 'http://www.archive.org/download/Eecc_twistedVideo/Eecc_twistedVideo.thumbs/Twisted_00000003.jpg' }" />
       </object>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1313,7 +1319,7 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
         >
       </object>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1345,7 +1351,7 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
         <param name="FlashVars" value="playerID=715&amp;soundFile=http://www.archive.org/download/7meNiebo/7n265_Roznice_miedzy_kobietami_a_mezczyznami.mp3">
       </object>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -1368,7 +1374,7 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
 // A browser plays a details page as nothing, so these elements render an empty player today.
 describeForEachParser('archive audio elements through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

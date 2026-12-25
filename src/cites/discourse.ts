@@ -1,4 +1,4 @@
-import { isHostOrSubdomainOf, parseUrl, trimString } from 'trousse'
+import { isHostOrSubdomainOf, parseMatchedUrl, trimString } from 'trousse'
 import { parseMastodonStatus } from '../embeds/mastodon.js'
 import type { WidgetResolver } from '../types.js'
 import { buildCite } from '../utils/cites.js'
@@ -75,9 +75,9 @@ export const discourseCiteResolver: WidgetResolver = {
     const title = text(body, 'h3, h4')
 
     // data-onebox-src arrives unrewritten, so a protocol-relative url names no host without a base.
-    const cited = url ? parseUrl(matchUrl(url, context), placeholderBaseUrl) : undefined
+    const cited = parseMatchedUrl(matchUrl(url, context), placeholderBaseUrl)
 
-    if (cited && (isHostOrSubdomainOf(cited, socialPostHosts) || parseMastodonStatus(cited.href))) {
+    if (cited && (isHostOrSubdomainOf(cited, socialPostHosts) || parseMastodonStatus(cited))) {
       return
     }
 

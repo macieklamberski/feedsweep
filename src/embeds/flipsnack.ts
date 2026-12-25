@@ -26,7 +26,7 @@ const decodePlayerHash = (hash: string): string | undefined => {
 }
 
 const readItemHash = (parsed: URL): string | undefined => {
-  const hash = getQueryParam(parsed.searchParams, 'hash') ?? ''
+  const hash = getQueryParam(parsed, 'hash') ?? ''
 
   if (isHostOf(parsed, playerHosts)) {
     if (parsed.pathname !== '/') {

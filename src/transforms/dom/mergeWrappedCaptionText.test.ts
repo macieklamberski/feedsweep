@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { mergeWrappedCaptionText } from './mergeWrappedCaptionText.js'
 

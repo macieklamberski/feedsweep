@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../tidy.js'
+import type { CiteResolverResult, TransformContext } from '../types.js'
 import {
   baseContext,
   createProxyUnwrapFn,
   describeForEachParser,
   html,
   resolverExtractor,
-} from '../tests.js'
-import type { CiteResolverResult, TransformContext } from '../types.js'
+} from '../utils/tests.js'
 import { nytimesCiteResolver } from './nytimes.js'
 
 describeForEachParser('nytimesCiteResolver', (parseHtml) => {
@@ -57,7 +57,7 @@ describeForEachParser('nytimesCiteResolver', (parseHtml) => {
       `
       const expected: CiteResolverResult = {
         provider: 'nytimes',
-        url: '//www.nytimes.com/2020/04/13/science/putin.html',
+        url: 'https://www.nytimes.com/2020/04/13/science/putin.html',
         title: 'Putin’s Long War Against American Science',
       }
 
@@ -158,7 +158,7 @@ describeForEachParser('nytimes card through the pipeline', (parseHtml) => {
         data-secret="mDnypfg4do"
       ></iframe>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })

@@ -1,7 +1,7 @@
 import { isAnyOf } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { getLazyValue } from '../../utils/dom.js'
-import { isUsableSrc } from '../../utils/urls.js'
+import { getUrlHooks, isUsableSrc } from '../../utils/urls.js'
 
 // Srcs a platform points a deferred iframe at while the real URL sits in a lazy attribute: a
 // src matching one of these is a placeholder, not content.
@@ -20,7 +20,8 @@ const placeholderSrcRegexes = [
 
 // An iframe whose src is blank or a placeholder page, the real url parked in a lazy attribute.
 export const fixLazyIframes: DomTransform = (context) => {
-  const { lazyIframeAttributes, baseUrl, resolveUrlFn } = context
+  const { lazyIframeAttributes, baseUrl } = context
+  const { resolveUrl } = getUrlHooks(context)
 
   return (document) => {
     for (const iframe of document.querySelectorAll('iframe')) {
@@ -33,7 +34,7 @@ export const fixLazyIframes: DomTransform = (context) => {
       const value = getLazyValue(iframe, lazyIframeAttributes)
 
       if (value) {
-        iframe.setAttribute('src', resolveUrlFn(value, baseUrl) ?? value)
+        iframe.setAttribute('src', resolveUrl(value, baseUrl) ?? value)
       }
     }
   }

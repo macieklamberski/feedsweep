@@ -31,9 +31,10 @@
       "default": "./dist/defaults.mjs"
     },
     "./linkedom": {
-      "types": "./dist/parsers/linkedom.d.mts",
-      "default": "./dist/parsers/linkedom.mjs"
-    }
+      "types": "./dist/linkedom.d.mts",
+      "default": "./dist/linkedom.mjs"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist"
@@ -43,7 +44,7 @@
   },
   "scripts": {
     "prepare": "lefthook install",
-    "build": "tsdown src/index.ts src/defaults.ts src/parsers/linkedom.ts --format esm --dts --clean --unbundle",
+    "build": "tsdown --entry.index src/exports/index.ts --entry.defaults src/exports/defaults.ts --entry.linkedom src/exports/linkedom.ts --format esm --dts --clean --unbundle --root src",
     "test": "bun test",
     "test:linkedom": "DOM_LIBRARY=linkedom bun test",
     "test:jsdom": "DOM_LIBRARY=jsdom bun test"
@@ -51,7 +52,7 @@
   "dependencies": {
     "entities": "^9.0.0",
     "gemoji": "^8.1.0",
-    "highlight.js": "^11.12.0",
+    "highlight.js": "^11.13.0",
     "html-tag-names": "^2.1.0",
     "linkifyjs": "^4.4.0",
     "mathml-tag-names": "^4.0.0",
@@ -67,12 +68,12 @@
     }
   },
   "devDependencies": {
-    "@types/bun": "^1.4.4",
+    "@types/bun": "^1.5.0",
     "@types/jsdom": "^30.0.0",
-    "jsdom": "^31.0.0",
-    "kvalita": "^1.47.2",
+    "jsdom": "^31.3.0",
+    "kvalita": "^1.54.1",
     "linkedom": "^0.18.15",
-    "trousse": "^3.19.1",
-    "tsdown": "0.23.7"
+    "trousse": "^5.2.1",
+    "tsdown": "0.23.11"
   }
 }

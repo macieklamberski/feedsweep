@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { CiteResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { buddybossCiteResolver } from './buddyboss.js'
 
 describeForEachParser('buddybossCiteResolver', (parseHtml) => {
@@ -109,7 +109,7 @@ describeForEachParser('buddyboss preview through the pipeline', (parseHtml) => {
         </div>
       </div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })

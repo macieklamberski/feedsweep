@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, createProxyUnwrapFn, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, createProxyUnwrapFn, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { convertGiphyEmbeds } from './convertGiphyEmbeds.js'
 
@@ -160,7 +160,7 @@ describeForEachParser('convertGiphyEmbeds', (parseHtml) => {
       </a>
     `
 
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://x.test/p',
     })
@@ -180,7 +180,7 @@ describeForEachParser('convertGiphyEmbeds', (parseHtml) => {
         <img src="https://media.giphy.com/media/3o6vXH7qktAzV4fJss/giphy.gif">
       </a>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })

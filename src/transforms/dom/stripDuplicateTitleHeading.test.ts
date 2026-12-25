@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { baseContext, describeForEachParser, html, queryElement } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html, queryElement } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { stripDuplicateTitleHeading } from './stripDuplicateTitleHeading.js'
 

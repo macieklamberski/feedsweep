@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, emojiConverters, html } from '../tests.js'
+import { describeForEachParser, emojiConverters, html } from '../utils/tests.js'
 
 describeForEachParser('telegramEmojiResolver', (parseHtml) => {
   const { transform, transformKeeping } = emojiConverters(parseHtml)

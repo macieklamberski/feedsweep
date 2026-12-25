@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { convertSmartframeEmbeds } from './convertSmartframeEmbeds.js'
 
@@ -87,7 +87,7 @@ describeForEachParser('convertSmartframeEmbeds', (parseHtml) => {
     const expected =
       '<p style="max-width: px"><img src="https://thumbs.smartframe.io/8afcbf7a9ed3fd6bf7763b62addc7cf8/3He6Wc1nO734.webp"></p>'
 
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })

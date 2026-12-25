@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildVideoJsEmbeds } from './rebuildVideoJsEmbeds.js'
 
@@ -131,17 +131,15 @@ describeForEachParser('rebuildVideoJsEmbeds', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
-    it('should keep the src when the cleanUrlFn answers with nothing', async () => {
+    it('should keep the player as published when the cleanUrlFn answers with nothing', async () => {
       const value = html`
         <video-js>
           <source src="https://dts.podtrac.com/redirect.mp4/example.com/clip.mp4" type="video/mp4">
         </video-js>
       `
       const context: TransformContext = { ...baseContext, cleanUrlFn: () => '' }
-      const expected =
-        '<video controls src="https://dts.podtrac.com/redirect.mp4/example.com/clip.mp4"></video>'
 
-      expect(await transform(value, context)).toEqualHtml(expected)
+      expect(await transform(value, context)).toEqualHtml(value)
     })
   })
 
@@ -221,7 +219,7 @@ describeForEachParser('rebuildVideoJsEmbeds', (parseHtml) => {
 
 describeForEachParser('video-js elements the pipeline would otherwise drop', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should hand the reader a native video', async () => {

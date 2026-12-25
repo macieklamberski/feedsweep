@@ -30,7 +30,7 @@ export const abcotvResolveEmbed: ResolveUrlEmbed = (url) => {
     return
   }
 
-  const pid = getQueryParam(url.searchParams, 'pid')
+  const pid = getQueryParam(url, 'pid')
 
   if (!pid) {
     return

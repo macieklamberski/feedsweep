@@ -12,10 +12,11 @@ import type {
   EmbedResolverResult,
   FieldCleaner,
   ResolveUrlEmbed,
+  TransformContext,
 } from '../types.js'
 import { attr, flashVar } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchUrl, resolveNestedUrl } from '../utils/widgets.js'
 
 const provider = 'videopress'
 
@@ -44,7 +45,7 @@ const composeEmbed = (guid: string, query = ''): EmbedResolverResult => {
 
 // The poster where the player url names none, and the title where the carrier states none, live
 // behind `public-api.wordpress.com/rest/v1.1/videos/{guid}`, which answers with no key.
-const videopressResolveEmbed: ResolveUrlEmbed = (url, element) => {
+const videopressResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   const [route, guid] = getPathSegments(url)
 
   if (!isAnyOf(route, ['embed', 'v'])) {
@@ -58,7 +59,7 @@ const videopressResolveEmbed: ResolveUrlEmbed = (url, element) => {
   return {
     ...composeEmbed(guid, composeQuery(getQueryParams(url, videopressEmbedParams))),
     // The block editor writes the poster the publisher chose into the player url.
-    thumbnail: getQueryParam(url.searchParams, 'posterUrl'),
+    thumbnail: resolveNestedUrl(getQueryParam(url, 'posterUrl'), url, context),
     title: attr(element, 'title'),
   }
 }
@@ -68,8 +69,11 @@ export const videopressIframeEmbedResolver = createUrlEmbedResolver(hosts, video
 
 // The player url for a caller holding a url nothing has checked: a page builder stores whatever
 // the publisher pasted, so the host is checked here the way the factory checks it for a carrier.
-export const readVideopressEmbedSrc = (link: string): string | undefined => {
-  const url = parseUrlOnHosts(link, hosts)
+export const readVideopressEmbedSrc = (
+  link: string,
+  context: TransformContext,
+): string | undefined => {
+  const url = parseUrlOnHosts(matchUrl(link, context), hosts)
 
   if (!url) {
     return
@@ -87,9 +91,7 @@ const guidPathHosts = ['v.wordpress.com']
 const videopressFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
   if (flashPlayerPathRegex.test(url.pathname)) {
     // The guid comes out of its flashvar or query decoded, and it goes into a path.
-    const guid = encodePathSegment(
-      flashVar(element, 'guid') ?? getQueryParam(url.searchParams, 'guid') ?? '',
-    )
+    const guid = encodePathSegment(flashVar(element, 'guid') ?? getQueryParam(url, 'guid') ?? '')
 
     if (!guid) {
       return

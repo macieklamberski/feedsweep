@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { bloggerEmbedResolver, bloggerResolveEmbed, extractBloggerToken } from './blogger.js'
 
 const token = 'AD6v5dz1mv6dQ8n4YQ4bC1eGZs9v-x7pK2fQ'

@@ -79,9 +79,8 @@ const rtveFlashResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   // The FLVPlayer names its asset only in the nielsen beacon, assetID::{id},title::{title}, and
   // says the asset is audio only through its config file.
   if (isAnyOf(url.pathname, '/swf/FLVPlayer.swf')) {
-    const config =
-      getQueryParam(url.searchParams, 'config') ?? matchUrl(flashVar(element, 'config'), context)
-    const nielsen = getQueryParam(url.searchParams, 'nielsen') ?? flashVar(element, 'nielsen')
+    const config = getQueryParam(url, 'config') ?? matchUrl(flashVar(element, 'config'), context)
+    const nielsen = getQueryParam(url, 'nielsen') ?? flashVar(element, 'nielsen')
     // The asset goes from a decoded query or flashvar into a path.
     const id = encodePathSegment(nielsenAssetRegex.exec(nielsen ?? '')?.[1] ?? '')
 
@@ -93,7 +92,7 @@ const rtveFlashResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   }
 
   const asset =
-    getQueryParam(url.searchParams, 'assetID') ??
+    getQueryParam(url, 'assetID') ??
     flashVar(element, 'assetID') ??
     flashEmbedPathRegex.exec(url.pathname)?.[1]
   const parts = flashAssetRegex.exec(asset ?? '')?.groups

@@ -14,7 +14,7 @@ export const defaultTrackingUrls: Array<UrlPattern> = [
   { host: 'feedblitz.com' }, // FeedBlitz pixels.
   { host: 'mailerlite.com' }, // Newsletter platform.
   { host: 'convertkit-mail.com' }, // Newsletter platform.
-  { host: 'beehiiv.com' }, // Newsletter platform.
+  { host: 'beehiiv.com', path: /^\/(?!cdn-cgi\/image\/|uploads\/)/i }, // Newsletter opens. The host serves post images under /cdn-cgi/image and /uploads.
   { host: 'googlesyndication.com' }, // Google AdSense ad pixels.
   { host: 'googleadservices.com' }, // AdSense for Feeds ad images and Google Ads conversion pixels.
   { host: 'googletagmanager.com' }, // Google Tag Manager.

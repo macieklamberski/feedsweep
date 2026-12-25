@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { officeEmbedResolver, officeResolveEmbed } from './office.js'
 
 describe('officeResolveEmbed', () => {
@@ -147,7 +147,7 @@ describe('officeResolveEmbed', () => {
         'https://view.officeapps.live.com/op/embed.aspx?src=%2F%2Fslac.uconn.edu%2Ffiles%2FGrantWritingSICSFLAGS.pptx'
       const expected: EmbedResolverResult = {
         provider: 'office',
-        src: 'https://view.officeapps.live.com/op/embed.aspx?src=//slac.uconn.edu/files/GrantWritingSICSFLAGS.pptx',
+        src: 'https://view.officeapps.live.com/op/embed.aspx?src=https://slac.uconn.edu/files/GrantWritingSICSFLAGS.pptx',
         url: '//slac.uconn.edu/files/GrantWritingSICSFLAGS.pptx',
         ratio: '8/5',
         title: 'GrantWritingSICSFLAGS.pptx',
@@ -244,7 +244,7 @@ describeForEachParser('officeEmbedResolver', (parseHtml) => {
 // The plugin writes a protocol-relative src, which the pipeline resolves against the feed first.
 describeForEachParser('the office viewer on an http feed', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'http://cutsarah.blog.uma.ac.id/post',
     })

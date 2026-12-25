@@ -43,8 +43,8 @@ const glomexResolveEmbed: ResolveUrlEmbed = (url) => {
     return
   }
 
-  const integrationId = getQueryParam(url.searchParams, 'integrationId')
-  const playlistId = getQueryParam(url.searchParams, 'playlistId')
+  const integrationId = getQueryParam(url, 'integrationId')
+  const playlistId = getQueryParam(url, 'playlistId')
 
   return readEmbed(integrationId, playlistId)
 }

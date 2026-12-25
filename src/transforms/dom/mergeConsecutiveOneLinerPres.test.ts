@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { mergeConsecutiveOneLinerPres } from './mergeConsecutiveOneLinerPres.js'
 import { replacePreLineBreaks } from './replacePreLineBreaks.js'
@@ -239,7 +239,7 @@ describeForEachParser('mergeConsecutiveOneLinerPres', (parseHtml) => {
 
 describeForEachParser('pre runs the pipeline reaches after replacePreLineBreaks', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should merge Medium-style code lines into one block', async () => {

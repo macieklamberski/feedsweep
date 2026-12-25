@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { baseContext } from '../../tests.js'
+import { baseContext } from '../../utils/tests.js'
 import { paragraphizePlainText } from './paragraphizePlainText.js'
 
 describe('paragraphizePlainText', () => {

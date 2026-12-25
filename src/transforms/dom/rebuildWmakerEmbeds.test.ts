@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { composeEmbedUrl, isFlashPlayerUrl } from '../../embeds/wmaker.js'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildWmakerEmbeds } from './rebuildWmakerEmbeds.js'
 
@@ -211,7 +211,7 @@ describeForEachParser('rebuildWmakerEmbeds', (parseHtml) => {
 
 describeForEachParser('dead WMaker players the pipeline repairs into an embed', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: permalink })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: permalink })
   }
 
   it('should turn the repaired player into an embed placeholder', async () => {

@@ -60,7 +60,7 @@ export const appleResolveEmbed: ResolveUrlEmbed = (url) => {
 
   const isPodcast = isHostOrSubdomainOf(url, podcastsHosts)
   const host = isPodcast ? 'podcasts.apple.com' : 'music.apple.com'
-  const trackId = getQueryParam(url.searchParams, 'i')
+  const trackId = getQueryParam(url, 'i')
   const id = trackId ? trackId : pathId.replace(podcastIdPrefixRegex, '')
   const query = trackId ? composeQuery(getQueryParams(url, ['i'])) : ''
 
@@ -161,7 +161,7 @@ export const appleToolsEmbedResolver = createUrlEmbedResolver(toolsHosts, (url) 
 
   const [, kind, pathId] = match
 
-  const country = getQueryParam(url.searchParams, 'country')
+  const country = getQueryParam(url, 'country')
   const storefront = country ? encodePathSegment(country) : undefined
   // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
   const modernUrl = new URL(

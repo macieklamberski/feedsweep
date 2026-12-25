@@ -22,7 +22,7 @@ const sizes = {
 
 const readVideoId = (url: URL): string | undefined => {
   if (isHostOf(url, 'static.youku.com')) {
-    const videoIds = getQueryParam(url.searchParams, 'VideoIDS')
+    const videoIds = getQueryParam(url, 'VideoIDS')
 
     // The query value comes out decoded, and it goes into the player path.
     if (!staticFlashPathRegex.test(url.pathname) || !videoIds) {

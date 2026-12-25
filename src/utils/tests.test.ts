@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { parseHtml } from './parsers/linkedom.js'
+import { parseHtml } from '../parsers/linkedom.js'
 import { carrierUrl, html, queryElement, selectParsers } from './tests.js'
 
 describe('selectParsers', () => {

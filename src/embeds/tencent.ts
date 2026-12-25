@@ -30,7 +30,7 @@ const readVideoId = (url: URL): string | undefined => {
     return
   }
 
-  const videoId = getQueryParam(url.searchParams, 'vid')
+  const videoId = getQueryParam(url, 'vid')
 
   // Tencent serves video on the player host, so a file name in vid is an enclosure.
   if (!videoId || isFileName(videoId) || isAnyOf(videoId, nonVideoWords)) {

@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test'
 import { sleep } from 'trousse'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { CiteResolverResult, EnrichCiteFn, TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { enrichCitePlaceholders } from './enrichCitePlaceholders.js'
 
@@ -54,6 +54,24 @@ describeForEachParser('enrichCitePlaceholders', (parseHtml) => {
       { provider: 'tumblr', url: 'https://example.com/post' },
       { provider: 'ghost', url: 'https://example.org/other' },
     ])
+  })
+
+  it('should not hand over a url the resolver refuses', async () => {
+    const value = html`
+      <div data-cite-provider="ghost" data-cite-url="mailto:x@example.com"></div>
+      <div data-cite-provider="tumblr" data-cite-url="https://example.com/post"></div>
+    `
+    const fn: EnrichCiteFn = (cites) => cites.map(() => ({ title: `One of ${cites.length}` }))
+    const expected = html`
+      <div data-cite-provider="ghost" data-cite-url="mailto:x@example.com"></div>
+      <div
+        data-cite-provider="tumblr"
+        data-cite-url="https://example.com/post"
+        data-cite-title="One of 1"
+      ></div>
+    `
+
+    expect(await transform(value, withFn(fn))).toEqualHtml(expected)
   })
 
   it('should write returned fields as data-cite-* attributes', async () => {

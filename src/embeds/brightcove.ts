@@ -7,18 +7,10 @@ import {
   includesAnyOf,
   type Nullish,
 } from 'trousse'
-import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
-import {
-  attr,
-  find,
-  flashVars,
-  keepIfMatches,
-  paramValue,
-  parseFlashVars,
-  text,
-} from '../utils/dom.js'
+import type { EmbedRenderHint, ResolveUrlEmbed, TransformContext } from '../types.js'
+import { attr, find, keepIfMatches, paramValue, readFlashQuery, text } from '../utils/dom.js'
 import { digitsRegex } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 type PlayerItem = {
   key: string
@@ -41,7 +33,7 @@ const brightcoveVideoIdRegex = /^(?:\d+|ref:.+)$/
 const accountScriptRegex = /players\.brightcove\.net\/(\d+)\//i
 
 // Some plugins leave the account out of `data-account` and only in the loader script's url.
-const readPlayerAccount = (element: Element): string | undefined => {
+const readPlayerAccount = (element: Element, context: TransformContext): string | undefined => {
   const stated = attr(element, 'data-account')
 
   if (stated) {
@@ -50,7 +42,7 @@ const readPlayerAccount = (element: Element): string | undefined => {
 
   const loader = element.ownerDocument.querySelector(accountScriptSelector)
 
-  return accountScriptRegex.exec(attr(loader, 'src') ?? '')?.[1]
+  return accountScriptRegex.exec(matchUrl(attr(loader, 'src'), context) ?? '')?.[1]
 }
 
 // The account is in the `playerKey`: its middle comma-separated segment is the id as big-endian
@@ -130,7 +122,7 @@ const composePlayerUrl = (
 // Brightcove has no public watch page.
 export const brightcoveVideoJsEmbedResolver = createMarkupEmbedResolver(
   'video-js[data-video-id], video[data-video-id], video-js[data-playlist-id], video[data-playlist-id]',
-  (element) => {
+  (element, context) => {
     // The older syntax puts the same attributes on a `<video class="video-js">`. Empty, it
     // renders as a blank video element, so the episode is lost the same way. One carrying a
     // real file is a working video and stays one: the placeholder would be a downgrade.
@@ -145,7 +137,7 @@ export const brightcoveVideoJsEmbedResolver = createMarkupEmbedResolver(
       keepIfMatches(attr(element, 'data-video-id'), brightcoveVideoIdRegex),
       keepIfMatches(attr(element, 'data-playlist-id'), digitsRegex),
     )
-    const account = item ? readPlayerAccount(element) : undefined
+    const account = item ? readPlayerAccount(element, context) : undefined
 
     if (!item || !account) {
       return
@@ -211,16 +203,16 @@ const brightcoveFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  const params = parseFlashVars(flashVars(element))
+  const params = readFlashQuery(element)
   // `videoId` is the older spelling of `@videoPlayer`, and a few embeds put the flashVars set in
   // the url query.
   const videoId =
     getQueryParam(params, '@videoPlayer') ??
-    getQueryParam(url.searchParams, '@videoPlayer') ??
+    getQueryParam(url, '@videoPlayer') ??
     getQueryParam(params, 'videoId') ??
-    getQueryParam(url.searchParams, 'videoId')
+    getQueryParam(url, 'videoId')
   const account =
-    getQueryParam(url.searchParams, 'publisherID') ??
+    getQueryParam(url, 'publisherID') ??
     getQueryParam(params, 'publisherID') ??
     readPlayerKeyAccount(getQueryParam(params, 'playerKey'))
 
@@ -276,9 +268,9 @@ export const brightcoveResolveEmbed: ResolveUrlEmbed = (url, element) => {
 
   const [account, player] = getPathSegments(url)
   const item = readPlayerItem(
-    getQueryParam(url.searchParams, 'videoId'),
-    getQueryParam(url.searchParams, 'playlistId'),
-    getQueryParam(url.searchParams, 'playlistVideoId'),
+    getQueryParam(url, 'videoId'),
+    getQueryParam(url, 'playlistId'),
+    getQueryParam(url, 'playlistVideoId'),
   )
 
   if (!account || !player || !item) {

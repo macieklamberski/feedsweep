@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildWistiaEmbeds } from './rebuildWistiaEmbeds.js'
 
@@ -97,7 +97,7 @@ describeForEachParser('rebuildWistiaEmbeds', (parseHtml) => {
         data-embed-ratio="16/9"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -325,7 +325,7 @@ describeForEachParser('rebuildWistiaEmbeds', (parseHtml) => {
           data-embed-ratio="16/9"
         ></div>
       `
-      const result = await transformContent(value, {
+      const result = await tidyContent(value, {
         parseHtmlFn: parseHtml,
         baseUrl: 'https://example.com',
       })

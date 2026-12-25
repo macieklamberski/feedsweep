@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html, jsonAttrValue } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html, jsonAttrValue } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { fixSubstackMentions } from './fixSubstackMentions.js'
 
@@ -124,7 +124,7 @@ describeForEachParser('fixSubstackMentions', (parseHtml) => {
     const expected = html`
       <p>Thanks to <a href="https://substack.com/profile/123456">@Jane Miller</a> for the idea.</p>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -138,7 +138,7 @@ describeForEachParser('fixSubstackMentions', (parseHtml) => {
     const expected = html`
       <p>Thanks to <a href="https://example.com/p/a-post">@Ana</a> for the idea.</p>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -152,7 +152,7 @@ describeForEachParser('fixSubstackMentions', (parseHtml) => {
     const mention = makeMention({ name: 'Ana', id: 42, type: 'user', url: 'javascript:alert(1)' })
     const value = `<p>Thanks to ${mention} for the idea.</p>`
     const expected = '<p>Thanks to @Ana for the idea.</p>'
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { extractMixcloudShow, mixcloudEmbedResolver, mixcloudResolveEmbed } from './mixcloud.js'
 
 describe('extractMixcloudShow', () => {
@@ -165,7 +165,7 @@ describe('extractMixcloudShow', () => {
 
   it('should keep a malformed escape as written', () => {
     const value = 'https://www.mixcloud.com/widget/iframe/?feed=%2Fuser%2F%E0%A4%A%2F'
-    const expected = 'user/%EF%BF%BD%A'
+    const expected = 'user/%E0%A4%A'
 
     expect(extractMixcloudShow(new URL(value))).toBe(expected)
   })
@@ -350,7 +350,7 @@ describeForEachParser('mixcloudEmbedResolver', (parseHtml) => {
 // is the only place the cost of claiming a media url shows up.
 describeForEachParser('mixcloud through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

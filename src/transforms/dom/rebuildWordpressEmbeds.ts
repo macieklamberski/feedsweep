@@ -1,6 +1,11 @@
 import type { DomTransform } from '../../types.js'
 import { attr, text } from '../../utils/dom.js'
-import { createIframe, isEmbedOrMediaResolver, isResolvedIframe } from '../../utils/widgets.js'
+import {
+  createIframe,
+  isEmbedOrMediaResolver,
+  isResolvedIframe,
+  matchUrl,
+} from '../../utils/widgets.js'
 
 const wrapperSelector = '.wp-block-embed__wrapper'
 const contentSelector = 'img, video, audio, iframe, object, embed[src]'
@@ -23,7 +28,7 @@ export const rebuildWordpressEmbeds: DomTransform = (context) => {
 
       const anchor = wrapper.querySelector('a')
 
-      if (anchor && attr(anchor, 'href') !== url) {
+      if (anchor && matchUrl(attr(anchor, 'href'), context) !== matchUrl(url, context)) {
         continue
       }
 

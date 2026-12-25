@@ -1,6 +1,6 @@
 import { getQueryParam, isAnyOf } from 'trousse'
 import type { WidgetResolver } from '../types.js'
-import { flashVars, parseFlashVars } from '../utils/dom.js'
+import { readFlashQuery } from '../utils/dom.js'
 import { audioFileRegex, imageFileRegex } from '../utils/urls.js'
 import { matchUrl, pluginCarrierSelector, readCarrierUrlOnHosts } from '../utils/widgets.js'
 
@@ -65,7 +65,7 @@ export const weeblyFlashMediaResolver: WidgetResolver = {
       return
     }
 
-    const config = parseFlashVars(flashVars(element))
+    const config = readFlashQuery(element)
     const src = getQueryParam(config, 'soundFile')
 
     if (!src || !audioFileRegex.test(matchUrl(src, context))) {

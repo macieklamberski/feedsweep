@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { extractTedTalk, tedEmbedResolver, tedResolveEmbed } from './ted.js'
 
 describe('extractTedTalk', () => {
@@ -423,7 +423,7 @@ describeForEachParser('tedEmbedResolver', (parseHtml) => {
 // Only an enclosure reaches the path where claiming a talk file would cost a reader the video.
 describeForEachParser('ted through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

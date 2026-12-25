@@ -17,7 +17,7 @@ const hosts = ['player.cnbc.com']
 // Flash-era `plus.cnbc.com/rssvideosearch/…/id/{id}` ids are another space and get that page.
 export const cnbcResolveEmbed: ResolveUrlEmbed = (url) => {
   const [route, account, player, extra] = getPathSegments(url)
-  const guid = getQueryParam(url.searchParams, 'byGuid')
+  const guid = getQueryParam(url, 'byGuid')
 
   if (!isAnyOf(route, 'p') || !player || extra) {
     return

@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildLiteVideoEmbeds } from './rebuildLiteVideoEmbeds.js'
 
@@ -154,7 +154,7 @@ describeForEachParser('rebuildLiteVideoEmbeds', (parseHtml) => {
         data-embed-ratio="16/9"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -280,7 +280,7 @@ describeForEachParser('rebuildLiteVideoEmbeds', (parseHtml) => {
       </div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should carry the poster lite-youtube-embed paints from style', async () => {
@@ -425,7 +425,7 @@ describeForEachParser('rebuildLiteVideoEmbeds', (parseHtml) => {
         data-embed-ratio="16/9"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/blog/post/',
     })
@@ -524,7 +524,7 @@ describeForEachParser('rebuildLiteVideoEmbeds', (parseHtml) => {
         data-embed-title="Как живут и о чём мечтают в детском хосписе?"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -667,7 +667,7 @@ describeForEachParser('rebuildLiteVideoEmbeds', (parseHtml) => {
         data-embed-ratio="16/9"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -688,7 +688,7 @@ describeForEachParser('rebuildLiteVideoEmbeds', (parseHtml) => {
       >
       </div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })

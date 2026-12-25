@@ -18,7 +18,7 @@ export const extractBloggerToken = (url: URL): string | undefined => {
     return
   }
 
-  const token = getQueryParam(url.searchParams, 'token')
+  const token = getQueryParam(url, 'token')
 
   if (!token) {
     return

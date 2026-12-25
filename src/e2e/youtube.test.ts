@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { createProxyUnwrapFn, describeForEachParser, html } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { createProxyUnwrapFn, describeForEachParser, html } from '../utils/tests.js'
 
 const unwrapDrupalFn = createProxyUnwrapFn('example.com', 'url')
 
@@ -31,7 +31,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should rebuild an Invidious share snippet onto the YouTube player', async () => {
@@ -55,7 +55,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should resolve a carrier uCoz wrote behind the site host', async () => {
@@ -79,7 +79,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should use built-in YouTube embed resolver', async () => {
@@ -102,7 +102,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A Flash-era carrier from a real feed, with a bare flag glued onto the id with `&`. A change to
@@ -127,7 +127,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The snippet YouTube's own oEmbed returns, which is what a WordPress oEmbed cache stores and
@@ -151,7 +151,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should carry a title an oEmbed snippet states onto the placeholder', async () => {
@@ -177,7 +177,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The same snippet with the label YouTube writes when the copy-embed dialog has no name to
@@ -204,7 +204,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should resolve a YouTube playlist embed to a posterless youtube placeholder', async () => {
@@ -222,7 +222,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should rebuild a YouTube playlist route embed onto the videoseries player', async () => {
@@ -245,7 +245,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should resolve a YouTube channel live embed to a posterless youtube placeholder', async () => {
@@ -265,7 +265,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The Flash playlist player is dead, so `<embed>` arrives as a generic placeholder holding a
@@ -292,7 +292,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The playlist page refuses framing, so the generic placeholder would frame a page that shows
@@ -318,7 +318,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // ARVE's lazyload button holds no image of its own, so the widget is dropped as empty markup
@@ -343,7 +343,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The bare `/embed/?listType=playlist` spelling used to fall through to the generic iframe
@@ -365,7 +365,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should collapse a Steam news YouTube facade into a clean embed placeholder', async () => {
@@ -395,7 +395,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A description copied from YouTube carries its emoji as images of YouTube's chat set.
@@ -413,7 +413,7 @@ describeForEachParser('YouTube', (parseHtml) => {
     `
     const expected = '<p>Location 📍</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should resolve the FC2 blog player shell into the YouTube video it wraps', async () => {
@@ -440,7 +440,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // static.fc2.com also serves FC2's images and scripts, and every enclosure is offered to the
@@ -454,7 +454,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       <p>Body</p>
     `
 
-    const result = await transformContent('<p>Body</p>', { parseHtmlFn: parseHtml, enclosures })
+    const result = await tidyContent('<p>Body</p>', { parseHtmlFn: parseHtml, enclosures })
 
     expect(result).toEqualHtml(expected)
   })
@@ -498,7 +498,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       </ul>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should convert the react-lite-youtube-embed facade into the player placeholder', async () => {
@@ -531,7 +531,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should keep the playlist of a Drupal oEmbed frame whose inner url escaped its ampersands', async () => {
@@ -554,7 +554,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       cleanUrlFn: unwrapDrupalFn,
     })
@@ -581,7 +581,7 @@ describeForEachParser('YouTube', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 })
 
@@ -609,6 +609,6 @@ describeForEachParser('YouTube pages in a media element', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 })
