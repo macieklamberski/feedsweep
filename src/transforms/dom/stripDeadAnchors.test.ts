@@ -199,6 +199,12 @@ describeForEachParser('stripDeadAnchors', (parseHtml) => {
 
     expect(twice).toEqualHtml(once)
   })
+
+  it('should unwrap a long run of unclosed dead anchors', async () => {
+    const value = `<p>${'<a href="">word '.repeat(50_000)}</p>`
+
+    expect(await transform(value)).not.toContain('<a')
+  })
 })
 
 describeForEachParser('stripDeadAnchors in the pipeline', (parseHtml) => {
