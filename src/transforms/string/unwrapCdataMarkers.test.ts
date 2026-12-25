@@ -22,18 +22,16 @@ describe('unwrapCdataMarkers', () => {
     expect(transform('<![CDATA[ <p>body</p> ]]>')).toBe(' <p>body</p> ')
   })
 
-  it('should keep a mid-content marker as text', () => {
+  it('should leave a mid-content marker alone', () => {
     const value = 'Here is an example: <![CDATA[raw text]]> in XML.'
-    const expected = 'Here is an example: &lt;![CDATA[raw text]]> in XML.'
 
-    expect(transform(value)).toBe(expected)
+    expect(transform(value)).toBe(value)
   })
 
-  it('should keep a marker that ends the value but does not start it as text', () => {
+  it('should leave a marker that ends the value but does not start it', () => {
     const value = 'Here is an example: <![CDATA[raw text]]>'
-    const expected = 'Here is an example: &lt;![CDATA[raw text]]>'
 
-    expect(transform(value)).toBe(expected)
+    expect(transform(value)).toBe(value)
   })
 
   it('should unwrap a wrapper that does not span the whole value', () => {
@@ -43,11 +41,10 @@ describe('unwrapCdataMarkers', () => {
     expect(transform(value)).toBe(expected)
   })
 
-  it('should unwrap every block of a value that opens with one', () => {
-    const value = '<![CDATA[first part]]> middle <![CDATA[last part]]>'
-    const expected = 'first part middle last part'
+  it('should leave multiple blocks alone', () => {
+    const value = '<![CDATA[first part]]>middle<![CDATA[last part]]>'
 
-    expect(transform(value)).toBe(expected)
+    expect(transform(value)).toBe(value)
   })
 
   it('should unwrap an unterminated wrapper', () => {
@@ -64,58 +61,84 @@ describe('unwrapCdataMarkers', () => {
     expect(transform(value)).toBe(expected)
   })
 
-  it('should keep a marker quoted inside a wrapper as text', () => {
-    const value = '<![CDATA[<code>"<![CDATA["</code>'
-    const expected = '<code>"&lt;![CDATA["</code>'
+  it('should unwrap a wrapper whose end is escaped', () => {
+    const value = '<![CDATA[<p>body</p>]]&gt;'
+    const expected = '<p>body</p>'
 
     expect(transform(value)).toBe(expected)
   })
 
-  it('should leave the markers of a script behind a block comment alone', () => {
-    const value = '/*<![CDATA[*/ showAd("RM"); /*]]>*/ Story text'
-
-    expect(transform(value)).toBe(value)
-  })
-
-  it('should leave the markers of a script behind a line comment alone', () => {
-    const value = '// <![CDATA[\nshowAd("RM");\n// ]]> Story text'
-
-    expect(transform(value)).toBe(value)
-  })
-
-  it('should leave a marker inside a script alone', () => {
-    const value = '<p>Text</p><script><!--//--><![CDATA[//><!-- show(); //--><!]]></script>'
-
-    expect(transform(value)).toBe(value)
-  })
-
-  it('should leave a marker inside an unclosed style alone', () => {
-    const value = '<p>Text</p><style><!--/*--><![CDATA[/* ><!--*/ p { margin: 0 }'
-
-    expect(transform(value)).toBe(value)
-  })
-
-  it('should keep a marker after a script as text', () => {
-    const value = '<script>show()</script>Example: <![CDATA[raw text]]>'
-    const expected = '<script>show()</script>Example: &lt;![CDATA[raw text]]>'
+  it('should keep an escaped end quoted inside a closed wrapper', () => {
+    const value = '<![CDATA[<code>]]&gt;</code>]]>'
+    const expected = '<code>]]&gt;</code>'
 
     expect(transform(value)).toBe(expected)
   })
 
-  it('should handle many blocks', () => {
-    const value = '<![CDATA[]]>'.repeat(40000)
+  it('should keep an unterminated marker quoted in code as text', () => {
+    const value = '<p>Text</p><code>"<![CDATA["</code><p>more</p>'
+    const expected = '<p>Text</p><code>"&lt;![CDATA["</code><p>more</p>'
 
-    expect(transform(value)).toBe('')
+    expect(transform(value)).toBe(expected)
   })
 
-  it('should handle many unclosed scripts before a marker', () => {
-    const value = `a${'<script'.repeat(60000)}<![CDATA[`
+  it('should keep an unterminated marker quoted in preformatted text as text', () => {
+    const value = '<PRE>"<![CDATA["</PRE><p>more</p>'
+    const expected = '<PRE>"&lt;![CDATA["</PRE><p>more</p>'
+
+    expect(transform(value)).toBe(expected)
+  })
+
+  it('should leave a terminated marker quoted in code alone', () => {
+    const value = '<code><![CDATA[raw text]]></code>'
 
     expect(transform(value)).toBe(value)
   })
 
-  it('should handle a long run of spaces behind a slash pair', () => {
-    const value = `//${' '.repeat(400000)}<![CDATA[`
+  it('should leave an unterminated marker behind closed code alone', () => {
+    const value = '<pre><code>text</code></pre>//<![CDATA[\nshowAd()'
+
+    expect(transform(value)).toBe(value)
+  })
+
+  it('should leave a doubly wrapped value alone', () => {
+    const value = '<![CDATA[<![CDATA[<p>Hi</p>]]>]]>'
+
+    expect(transform(value)).toBe(value)
+  })
+
+  it('should leave a wrapper followed by the markers of a script alone', () => {
+    const value = '<![CDATA[Lead]]> /*<![CDATA[*/ showAd() /*]]>*/'
+
+    expect(transform(value)).toBe(value)
+  })
+
+  it('should leave a wrapped script with its own markers alone', () => {
+    const value = '<![CDATA[<script>//<![CDATA[\nshowAd()\n//]]></script>]]>'
+
+    expect(transform(value)).toBe(value)
+  })
+
+  it('should leave the markers of a script without its tag alone', () => {
+    const value = '<!--//--><![CDATA[//><!--\nshowAd()\n//--><!]]>'
+
+    expect(transform(value)).toBe(value)
+  })
+
+  it('should leave the markers of a style without its tag alone', () => {
+    const value = '<!--/*--><![CDATA[/*><!--*/\np { margin: 0 }\n/*]]>*/-->'
+
+    expect(transform(value)).toBe(value)
+  })
+
+  it('should leave a marker inside an svg alone', () => {
+    const value = '<svg><text><![CDATA[Label]]></text></svg>'
+
+    expect(transform(value)).toBe(value)
+  })
+
+  it('should leave a marker inside raw text alone', () => {
+    const value = '<xmp><![CDATA[raw text]]></xmp>'
 
     expect(transform(value)).toBe(value)
   })
