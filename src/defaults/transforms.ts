@@ -342,11 +342,6 @@ export const defaultStandardDomTransforms: Array<DomTransform> = [
   // Runs before linkifyUrls so a bare URL fragmented by a <wbr> (email clients split long
   // links this way) is rejoined and linkified whole, not truncated into a dead stub.
   stripWordBreaks,
-
-  // Runs after the widget passes, which read a link as the feed shipped it, before linkifyUrls,
-  // which skips a url inside an anchor, and before neutralizeUnsafeUrls, which turns a
-  // `javascript:` href into a live `#unsafe-link`.
-  stripDeadAnchors,
   linkifyUrls,
   markTimestamps,
   injectEnclosures,
@@ -367,6 +362,10 @@ export const defaultStandardDomTransforms: Array<DomTransform> = [
   // their urls resolved and cleaned, and before neutralize/proxy so any enriched URLs are
   // still neutralized and proxied.
   enrichCitePlaceholders,
+
+  // Runs after the widget passes, which read a link as the feed shipped it, and before
+  // neutralizeUnsafeUrls, which turns a `javascript:` href into a live `#unsafe-link`.
+  stripDeadAnchors,
 
   // Neutralizes unsafe URLs (dangerous-scheme floor + optional isSafeUrlFn) after embeds
   // and cites are placeholdered, so it covers their data-* URLs, and before

@@ -213,11 +213,32 @@ describeForEachParser('stripDeadAnchors in the pipeline', (parseHtml) => {
     expect(await convert(value)).toEqualHtml(expected)
   })
 
-  it('should link a url inside an anchor with an empty href', async () => {
+  it('should link an anchor with a dead href to the url it shows', async () => {
     const value = '<p>See <a href="">https://example.com/x</a>.</p>'
     const expected = html`
       <p>See <a href="https://example.com/x">https://example.com/x</a>.</p>
     `
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should link the whole url when a tag splits it', async () => {
+    const value = '<p><a href="">https://example.com/<b>a</b></a></p>'
+    const expected = '<p><a href="https://example.com/a">https://example.com/<b>a</b></a></p>'
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should not link a url shortened with three dots', async () => {
+    const value = '<p><a href="#">https://example.com/news/.../a-long-title...</a></p>'
+    const expected = '<p>https://example.com/news/.../a-long-title...</p>'
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should not link a url shortened with an ellipsis', async () => {
+    const value = '<p><a href="#">https://example.com/a-long…title</a></p>'
+    const expected = '<p>https://example.com/a-long…title</p>'
 
     expect(await convert(value)).toEqualHtml(expected)
   })
