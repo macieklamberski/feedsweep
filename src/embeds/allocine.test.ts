@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { allocineEmbedResolver, allocineResolveEmbed } from './allocine.js'
 
 describe('allocineResolveEmbed', () => {
@@ -261,7 +261,7 @@ describeForEachParser('allocineEmbedResolver', (parseHtml) => {
 
 describeForEachParser('allocine player through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -277,10 +277,10 @@ describeForEachParser('allocine player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="19546104"
         data-embed-provider="allocine"
+        data-embed-id="19546104"
         data-embed-src="https://player.allocine.fr/19546104.html"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -300,10 +300,10 @@ describeForEachParser('allocine player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="19349765"
         data-embed-provider="allocine"
+        data-embed-id="19349765"
         data-embed-src="https://player.allocine.fr/19349765.html"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -325,10 +325,10 @@ describeForEachParser('allocine player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="18822093"
         data-embed-provider="allocine"
+        data-embed-id="18822093"
         data-embed-src="https://player.allocine.fr/18822093.html"
+        data-embed-ratio="16/9"
       ></div>
     `
 

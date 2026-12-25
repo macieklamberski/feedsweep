@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import { convertWidgets } from '../transforms/dom/convertWidgets.js'
 import { rebuildWistiaEmbeds } from '../transforms/dom/rebuildWistiaEmbeds.js'
 import type { EmbedResolverResult, TransformContext } from '../types.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { applyDomTransforms } from '../utils/transforms.js'
 import { extractWistiaEmbed, wistiaEmbedResolver, wistiaResolveEmbed } from './wistia.js'
 
@@ -305,9 +305,9 @@ describeForEachParser('wistia facades the rebuild pass materializes', (parseHtml
     `
     const expected = html`
       <div
-        data-embed-src="https://fast.wistia.net/embed/iframe/2fg072pftb"
         data-embed-provider="wistia"
         data-embed-id="2fg072pftb"
+        data-embed-src="https://fast.wistia.net/embed/iframe/2fg072pftb"
         data-embed-ratio="16/9"
       ></div>
     `
@@ -353,7 +353,7 @@ describeForEachParser('wistiaEmbedResolver carrier title', (parseHtml) => {
 // every attachment to every url-keyed resolver.
 describeForEachParser('wistia enclosures through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

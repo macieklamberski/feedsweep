@@ -1,10 +1,12 @@
 import { find as linkifyFind } from 'linkifyjs'
+import { isNonEmptyString } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { collectTextNodes, rawTextElements } from '../../utils/dom.js'
 import { cleanUrl } from '../../utils/urls.js'
 import { createLink } from '../../utils/widgets.js'
 
 const urlProtocolRegex = /^https?:\/\//i
+
 const linkifyIgnoreTags = ['a', 'pre', 'code', 'kbd', 'samp', 'var', 'noscript']
 
 const shouldSkipElement = (element: Element): boolean => {
@@ -23,7 +25,7 @@ export const linkifyUrls: DomTransform = (context) => {
       const text = node.textContent
 
       // Fast pre-check: skip nodes without "://".
-      if (!text?.trim() || !text?.includes('://')) {
+      if (!isNonEmptyString(text) || !text.includes('://')) {
         continue
       }
 
@@ -48,10 +50,16 @@ export const linkifyUrls: DomTransform = (context) => {
 
         // cleanAnchorUrls ran before these anchors existed, so this is their only cleaning pass.
         const cleaned = cleanUrl(link.href, context)
+        lastIndex = link.end
+
+        if (!cleaned) {
+          parts.push(document.createTextNode(link.value))
+          continue
+        }
+
         // The text is the URL as written. Show the cleaned one instead when cleaning
         // changed it, so a visible URL never points somewhere else.
         parts.push(createLink(document, cleaned, cleaned === link.href ? link.value : cleaned))
-        lastIndex = link.end
       }
 
       if (lastIndex < text.length) {

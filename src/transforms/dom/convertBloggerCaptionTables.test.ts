@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { convertBloggerCaptionTables } from './convertBloggerCaptionTables.js'
 
@@ -64,6 +64,51 @@ describeForEachParser('convertBloggerCaptionTables', (parseHtml) => {
       `
 
       expect(await transform(value)).toEqualHtml(expected)
+    })
+  })
+
+  describe('a placeholder over one caption cell', () => {
+    it('should convert the table into a figure holding the placeholder and the caption', async () => {
+      const value = html`
+        <table class="tr-caption-container">
+          <tbody>
+            <tr>
+              <td><div data-embed-provider="flickr" data-embed-id="p/AbC123"></div></td>
+            </tr>
+            <tr>
+              <td class="tr-caption">Harbour at dawn</td>
+            </tr>
+          </tbody>
+        </table>
+      `
+      const expected = html`
+        <figure>
+          <div data-embed-provider="flickr" data-embed-id="p/AbC123"></div>
+          <figcaption>Harbour at dawn</figcaption>
+        </figure>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should keep the table when the caption cell holds a placeholder', async () => {
+      const value = html`
+        <table class="tr-caption-container">
+          <tbody>
+            <tr>
+              <td><img src="https://example.org/harbour.jpg"></td>
+            </tr>
+            <tr>
+              <td class="tr-caption">
+                Harbour at dawn
+                <div data-embed-provider="youtube" data-embed-id="abc123"></div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
     })
   })
 
@@ -946,7 +991,7 @@ describeForEachParser('convertBloggerCaptionTables', (parseHtml) => {
 
 describeForEachParser('convertBloggerCaptionTables in the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should hand the image passes a figure in place of a scrolling data table', async () => {

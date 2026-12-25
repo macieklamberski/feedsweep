@@ -22,13 +22,13 @@ export const videaResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  const id = getQueryParam(url.searchParams, 'v')
+  const id = getQueryParam(url, 'v')
 
   if (!id) {
     return
   }
 
-  const query = composeQuery({ v: id, ...getQueryParams(url.search, ['start']) })
+  const query = composeQuery({ v: id, ...getQueryParams(url, ['start']) })
 
   return {
     provider,

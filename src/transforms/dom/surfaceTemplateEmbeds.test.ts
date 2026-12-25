@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { surfaceTemplateEmbeds } from './surfaceTemplateEmbeds.js'
 
@@ -78,15 +78,15 @@ describeForEachParser('surfaceTemplateEmbeds', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-src="https://www.youtube.com/embed/yEB6Q3wTKcw"
         data-embed-provider="youtube"
         data-embed-id="yEB6Q3wTKcw"
+        data-embed-src="https://www.youtube.com/embed/yEB6Q3wTKcw"
         data-embed-url="https://www.youtube.com/watch?v=yEB6Q3wTKcw"
         data-embed-thumbnail="https://img.youtube.com/vi/yEB6Q3wTKcw/maxresdefault.jpg"
         data-embed-ratio="16/9"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://moby.com',
       heuristics: true,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { googleslidesEmbedResolver, googleslidesResolveEmbed } from './googleslides.js'
 
 describe('googleslidesResolveEmbed', () => {
@@ -330,7 +330,7 @@ describeForEachParser('googleslidesEmbedResolver', (parseHtml) => {
 // download.
 describeForEachParser('googleslides through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -349,9 +349,9 @@ describeForEachParser('googleslides through the pipeline', (parseHtml) => {
       <p>Body</p>
       <div
         data-enclosure=""
-        data-file-type="application/pdf"
-        data-file-name="pdf"
         data-file-url="https://docs.google.com/presentation/d/1k5NXExE8IvVgEIAwhxzwNw93Kt6f8Yqp1K7TuSigXiE/export/pdf"
+        data-file-name="pdf"
+        data-file-type="application/pdf"
       ></div>
     `
 

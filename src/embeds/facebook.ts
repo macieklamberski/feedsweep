@@ -8,17 +8,27 @@ import {
   isHostOrSubdomainOf,
   isString,
   type Nullish,
-  parseUrl,
   trimObject,
 } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
-import { attr, find, flashVar, text } from '../utils/dom.js'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  ResolveUrlEmbed,
+  TransformContext,
+} from '../types.js'
+import { attr, collectParagraphs, find, flashVar } from '../utils/dom.js'
+import { readEmojiText } from '../utils/emojis.js'
 import { readPixels } from '../utils/hints.js'
 import { digitsRegex, parseUrlOnHosts } from '../utils/urls.js'
 import {
   createMarkupEmbedResolver,
   createS9eEmbedResolver,
   createUrlEmbedResolver,
+  matchNestedUrl,
+  matchUrl,
+  parseWrittenUrlOnHosts,
+  readWrittenCarrierUrl,
+  resolveNestedUrl,
 } from '../utils/widgets.js'
 
 const provider = 'facebook'
@@ -28,8 +38,11 @@ const provider = 'facebook'
 const hosts = ['facebook.com', 'fb.watch']
 
 // The page's own username, `facebook.com/{username}/`.
-const readPageUsername = (anchor: Nullish<Element>): string | undefined => {
-  const page = parseUrlOnHosts(attr(anchor, 'href'), hosts)
+const readPageUsername = (
+  anchor: Nullish<Element>,
+  context: TransformContext,
+): string | undefined => {
+  const page = parseUrlOnHosts(matchUrl(attr(anchor, 'href'), context), hosts)
 
   if (!page) {
     return
@@ -49,19 +62,23 @@ const readPageUsername = (anchor: Nullish<Element>): string | undefined => {
 // The embed dialog ships the post text, the page and the date in a fallback `<blockquote cite>`
 // that renders when the SDK never loads. The shape is fixed: a caption paragraph, then
 // "Posted by {page} on {date}" as two anchors, whose text is localised.
-const readFallback = (blockquote: Nullish<Element>): Partial<EmbedResolverResult> => {
+const readFallback = (
+  blockquote: Nullish<Element>,
+  context: TransformContext,
+): Partial<EmbedResolverResult> => {
   if (!blockquote) {
     return {}
   }
 
-  const description = text(find(blockquote, 'p'))
+  const [caption] = collectParagraphs(blockquote)
+  const description = readEmojiText(caption)
   const anchors = Array.from(blockquote.querySelectorAll('a'))
 
   if (anchors.length !== 2) {
     return { description }
   }
 
-  return { description, author: readPageUsername(anchors[0]) }
+  return { description, author: readPageUsername(anchors[0], context) }
 }
 
 const fallbackSelector = '.fb-xfbml-parse-ignore blockquote, blockquote.fb-xfbml-parse-ignore'
@@ -85,7 +102,7 @@ const readVideoId = (url: URL): string | undefined => {
   const [route, reelIdOrSection, ...trailing] = getPathSegments(url)
 
   if (isWatchPage(url)) {
-    return readDigits(getQueryParam(url.searchParams, 'v'))
+    return readDigits(getQueryParam(url, 'v'))
   }
 
   if (isAnyOf(route, 'reel')) {
@@ -102,28 +119,24 @@ const composePluginUrl = (plugin: string, href: string, t?: string): string => {
 }
 
 // Every carrier resolves to a plugin url built around the page it names, which is the only form
-// Facebook frames. The page is also the canonical url, so a caller that knows a better id than
-// the href states it in `extra`. `t`, where a video starts, is kept as the carrier wrote it.
+// Facebook frames. The page is also the canonical url, so a carrier that wrote it another way
+// states its own in `extra`. `t`, where a video starts, is kept as the carrier wrote it.
 const composePluginEmbed = (
   plugin: string,
-  href: string,
+  page: URL,
   extra: Partial<EmbedResolverResult>,
   t?: string,
 ): EmbedResolverResult => {
-  // Absolutised here: `resolveUrlFn` never touches the id or a query, so a bare href would reach
-  // enrichment with no scheme and address nothing.
-  const parsed = parseUrl(href, 'https://www.facebook.com')
-  const absoluteHref = parsed?.href ?? href
-  const videoId = parsed && readVideoId(parsed)
+  const videoId = readVideoId(page)
   // A video enriches from its id: Facebook's video oEmbed takes `video.php?v={id}`, and the
   // watch url stays the `url`, since `video.php` sends an anonymous visitor to the login page.
   const videoKey = videoId && `https://www.facebook.com/video.php${composeQuery({ v: videoId })}`
 
   return {
     provider,
-    id: videoKey ?? absoluteHref,
-    src: composePluginUrl(plugin, absoluteHref, t),
-    url: href,
+    id: videoKey ?? page.href,
+    src: composePluginUrl(plugin, page.href, t),
+    url: page.href,
     ratio: plugin === 'video' ? '16/9' : undefined,
     ...extra,
   }
@@ -139,41 +152,42 @@ const readPlugin = (url: URL, fallback: string): string => {
 
 const extractEmbed = (
   element: Element,
+  context: TransformContext,
   plugin: string,
   attribute = 'data-href',
 ): EmbedResolverResult | undefined => {
   const href = attr(element, attribute)
-  const parsed = parseUrlOnHosts(href, hosts)
+  const parsed = parseWrittenUrlOnHosts(href, matchUrl(href, context), hosts)
 
-  if (!href || !parsed) {
+  if (!parsed) {
     return
   }
 
-  const fallback = readFallback(find(element, fallbackSelector))
+  const fallback = readFallback(find(element, fallbackSelector), context)
 
-  return composePluginEmbed(readPlugin(parsed, plugin), href, fallback)
+  return composePluginEmbed(readPlugin(parsed, plugin), parsed, { url: href, ...fallback })
 }
 
 // Facebook's SDK div for a post or a video, empty until a script feeds strip builds the widget.
 export const facebookWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.fb-post[data-href], div.fb-video[data-href]',
-  (element) => {
-    return extractEmbed(element, element.classList.contains('fb-post') ? 'post' : 'video')
+  (element, context) => {
+    return extractEmbed(element, context, element.classList.contains('fb-post') ? 'post' : 'video')
   },
 )
 
 // The pre-SDK <fb:post> tag: an empty element carrying only the url in its href.
 export const facebookXfbmlEmbedResolver = createMarkupEmbedResolver(
   'fb\\:post[href]',
-  (element) => {
-    return extractEmbed(element, 'post', 'href')
+  (element, context) => {
+    return extractEmbed(element, context, 'post', 'href')
   },
 )
 
 // The <amp-facebook> component, empty without the AMP runtime.
 export const facebookAmpEmbedResolver = createMarkupEmbedResolver(
   'amp-facebook[data-href]',
-  (element) => {
+  (element, context) => {
     const embedAs = attr(element, 'data-embed-as')
 
     // A comment embed quotes one comment, and Facebook no longer serves it: `comment_embed.php`
@@ -182,15 +196,13 @@ export const facebookAmpEmbedResolver = createMarkupEmbedResolver(
       return
     }
 
-    return extractEmbed(element, isAnyOf(embedAs, 'video') ? 'video' : 'post')
+    return extractEmbed(element, context, isAnyOf(embedAs, 'video') ? 'video' : 'post')
   },
 )
 
 // `/plugins/post.php` or `/plugins/video.php`, with or without a Graph API version in front.
 // Older SDKs prefixed their Graph API version, and those urls still serve the same plugin.
 const pluginPathRegex = /^(?:\/v\d+(?:\.\d+)?)?\/plugins\/(?:post|video)\.php$/i
-// The pre-plugins video frame from old posts, naming its video in `video_id`.
-const legacyVideoPathRegex = /^\/video\/embed$/i
 // The Flash player from older posts, naming its video in the path. Facebook answers it with 400.
 const flashVideoPathRegex = /^\/v\/([^/]+)$/i
 
@@ -206,7 +218,7 @@ const watchPathRegex = /^\/watch\/?$/i
 const pageRootPathRegex = /^\/(?!(?:watch|photo)\/?$|[^/]*\.php$)[^/]*\/?$/i
 
 const isWatchPage = (url: URL): boolean => {
-  return watchPathRegex.test(url.pathname) && Boolean(getQueryParam(url.searchParams, 'v'))
+  return watchPathRegex.test(url.pathname) && Boolean(getQueryParam(url, 'v'))
 }
 
 // The watch page plays a video named by its id alone.
@@ -220,14 +232,16 @@ export const composeEmbedUrl = (videoId: string): string => {
 
 // A legacy player names only the video id, which the watch page plays.
 const composeWatchEmbed = (videoId: string): EmbedResolverResult => {
-  return composePluginEmbed('video', composeWatchUrl(videoId), {})
+  // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
+  return composePluginEmbed('video', new URL(composeWatchUrl(videoId)), {})
 }
 
 // A post has no name: its words go to `description`, and the frame titles itself
 // `fb:post Facebook Social Plugin`.
-export const facebookResolveEmbed: ResolveUrlEmbed = (url) => {
-  if (legacyVideoPathRegex.test(url.pathname)) {
-    const videoId = getQueryParam(url.searchParams, 'video_id')
+export const facebookResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
+  // The pre-plugins video frame from old posts, naming its video in `video_id`.
+  if (isAnyOf(url.pathname, '/video/embed')) {
+    const videoId = getQueryParam(url, 'video_id')
 
     if (!videoId) {
       return
@@ -246,17 +260,20 @@ export const facebookResolveEmbed: ResolveUrlEmbed = (url) => {
   }
 
   if (contentPathRegex.test(url.pathname) || isWatchPage(url)) {
-    return composePluginEmbed(readPlugin(url, 'post'), url.href, {})
+    return composePluginEmbed(readPlugin(url, 'post'), url, {
+      url: readWrittenCarrierUrl(url, element),
+    })
   }
 
   if (!pluginPathRegex.test(url.pathname)) {
     return
   }
 
-  const href = getQueryParam(url.searchParams, 'href')
-  const target = parseUrlOnHosts(href, hosts)
+  const href = getQueryParam(url, 'href')
+  const pageUrl = resolveNestedUrl(href, url, context)
+  const target = parseWrittenUrlOnHosts(pageUrl, matchNestedUrl(href, url, context), hosts)
 
-  if (!href || !target) {
+  if (!target) {
     return
   }
 
@@ -264,7 +281,7 @@ export const facebookResolveEmbed: ResolveUrlEmbed = (url) => {
   // the app id and a Graph API version in the path are the look.
   const plugin = endsWithAnyOf(url.pathname, '/video.php') ? 'video' : 'post'
 
-  return composePluginEmbed(plugin, href, {}, getQueryParam(url.searchParams, 't'))
+  return composePluginEmbed(plugin, target, { url: pageUrl }, getQueryParam(url, 't'))
 }
 
 // Facebook's plugin iframe, or a pasted post, video or watch page, which x-frame-options blanks.
@@ -272,12 +289,10 @@ export const facebookIframeEmbedResolver = createUrlEmbedResolver(hosts, faceboo
 
 // The Flash player before `/v/`, `/swf/mvp.swf` on Facebook's static hosts, naming its video in
 // flashvars `video_id`. The share player names only a file and stays unresolved.
-const mvpPathRegex = /^\/swf\/mvp\.swf$/i
-
 const facebookFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const videoId = flashVar(element, 'video_id')
 
-  if (!mvpPathRegex.test(url.pathname) || !videoId) {
+  if (!isAnyOf(url.pathname, '/swf/mvp.swf') || !videoId) {
     return
   }
 
@@ -324,17 +339,18 @@ export const facebookS9eEmbedResolver = createS9eEmbedResolver('facebook', (frag
     ? `https://www.facebook.com/watch/${composeQuery({ v: id })}`
     : `https://www.facebook.com/${page || s9ePlaceholderPage}/posts/${id}`
 
+  // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
   return facebookResolveEmbed(new URL(href))
 })
 
 // The embed dialog's fallback blockquote, kept by the publisher without its widget div.
 export const facebookBlockquoteEmbedResolver = createMarkupEmbedResolver(
   fallbackSelector,
-  (element) => {
+  (element, context) => {
     const cite = attr(element, 'cite')
-    const parsed = parseUrlOnHosts(cite, hosts)
+    const parsed = parseUrlOnHosts(matchUrl(cite, context), hosts)
 
-    if (!cite || !parsed) {
+    if (!parsed) {
       return
     }
 
@@ -344,7 +360,10 @@ export const facebookBlockquoteEmbedResolver = createMarkupEmbedResolver(
       return
     }
 
-    return composePluginEmbed(readPlugin(parsed, 'post'), cite, readFallback(element))
+    return composePluginEmbed(readPlugin(parsed, 'post'), parsed, {
+      url: cite,
+      ...readFallback(element, context),
+    })
   },
 )
 
@@ -356,13 +375,11 @@ export const readFacebookHeight = (data: unknown): number | undefined => {
     return
   }
 
-  const message = new URLSearchParams(data)
-
-  if (message.get('type') !== 'resize') {
+  if (getQueryParam(data, 'type') !== 'resize') {
     return
   }
 
-  return readPixels(message.get('height'))
+  return readPixels(getQueryParam(data, 'height'))
 }
 
 export const facebookRenderHint: EmbedRenderHint = {

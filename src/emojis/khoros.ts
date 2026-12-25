@@ -81,7 +81,7 @@ const numberedNameRegex = /^[0-9]+\.([a-z-]+)_/
 
 const getNumberedGlyph = (src: string): EmojiGlyph | undefined => {
   const stem = getFileStem(src).toLowerCase()
-  const name = stem.match(numberedNameRegex)?.[1]
+  const name = numberedNameRegex.exec(stem)?.[1]
 
   if (!name) {
     return

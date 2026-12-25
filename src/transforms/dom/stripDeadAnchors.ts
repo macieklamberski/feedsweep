@@ -1,13 +1,31 @@
+import { isDeadHref } from 'trousse'
 import type { DomTransform } from '../../types.js'
-import { stripUrlIgnorableChars } from '../../utils/urls.js'
+import { text } from '../../utils/dom.js'
+import { cleanUrl, getUrlHooks } from '../../utils/urls.js'
 
-const javascriptSchemeRegex = /^javascript:/i
+const wholeUrlRegex = /^https?:\/\/[^\s…]+$/i
 
-const deadHrefs = ['', '#']
+// The address an anchor shows as its whole text. A shortened one, `https://example.com/a...b`,
+// leads nowhere.
+const getShownUrl = (anchor: Element): string | undefined => {
+  // Linkedom nests unclosed anchors, and reading the text of each level is quadratic.
+  if (anchor.querySelector('a')) {
+    return
+  }
 
-// An anchor with an empty, bare # or javascript: href looks clickable and goes nowhere.
-// A javascript: href is left over from an interactive widget whose script context is gone.
-export const stripDeadAnchors: DomTransform = () => {
+  const shown = text(anchor)
+
+  if (!shown || shown.includes('...') || !wholeUrlRegex.test(shown)) {
+    return
+  }
+
+  return shown
+}
+
+// An anchor whose href goes nowhere, which still looks clickable.
+export const stripDeadAnchors: DomTransform = (context) => {
+  const { repairUrl } = getUrlHooks(context)
+
   return (document) => {
     const anchors = document.querySelectorAll('a')
 
@@ -15,16 +33,16 @@ export const stripDeadAnchors: DomTransform = () => {
       const href = anchor.getAttribute('href')
 
       // An anchor with no href is a named target other links scroll to.
-      if (href === null) {
+      // The repair empties a href of only a non-breaking space, which is a relative path.
+      if (href === null || !isDeadHref(repairUrl(href) || href)) {
         continue
       }
 
-      const trimmed = href.trim()
+      const shownUrl = getShownUrl(anchor)
+      const cleaned = shownUrl && cleanUrl(shownUrl, context)
 
-      const normalized = stripUrlIgnorableChars(href)
-      const isDead = deadHrefs.includes(trimmed) || javascriptSchemeRegex.test(normalized)
-
-      if (!isDead) {
+      if (cleaned) {
+        anchor.setAttribute('href', cleaned)
         continue
       }
 

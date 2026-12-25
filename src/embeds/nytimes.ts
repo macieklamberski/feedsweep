@@ -25,7 +25,7 @@ const footerHeight = 71
 // in the embed, so no `url` is minted. The player discriminates in a browser only: a fabricated
 // id answers 200 with the same 695 byte shell and renders "Video Data Failed to Load".
 export const nytimesResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const id = getQueryParam(url.searchParams, 'videoId')
+  const id = getQueryParam(url, 'videoId')
 
   if (!isAnyOf(url.pathname, [playerPath, legacyPlayerPath])) {
     return

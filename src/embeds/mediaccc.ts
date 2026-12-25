@@ -22,7 +22,7 @@ const startFragmentParams = ['t']
 // The player of a media.ccc.de talk, the iframe its oEmbed answer writes. The talk page refuses
 // framing.
 export const mediacccResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const slug = url.pathname.match(playerPathRegex)?.[1]
+  const slug = playerPathRegex.exec(url.pathname)?.[1]
 
   if (!slug) {
     return

@@ -2,7 +2,7 @@ import { getPathSegments, isAnyOf } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'ina'
 
@@ -52,8 +52,10 @@ export const inaIframeEmbedResolver = createUrlEmbedResolver(hosts, inaResolveEm
 // INA's retired script loader, a carrier the iframe fallback cannot read.
 export const inaScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/player/embed/" i]`).join(', '),
-  (element) => {
-    const match = parseUrlOnHosts(attr(element, 'src'), hosts)?.pathname.match(scriptPathRegex)
+  (element, context) => {
+    const match = scriptPathRegex.exec(
+      parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)?.pathname ?? '',
+    )
 
     if (!match) {
       return

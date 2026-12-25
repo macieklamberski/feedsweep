@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { convertDatawrapperEmbeds } from './convertDatawrapperEmbeds.js'
 
@@ -192,7 +192,7 @@ describeForEachParser('convertDatawrapperEmbeds', (parseHtml) => {
         <img src="https://datawrapper.dwcdn.net/OaEnQ/full.png">
       </a>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -212,7 +212,7 @@ describeForEachParser('convertDatawrapperEmbeds', (parseHtml) => {
         <img src="https://datawrapper.dwcdn.net/dSLe7/full.png">
       </a>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -310,7 +310,7 @@ describeForEachParser('convertDatawrapperEmbeds', (parseHtml) => {
         <img src="https://datawrapper.dwcdn.net/bdqZJ/full.png" alt="Egg prices">
       </a>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })

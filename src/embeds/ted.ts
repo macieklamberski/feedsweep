@@ -1,8 +1,15 @@
-import { encodePathSegment, getPathSegments, getQueryParam, isAnyOf, isHostOf } from 'trousse'
-import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
-import { attr, flashVars, keepIfMatches, parseFlashVars } from '../utils/dom.js'
+import {
+  encodePathSegment,
+  endsWithAnyOf,
+  getPathSegments,
+  getQueryParam,
+  isAnyOf,
+  isHostOf,
+} from 'trousse'
+import type { EmbedRenderHint, ResolveUrlEmbed, TransformContext } from '../types.js'
+import { attr, keepIfMatches, readFlashQuery } from '../utils/dom.js'
 import { digitsRegex, parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'ted'
 
@@ -36,26 +43,26 @@ export const extractTedTalk = (link: URL): string | undefined => {
   return talkFile?.replace(htmlSuffixRegex, '')
 }
 
-// The Flash player's url is the same file for every talk, and the player is dead, so these embeds
-// render nothing. The talk is only in the flashVars: as a slug in the ad targeting keys,
-// `adKeys=talk={slug};year=2010;theme=…`, and as a numeric id in `ti`.
-const flashPlayerPathRegex = /\/assets\/player\/swf\/embedplayer\.swf$/i
 // The talk key in the flashVars adKeys value, spelled talk={slug};year={year}.
 const adKeysTalkRegex = /(?:^|;)talk=([^;]+)/i
 
 const readFlashTalk = (
   url: URL,
   element: Element | undefined,
+  context: TransformContext | undefined,
 ): { slug: string; thumbnail?: string } | undefined => {
-  if (!flashPlayerPathRegex.test(url.pathname)) {
+  // The Flash player's url is the same file for every talk, and the player is dead, so these
+  // embeds render nothing. The talk is only in the flashVars: as a slug in the ad targeting keys,
+  // `adKeys=talk={slug};year=2010;theme=…`, and as a numeric id in `ti`.
+  if (!endsWithAnyOf(url.pathname, '/assets/player/swf/embedplayer.swf')) {
     return
   }
 
-  const config = parseFlashVars(flashVars(element))
+  const config = readFlashQuery(element)
   // Older snippets carry no adKeys and name the talk only by its number in `ti`, which the
   // embed player redirects to the talk's slug.
   const slug =
-    getQueryParam(config, 'adKeys')?.match(adKeysTalkRegex)?.[1] ??
+    adKeysTalkRegex.exec(getQueryParam(config, 'adKeys') ?? '')?.[1] ??
     keepIfMatches(getQueryParam(config, 'ti'), digitsRegex)
 
   if (!slug) {
@@ -69,14 +76,14 @@ const readFlashTalk = (
   // The slug comes out of the flashvars decoded, and it goes into a path beside the raw spelling.
   return {
     slug: encodePathSegment(slug),
-    thumbnail: parseUrlOnHosts(poster, hosts) ? poster : undefined,
+    thumbnail: parseUrlOnHosts(matchUrl(poster, context), hosts) ? poster : undefined,
   }
 }
 
 // TED's embed.ted.com iframe, and the dead Flash player that names the talk only in its flashVars.
-export const tedResolveEmbed: ResolveUrlEmbed = (url, element) => {
+export const tedResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   const slug = extractTedTalk(url)
-  const talk = slug ? { slug } : readFlashTalk(url, element)
+  const talk = slug ? { slug } : readFlashTalk(url, element, context)
 
   if (!talk) {
     return

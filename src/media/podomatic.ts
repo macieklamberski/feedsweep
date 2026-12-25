@@ -1,8 +1,8 @@
 import { encodePathSegment, getPathSegments, isAnyOf, startsWithAnyOf } from 'trousse'
-import type { MediaResolver } from '../types.js'
+import type { WidgetResolver } from '../types.js'
 import { flashVar } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { readCarrierUrl } from '../utils/widgets.js'
+import { matchUrl, pluginCarrierSelector, readCarrierUrlOnHosts } from '../utils/widgets.js'
 
 const hosts = ['podomatic.com']
 const playerPath = '/swf/joeplayer'
@@ -10,21 +10,19 @@ const playerPath = '/swf/joeplayer'
 // Podomatic's Flash "joeplayer", whose `jsonLocation` flashvar names the episode by its timestamp
 // in `{sub}.podomatic.com/entry/embed_params/{timestamp}`. Flash no longer runs, so it renders
 // nothing, and the same timestamp names the episode's file on `/enclosure/{timestamp}.mp3`.
-export const podomaticFlashMediaResolver: MediaResolver = {
+export const podomaticFlashMediaResolver: WidgetResolver = {
+  step: 'block',
   kind: 'media',
-  selector: hosts
-    .flatMap((host) => {
-      return [`embed[src*="${host}${playerPath}" i]`, `object[data*="${host}${playerPath}" i]`]
-    })
-    .join(', '),
-  extract: (element) => {
-    const player = parseUrlOnHosts(readCarrierUrl(element), hosts)
+  selector: pluginCarrierSelector,
+  extract: (element, context) => {
+    const player = readCarrierUrlOnHosts(element, hosts, context)
 
     if (!player || !startsWithAnyOf(player.pathname, playerPath)) {
       return
     }
 
-    const location = parseUrlOnHosts(flashVar(element, 'jsonLocation'), hosts)
+    const jsonLocation = matchUrl(flashVar(element, 'jsonLocation'), context)
+    const location = parseUrlOnHosts(jsonLocation, hosts)
 
     if (!location) {
       return

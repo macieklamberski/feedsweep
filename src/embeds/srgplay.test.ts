@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { srgplayEmbedResolver } from './srgplay.js'
 
 describeForEachParser('srgplayEmbedResolver', (parseHtml) => {
@@ -321,7 +321,7 @@ describeForEachParser('srgplayEmbedResolver', (parseHtml) => {
 // written. Only the pipeline shows either.
 describeForEachParser('srgplay through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -334,11 +334,11 @@ describeForEachParser('srgplay through the pipeline', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-url="https://www.srf.ch/play/tv/-/video/-?urn=urn:srf:ais:video:b47f4c3d-890a-4fe7-beb4-9a99e995d8c1"
-        data-embed-id="urn:srf:ais:video:b47f4c3d-890a-4fe7-beb4-9a99e995d8c1"
         data-embed-provider="srgplay"
-        data-embed-ratio="16/9"
+        data-embed-id="urn:srf:ais:video:b47f4c3d-890a-4fe7-beb4-9a99e995d8c1"
         data-embed-src="https://www.srf.ch/play/embed?urn=urn:srf:ais:video:b47f4c3d-890a-4fe7-beb4-9a99e995d8c1"
+        data-embed-url="https://www.srf.ch/play/tv/-/video/-?urn=urn:srf:ais:video:b47f4c3d-890a-4fe7-beb4-9a99e995d8c1"
+        data-embed-ratio="16/9"
       ></div>
     `
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { ispotEmbedResolver, ispotResolveEmbed } from './ispot.js'
 
 describe('ispotResolveEmbed', () => {
@@ -145,7 +145,7 @@ describeForEachParser('ispotEmbedResolver', (parseHtml) => {
 
 describeForEachParser('ispot player through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -161,11 +161,11 @@ describeForEachParser('ispot player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="7V5I"
         data-embed-provider="ispot"
+        data-embed-id="7V5I"
         data-embed-src="https://www.ispot.tv/share/7V5I"
         data-embed-thumbnail="https://images-cdn.ispot.tv/ad/7V5I/default-large.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 

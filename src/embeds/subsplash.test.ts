@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { subsplashEmbedResolver, subsplashResolveEmbed } from './subsplash.js'
 
 describe('subsplashResolveEmbed', () => {
@@ -182,7 +182,7 @@ describeForEachParser('subsplashEmbedResolver', (parseHtml) => {
 
 describeForEachParser('subsplash player through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -200,11 +200,11 @@ describeForEachParser('subsplash player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://subspla.sh/r58c2x5"
-        data-embed-id="r58c2x5"
         data-embed-provider="subsplash"
+        data-embed-id="r58c2x5"
         data-embed-src="https://subsplash.com/+754a/embed/mi/+r58c2x5"
+        data-embed-url="https://subspla.sh/r58c2x5"
+        data-embed-ratio="16/9"
       ></div>
     `
 

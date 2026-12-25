@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { CleanUrlFn, EmbedResolverResult } from '../types.js'
+import { tidyContent } from '../tidy.js'
+import type { CleanUrlFn, EmbedResolverResult, MatchUrlFn } from '../types.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   type BlubrryPlayer,
   blubrryIframeEmbedResolver,
@@ -421,7 +421,7 @@ describeForEachParser('blubrryIframeEmbedResolver', (parseHtml) => {
 // test reaches the path where claiming a media url would cost a reader the audio.
 describeForEachParser('blubrry through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -433,8 +433,8 @@ describeForEachParser('blubrry through the pipeline', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-id="153989314"
         data-embed-provider="blubrry"
+        data-embed-id="153989314"
         data-embed-src="https://player.blubrry.com/id/153989314/"
         data-embed-height="164"
       ></div>
@@ -519,6 +519,33 @@ describeForEachParser('blubrryIframeEmbedResolver carrier title', (parseHtml) =>
 
 describeForEachParser('blubrryPowerpressEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, blubrryPowerpressEmbedResolver)
+
+  describe('a frame whose url matchUrlFn rewrites', () => {
+    const stripMediumFn: MatchUrlFn = (url) => {
+      return url.replace('&utm_medium=feed', '')
+    }
+    const extractMatched = resolverExtractor(parseHtml, blubrryPowerpressEmbedResolver, {
+      ...baseContext,
+      matchUrlFn: stripMediumFn,
+    })
+
+    it('should pass the frame through as written, not the url matchUrlFn gives', async () => {
+      const value = html`
+        <iframe
+          height="30"
+          src="https://example.com/show/?powerpress_embed=3443-podcast&amp;powerpress_player=mediaelement-audio&amp;utm_medium=feed"
+        ></iframe>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'blubrry',
+        id: 'example.com/show/3443-podcast',
+        src: 'https://example.com/show/?powerpress_embed=3443-podcast&powerpress_player=mediaelement-audio&utm_medium=feed',
+        height: 40,
+      }
+
+      expect(await extractMatched(value)).toEqual(expected)
+    })
+  })
 
   describe('happy paths', () => {
     it('should pass an audio frame through at the measured bar height', async () => {
@@ -747,7 +774,7 @@ describeForEachParser('blubrryPowerpressEmbedResolver', (parseHtml) => {
 
 describeForEachParser('blubrryPowerpressEmbedResolver through the pipeline', (parseHtml) => {
   const convert = (value: string, cleanUrlFn?: CleanUrlFn) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       cleanUrlFn,
@@ -765,8 +792,8 @@ describeForEachParser('blubrryPowerpressEmbedResolver through the pipeline', (pa
     `
     const expected = html`
       <div
-        data-embed-id="joy.org.au/bentnotes/3443-podcast"
         data-embed-provider="blubrry"
+        data-embed-id="joy.org.au/bentnotes/3443-podcast"
         data-embed-src="https://joy.org.au/bentnotes/?powerpress_embed=3443-podcast&amp;powerpress_player=mediaelement-audio"
         data-embed-height="40"
       ></div>
@@ -783,8 +810,8 @@ describeForEachParser('blubrryPowerpressEmbedResolver through the pipeline', (pa
     `
     const expected = html`
       <div
-        data-embed-id="joy.org.au/bentnotes/3443-podcast"
         data-embed-provider="blubrry"
+        data-embed-id="joy.org.au/bentnotes/3443-podcast"
         data-embed-src="https://joy.org.au/bentnotes/?powerpress_embed=3443-podcast&amp;powerpress_player=mediaelement-audio"
         data-embed-height="40"
       ></div>

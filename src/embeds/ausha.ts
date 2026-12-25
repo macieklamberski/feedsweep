@@ -31,8 +31,8 @@ export const aushaResolveEmbed: ResolveUrlEmbed = (url) => {
   }
 
   // An episode and its show are often named together, and the episode is the finer of the two.
-  const podcast = getQueryParam(url.searchParams, 'podcastId') ?? ''
-  const show = getQueryParam(url.searchParams, 'showId') ?? ''
+  const podcast = getQueryParam(url, 'podcastId') ?? ''
+  const show = getQueryParam(url, 'showId') ?? ''
   const named = [
     ['podcast', podcast],
     ['show', show],
@@ -45,8 +45,8 @@ export const aushaResolveEmbed: ResolveUrlEmbed = (url) => {
   const [kind, id] = named
 
   // The spelling Ausha's share dialog writes, with the start position the frame names.
-  const start = getQueryParam(url.searchParams, 't')
-  const query = composeQuery(trimObject({ [`${kind}Id`]: id, v: '3', t: start }, Boolean))
+  const start = getQueryParam(url, 't')
+  const query = composeQuery(trimObject({ [`${kind}Id`]: id, v: '3', t: start }, { keep: Boolean }))
 
   return {
     provider,

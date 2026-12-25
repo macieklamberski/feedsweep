@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { imdbEmbedResolver, imdbResolveEmbed } from './imdb.js'
 
 describe('imdbResolveEmbed', () => {
@@ -160,7 +160,7 @@ describeForEachParser('imdbEmbedResolver', (parseHtml) => {
 
 describeForEachParser('imdb players through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should resolve the source route with its autoplay flag', async () => {
@@ -173,11 +173,11 @@ describeForEachParser('imdb players through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://www.imdb.com/video/vi3012802841/"
-        data-embed-id="vi3012802841"
         data-embed-provider="imdb"
+        data-embed-id="vi3012802841"
         data-embed-src="https://www.imdb.com/video/embed/vi3012802841/"
+        data-embed-url="https://www.imdb.com/video/vi3012802841/"
+        data-embed-ratio="16/9"
       ></div>
     `
 

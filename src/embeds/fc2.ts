@@ -1,8 +1,8 @@
-import { encodePathSegment, getQueryParam } from 'trousse'
+import { encodePathSegment, getQueryParam, isAnyOf } from 'trousse'
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'fc2'
 const videoHosts = ['video.fc2.com']
@@ -16,7 +16,6 @@ const sizes = {
 // adult site's `/a/content/` is refused, since the embed player cannot play it.
 const contentPageRegex = /^\/(?:[A-Za-z0-9_]{2}\/)?content\/([^/]+)\/?$/i
 const embedPlayerRegex = /^\/embed\/player\/([^/]+)\/?$/i
-const flashPlayerRegex = /^\/flv2\.swf$/i
 
 // `/embed/player/{id}/` is the route `outerplayer.min.js` composes. The content page is not a
 // frame target.
@@ -31,7 +30,7 @@ const composeEmbed = (contentId: string): EmbedResolverResult => {
 }
 
 const fc2IframeResolveEmbed: ResolveUrlEmbed = (url) => {
-  const contentId = url.pathname.match(embedPlayerRegex)?.[1]
+  const contentId = embedPlayerRegex.exec(url.pathname)?.[1]
 
   if (!contentId) {
     return
@@ -41,11 +40,11 @@ const fc2IframeResolveEmbed: ResolveUrlEmbed = (url) => {
 }
 
 const fc2FlashResolveEmbed: ResolveUrlEmbed = (url) => {
-  if (!flashPlayerRegex.test(url.pathname)) {
+  if (!isAnyOf(url.pathname, '/flv2.swf')) {
     return
   }
 
-  const videoId = getQueryParam(url.searchParams, 'i')
+  const videoId = getQueryParam(url, 'i')
 
   if (!videoId) {
     return
@@ -54,11 +53,11 @@ const fc2FlashResolveEmbed: ResolveUrlEmbed = (url) => {
   // The id comes out of the query decoded, and it goes into a path.
   const contentId = encodePathSegment(videoId)
 
-  const duration = Number(getQueryParam(url.searchParams, 'd'))
+  const duration = Number(getQueryParam(url, 'd'))
 
   return {
     ...composeEmbed(contentId),
-    title: getQueryParam(url.searchParams, 'tl'),
+    title: getQueryParam(url, 'tl'),
     duration: duration > 0 ? duration : undefined,
   }
 }
@@ -66,13 +65,14 @@ const fc2FlashResolveEmbed: ResolveUrlEmbed = (url) => {
 // FC2 Video's player loader, which writes the player client side and leaves nothing behind.
 export const fc2PlayerScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="static.fc2.com/video/js/outerplayer" i]',
-  (element) => {
-    if (!parseUrlOnHosts(attr(element, 'src'), 'static.fc2.com')) {
+  (element, context) => {
+    if (!parseUrlOnHosts(matchUrl(attr(element, 'src'), context), 'static.fc2.com')) {
       return
     }
 
     // The loader plays `data-id` whenever it is present, whatever `url` names.
-    const page = parseUrlOnHosts(attr(element, 'url'), videoHosts)?.pathname.match(contentPageRegex)
+    const pageUrl = matchUrl(attr(element, 'url'), context)
+    const page = contentPageRegex.exec(parseUrlOnHosts(pageUrl, videoHosts)?.pathname ?? '')
     const declaredId = attr(element, 'data-id')
     // The attribute comes out decoded, and it goes into a path beside the raw path spelling.
     const contentId = declaredId ? encodePathSegment(declaredId) : page?.[1]
@@ -95,9 +95,9 @@ export const fc2PlayerScriptEmbedResolver = createMarkupEmbedResolver(
 // FC2's blog-side shim, which document.writes the loader above and states the id on its own url.
 export const fc2BlogScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="admin.blog.fc2.com/fc2video2.php" i]',
-  (element) => {
-    const loader = parseUrlOnHosts(attr(element, 'src'), 'admin.blog.fc2.com')
-    const videoId = getQueryParam(loader?.searchParams, 'id')
+  (element, context) => {
+    const loader = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), 'admin.blog.fc2.com')
+    const videoId = getQueryParam(loader, 'id')
 
     if (!loader || !videoId) {
       return

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { podigeeResolveEmbed, podigeeScriptEmbedResolver, readPodigeeHeight } from './podigee.js'
 
 describeForEachParser('podigeeScriptEmbedResolver', (parseHtml) => {
@@ -311,7 +311,7 @@ describe('podigeeResolveEmbed', () => {
 // test reaches the path where claiming a media url would cost a reader the audio.
 describeForEachParser('podigee through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -323,8 +323,8 @@ describeForEachParser('podigee through the pipeline', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-id="cloudonaut/72-an-episode"
         data-embed-provider="podigee"
+        data-embed-id="cloudonaut/72-an-episode"
         data-embed-src="https://cloudonaut.podigee.io/72-an-episode/embed?context=external"
         data-embed-url="https://cloudonaut.podigee.io/72-an-episode"
         data-embed-height="145"
@@ -340,8 +340,8 @@ describeForEachParser('podigee through the pipeline', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-id="alleineistschwer/embed"
         data-embed-provider="podigee"
+        data-embed-id="alleineistschwer/embed"
         data-embed-src="https://alleineistschwer.podigee.io/embed?context=external"
         data-embed-url="https://alleineistschwer.podigee.io/"
         data-embed-height="145"

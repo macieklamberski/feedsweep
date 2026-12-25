@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { patroniteEmbedResolver, patroniteResolveEmbed } from './patronite.js'
 
 describe('patroniteResolveEmbed', () => {
@@ -101,7 +101,7 @@ describeForEachParser('patroniteEmbedResolver', (parseHtml) => {
 
 describeForEachParser('patronite widget through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -121,11 +121,11 @@ describeForEachParser('patronite widget through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="306"
         data-embed-provider="patronite"
         data-embed-id="114344"
         data-embed-src="https://patronite.pl/widget/strajk/114344/small/light/colorful"
         data-embed-url="https://patronite.pl/strajk"
+        data-embed-height="306"
       ></div>
     `
 

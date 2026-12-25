@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { CiteResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { buddypressCiteResolver } from './buddypress.js'
 
 describeForEachParser('buddypressCiteResolver', (parseHtml) => {
@@ -67,7 +67,7 @@ describeForEachParser('buddypress preview through the pipeline', (parseHtml) => 
         </div>
       </div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -75,9 +75,9 @@ describeForEachParser('buddypress preview through the pipeline', (parseHtml) => 
       <p>Save the date for the next meetup.</p>
       <div
         data-cite-provider="buddypress"
-        data-cite-description="We look forward to the next community meetup on the 12th!"
         data-cite-url="https://example.com/event/meetup"
         data-cite-title="Virtual community meetup in August"
+        data-cite-description="We look forward to the next community meetup on the 12th!"
         data-cite-thumbnail="https://example.com/uploads/meetup.png"
       ></div>
     `

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { CiteResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { embedlyCiteResolver } from './embedly.js'
 
 describeForEachParser('embedlyCiteResolver', (parseHtml) => {
@@ -87,7 +87,7 @@ describeForEachParser('embedly card through the pipeline', (parseHtml) => {
       </blockquote>
       <script async src="//cdn.embedly.com/widgets/platform.js" charset="UTF-8"></script>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       articleTitle: 'Two Founders Launch a Venture',
@@ -96,9 +96,9 @@ describeForEachParser('embedly card through the pipeline', (parseHtml) => {
       <p>Congrats to both of them!</p>
       <div
         data-cite-provider="embedly"
-        data-cite-description="The pair announced a new company on Wednesday."
         data-cite-url="https://example.com/news/venture"
         data-cite-title="Two Founders Launch a Venture"
+        data-cite-description="The pair announced a new company on Wednesday."
       ></div>
     `
 

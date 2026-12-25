@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   foxnewsIframeEmbedResolver,
   foxnewsResolveEmbed,
@@ -336,7 +336,7 @@ describeForEachParser('foxnewsIframeEmbedResolver', (parseHtml) => {
 
 describeForEachParser('foxnews through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should keep the noscript line the snippet ships with', async () => {
@@ -349,11 +349,11 @@ describeForEachParser('foxnews through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://www.foxbusiness.com/video/6355436296112"
-        data-embed-id="6355436296112"
         data-embed-provider="foxbusiness"
+        data-embed-id="6355436296112"
         data-embed-src="https://video.foxbusiness.com/v/video-embed.html?video_id=6355436296112"
+        data-embed-url="https://www.foxbusiness.com/video/6355436296112"
+        data-embed-ratio="16/9"
       ></div>
       <p><noscript>Watch the latest video at <a href="https://www.foxbusiness.com">foxbusiness.com</a></noscript></p>
     `

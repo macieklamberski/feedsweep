@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { defaultLazySrcAttributes, defaultLazySrcsetAttributes } from '../../defaults.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { defaultLazySrcAttributes, defaultLazySrcsetAttributes } from '../../defaults/attributes.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { fixLazyImages } from './fixLazyImages.js'
 import { flattenPictureElements } from './flattenPictureElements.js'
@@ -37,6 +37,19 @@ describeForEachParser('fixLazyImages', (parseHtml) => {
     const expected = '<img src="real.jpg">'
 
     expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep a picture whose url matchUrlFn drops beside a noscript of another picture', async () => {
+    const value = html`
+      <img src="https://example.com/a.jpg">
+      <noscript><img src="https://example.org/pixel.jpg"></noscript>
+    `
+    const context: TransformContext = {
+      ...baseContext,
+      matchUrlFn: (url) => (url.endsWith('/a.jpg') ? '' : url),
+    }
+
+    expect(await transform(value, context)).toEqualHtml(value)
   })
 
   it('should normalize attribute case on images extracted from noscript', async () => {

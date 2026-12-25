@@ -33,7 +33,7 @@ const readSignedQuery = (url: URL): string => {
 }
 
 const gettyImagesResolveEmbed: ResolveUrlEmbed = (url) => {
-  const itemId = url.pathname.match(embedPathRegex)?.[1]
+  const itemId = embedPathRegex.exec(url.pathname)?.[1]
 
   if (!itemId) {
     return
@@ -56,7 +56,7 @@ export const gettyImagesEmbedResolver = createUrlEmbedResolver(hosts, gettyImage
 // The config is a JavaScript object literal, not JSON, with unquoted keys and free spacing around
 // the values, `items: '674950774' ,`.
 const readConfigValue = (source: string, key: string): string | undefined => {
-  return source.match(new RegExp(`\\b${key}\\s*:\\s*'([^']*)'`))?.[1]
+  return new RegExp(`\\b${key}\\s*:\\s*'([^']*)'`).exec(source)?.[1]
 }
 
 // What `rebuildGettyImagesEmbeds` needs out of a `gie.widgets.load({...})` call. Exported for
@@ -93,7 +93,7 @@ export const composeEmbedUrl = (config: WidgetConfig): string => {
         tld: config.tld,
         sig: config.sig,
       },
-      Boolean,
+      { keep: Boolean },
     ),
   )
 

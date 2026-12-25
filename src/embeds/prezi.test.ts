@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { preziEmbedResolver, preziResolveEmbed } from './prezi.js'
 
 describe('preziResolveEmbed', () => {
@@ -466,7 +466,7 @@ describeForEachParser('preziEmbedResolver', (parseHtml) => {
 
 describeForEachParser('the Flash object other Flash readers could claim first', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should turn the Flash player into a placeholder onto the current embed route', async () => {
@@ -506,9 +506,9 @@ describeForEachParser('the Flash object other Flash readers could claim first', 
       <div
         data-embed-provider="prezi"
         data-embed-id="bsno4idxinyc"
-        data-embed-ratio="550/400"
         data-embed-src="https://prezi.com/p/bsno4idxinyc/embed"
         data-embed-url="https://prezi.com/p/bsno4idxinyc/"
+        data-embed-ratio="550/400"
       ></div>
     `
 
@@ -528,9 +528,9 @@ describeForEachParser('the Flash object other Flash readers could claim first', 
       <div
         data-embed-provider="prezi"
         data-embed-id="hmql6k-ryv21"
-        data-embed-ratio="550/400"
         data-embed-src="https://prezi.com/p/hmql6k-ryv21/embed"
         data-embed-url="https://prezi.com/p/hmql6k-ryv21/"
+        data-embed-ratio="550/400"
       ></div>
     `
 

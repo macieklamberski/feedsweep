@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildLazyYtEmbeds } from './rebuildLazyYtEmbeds.js'
 
@@ -100,16 +100,16 @@ describeForEachParser('rebuildLazyYtEmbeds', (parseHtml) => {
     `
     const expected = html`
       <div
+        data-embed-provider="youtube"
+        data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+        data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
-        data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-        data-embed-id="dQw4w9WgXcQ"
-        data-embed-provider="youtube"
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
       >
       </div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -197,18 +197,18 @@ describeForEachParser('rebuildLazyYtEmbeds', (parseHtml) => {
     const expected = html`
       <p>Before</p>
       <div
+        data-embed-provider="youtube"
+        data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+        data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
-        data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-        data-embed-id="dQw4w9WgXcQ"
-        data-embed-provider="youtube"
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
       >
       </div>
       <p>After</p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // `data-video_id` is not exclusive to YouTube, so the class has to name the platform.

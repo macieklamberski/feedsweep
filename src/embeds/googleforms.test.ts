@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { googleformsEmbedResolver, googleformsResolveEmbed } from './googleforms.js'
 
 describe('googleformsResolveEmbed', () => {
@@ -271,7 +271,7 @@ describeForEachParser('googleformsEmbedResolver', (parseHtml) => {
 
 describeForEachParser('googleforms through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should turn the share dialog snippet into a form placeholder', async () => {
@@ -287,11 +287,11 @@ describeForEachParser('googleforms through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="600"
-        data-embed-url="https://docs.google.com/forms/d/e/1FAIpQLSc2TjIaI6kPtQDHE7_KCXChPePHjJMdQosR52U1SdPWM_v4eg/viewform"
-        data-embed-id="1FAIpQLSc2TjIaI6kPtQDHE7_KCXChPePHjJMdQosR52U1SdPWM_v4eg"
         data-embed-provider="googleforms"
+        data-embed-id="1FAIpQLSc2TjIaI6kPtQDHE7_KCXChPePHjJMdQosR52U1SdPWM_v4eg"
         data-embed-src="https://docs.google.com/forms/d/e/1FAIpQLSc2TjIaI6kPtQDHE7_KCXChPePHjJMdQosR52U1SdPWM_v4eg/viewform?embedded=true"
+        data-embed-url="https://docs.google.com/forms/d/e/1FAIpQLSc2TjIaI6kPtQDHE7_KCXChPePHjJMdQosR52U1SdPWM_v4eg/viewform"
+        data-embed-height="600"
       ></div>
     `
 

@@ -15,7 +15,7 @@ const legacyIdRegex = /(?:^|[./])(?:fe)?([0-9a-f]{3})$/i
 
 const getLegacyId = (element: Element): string | undefined => {
   const code = attr(element, 'data-goomoji') ?? attr(element, 'goomoji')
-  const [, legacyId] = (code ?? element.getAttribute('src') ?? '').match(legacyIdRegex) ?? []
+  const [, legacyId] = legacyIdRegex.exec(code ?? element.getAttribute('src') ?? '') ?? []
 
   return legacyId
 }

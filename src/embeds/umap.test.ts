@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { umapEmbedResolver } from './umap.js'
 
 describeForEachParser('umapEmbedResolver', (parseHtml) => {
@@ -217,8 +217,8 @@ describeForEachParser('umapEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should leave a protocol-relative src to the pipeline', async () => {
-      const value = '<iframe src="//umap.openstreetmap.fr/fr/map/maison_203723"></iframe>'
+    it('should ignore a src naming no host', async () => {
+      const value = '<iframe src="/fr/map/maison_203723"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -243,7 +243,7 @@ describeForEachParser('umapEmbedResolver', (parseHtml) => {
 // Most carriers write a protocol-relative src, which only resolveRelativeUrls makes absolute.
 describeForEachParser('umap through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should claim a protocol-relative map on OpenStreetMap France', async () => {
@@ -258,11 +258,11 @@ describeForEachParser('umap through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="300"
-        data-embed-url="https://umap.openstreetmap.fr/fr/map/maison-des-associations_203723"
-        data-embed-id="umap.openstreetmap.fr/203723"
         data-embed-provider="umap"
+        data-embed-id="umap.openstreetmap.fr/203723"
         data-embed-src="https://umap.openstreetmap.fr/fr/map/maison-des-associations_203723#16/49.1799/-0.3700"
+        data-embed-url="https://umap.openstreetmap.fr/fr/map/maison-des-associations_203723"
+        data-embed-height="300"
       ></div>
     `
 
@@ -280,11 +280,11 @@ describeForEachParser('umap through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="300"
-        data-embed-url="https://umap.openstreetmap.de/de/map/interaktive-karte-von-zinnowitz-historische-bauwer_145587"
-        data-embed-id="umap.openstreetmap.de/145587"
         data-embed-provider="umap"
+        data-embed-id="umap.openstreetmap.de/145587"
         data-embed-src="https://umap.openstreetmap.de/de/map/interaktive-karte-von-zinnowitz-historische-bauwer_145587#15/54.076425/13.914957"
+        data-embed-url="https://umap.openstreetmap.de/de/map/interaktive-karte-von-zinnowitz-historische-bauwer_145587"
+        data-embed-height="300"
       ></div>
     `
 

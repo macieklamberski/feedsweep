@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildExternalVideoEmbeds } from './rebuildExternalVideoEmbeds.js'
 
@@ -106,7 +106,7 @@ describeForEachParser('rebuildExternalVideoEmbeds', (parseHtml) => {
 // states one.
 describeForEachParser('rebuildExternalVideoEmbeds through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should bring the video back as a YouTube placeholder', async () => {
@@ -121,12 +121,12 @@ describeForEachParser('rebuildExternalVideoEmbeds through the pipeline', (parseH
     const expected = html`
       <p>こちらが動画での田んぼの様子です。</p>
       <div
-        data-embed-ratio="16/9"
-        data-embed-thumbnail="https://i.ytimg.com/vi/bG39BBff10E/hqdefault.jpg"
-        data-embed-url="https://www.youtube.com/watch?v=bG39BBff10E"
-        data-embed-id="bG39BBff10E"
         data-embed-provider="youtube"
+        data-embed-id="bG39BBff10E"
         data-embed-src="https://www.youtube.com/embed/bG39BBff10E"
+        data-embed-url="https://www.youtube.com/watch?v=bG39BBff10E"
+        data-embed-thumbnail="https://i.ytimg.com/vi/bG39BBff10E/hqdefault.jpg"
+        data-embed-ratio="16/9"
       ></div>
       <p>新米のおにぎりが待ちどおしいです</p>
     `
@@ -144,11 +144,11 @@ describeForEachParser('rebuildExternalVideoEmbeds through the pipeline', (parseH
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://www.nicovideo.jp/watch/sm9"
-        data-embed-id="sm9"
         data-embed-provider="nicovideo"
+        data-embed-id="sm9"
         data-embed-src="https://embed.nicovideo.jp/watch/sm9"
+        data-embed-url="https://www.nicovideo.jp/watch/sm9"
+        data-embed-ratio="16/9"
       ></div>
     `
 

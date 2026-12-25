@@ -1,15 +1,16 @@
 import {
   composeQuery,
-  decodeSegment,
+  decodePathSegment,
   encodePathSegment,
   getPathSegments,
   getQueryParam,
+  includesAnyOf,
   type Nullish,
 } from 'trousse'
-import type { FieldCleaner, ResolveUrlEmbed } from '../types.js'
+import type { FieldCleaner, ResolveUrlEmbed, TransformContext } from '../types.js'
 import { attr, text } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'bandcamp'
 
@@ -19,6 +20,7 @@ const releaseRegex = /^(?<kind>album|track)=(?<id>[^/]+)$/i
 const signedTrackRegex = /^tracks=([^/,]+)$/i
 // The track number an album player opens on: `album=2182110545/t=38/` plays track 38.
 const startTrackRegex = /^t=[^/]+$/i
+
 // The large player with small artwork and no tracklist, spelled as the embed dialog writes it.
 const playerLayout = 'size=large/tracklist=false/artwork=small/'
 const sizes = {
@@ -27,10 +29,6 @@ const sizes = {
   video: { ratio: '16/9' },
 }
 const releaseKinds = ['album', 'track']
-
-// The audio player spells its options as path segments (`EmbeddedPlayer/album=123/size=large/`)
-// while the video player uses a query string (`VideoEmbed?track=123&bgcol=…`).
-const videoPathRegex = /\/videoembed/i
 
 // A player pointing at a track inside an album names both, and the two orders both occur: the
 // modern path writes `album=` first and the legacy `v=2/` path writes `track=` first.
@@ -48,18 +46,18 @@ const readReleases = (url: URL): Array<[string, string]> => {
 
     // A path value is decoded, like a query one, so the player url encodes it once.
     if (release) {
-      claim(release.kind.toLowerCase(), decodeSegment(release.id) ?? release.id)
+      claim(release.kind.toLowerCase(), decodePathSegment(release.id) ?? release.id)
     }
 
     const signed = signedTrackRegex.exec(segment)
 
     if (signed) {
-      claim('track', decodeSegment(signed[1]) ?? signed[1])
+      claim('track', decodePathSegment(signed[1]) ?? signed[1])
     }
   }
 
   for (const kind of releaseKinds) {
-    const id = getQueryParam(url.searchParams, kind)
+    const id = getQueryParam(url, kind)
 
     if (id) {
       claim(kind, id)
@@ -84,7 +82,10 @@ export const extractBandcampRelease = (url: URL): string | undefined => {
 
 const hosts = ['bandcamp.com']
 
-const parseFallback = (element: Nullish<Element>): Element | undefined => {
+const parseFallback = (
+  element: Nullish<Element>,
+  context: TransformContext | undefined,
+): Element | undefined => {
   if (!element) {
     return
   }
@@ -96,10 +97,10 @@ const parseFallback = (element: Nullish<Element>): Element | undefined => {
 
   const anchors = Array.from(holder.querySelectorAll('a[href]'))
 
-  return anchors.find((anchor) => parseUrlOnHosts(attr(anchor, 'href'), hosts))
+  return anchors.find((anchor) => parseUrlOnHosts(matchUrl(attr(anchor, 'href'), context), hosts))
 }
 
-const bandcampResolveEmbed: ResolveUrlEmbed = (url, element) => {
+const bandcampResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   const release = extractBandcampRelease(url)
 
   if (!release) {
@@ -108,9 +109,11 @@ const bandcampResolveEmbed: ResolveUrlEmbed = (url, element) => {
 
   const releases = readReleases(url)
   const [kind, id] = release.split('/')
+  // The audio player spells its options as path segments (`EmbeddedPlayer/album=123/size=large/`)
+  // while the video player uses a query string (`VideoEmbed?track=123&bgcol=…`).
   // The video player names a track and only a track: `VideoEmbed?album={id}` answers 404. A video
   // carrier whose only release is an album falls back to the audio player, which does serve it.
-  const isVideo = videoPathRegex.test(url.pathname) && kind === 'track'
+  const isVideo = includesAnyOf(url.pathname, '/videoembed') && kind === 'track'
   const startTrack = getPathSegments(url).find((segment) => startTrackRegex.test(segment))
   const start = startTrack ? `${startTrack}/` : ''
   // A query id comes out decoded, and it goes into a path.
@@ -121,7 +124,7 @@ const bandcampResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // and track both stay: given the album alone the player opens on the first track.
   const head = albumId ? `album=${albumId}/` : `track=${trackId}/`
   const tail = albumId && trackId ? `track=${trackId}/` : ''
-  const anchor = parseFallback(element)
+  const anchor = parseFallback(element, context)
   const pageUrl = attr(anchor, 'href')
   // Bandcamp writes the label as `{title} by {artist}`, and " by " appears inside real titles too.
   const title = text(anchor) ?? attr(element, 'title')

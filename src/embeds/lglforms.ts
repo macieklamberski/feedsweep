@@ -1,7 +1,7 @@
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'lglforms'
 
@@ -28,7 +28,7 @@ const composeEmbed = (formKey: string): EmbedResolverResult => {
 
 // The form page, `secure.lglforms.com/form_engine/s/{key}`.
 export const lglformsResolveEmbed: ResolveUrlEmbed = (url) => {
-  const formKey = url.pathname.match(formPathRegex)?.[1]
+  const formKey = formPathRegex.exec(url.pathname)?.[1]
 
   if (!formKey) {
     return
@@ -41,9 +41,9 @@ export const lglformsResolveEmbed: ResolveUrlEmbed = (url) => {
 // The frame it writes carries the host page's address in `origin`, so the form page is minted.
 export const lglformsScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="lglforms.com/form_engine/s/" i]',
-  (element) => {
-    const loader = parseUrlOnHosts(attr(element, 'src'), hosts)
-    const formKey = loader?.pathname.match(loaderPathRegex)?.[1]
+  (element, context) => {
+    const loader = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
+    const formKey = loaderPathRegex.exec(loader?.pathname ?? '')?.[1]
 
     if (!formKey) {
       return

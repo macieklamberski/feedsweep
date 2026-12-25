@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { smoreEmbedResolver } from './smore.js'
 
 describeForEachParser('smoreEmbedResolver', (parseHtml) => {
@@ -243,7 +243,7 @@ describeForEachParser('smoreEmbedResolver', (parseHtml) => {
 
 describeForEachParser('smore through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -265,12 +265,12 @@ describeForEachParser('smore through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-title="NCBCC Herding Instinct Test"
-        data-embed-height="600"
-        data-embed-url="https://app.smore.com/n/mbv7u"
-        data-embed-id="mbv7u"
         data-embed-provider="smore"
+        data-embed-id="mbv7u"
         data-embed-src="https://app.smore.com/n/mbv7u?embedded"
+        data-embed-url="https://app.smore.com/n/mbv7u"
+        data-embed-height="600"
+        data-embed-title="NCBCC Herding Instinct Test"
       ></div>
     `
 

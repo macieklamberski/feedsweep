@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { describeForEachParser, html } from '../utils/tests.js'
 
 describeForEachParser('WordPress', (parseHtml) => {
   // convertWidgets claims the embed carriers inside the oEmbed wrapper figures, with
@@ -27,15 +27,15 @@ describeForEachParser('WordPress', (parseHtml) => {
     const expected = html`
       <p>Look:</p>
       <div
-        data-embed-url="https://x.com/someone/status/1234567890123456789"
-        data-embed-id="1234567890123456789"
         data-embed-provider="twitter"
+        data-embed-id="1234567890123456789"
         data-embed-src="https://platform.twitter.com/embed/Tweet.html?id=1234567890123456789"
+        data-embed-url="https://x.com/someone/status/1234567890123456789"
         data-embed-author="@someone"
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should reduce a failed oEmbed block no resolver claims to its linkified url', async () => {
@@ -52,7 +52,7 @@ describeForEachParser('WordPress', (parseHtml) => {
       <p> <a href="https://example.com/2023/05/proposal">https://example.com/2023/05/proposal</a> </p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should turn a post embed into one cite and drop its paired frame', async () => {
@@ -85,7 +85,7 @@ describeForEachParser('WordPress', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should turn a post embed into one cite when wpautop wrapped its frame', async () => {
@@ -107,7 +107,7 @@ describeForEachParser('WordPress', (parseHtml) => {
       <p>Na koniec.</p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should carry the oEmbed figure ratio onto a placeholder for a sizeless iframe', async () => {
@@ -120,17 +120,17 @@ describeForEachParser('WordPress', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
+        data-embed-provider="youtube"
+        data-embed-id="0OqYNLrUoes"
+        data-embed-src="https://www.youtube.com/embed/0OqYNLrUoes"
+        data-embed-url="https://www.youtube.com/watch?v=0OqYNLrUoes"
         data-embed-thumbnail="https://i.ytimg.com/vi/0OqYNLrUoes/hqdefault.jpg"
         data-embed-ratio="16/9"
-        data-embed-url="https://www.youtube.com/watch?v=0OqYNLrUoes"
-        data-embed-id="0OqYNLrUoes"
-        data-embed-provider="youtube"
-        data-embed-src="https://www.youtube.com/embed/0OqYNLrUoes"
+        data-embed-ratio="16/9"
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   describe('Avada privacy embed without a dedicated transform', () => {
@@ -152,16 +152,16 @@ describeForEachParser('WordPress', (parseHtml) => {
       `
       const expected = html`
         <div
+          data-embed-provider="youtube"
+          data-embed-id="0OqYNLrUoes"
+          data-embed-src="https://www.youtube.com/embed/0OqYNLrUoes"
+          data-embed-url="https://www.youtube.com/watch?v=0OqYNLrUoes"
           data-embed-thumbnail="https://i.ytimg.com/vi/0OqYNLrUoes/hqdefault.jpg"
           data-embed-ratio="16/9"
-          data-embed-url="https://www.youtube.com/watch?v=0OqYNLrUoes"
-          data-embed-id="0OqYNLrUoes"
-          data-embed-provider="youtube"
-          data-embed-src="https://www.youtube.com/embed/0OqYNLrUoes"
         ></div>
       `
 
-      expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+      expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
     })
   })
 
@@ -190,7 +190,7 @@ describeForEachParser('WordPress', (parseHtml) => {
       </figure>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A "?" alt is WordPress failing to encode the emoji it meant, and the file is named by the
@@ -209,7 +209,7 @@ describeForEachParser('WordPress', (parseHtml) => {
     `
     const expected = '<p>Thanks 🙂</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // WordPress.com serves its smileys from s1 and s2 too, and one outside the Twemoji folder has
@@ -233,7 +233,7 @@ describeForEachParser('WordPress', (parseHtml) => {
       </p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // Core binds :evil: to icon_evil.gif, an angry devil, where other engines draw a grinning one.
@@ -260,7 +260,7 @@ describeForEachParser('WordPress', (parseHtml) => {
       </p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should replace a WP Emoji One image with its character', async () => {
@@ -277,7 +277,7 @@ describeForEachParser('WordPress', (parseHtml) => {
     `
     const expected = '<p>Party 🎉</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should mark a pictogram from the TypePad Emoji for TinyMCE plugin', async () => {
@@ -301,7 +301,7 @@ describeForEachParser('WordPress', (parseHtml) => {
       </p>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should keep a password form whole around its controls', async () => {
@@ -316,6 +316,6 @@ describeForEachParser('WordPress', (parseHtml) => {
       </form>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(value)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(value)
   })
 })

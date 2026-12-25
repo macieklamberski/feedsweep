@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { linkifyGistEmbeds } from './linkifyGistEmbeds.js'
 
@@ -579,7 +579,7 @@ describeForEachParser('linkifyGistEmbeds', (parseHtml) => {
 
 describeForEachParser('gist carriers the pipeline would otherwise delete', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should keep a gist script as a link to the gist', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { iheartEmbedResolver, iheartResolveEmbed } from './iheart.js'
 
 describe('iheartResolveEmbed', () => {
@@ -298,7 +298,7 @@ describeForEachParser('iheartEmbedResolver', (parseHtml) => {
 
 describeForEachParser('iheart through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should turn the episode iframe into a placeholder', async () => {
@@ -314,8 +314,8 @@ describeForEachParser('iheart through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-id="24837940/304420715"
         data-embed-provider="iheart"
+        data-embed-id="24837940/304420715"
         data-embed-src="https://www.iheart.com/podcast/24837940/episode/304420715/?embed=true"
         data-embed-url="https://www.iheart.com/podcast/24837940/episode/304420715/"
         data-embed-height="120"

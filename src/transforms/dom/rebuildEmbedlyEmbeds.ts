@@ -2,7 +2,7 @@ import { getQueryParam, type Nullish } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { attr, jsonAttr } from '../../utils/dom.js'
 import { isUrlShaped, parseUrlOnHosts } from '../../utils/urls.js'
-import { createIframe, createLink } from '../../utils/widgets.js'
+import { createIframe, createLink, matchUrl, resolveNestedUrl } from '../../utils/widgets.js'
 
 const embedlyHosts = ['cdn.embedly.com']
 
@@ -32,28 +32,37 @@ const composeIframe = (document: Document, source: string, poster?: string): Ele
 }
 
 // Embedly ships an embed as a wrapper iframe or as an empty div only the publishing client fills.
-export const rebuildEmbedlyEmbeds: DomTransform = () => (document) => {
+// Unwrapping the wrapper's url to the embed it holds is the caller's cleanUrlFn's, through
+// urlpurify's embedProxyUnwrappers.
+export const rebuildEmbedlyEmbeds: DomTransform = (context) => (document) => {
   for (const element of document.querySelectorAll(embedlyCarrierSelector)) {
     if (element.localName === 'iframe') {
-      // The wrapper's query holds the embed as src, its poster as image and the canonical as url.
-      const params = parseUrlOnHosts(attr(element, 'src'), embedlyHosts)?.searchParams
-      const inner = getQueryParam(params, 'src')
+      // The caller's matcher opens the wrapper, so the wrapper itself is read without it.
+      const wrapper = parseUrlOnHosts(matchUrl(attr(element, 'src'), undefined), embedlyHosts)
 
-      if (!isUsableUrl(inner)) {
+      if (!wrapper) {
         continue
       }
 
-      const poster = getQueryParam(params, 'image')
+      // Embedly titles the wrapper for itself, such as `YouTube embed`, not for the item.
+      element.removeAttribute('title')
 
-      const iframe = composeIframe(document, inner, isUsableUrl(poster) ? poster : undefined)
-      element.replaceWith(iframe)
+      // The wrapper's query holds its poster as image, which the url the cleaner unwraps it to
+      // does not carry.
+      const poster = getQueryParam(wrapper, 'image')
+      const thumbnail = isUsableUrl(poster) && resolveNestedUrl(poster, wrapper, context)
+
+      if (thumbnail) {
+        element.setAttribute('data-thumbnail', thumbnail)
+      }
+
       continue
     }
 
     // The div's data attribute carries an oEmbed payload.
     const payload = jsonAttr<EmbedlyPayload>(element, 'data')
 
-    // A link payload, or one with no type, is a cite the cite pass claims.
+    // A link payload, or one with no type, is a cite a cite resolver claims.
     if (payload && (payload.type === undefined || payload.type === 'link')) {
       continue
     }

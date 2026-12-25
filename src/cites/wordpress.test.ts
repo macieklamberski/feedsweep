@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { CiteResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { wordpressCiteResolver } from './wordpress.js'
 
 describeForEachParser('wordpressCiteResolver', (parseHtml) => {
@@ -51,6 +51,16 @@ describeForEachParser('wordpressCiteResolver', (parseHtml) => {
       const value = html`
         <blockquote class="wp-embedded-content">
           <a href="https://example.com/post/"></a>
+        </blockquote>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should return undefined when the link is a bare hash', async () => {
+      const value = html`
+        <blockquote class="wp-embedded-content">
+          <a href="#">Post title</a>
         </blockquote>
       `
 

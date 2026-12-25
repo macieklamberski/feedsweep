@@ -14,7 +14,7 @@ const hosts = ['ardmediathek.de']
 const embedPathRegex = /^\/(?:\w+\/)?embed\/([^/]+)\/?$/i
 
 const ardmediathekResolveEmbed: ResolveUrlEmbed = (url) => {
-  const id = url.pathname.match(embedPathRegex)?.[1]
+  const id = embedPathRegex.exec(url.pathname)?.[1]
 
   if (!id) {
     return

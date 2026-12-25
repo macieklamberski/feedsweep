@@ -3,11 +3,12 @@
     "kvalita/biome",
     "kvalita/biome-library",
     "kvalita/biome-trousse",
-    "kvalita/biome-locales"
+    "kvalita/biome-locales",
+    "kvalita/biome-url-hooks"
   ],
   "overrides": [
     {
-      "includes": ["src/tests.ts"],
+      "includes": ["src/utils/tests.ts"],
       "linter": {
         "rules": {
           "style": {

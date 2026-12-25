@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
 import { iframeResizerHeightRequest, readIframeResizerHeight } from '../utils/hints.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   oneTwoThreeFormBuilderIframeEmbedResolver,
   oneTwoThreeFormBuilderRenderHint,
@@ -329,7 +329,7 @@ describe('oneTwoThreeFormBuilderRenderHint', () => {
 
 describeForEachParser('123formbuilder through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -347,10 +347,10 @@ describeForEachParser('123formbuilder through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-url="https://form.123formbuilder.com/5013627"
-        data-embed-id="5013627"
         data-embed-provider="123formbuilder"
+        data-embed-id="5013627"
         data-embed-src="https://form.123formbuilder.com/5013627"
+        data-embed-url="https://form.123formbuilder.com/5013627"
       ></div>
     `
 
@@ -371,10 +371,10 @@ describeForEachParser('123formbuilder through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-url="https://form.123formbuilder.com/783097"
-        data-embed-id="783097"
         data-embed-provider="123formbuilder"
+        data-embed-id="783097"
         data-embed-src="https://form.123formbuilder.com/783097"
+        data-embed-url="https://form.123formbuilder.com/783097"
       ></div>
     `
 

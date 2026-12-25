@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   extractJwplayerId,
   isJwplayerReady,
@@ -74,8 +74,9 @@ describe('extractJwplayerId', () => {
     expect(extractJwplayerId(new URL(value))).toBe(expected)
   })
 
-  // An underscore is outside the alphabet a media id is written in, and it is what tells a
-  // malformed id from a short one, since a short id fails the same whether minted or passed through.
+  // An underscore is outside the alphabet a media id is written in,
+  // and it is what tells a malformed id from a short one, since a
+  // short id fails the same whether minted or passed through.
   it('should use a malformed media id as written, even if the player answers an error', () => {
     const value = 'https://cdn.jwplayer.com/players/H4GX_r873-abc12345.html'
     const expected = 'H4GX_r873'
@@ -884,7 +885,7 @@ describeForEachParser('jwplayerSetupEmbedResolver through the pipeline', (parseH
         jwplayer("x").setup({"playlist":"https://cdn.jwplayer.com/v2/media/hwhuyhFf"});
       </script>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toContainHtml('data-embed-id="hwhuyhFf"')
   })
@@ -903,7 +904,7 @@ describeForEachParser('jwplayerIframeEmbedResolver through the pipeline', (parse
       <p>Body</p>
     `
 
-    const result = await transformContent('<p>Body</p>', {
+    const result = await tidyContent('<p>Body</p>', {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -917,7 +918,7 @@ describeForEachParser('jwplayerIframeEmbedResolver through the pipeline', (parse
 // them, and only the pipeline shows the setup call leaving with the library.
 describeForEachParser('jwplayerLibraryEmbedResolver through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should replace the library and its setup call and keep the mount text', async () => {
@@ -939,11 +940,11 @@ describeForEachParser('jwplayerLibraryEmbedResolver through the pipeline', (pars
     const expected = html`
       <p>Loading the player...</p>
       <div
-        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/NEnylXdA/poster.jpg"
-        data-embed-src="https://cdn.jwplayer.com/players/NEnylXdA.html"
-        data-embed-ratio="16/9"
         data-embed-provider="jwplayer"
         data-embed-id="NEnylXdA"
+        data-embed-src="https://cdn.jwplayer.com/players/NEnylXdA.html"
+        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/NEnylXdA/poster.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -969,12 +970,12 @@ describeForEachParser('jwplayerLibraryEmbedResolver through the pipeline', (pars
       <meta itemprop="contentUrl" content="https://cdn.jwplayer.com/v2/media/H4mbSOk5">
       <p>Loading the player…</p>
       <div
-        data-embed-title="Exercise 1"
-        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/H4mbSOk5/poster.jpg"
-        data-embed-src="https://cdn.jwplayer.com/players/H4mbSOk5.html"
-        data-embed-ratio="16/9"
         data-embed-provider="jwplayer"
         data-embed-id="H4mbSOk5"
+        data-embed-src="https://cdn.jwplayer.com/players/H4mbSOk5.html"
+        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/H4mbSOk5/poster.jpg"
+        data-embed-ratio="16/9"
+        data-embed-title="Exercise 1"
       ></div>
     `
 
@@ -991,11 +992,11 @@ describeForEachParser('jwplayerLibraryEmbedResolver through the pipeline', (pars
     `
     const expected = html`
       <div
-        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/7kakZqpT/poster.jpg"
-        data-embed-src="https://cdn.jwplayer.com/players/7kakZqpT.html"
-        data-embed-ratio="16/9"
         data-embed-provider="jwplayer"
         data-embed-id="7kakZqpT"
+        data-embed-src="https://cdn.jwplayer.com/players/7kakZqpT.html"
+        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/7kakZqpT/poster.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -1017,11 +1018,11 @@ describeForEachParser('jwplayerLibraryEmbedResolver through the pipeline', (pars
     const expected = html`
       <p>In einem fremden Land. </p>
       <div
-        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/QJmMZD9a/poster.jpg"
-        data-embed-src="https://cdn.jwplayer.com/players/QJmMZD9a.html"
-        data-embed-ratio="16/9"
         data-embed-provider="jwplayer"
         data-embed-id="QJmMZD9a"
+        data-embed-src="https://cdn.jwplayer.com/players/QJmMZD9a.html"
+        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/QJmMZD9a/poster.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -1031,7 +1032,7 @@ describeForEachParser('jwplayerLibraryEmbedResolver through the pipeline', (pars
 
 describeForEachParser('jwplayerMountEmbedResolver through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should replace a lazy data-key mount with the player', async () => {
@@ -1048,11 +1049,11 @@ describeForEachParser('jwplayerMountEmbedResolver through the pipeline', (parseH
     `
     const expected = html`
       <div
-        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/0DG8htfR/poster.jpg"
-        data-embed-src="https://cdn.jwplayer.com/players/0DG8htfR-fuSXM6PS.html"
-        data-embed-ratio="16/9"
         data-embed-provider="jwplayer"
         data-embed-id="0DG8htfR"
+        data-embed-src="https://cdn.jwplayer.com/players/0DG8htfR-fuSXM6PS.html"
+        data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/0DG8htfR/poster.jpg"
+        data-embed-ratio="16/9"
       ></div>
       <h2>How to ride the maze exercise</h2>
     `

@@ -1,4 +1,4 @@
-import { decodeSegment, encodePathSegment, isString } from 'trousse'
+import { decodePathSegment, encodePathSegment, isString } from 'trousse'
 import type { EmbedRenderHint } from '../types.js'
 import { attr, findConfigScript } from '../utils/dom.js'
 import { createMarkupEmbedResolver } from '../utils/widgets.js'
@@ -26,19 +26,16 @@ export const bridEmbedResolver = createMarkupEmbedResolver('div.brid[id^="Brid_"
   const containerId = attr(element, 'id') ?? ''
   const config = text.slice(text.indexOf(containerId))
   // Both go from the script into a path.
-  const playerId = encodePathSegment(config.match(playerIdRegex)?.[1] ?? '')
-  const videoId = encodePathSegment(config.match(videoIdRegex)?.[1] ?? '')
+  const playerId = encodePathSegment(playerIdRegex.exec(config)?.[1] ?? '')
+  const videoId = encodePathSegment(videoIdRegex.exec(config)?.[1] ?? '')
 
   if (!playerId || !videoId) {
     return
   }
 
   // Removed only once it has nothing left to say: one script often configures every container.
-  if ((text.match(containerIdRegex)?.length ?? 0) < 2) {
-    script?.remove()
-  }
-
-  const title = config.match(titleRegex)?.[1]
+  const isShared = (text.match(containerIdRegex)?.length ?? 0) > 1
+  const title = titleRegex.exec(config)?.[1]
 
   return {
     provider,
@@ -51,7 +48,8 @@ export const bridEmbedResolver = createMarkupEmbedResolver('div.brid[id^="Brid_"
     // back to the partner's current one, and a retired partner does not.
     src: `https://services.brid.tv/services/iframe/video/${videoId}/${playerId}`,
     ...sizes.player,
-    title: decodeSegment(title) ?? title,
+    title: decodePathSegment(title) ?? title,
+    companions: script && !isShared ? [script] : [],
   }
 })
 

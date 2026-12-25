@@ -1,8 +1,13 @@
 import { getPathSegments, isAnyOf } from 'trousse'
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { digitsRegex, parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { digitsRegex } from '../utils/urls.js'
+import {
+  createMarkupEmbedResolver,
+  createUrlEmbedResolver,
+  matchUrl,
+  parseWrittenUrlOnHosts,
+} from '../utils/widgets.js'
 
 const provider = 'jotform'
 
@@ -61,9 +66,10 @@ export const jotformResolveEmbed: ResolveUrlEmbed = (url) => {
 // opens the form in an overlay, which is chrome and not the item's content.
 export const jotformScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="jotform" i][src*="/jsform/" i]',
-  (element) => {
-    const loader = parseUrlOnHosts(attr(element, 'src'), hosts)
-    const formId = loader?.pathname.match(loaderPathRegex)?.[1]
+  (element, context) => {
+    const src = attr(element, 'src')
+    const loader = parseWrittenUrlOnHosts(src, matchUrl(src, context), hosts)
+    const formId = loaderPathRegex.exec(loader?.pathname ?? '')?.[1]
 
     if (!loader || !formId) {
       return

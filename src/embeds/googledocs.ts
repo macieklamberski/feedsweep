@@ -29,13 +29,14 @@ const sizes = {
 // its Drive file id.
 export const googledocsResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const pathSegments = getPathSegmentsWithoutWorkspace(url)
+  const [app, fileRoute, fileIdOrPublished, token] = pathSegments
 
-  if (!isAnyOf(pathSegments[0], 'document') || !isAnyOf(pathSegments[1], 'd')) {
+  if (!isAnyOf(app, 'document') || !isAnyOf(fileRoute, 'd')) {
     return
   }
 
-  const isPublished = isAnyOf(pathSegments[2], 'e')
-  const docId = pathSegments[isPublished ? 3 : 2]
+  const isPublished = isAnyOf(fileIdOrPublished, 'e')
+  const docId = isPublished ? token : fileIdOrPublished
   const route = pathSegments.slice(isPublished ? 4 : 3).join('/')
   const isShared = isAnyOf(route, sharedRoutes)
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   speakerdeckIframeEmbedResolver,
   speakerdeckLegacyScriptEmbedResolver,
@@ -486,14 +486,14 @@ describeForEachParser('speakerdeck through the pipeline', (parseHtml) => {
     const expected = html`
       <p>Slides:</p>
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="4ee19eec04357e0050004017"
         data-embed-provider="speakerdeck"
+        data-embed-id="4ee19eec04357e0050004017"
         data-embed-src="https://speakerdeck.com/player/4ee19eec04357e0050004017"
+        data-embed-ratio="16/9"
       ></div>
     `
 
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -514,7 +514,7 @@ describeForEachParser('speakerdeck through the pipeline', (parseHtml) => {
       <p>Body</p>
     `
 
-    const result = await transformContent('<p>Body</p>', {
+    const result = await tidyContent('<p>Body</p>', {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

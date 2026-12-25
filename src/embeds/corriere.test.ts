@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { corriereEmbedResolver, corriereResolveEmbed } from './corriere.js'
 
 describe('corriereResolveEmbed', () => {
@@ -235,7 +235,7 @@ describeForEachParser('corriereEmbedResolver', (parseHtml) => {
 
 describeForEachParser('corriere players through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should replace the Flash widget with the current player', async () => {
@@ -250,11 +250,11 @@ describeForEachParser('corriere players through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://video.corriere.it/x/790590a2-7f4a-11e2-b0f8-b0cda815bb62"
-        data-embed-id="790590a2-7f4a-11e2-b0f8-b0cda815bb62"
         data-embed-provider="corriere"
+        data-embed-id="790590a2-7f4a-11e2-b0f8-b0cda815bb62"
         data-embed-src="https://video.corriere.it/video-embed/790590a2-7f4a-11e2-b0f8-b0cda815bb62"
+        data-embed-url="https://video.corriere.it/x/790590a2-7f4a-11e2-b0f8-b0cda815bb62"
+        data-embed-ratio="16/9"
       ></div>
     `
 

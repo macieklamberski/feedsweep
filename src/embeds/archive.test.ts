@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { carrierUrl, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import {
+  baseContext,
+  carrierUrl,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../utils/tests.js'
 import {
   archiveAudioEmbedResolver,
   archiveFlashEmbedResolver,
@@ -16,7 +22,7 @@ describe('extractArchiveIdentifier', () => {
     const value = 'https://archive.org/embed/gov.archives.arc.1257628'
     const expected = 'gov.archives.arc.1257628'
 
-    expect(extractArchiveIdentifier(value)).toBe(expected)
+    expect(extractArchiveIdentifier(value, baseContext)).toBe(expected)
   })
 
   // The details page is the same item by the same name.
@@ -24,7 +30,7 @@ describe('extractArchiveIdentifier', () => {
     const value = 'https://archive.org/details/nasa_hubble'
     const expected = 'nasa_hubble'
 
-    expect(extractArchiveIdentifier(value)).toBe(expected)
+    expect(extractArchiveIdentifier(value, baseContext)).toBe(expected)
   })
 
   // The retired BookReader route names the same item, with the book's own file after it.
@@ -32,14 +38,14 @@ describe('extractArchiveIdentifier', () => {
     const value = 'https://archive.org/stream/hoursofdevotionb00neudrich'
     const expected = 'hoursofdevotionb00neudrich'
 
-    expect(extractArchiveIdentifier(value)).toBe(expected)
+    expect(extractArchiveIdentifier(value, baseContext)).toBe(expected)
   })
 
   it('should read the identifier from a stream url naming a file inside the item', () => {
     const value = 'https://archive.org/stream/westandunitedand006948mbp/westandunitedand006948mbp'
     const expected = 'westandunitedand006948mbp'
 
-    expect(extractArchiveIdentifier(value)).toBe(expected)
+    expect(extractArchiveIdentifier(value, baseContext)).toBe(expected)
   })
 
   // `download` serves the item's files rather than a viewer of them, so an enclosure on the
@@ -47,32 +53,32 @@ describe('extractArchiveIdentifier', () => {
   it('should return undefined for a download url', () => {
     const value = 'https://archive.org/download/nasa_hubble/nasa_hubble.mp3'
 
-    expect(extractArchiveIdentifier(value)).toBeUndefined()
+    expect(extractArchiveIdentifier(value, baseContext)).toBeUndefined()
   })
 
   it('should return undefined for an archive url naming no item', () => {
     const value = 'https://archive.org/about'
 
-    expect(extractArchiveIdentifier(value)).toBeUndefined()
+    expect(extractArchiveIdentifier(value, baseContext)).toBeUndefined()
   })
 
   it('should return undefined for a traversal that folds out of the item route', () => {
     const value = 'https://archive.org/embed/../../etc'
 
-    expect(extractArchiveIdentifier(value)).toBeUndefined()
+    expect(extractArchiveIdentifier(value, baseContext)).toBeUndefined()
   })
 
   it('should use a malformed identifier as written, even if the url answers an error', () => {
     const value = 'https://archive.org/embed/..%2Fsome_album'
     const expected = '..%2Fsome_album'
 
-    expect(extractArchiveIdentifier(value)).toEqual(expected)
+    expect(extractArchiveIdentifier(value, baseContext)).toEqual(expected)
   })
 
   it('should return undefined for a url that cannot be parsed', () => {
     const value = 'https://['
 
-    expect(extractArchiveIdentifier(value)).toBeUndefined()
+    expect(extractArchiveIdentifier(value, baseContext)).toBeUndefined()
   })
 })
 
@@ -1136,7 +1142,7 @@ describeForEachParser('archiveFlashEmbedResolver', (parseHtml) => {
 // to be asserted where it lands rather than one step earlier.
 describeForEachParser('archive iframe embeds through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -1153,12 +1159,12 @@ describeForEachParser('archive iframe embeds through the pipeline', (parseHtml) 
     `
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/some_album?playlist=1"
         data-embed-provider="archive"
         data-embed-id="some_album"
-        data-embed-height="30"
+        data-embed-src="https://archive.org/embed/some_album?playlist=1"
         data-embed-url="https://archive.org/details/some_album"
         data-embed-thumbnail="https://archive.org/services/img/some_album"
+        data-embed-height="30"
       ></div>
     `
 
@@ -1189,12 +1195,12 @@ describeForEachParser('archive iframe embeds through the pipeline', (parseHtml) 
     const expected = html`
       <div
         data-enclosure=""
-        data-embed-height="30"
-        data-embed-thumbnail="https://archive.org/services/img/nonfiction023_librivox"
-        data-embed-url="https://archive.org/details/nonfiction023_librivox/snf023_declarationofindependence_jefferson_bg.mp3"
-        data-embed-id="nonfiction023_librivox"
         data-embed-provider="archive"
+        data-embed-id="nonfiction023_librivox"
         data-embed-src="https://archive.org/embed/nonfiction023_librivox/snf023_declarationofindependence_jefferson_bg.mp3"
+        data-embed-url="https://archive.org/details/nonfiction023_librivox/snf023_declarationofindependence_jefferson_bg.mp3"
+        data-embed-thumbnail="https://archive.org/services/img/nonfiction023_librivox"
+        data-embed-height="30"
       ></div>
       <p>Body</p>
     `
@@ -1212,12 +1218,12 @@ describeForEachParser('archive iframe embeds through the pipeline', (parseHtml) 
     const expected = html`
       <div
         data-enclosure=""
-        data-embed-ratio="16/9"
-        data-embed-thumbnail="https://archive.org/services/img/ArteTV-093029-047-A"
-        data-embed-url="https://archive.org/details/ArteTV-093029-047-A/093029-047-A.de.mp4"
-        data-embed-id="ArteTV-093029-047-A"
         data-embed-provider="archive"
+        data-embed-id="ArteTV-093029-047-A"
         data-embed-src="https://archive.org/embed/ArteTV-093029-047-A/093029-047-A.de.mp4"
+        data-embed-url="https://archive.org/details/ArteTV-093029-047-A/093029-047-A.de.mp4"
+        data-embed-thumbnail="https://archive.org/services/img/ArteTV-093029-047-A"
+        data-embed-ratio="16/9"
       ></div>
       <p>Body</p>
     `
@@ -1242,19 +1248,19 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
         />
       </object>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
 
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/nasa_hubble"
         data-embed-provider="archive"
         data-embed-id="nasa_hubble"
-        data-embed-ratio="16/9"
+        data-embed-src="https://archive.org/embed/nasa_hubble"
         data-embed-url="https://archive.org/details/nasa_hubble"
         data-embed-thumbnail="https://archive.org/services/img/nasa_hubble"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -1274,19 +1280,19 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
         <param name="flashvars" value="config={ loop: false, autoPlay:false, videoFile: 'http://www.archive.org/download/Eecc_twistedVideo/Twisted.flv', splashImageFile: 'http://www.archive.org/download/Eecc_twistedVideo/Eecc_twistedVideo.thumbs/Twisted_00000003.jpg' }" />
       </object>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
 
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/Eecc_twistedVideo"
         data-embed-provider="archive"
         data-embed-id="Eecc_twistedVideo"
-        data-embed-ratio="16/9"
+        data-embed-src="https://archive.org/embed/Eecc_twistedVideo"
         data-embed-url="https://archive.org/details/Eecc_twistedVideo"
         data-embed-thumbnail="https://archive.org/services/img/Eecc_twistedVideo"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -1313,19 +1319,19 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
         >
       </object>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
 
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/WeezyAndTheSwish"
         data-embed-provider="archive"
         data-embed-id="WeezyAndTheSwish"
-        data-embed-height="30"
+        data-embed-src="https://archive.org/embed/WeezyAndTheSwish"
         data-embed-url="https://archive.org/details/WeezyAndTheSwish"
         data-embed-thumbnail="https://archive.org/services/img/WeezyAndTheSwish"
+        data-embed-height="30"
       ></div>
     `
 
@@ -1345,19 +1351,19 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
         <param name="FlashVars" value="playerID=715&amp;soundFile=http://www.archive.org/download/7meNiebo/7n265_Roznice_miedzy_kobietami_a_mezczyznami.mp3">
       </object>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
 
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/7meNiebo/7n265_Roznice_miedzy_kobietami_a_mezczyznami.mp3"
         data-embed-provider="archive"
         data-embed-id="7meNiebo"
-        data-embed-height="30"
+        data-embed-src="https://archive.org/embed/7meNiebo/7n265_Roznice_miedzy_kobietami_a_mezczyznami.mp3"
         data-embed-url="https://archive.org/details/7meNiebo/7n265_Roznice_miedzy_kobietami_a_mezczyznami.mp3"
         data-embed-thumbnail="https://archive.org/services/img/7meNiebo"
+        data-embed-height="30"
       ></div>
     `
 
@@ -1368,7 +1374,7 @@ describeForEachParser('archive flash embed through the pipeline', (parseHtml) =>
 // A browser plays a details page as nothing, so these elements render an empty player today.
 describeForEachParser('archive audio elements through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -1386,12 +1392,12 @@ describeForEachParser('archive audio elements through the pipeline', (parseHtml)
     `
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/MickeyMouseTheateroftheAir/MMToA_38-03-13_ep11-The_Pied_Piper.mp3"
         data-embed-provider="archive"
         data-embed-id="MickeyMouseTheateroftheAir"
-        data-embed-height="30"
+        data-embed-src="https://archive.org/embed/MickeyMouseTheateroftheAir/MMToA_38-03-13_ep11-The_Pied_Piper.mp3"
         data-embed-url="https://archive.org/details/MickeyMouseTheateroftheAir/MMToA_38-03-13_ep11-The_Pied_Piper.mp3"
         data-embed-thumbnail="https://archive.org/services/img/MickeyMouseTheateroftheAir"
+        data-embed-height="30"
       ></div>
     `
 
@@ -1409,12 +1415,12 @@ describeForEachParser('archive audio elements through the pipeline', (parseHtml)
     `
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/tkl-1-06-v-2/TKL1-00_v2.mp3"
         data-embed-provider="archive"
         data-embed-id="tkl-1-06-v-2"
-        data-embed-height="30"
+        data-embed-src="https://archive.org/embed/tkl-1-06-v-2/TKL1-00_v2.mp3"
         data-embed-url="https://archive.org/details/tkl-1-06-v-2/TKL1-00_v2.mp3"
         data-embed-thumbnail="https://archive.org/services/img/tkl-1-06-v-2"
+        data-embed-height="30"
       ></div>
     `
 
@@ -1430,12 +1436,12 @@ describeForEachParser('archive audio elements through the pipeline', (parseHtml)
     `
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/joh-18-mp-3"
         data-embed-provider="archive"
         data-embed-id="joh-18-mp-3"
-        data-embed-height="30"
+        data-embed-src="https://archive.org/embed/joh-18-mp-3"
         data-embed-url="https://archive.org/details/joh-18-mp-3"
         data-embed-thumbnail="https://archive.org/services/img/joh-18-mp-3"
+        data-embed-height="30"
       ></div>
     `
 
@@ -1466,12 +1472,12 @@ describeForEachParser('archive audio elements through the pipeline', (parseHtml)
     `
     const expected = html`
       <div
-        data-embed-src="https://archive.org/embed/alexyz"
         data-embed-provider="archive"
         data-embed-id="alexyz"
-        data-embed-height="30"
+        data-embed-src="https://archive.org/embed/alexyz"
         data-embed-url="https://archive.org/details/alexyz"
         data-embed-thumbnail="https://archive.org/services/img/alexyz"
+        data-embed-height="30"
       ></div>
       <figure class="wp-block-audio">
         <audio controls src="https://archive.org/details/alexyz"></audio>

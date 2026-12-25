@@ -1,6 +1,6 @@
 import {
   composeQuery,
-  decodeSegment,
+  decodePathSegment,
   encodePathSegment,
   getPathSegments,
   getQueryParam,
@@ -8,9 +8,11 @@ import {
   getQueryParamValues,
   isAnyOf,
   isHostOrSubdomainOf,
+  isLocaleOrRegion,
   isPlainObject,
   isString,
   type Nullish,
+  parseJson,
   trimObject,
 } from 'trousse'
 import type {
@@ -18,10 +20,11 @@ import type {
   EmbedResolverResult,
   FieldCleaner,
   ResolveUrlEmbed,
+  TransformContext,
 } from '../types.js'
 import { attr, find } from '../utils/dom.js'
-import { parseUrlOnHosts, twoLettersRegex } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'dailymotion'
 
@@ -69,12 +72,12 @@ const skipRouteWords = (segments: Array<string>): Array<string> => {
   let rest = segments
 
   // `/embed/{locale}/video/{id}` serves the player and redirects to
-  // `geo.dailymotion.com/player.html?video={id}`. Two letters tell a locale from an account
-  // handle, since account pages also open the path.
+  // `geo.dailymotion.com/player.html?video={id}`. The locale is a language such as `en` or a
+  // country such as `fr`, which tells it from an account handle, since those open the path too.
   while (rest.length > 0) {
     const [word, nextWord] = rest
 
-    if (!isAnyOf(word, pathWords) && !(twoLettersRegex.test(word) && isRouteWord(nextWord))) {
+    if (!isAnyOf(word, pathWords) && !(isLocaleOrRegion(word) && isRouteWord(nextWord))) {
       break
     }
 
@@ -106,7 +109,7 @@ const readWidgetEntry = (url: URL): Array<string> => {
   if (isAnyOf(route, 'widget') && isAnyOf(widgetKind, 'jukebox')) {
     // A jukebox can list a user or a group beside a playlist, and only a video or a playlist maps
     // onto a player.
-    const entries = getQueryParamValues(url.searchParams, 'list[]').map((entry) => {
+    const entries = getQueryParamValues(url, 'list[]').map((entry) => {
       return entry.split('/').filter(Boolean)
     })
 
@@ -128,9 +131,7 @@ const extractDailymotionPlaylistId = (url: URL): string | undefined => {
 
   const pathId = isAnyOf(route, 'playlist') ? playlistId : undefined
   // The path id is decoded here, like the query one, so the url and the player encode it once.
-  const candidate = pathId
-    ? (decodeSegment(pathId) ?? pathId)
-    : getQueryParam(url.searchParams, 'playlist')
+  const candidate = pathId ? (decodePathSegment(pathId) ?? pathId) : getQueryParam(url, 'playlist')
   const [kind, widgetId] = readWidgetEntry(url)
 
   return [candidate, isAnyOf(kind, 'playlist') ? widgetId : undefined].map(readId).find(Boolean)
@@ -142,7 +143,7 @@ const readPathId = (url: URL, segments: Array<string>): string | undefined => {
   if (isHostOrSubdomainOf(url, 'dai.ly')) {
     const [shortId] = segments
 
-    return shortId && (decodeSegment(shortId) ?? shortId)
+    return shortId && (decodePathSegment(shortId) ?? shortId)
   }
 
   const rest = skipRouteWords(segments)
@@ -157,7 +158,7 @@ const readPathId = (url: URL, segments: Array<string>): string | undefined => {
   }
 
   // Decoded here, so the url, the thumbnail and the player encode it once.
-  return decodeSegment(candidate) ?? candidate
+  return decodePathSegment(candidate) ?? candidate
 }
 
 export const extractDailymotionId = (url: URL): string | undefined => {
@@ -166,7 +167,7 @@ export const extractDailymotionId = (url: URL): string | undefined => {
   const widgetId = isAnyOf(kind, 'vids') ? widgetIds?.split(' ')[0] : undefined
 
   // A path naming no video still leaves the geo player's `video` parameter to be read.
-  return [readPathId(url, getPathSegments(url)), getQueryParam(url.searchParams, 'video'), widgetId]
+  return [readPathId(url, getPathSegments(url)), getQueryParam(url, 'video'), widgetId]
     .map(readId)
     .find(Boolean)
 }
@@ -191,12 +192,12 @@ const dailymotionEmbedParams = ['start', 'startTime', 'loop', 'playlist']
 
 // A player id's player reads the start as `startTime` and ignores the old `start`.
 const readPlayerParams = (url: URL): Record<string, string> => {
-  const params = getQueryParams(url.search, dailymotionEmbedParams)
+  const params = getQueryParams(url, dailymotionEmbedParams)
 
   return {
     ...trimObject(
       { loop: params.loop, playlist: params.playlist, startTime: params.startTime ?? params.start },
-      Boolean,
+      { keep: Boolean },
     ),
   }
 }
@@ -240,8 +241,11 @@ export const dailymotionResolveEmbed: ResolveUrlEmbed = (url, element) => {
 // The player url for a caller holding a url nothing has checked: a page builder stores whatever
 // the publisher pasted, so the host is checked here the way the factory checks it for a carrier.
 // It reads the url the way the resolver does, playlists and start times included.
-export const readDailymotionEmbedSrc = (link: string): string | undefined => {
-  const url = parseUrlOnHosts(link, hosts)
+export const readDailymotionEmbedSrc = (
+  link: string,
+  context: TransformContext,
+): string | undefined => {
+  const url = parseUrlOnHosts(matchUrl(link, context), hosts)
 
   if (!url) {
     return
@@ -262,18 +266,19 @@ const durationRegex = /^P(\d+)S$/
 const readSnippetFields = (
   element: Element,
   result: EmbedResolverResult,
+  context: TransformContext,
 ): Partial<EmbedResolverResult> | undefined => {
   const readMeta = (name: string): string | undefined => {
     return attr(find(element.parentElement, `meta[itemprop="${name}"]`), 'content')
   }
 
-  const embedUrl = parseUrlOnHosts(readMeta('embedUrl'), hosts)
+  const embedUrl = parseUrlOnHosts(matchUrl(readMeta('embedUrl'), context), hosts)
 
   if (!embedUrl || dailymotionResolveEmbed(embedUrl)?.id !== result.id) {
     return
   }
 
-  const seconds = readMeta('duration')?.match(durationRegex)?.[1]
+  const seconds = durationRegex.exec(readMeta('duration') ?? '')?.[1]
 
   return {
     title: readMeta('name'),
@@ -287,8 +292,8 @@ const readSnippetFields = (
 // `data-video` or `data-playlist`, which renders nothing until it runs.
 export const dailymotionScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="dailymotion.com/" i][data-video], script[src*="dailymotion.com/" i][data-playlist]',
-  (element) => {
-    const loader = parseUrlOnHosts(attr(element, 'src'), hosts)
+  (element, context) => {
+    const loader = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
 
     if (!loader || !playerScriptPathRegex.test(loader.pathname)) {
       return
@@ -298,9 +303,10 @@ export const dailymotionScriptEmbedResolver = createMarkupEmbedResolver(
       trimObject({ video: attr(element, 'data-video'), playlist: attr(element, 'data-playlist') }),
     )
     // The script writes its player's iframe with the same query.
-    const result = dailymotionResolveEmbed(
-      new URL(`https://geo.dailymotion.com/player.html${query}`),
-    )
+    // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
+    const playerUrl = new URL(`https://geo.dailymotion.com/player.html${query}`)
+
+    const result = dailymotionResolveEmbed(playerUrl)
 
     if (!result) {
       return
@@ -308,7 +314,7 @@ export const dailymotionScriptEmbedResolver = createMarkupEmbedResolver(
 
     return {
       ...result,
-      ...readSnippetFields(element, result),
+      ...readSnippetFields(element, result, context),
     }
   },
 )
@@ -329,13 +335,9 @@ const isDailymotionReady = (data: unknown): boolean => {
     return false
   }
 
-  try {
-    const message: unknown = JSON.parse(data)
+  const message = parseJson(data)
 
-    return isPlainObject(message) && message.event === 'apiready' && message.id === iframeId
-  } catch {
-    return false
-  }
+  return isPlainObject(message) && message.event === 'apiready' && message.id === iframeId
 }
 
 export const dailymotionRenderHint: EmbedRenderHint = {

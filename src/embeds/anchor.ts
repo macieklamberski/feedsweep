@@ -48,7 +48,7 @@ const extractAnchorShow = (url: URL): string | undefined => {
     ? anchorShowPathRegex
     : spotifyShowPathRegex
 
-  return url.pathname.match(pathRegex)?.[1]
+  return pathRegex.exec(url.pathname)?.[1]
 }
 
 // The episode page, `anchor.fm/{show}/episodes/{slug}`, names the same episode as its player.
@@ -57,7 +57,7 @@ const extractAnchorEpisodePage = (url: URL): string | undefined => {
     return
   }
 
-  const page = url.pathname.match(anchorEpisodePagePathRegex)?.groups
+  const page = anchorEpisodePagePathRegex.exec(url.pathname)?.groups
 
   if (!page?.show || !page.slug) {
     return

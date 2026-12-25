@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { peertubeEmbedResolver } from './peertube.js'
 
 describeForEachParser('peertubeEmbedResolver', (parseHtml) => {
@@ -269,7 +269,7 @@ describeForEachParser('peertube through the pipeline', (parseHtml) => {
     value: string,
     enclosures?: Array<{ url: string; type: string; height?: number; playerUrl?: string }>,
   ) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -281,9 +281,9 @@ describeForEachParser('peertube through the pipeline', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-src="https://tube.funfacts.de/videos/embed/4RnoEXF5EfXb8iZCjnJsx9"
         data-embed-provider="peertube"
         data-embed-id="4RnoEXF5EfXb8iZCjnJsx9"
+        data-embed-src="https://tube.funfacts.de/videos/embed/4RnoEXF5EfXb8iZCjnJsx9"
         data-embed-url="https://tube.funfacts.de/w/4RnoEXF5EfXb8iZCjnJsx9"
         data-embed-ratio="16/9"
       ></div>
@@ -307,9 +307,9 @@ describeForEachParser('peertube through the pipeline', (parseHtml) => {
     const expected = html`
       <div
         data-enclosure=""
-        data-embed-src="https://tube.funfacts.de/videos/embed/4RnoEXF5EfXb8iZCjnJsx9"
         data-embed-provider="peertube"
         data-embed-id="4RnoEXF5EfXb8iZCjnJsx9"
+        data-embed-src="https://tube.funfacts.de/videos/embed/4RnoEXF5EfXb8iZCjnJsx9"
         data-embed-url="https://tube.funfacts.de/w/4RnoEXF5EfXb8iZCjnJsx9"
         data-embed-ratio="16/9"
       ></div>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { audiomackEmbedResolver, audiomackResolveEmbed } from './audiomack.js'
 
 describe('audiomackResolveEmbed', () => {
@@ -376,7 +376,7 @@ describeForEachParser('audiomackEmbedResolver', (parseHtml) => {
 // test reaches the path where claiming a media url would cost a reader the audio.
 describeForEachParser('audiomack through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -387,8 +387,8 @@ describeForEachParser('audiomack through the pipeline', (parseHtml) => {
     const value = '<iframe src="https://audiomack.com/embed/chuuwee/album/cool-world"></iframe>'
     const expected = html`
       <div
-        data-embed-id="chuuwee/album/cool-world"
         data-embed-provider="audiomack"
+        data-embed-id="chuuwee/album/cool-world"
         data-embed-src="https://audiomack.com/embed/chuuwee/album/cool-world"
         data-embed-url="https://audiomack.com/chuuwee/album/cool-world"
         data-embed-height="400"

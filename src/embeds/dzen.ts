@@ -14,7 +14,7 @@ const embedPathRegex = /^\/embed\/([^/]+)\/?$/i
 
 // Dzen's video player, `dzen.ru/embed/{id}`. The player reads `t` as the start position.
 export const dzenResolveEmbed: ResolveUrlEmbed = (url) => {
-  const id = url.pathname.match(embedPathRegex)?.[1]
+  const id = embedPathRegex.exec(url.pathname)?.[1]
 
   if (!id) {
     return

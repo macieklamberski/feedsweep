@@ -3,25 +3,44 @@ import {
   getPathSegments,
   getQueryParam,
   isAnyOf,
+  isHostOf,
+  type MatchedUrl,
   type Nullish,
-  parseUrl,
+  parseMatchedUrl,
   toMap,
   trimObject,
 } from 'trousse'
 import type {
+  Companions,
   EmbedRenderHint,
   EmbedResolverResult,
   FieldCleaner,
   ResolveUrlEmbed,
+  TransformContext,
 } from '../types.js'
-import { attr, jsonAttr, text } from '../utils/dom.js'
 import {
+  attr,
+  collectParagraphs,
+  findNextContentSibling,
+  isElement,
+  jsonAttr,
+  text,
+} from '../utils/dom.js'
+import {
+  getUrlHooks,
   isFileName,
   parseUrlOnHosts,
   placeholderBaseUrl,
   wordOrHyphenRegex,
 } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import {
+  createUrlEmbedResolver,
+  matchNestedUrl,
+  matchUrl,
+  parseWrittenUrlOnHosts,
+  readWrittenCarrierUrl,
+  resolveNestedUrl,
+} from '../utils/widgets.js'
 
 const provider = 'soundcloud'
 
@@ -47,11 +66,8 @@ const composeWidgetUrl = (target: string, secretToken?: string, startTrack?: str
 }
 
 // A private item's token sits beside `url=` or inside the url it names.
-const readQueryToken = (
-  params: URLSearchParams | undefined,
-  inner: Nullish<string>,
-): string | undefined => {
-  const token = getQueryParam(params, 'secret_token')
+const readQueryToken = (url: URL | undefined, inner: Nullish<MatchedUrl>): string | undefined => {
+  const token = getQueryParam(url, 'secret_token')
 
   if (token) {
     return token
@@ -61,7 +77,7 @@ const readQueryToken = (
     return
   }
 
-  return getQueryParam(parseUrl(inner, placeholderBaseUrl)?.searchParams, 'secret_token')
+  return getQueryParam(parseMatchedUrl(inner, placeholderBaseUrl), 'secret_token')
 }
 
 // spotlight and groups answer 410, but the platform still holds them and no track takes the slug.
@@ -164,8 +180,8 @@ const classicPlayerHeights = toMap({
 // check the factory applies is what narrows it, so no player path is spelled in a selector.
 const hosts = ['soundcloud.com']
 
-const pageDepth = (anchor: Element | undefined): number => {
-  const page = parseUrlOnHosts(attr(anchor, 'href'), hosts)
+const pageDepth = (anchor: Element | undefined, context: TransformContext | undefined): number => {
+  const page = parseUrlOnHosts(matchUrl(attr(anchor, 'href'), context), hosts)
 
   return page ? getPathSegments(page).length : 0
 }
@@ -197,27 +213,54 @@ const readSubstackTrack = (element: Nullish<Element>): Partial<EmbedResolverResu
       author: attributes.author_name,
       url: attributes.targetUrl,
     },
-    Boolean,
+    { keep: Boolean },
   )
 }
 
+// The credit line the share snippet writes after the frame: the element that follows it past
+// whitespace and breaks, or the loose run of text and anchors that element starts.
+const readCreditLine = (element: Element): Array<ChildNode> => {
+  const next = findNextContentSibling(element)
+
+  if (!isElement(next)) {
+    return []
+  }
+
+  const container = next.parentElement
+
+  if (!container || container.localName === 'p') {
+    return [next]
+  }
+
+  const run = collectParagraphs(container).find((paragraph) => paragraph.includes(next))
+
+  if (!run || run.includes(element)) {
+    return [next]
+  }
+
+  return run
+}
+
 // Answers whether a url is SoundCloud's feed stream, the episode file named after its track.
-export const isSoundcloudStream = (url: string): boolean => {
-  const parsed = parseUrlOnHosts(url, hosts)
+export const isSoundcloudStream = (url: string, context: TransformContext): boolean => {
+  const parsed = parseUrlOnHosts(matchUrl(url, context), hosts)
 
   return streamPathRegex.test(parsed?.pathname ?? '')
 }
 
 // SoundCloud's widget iframe, the dead Flash player and a framed track page answering SAMEORIGIN.
-const soundcloudResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const params = url.searchParams
-  const inner = getQueryParam(params, 'url')
-  const reference = inner?.match(referenceRegex)
-  const referenceKind = reference?.[1].toLowerCase()
-  const streamTrackId = url.pathname.match(streamPathRegex)?.[1]
-  const queryToken = readQueryToken(params, inner)
-  const startTrack = getQueryParam(params, 'start_track')
-  const result: EmbedResolverResult = { provider, src: url.href }
+const soundcloudResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
+  const inner = getQueryParam(url, 'url')
+  const matchedInner = matchNestedUrl(inner, url, context)
+  const reference = referenceRegex.exec(matchedInner ?? '')
+  const referenceKind = reference?.[1]
+  const streamTrackId = streamPathRegex.exec(url.pathname)?.[1]
+  const queryToken = readQueryToken(url, matchedInner)
+  const startTrack = getQueryParam(url, 'start_track')
+  const result: EmbedResolverResult & Companions = {
+    provider,
+    src: readWrittenCarrierUrl(url, element),
+  }
 
   if (reference) {
     result.id = `${referenceKind}/${reference[2]}`
@@ -236,9 +279,12 @@ const soundcloudResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // What the carrier names when it holds no reference: the page itself, either inside the
   // widget's `url=` or as the whole src. A page states its kind in the path, which is enough to
   // size the player and to give the placeholder a url a reader can follow.
-  const page = reference || streamTrackId ? undefined : parseUrlOnHosts(inner ?? url, hosts)
-  const shortLink = page && shortLinkHostRegex.test(page.hostname) ? page : undefined
-  const pageSegments = page && pageHostRegex.test(page.hostname) ? getPathSegments(page) : []
+  const named = inner
+    ? parseWrittenUrlOnHosts(resolveNestedUrl(inner, url, context), matchedInner, hosts)
+    : url
+  const page = reference || streamTrackId ? undefined : parseUrlOnHosts(named, hosts)
+  const shortLink = page && isHostOf(page, shortLinkHostRegex) ? page : undefined
+  const pageSegments = page && isHostOf(page, pageHostRegex) ? getPathSegments(page) : []
   const secretToken = pageSegments.find((segment) => secretTokenRegex.test(segment))
   const permalink = pageSegments.filter((segment) => segment !== secretToken)
   const pageKind = readPageKind(permalink)
@@ -256,10 +302,10 @@ const soundcloudResolveEmbed: ResolveUrlEmbed = (url, element) => {
     result.src = composeWidgetUrl(shortLink.href, queryToken, startTrack)
   } else if (inner && !reference) {
     // A widget naming something the resolver does not read keeps that value in the same spelling.
-    result.src = composeWidgetUrl(inner, queryToken, startTrack)
+    result.src = composeWidgetUrl(getUrlHooks(context).repairUrl(inner), queryToken, startTrack)
   }
 
-  if (flashPlayerHostRegex.test(url.hostname) && !inner) {
+  if (isHostOf(url, flashPlayerHostRegex) && !inner) {
     return
   }
 
@@ -270,8 +316,9 @@ const soundcloudResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // A kind the carrier does not name, such as a share link's, gets the single-track bar, which
   // the classic player draws for a list too.
   result.height =
-    classicPlayerHeights.get(referenceKind ?? (streamTrackId && 'tracks') ?? pageKind ?? '') ??
-    classicPlayerHeights.get('tracks')
+    classicPlayerHeights.get(
+      referenceKind?.toLowerCase() ?? (streamTrackId && 'tracks') ?? pageKind ?? '',
+    ) ?? classicPlayerHeights.get('tracks')
 
   const title = attr(element, 'title')
 
@@ -284,24 +331,31 @@ const soundcloudResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // Both anchors are permalinks, so they are matched on the page hosts: a substring of the href
   // takes `evil.test/soundcloud.com/b` for the track page, and two of those write the author,
   // the title and the url before the block is deleted.
-  const sibling = element?.nextElementSibling
-  const links = Array.from(sibling?.querySelectorAll('a[href]') ?? [])
-  const anchors = links.filter((anchor) => {
-    const page = parseUrlOnHosts(attr(anchor, 'href'), hosts)
+  const credit = element ? readCreditLine(element) : []
+  const links = credit.flatMap((node) => {
+    if (!isElement(node)) {
+      return []
+    }
 
-    return page && pageHostRegex.test(page.hostname)
+    return node.matches('a[href]') ? [node] : Array.from(node.querySelectorAll('a[href]'))
+  })
+  const anchors = links.filter((anchor) => {
+    const page = parseUrlOnHosts(matchUrl(attr(anchor, 'href'), context), hosts)
+
+    return page && isHostOf(page, pageHostRegex)
   })
 
   // The Copy embed snippet ships a sibling div, `{artist} · {track}`, and the Flash snippet a
   // span, `{track} by {artist}`. The track page sits deeper than the artist page, which tells
   // the two apart in either order. Anything else is not a share snippet and stays untouched.
-  const [artist, track] = anchors.toSorted((a, b) => pageDepth(a) - pageDepth(b))
+  const [artist, track] = anchors.toSorted((a, b) => pageDepth(a, context) - pageDepth(b, context))
 
-  if (anchors.length === 2 && pageDepth(artist) < pageDepth(track)) {
+  if (anchors.length === 2 && pageDepth(artist, context) < pageDepth(track, context)) {
     result.author = text(artist)
     result.title = text(track) ?? result.title
     result.url = attr(track, 'href')
-    sibling?.remove()
+
+    result.companions = credit
   }
 
   return result

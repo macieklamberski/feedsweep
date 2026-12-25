@@ -1,7 +1,6 @@
-import { getPathSegments, isAnyOf, isHostOf, startsWithAnyOf } from 'trousse'
+import { filterQuery, getPathSegments, isAnyOf, isHostOf, startsWithAnyOf } from 'trousse'
 import type { EmbedResolverResult, FieldCleaner, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { filterUrlQuery } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 import { getPathSegmentsWithoutWorkspace } from './googledrive.js'
 
@@ -61,7 +60,7 @@ export const googleformsResolveEmbed: ResolveUrlEmbed = (url, element) => {
   }
 
   const formPath = isPublished ? `e/${formId}` : formId
-  const prefill = filterUrlQuery(url, isPrefillParam).replace('?', '&')
+  const prefill = filterQuery(url, isPrefillParam).replace('?', '&')
 
   return {
     provider,

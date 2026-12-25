@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   imgurBlockquoteEmbedResolver,
   imgurGifvEmbedResolver,
@@ -690,7 +690,7 @@ describeForEachParser('imgurS9eEmbedResolver', (parseHtml) => {
 
 describeForEachParser('imgur through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -703,11 +703,11 @@ describeForEachParser('imgur through the pipeline', (parseHtml) => {
     const expected = html`
       <div
         data-enclosure=""
-        data-embed-thumbnail="https://i.imgur.com/pVa2rXLm.jpg"
-        data-embed-url="https://imgur.com/pVa2rXL"
-        data-embed-id="pVa2rXL"
         data-embed-provider="imgur"
+        data-embed-id="pVa2rXL"
         data-embed-src="https://imgur.com/pVa2rXL/embed"
+        data-embed-url="https://imgur.com/pVa2rXL"
+        data-embed-thumbnail="https://i.imgur.com/pVa2rXLm.jpg"
       ></div>
       <p>Body</p>
     `

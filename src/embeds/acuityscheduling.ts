@@ -18,7 +18,7 @@ const sizingMessageRegex = /^sizing:(\d+)$/
 // The scheduler, `schedule.php?owner={id}`, as the embed code writes it. It redirects to a
 // `/schedule/{hash}` path that only the server can derive from the owner.
 export const acuityschedulingResolveEmbed: ResolveUrlEmbed = (url) => {
-  const owner = getQueryParam(url.searchParams, 'owner')
+  const owner = getQueryParam(url, 'owner')
 
   if (!isAnyOf(url.pathname, '/schedule.php') || !owner) {
     return
@@ -26,7 +26,7 @@ export const acuityschedulingResolveEmbed: ResolveUrlEmbed = (url) => {
 
   // The embed code repeats `owner`, and the first one is kept.
   const query = composeQuery(getQueryParams(url, schedulerParams))
-  const appointmentType = getQueryParam(url.searchParams, 'appointmentType')
+  const appointmentType = getQueryParam(url, 'appointmentType')
 
   return {
     provider,
@@ -49,7 +49,7 @@ export const readAcuityschedulingHeight = (data: unknown): number | undefined =>
     return
   }
 
-  return readPixels(data.match(sizingMessageRegex)?.[1])
+  return readPixels(sizingMessageRegex.exec(data)?.[1])
 }
 
 export const acuityschedulingRenderHint: EmbedRenderHint = {

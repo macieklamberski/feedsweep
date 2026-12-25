@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { unwrapWpcomWidgetFrames } from './unwrapWpcomWidgetFrames.js'
 
@@ -120,7 +120,7 @@ describeForEachParser('unwrapWpcomWidgetFrames', (parseHtml) => {
 // pipeline is what shows the frame ending up as the platform's placeholder or dropped.
 describeForEachParser('unwrapWpcomWidgetFrames through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -138,9 +138,9 @@ describeForEachParser('unwrapWpcomWidgetFrames through the pipeline', (parseHtml
     `
     const expected = html`
       <div
-        data-embed-src="https://embedr.flickr.com/photosets/72157630500191816?width=400&amp;height=300"
         data-embed-provider="flickr"
         data-embed-id="photosets/72157630500191816"
+        data-embed-src="https://embedr.flickr.com/photosets/72157630500191816"
         data-embed-url="https://www.flickr.com/photos/macarignan/sets/72157630500191816"
         data-embed-width="400"
         data-embed-height="300"
@@ -164,9 +164,9 @@ describeForEachParser('unwrapWpcomWidgetFrames through the pipeline', (parseHtml
         <strong><a title="Comunicado día internacional de los museos" href="http://www.slideshare.net/redmuseoschlima/comunicado-da-internacional-de-los-museos">Comunicado día internacional de los museos</a></strong>
       </p>
       <div
-        data-embed-src="https://www.slideshare.net/slideshow/embed_code/8001505"
         data-embed-provider="slideshare"
         data-embed-id="8001505"
+        data-embed-src="https://www.slideshare.net/slideshow/embed_code/8001505"
         data-embed-url="http://www.slideshare.net/redmuseoschlima/comunicado-da-internacional-de-los-museos"
         data-embed-ratio="595/485"
         data-embed-title="Comunicado día internacional de los museos"

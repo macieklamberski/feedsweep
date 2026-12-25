@@ -4,10 +4,10 @@ import {
   getQueryParam,
   getQueryParams,
   isAnyOf,
-  parseUrl,
+  isHostOf,
 } from 'trousse'
-import { placeholderBaseUrl } from '../utils/urls.js'
-import { createMarkupEmbedResolver, readRepairedCarrierUrl } from '../utils/widgets.js'
+import { parseRepairedUrl } from '../utils/urls.js'
+import { createMarkupEmbedResolver, matchUrl, readCarrierUrl } from '../utils/widgets.js'
 
 const provider = 'googlebooks'
 
@@ -33,23 +33,23 @@ const sizes = {
 // `/ngrams/interactive_chart` and the store redirect on `/ebooks?id={id}` are separate resources
 // on the same host.
 export const googlebooksEmbedResolver = createMarkupEmbedResolver(
-  'iframe[src*="books.google." i]',
-  (element) => {
-    const parsed = parseUrl(readRepairedCarrierUrl(element), placeholderBaseUrl)
+  'iframe[src]',
+  (element, context) => {
+    const parsed = parseRepairedUrl(matchUrl(readCarrierUrl(element), context))
 
-    if (!parsed || !viewerHostRegex.test(parsed.hostname)) {
+    if (!parsed || !isHostOf(parsed, viewerHostRegex)) {
       return
     }
 
     const [route, ...rest] = getPathSegments(parsed)
-    const id = getQueryParam(parsed.searchParams, 'id')
+    const id = getQueryParam(parsed, 'id')
 
     if (!isAnyOf(route, 'books') || rest.length || !id) {
       return
     }
 
-    const volume = { id, ...getQueryParams(parsed.search, pageParams) }
-    const highlights = getQueryParams(parsed.search, highlightParams)
+    const volume = { id, ...getQueryParams(parsed, pageParams) }
+    const highlights = getQueryParams(parsed, highlightParams)
     const cover = { id, printsec: 'frontcover', img: '1', zoom: '1' }
 
     return {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { CiteResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { tistoryCiteResolver } from './tistory.js'
 
 describeForEachParser('tistoryCiteResolver', (parseHtml) => {
@@ -69,6 +69,23 @@ describeForEachParser('tistoryCiteResolver', (parseHtml) => {
   })
 
   describe('edge cases', () => {
+    it('should take the canonical url when the source url is blank', async () => {
+      const value = html`
+        <figure
+          data-og-source-url=" "
+          data-og-url="https://example.com/item/1"
+          data-og-title="Page title"
+        ></figure>
+      `
+      const expected: CiteResolverResult = {
+        provider: 'tistory',
+        url: 'https://example.com/item/1',
+        title: 'Page title',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should take the first image when several are listed', async () => {
       const value = html`
         <figure

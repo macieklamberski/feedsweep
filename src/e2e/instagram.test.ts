@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, jsonAttrValue } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { describeForEachParser, html, jsonAttrValue } from '../utils/tests.js'
 
 describeForEachParser('Instagram', (parseHtml) => {
   // instagramBlockquoteEmbedResolver claims the share dialog's quote in every era and wrapper,
@@ -43,7 +43,7 @@ describeForEachParser('Instagram', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A sanitizer strips the class and keeps the data attributes, which leaves a bare blockquote
@@ -73,7 +73,7 @@ describeForEachParser('Instagram', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The 2018 dialog wrote the caption, the account and the date into the quote. That text is all
@@ -110,7 +110,7 @@ describeForEachParser('Instagram', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The Tumblr figure states the size the embed rendered at, which is the carrier's. The
@@ -140,7 +140,7 @@ describeForEachParser('Instagram', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The AMP component states the shortcode and nothing else: no url, no text and no picture, with
@@ -164,7 +164,7 @@ describeForEachParser('Instagram', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // Substack renders the post server-side and ships the div childless, so with nothing claiming it
@@ -198,14 +198,14 @@ describeForEachParser('Instagram', (parseHtml) => {
         data-embed-id="p/DZmgID9Eawg"
         data-embed-src="https://www.instagram.com/p/DZmgID9Eawg/embed/"
         data-embed-url="https://www.instagram.com/p/DZmgID9Eawg/"
+        data-embed-thumbnail="https://substack-post-media.s3.amazonaws.com/public/images/__ss-rehost__IG-snapshot-DZmgID9Eawg.jpg"
         data-embed-description="The caption, as the post page titles it."
         data-embed-author="@somebakery"
         data-embed-avatar="https://substack-post-media.s3.amazonaws.com/public/images/__ss-rehost__IG-profile-pic-DZmgID9Eawg.png"
-        data-embed-thumbnail="https://substack-post-media.s3.amazonaws.com/public/images/__ss-rehost__IG-snapshot-DZmgID9Eawg.jpg"
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The earliest payloads passed Instagram's own CDN url through instead of rehosting it. It is
@@ -239,7 +239,7 @@ describeForEachParser('Instagram', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A copy stored after the loader ran: its query names the page the frame was embedded in, which
@@ -264,7 +264,7 @@ describeForEachParser('Instagram', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A lazy loader parks the whole quote percent-encoded in data-content. surfaceParkedMarkup has
@@ -287,7 +287,7 @@ describeForEachParser('Instagram', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // note.com names the post in an empty figure that only its own client hydrates, and
@@ -311,7 +311,7 @@ describeForEachParser('Instagram', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A profile is not a post, so nothing mints a frame for it and the generic iframe fallback keeps
@@ -325,12 +325,12 @@ describeForEachParser('Instagram', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="640"
         data-embed-src="https://www.instagram.com/somebakery/embed/"
+        data-embed-height="640"
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A quote naming no post has nothing to mint a frame from, and it still holds the only text a
@@ -341,7 +341,7 @@ describeForEachParser('Instagram', (parseHtml) => {
         <p>Some text and no link at all.</p>
       </blockquote>
     `
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(value)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(value)
   })
 
   // The account may sit in front of the post, which is a web route rather than the bare
@@ -350,14 +350,14 @@ describeForEachParser('Instagram', (parseHtml) => {
     const value = '<iframe src="https://www.instagram.com/aseverofficial/p/CaUsPbUquKV/"></iframe>'
     const expected = html`
       <div
-        data-embed-src="https://www.instagram.com/p/CaUsPbUquKV/embed/"
         data-embed-provider="instagram"
         data-embed-id="p/CaUsPbUquKV"
+        data-embed-src="https://www.instagram.com/p/CaUsPbUquKV/embed/"
         data-embed-url="https://www.instagram.com/p/CaUsPbUquKV/"
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // Instagram's own routes take the same shape as a handle. The share route names a redirect
@@ -366,7 +366,7 @@ describeForEachParser('Instagram', (parseHtml) => {
     const value = '<iframe src="https://www.instagram.com/share/p/BAJ0RmC0Vq/"></iframe>'
     const expected = '<div data-embed-src="https://www.instagram.com/share/p/BAJ0RmC0Vq/"></div>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A forum's s9e helper frame names the shortcode in its fragment, and instagramS9eEmbedResolver
@@ -387,6 +387,6 @@ describeForEachParser('Instagram', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 })

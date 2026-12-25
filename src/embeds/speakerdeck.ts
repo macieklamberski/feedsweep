@@ -2,7 +2,7 @@ import { composeQuery, encodePathSegment, getPathSegments, getQueryParam, isAnyO
 import type { EmbedResolverResult, FieldCleaner, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { isFileName, parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'speakerdeck'
 
@@ -20,13 +20,12 @@ const deckRouteWords = ['player', 'embed']
 const slideSuffixRegex = /\?slide=([^&]+)$/i
 const legacyScriptPathRegex = /^\/embed\/([^/]+)\.js$/i
 
+type DeckFields = { slide?: string; title?: string }
+
 // One feed can embed the same deck at several slides. Without the slide those collapse into
 // identical placeholders, and the player url honours `?slide=`.
 // The public page needs the author and slug, which neither carrier names, so there is no `url`.
-const composeEmbed = (
-  deckId: string,
-  { slide, title }: { slide?: string; title?: string },
-): EmbedResolverResult => {
+const composeEmbed = (deckId: string, { slide, title }: DeckFields): EmbedResolverResult => {
   const query = composeQuery(slide ? { slide } : undefined)
 
   return {
@@ -61,9 +60,9 @@ export const speakerdeckScriptEmbedResolver = createMarkupEmbedResolver(
 // above with the same deck id.
 export const speakerdeckLegacyScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/embed/" i]`).join(', '),
-  (element) => {
-    const url = parseUrlOnHosts(attr(element, 'src'), hosts)
-    const deckId = url?.pathname.match(legacyScriptPathRegex)?.[1]
+  (element, context) => {
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
+    const deckId = legacyScriptPathRegex.exec(url?.pathname ?? '')?.[1]
 
     if (!deckId) {
       return
@@ -83,7 +82,7 @@ export const speakerdeckResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  const slide = getQueryParam(url.searchParams, 'slide')
+  const slide = getQueryParam(url, 'slide')
 
   return composeEmbed(deckId, { slide, title: attr(element, 'title') })
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { anyflipEmbedResolver, anyflipResolveEmbed } from './anyflip.js'
 
 describe('anyflipResolveEmbed', () => {
@@ -243,7 +243,7 @@ describeForEachParser('anyflipEmbedResolver', (parseHtml) => {
 
 describeForEachParser('anyflip pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -264,9 +264,9 @@ describeForEachParser('anyflip pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-src="https://online.anyflip.com/zruyy/qaan/index.html"
         data-embed-provider="anyflip"
         data-embed-id="zruyy/qaan"
+        data-embed-src="https://online.anyflip.com/zruyy/qaan/index.html"
         data-embed-url="https://anyflip.com/zruyy/qaan"
         data-embed-thumbnail="https://online.anyflip.com/zruyy/qaan/files/shot.jpg"
         data-embed-ratio="550/350"
@@ -284,9 +284,9 @@ describeForEachParser('anyflip pipeline', (parseHtml) => {
     ]
     const expected = html`
       <div
-        data-embed-src="https://online.anyflip.com/zruyy/qaan/index.html"
         data-embed-provider="anyflip"
         data-embed-id="zruyy/qaan"
+        data-embed-src="https://online.anyflip.com/zruyy/qaan/index.html"
         data-embed-url="https://anyflip.com/zruyy/qaan"
         data-embed-thumbnail="https://online.anyflip.com/zruyy/qaan/files/shot.jpg"
         data-enclosure=""

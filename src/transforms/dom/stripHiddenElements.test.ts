@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
-import { defaultRevealableSelectors } from '../../defaults.js'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { defaultRevealableSelectors } from '../../defaults/selectors.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { stripHiddenElements } from './stripHiddenElements.js'
 
@@ -486,7 +486,7 @@ describeForEachParser('stripHiddenElements', (parseHtml) => {
 
 describeForEachParser('stripHiddenElements through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should keep the slides of a slider hidden until its script starts', async () => {
@@ -519,8 +519,8 @@ describeForEachParser('stripHiddenElements through the pipeline', (parseHtml) =>
     `
     const expected = html`
       <div
-        data-embed-ratio="100/90"
         data-embed-src="https://docs.google.com/viewer?url=https%3A%2F%2Fexample.com%2Fwp-content%2Fuploads%2F2026%2F03%2Freport.pdf&embedded=true&hl=en"
+        data-embed-ratio="100/90"
       ></div>
     `
 

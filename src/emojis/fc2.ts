@@ -1,7 +1,6 @@
-import { parseUrl } from 'trousse'
 import type { EmojiResolver } from '../types.js'
 import { resolveEmojiImage } from '../utils/emojis.js'
-import { placeholderBaseUrl } from '../utils/urls.js'
+import { parseWrittenUrl } from '../utils/urls.js'
 
 const classSelector = 'img[class~="emoji" i][src*=".fc2.com/" i]'
 
@@ -25,7 +24,7 @@ export const fc2EmojiResolver: EmojiResolver = {
     'img[src*=".fc2.com/image/v/" i]',
   ].join(', '),
   extract: (element) => {
-    const host = parseUrl(element.getAttribute('src'), placeholderBaseUrl)?.hostname ?? ''
+    const host = parseWrittenUrl(element.getAttribute('src'))?.hostname ?? ''
 
     if (!element.matches(classSelector) && !pictogramHostRegex.test(host)) {
       return

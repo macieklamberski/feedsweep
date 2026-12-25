@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { repairCarrierUrl } from '../utils/urls.js'
 import {
   extractVimeoId,
@@ -152,14 +152,14 @@ describe('readVimeoEmbedSrc', () => {
     const value = 'https://vimeo.com/76979871/a52724358e'
     const expected = 'https://player.vimeo.com/video/76979871?h=a52724358e'
 
-    expect(readVimeoEmbedSrc(value)).toEqual(expected)
+    expect(readVimeoEmbedSrc(value, baseContext)).toEqual(expected)
   })
 
   it('should keep a decoded clip_id carrying a query in one path segment', () => {
     const value = 'http://vimeo.com/moogaloop.swf?clip_id=123%3Fautoplay%3D1%26muted%3D1'
     const expected = 'https://player.vimeo.com/video/123%3Fautoplay=1&muted=1'
 
-    expect(readVimeoEmbedSrc(value)).toEqual(expected)
+    expect(readVimeoEmbedSrc(value, baseContext)).toEqual(expected)
   })
 })
 
@@ -958,7 +958,7 @@ describeForEachParser('vimeoIframeEmbedResolver carrier title', (parseHtml) => {
 // resolver only through the pipeline.
 describeForEachParser('vimeo pages in a media element', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should frame a video shortcode naming a video page', async () => {
@@ -976,11 +976,11 @@ describeForEachParser('vimeo pages in a media element', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://vimeo.com/89946577"
-        data-embed-id="89946577"
         data-embed-provider="vimeo"
+        data-embed-id="89946577"
         data-embed-src="https://player.vimeo.com/video/89946577?loop=0"
+        data-embed-url="https://vimeo.com/89946577"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -991,7 +991,7 @@ describeForEachParser('vimeo pages in a media element', (parseHtml) => {
 // Only an enclosure test reaches the path where claiming a file url would cost a reader the video.
 describeForEachParser('vimeo through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

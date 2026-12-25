@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { stripLeadingIndentation } from './stripLeadingIndentation.js'
 
@@ -110,7 +110,7 @@ describeForEachParser('stripLeadingIndentation', (parseHtml) => {
 
 describeForEachParser('stripLeadingIndentation in the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml })
+    return tidyContent(value, { parseHtmlFn: parseHtml })
   }
 
   it('should strip a leading nbsp run from a paragraph', async () => {

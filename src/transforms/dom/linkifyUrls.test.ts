@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { parseHtml } from '../../parsers/linkedom.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { linkifyUrls } from './linkifyUrls.js'
 
@@ -26,19 +26,11 @@ describeForEachParser('linkifyUrls', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
-  it('should repair a bare url before the cleaner and show the repaired one', async () => {
-    const value = '<p>See https://example.com/album/title&source=gmail now</p>'
-    const context = {
-      ...baseContext,
-      cleanUrlFn: (url: string) => url,
-    }
-    const expected = html`
-      <p>See
-        <a href="https://example.com/album/title?source=gmail">https://example.com/album/title?source=gmail</a>
-        now</p>
-    `
+  it('should leave the text unlinked when the cleaner answers with nothing', async () => {
+    const value = '<p>See https://example.com/tracker and more</p>'
+    const context: TransformContext = { ...baseContext, cleanUrlFn: () => '' }
 
-    expect(await transform(value, context)).toEqualHtml(expected)
+    expect(await transform(value, context)).toEqualHtml(value)
   })
 
   it('should link URL with path and query', async () => {

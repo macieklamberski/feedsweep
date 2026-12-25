@@ -1,4 +1,4 @@
-import { composeQuery, getQueryParam, toMap } from 'trousse'
+import { composeQuery, getQueryParam, isAnyOf, toMap } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
@@ -17,7 +17,6 @@ const typeRoutes = toMap({
 })
 
 const playerPathRegex = /^\/outchain\/player\/?$/i
-const flashPlayerPathRegex = /^\/style\/swf\/widget\.swf$/i
 
 const sizes = {
   // Without `height` the player loads its list layout and fills its box. 250 shows the header,
@@ -44,14 +43,12 @@ const composeResult = (type: string, id: string): EmbedResolverResult | undefine
 // NetEase Cloud Music's outchain player, and the Flash widget it replaced, which names the song
 // as `sid` and renders nothing today.
 export const neteaseResolveEmbed: ResolveUrlEmbed = (url) => {
-  const query = url.searchParams
-
   if (playerPathRegex.test(url.pathname)) {
-    return composeResult(getQueryParam(query, 'type') ?? '', getQueryParam(query, 'id') ?? '')
+    return composeResult(getQueryParam(url, 'type') ?? '', getQueryParam(url, 'id') ?? '')
   }
 
-  if (flashPlayerPathRegex.test(url.pathname)) {
-    return composeResult(getQueryParam(query, 'type') ?? '', getQueryParam(query, 'sid') ?? '')
+  if (isAnyOf(url.pathname, '/style/swf/widget.swf')) {
+    return composeResult(getQueryParam(url, 'type') ?? '', getQueryParam(url, 'sid') ?? '')
   }
 }
 

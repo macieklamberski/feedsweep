@@ -33,7 +33,7 @@ const composePiktochartEmbed = (uid: string, title: string | undefined): EmbedRe
 }
 
 const piktochartResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const uid = url.pathname.match(embedPathRegex)?.[1]
+  const uid = embedPathRegex.exec(url.pathname)?.[1]
 
   if (!uid) {
     return

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
+import {
+  baseContext,
+  createProxyUnwrapFn,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../utils/tests.js'
 import {
   facebookAmpEmbedResolver,
   facebookBlockquoteEmbedResolver,
@@ -353,6 +359,96 @@ describeForEachParser('facebookWidgetEmbedResolver', (parseHtml) => {
       `
 
       expect(await extract(value)).toBeUndefined()
+    })
+  })
+
+  describe('the fallback as the feed ships it, before the paragraph passes', () => {
+    it('should read the caption from the loose link ahead of an empty paragraph', async () => {
+      const value = html`
+        <div
+          class="fb-post"
+          data-href="https://www.facebook.com/123456789/posts/987654321"
+          data-width="500"
+          data-show-text="true"
+        >
+          <blockquote
+            cite="https://www.facebook.com/123456789/posts/987654321"
+            class="fb-xfbml-parse-ignore"
+          >
+            <a
+              href="https://www.facebook.com/123456789/posts/987654321"
+              target="_blank"
+              >On our way to the coast in the morning!</a
+            >
+            <p></p>
+            Posted by
+            <a
+              href="https://www.facebook.com/app_scoped_user_id/123456789/"
+              target="_blank"
+              >Example Person</a
+            >
+            on&nbsp;<a
+              href="https://www.facebook.com/123456789/posts/987654321"
+              target="_blank"
+              >12 Mar 2019, 05:29</a
+            >
+          </blockquote>
+        </div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/123456789/posts/987654321',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/123456789/posts/987654321',
+        url: 'https://www.facebook.com/123456789/posts/987654321',
+        description: 'On our way to the coast in the morning!',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('a data-href written wrong', () => {
+    it('should read a post whose scheme lost its colon', async () => {
+      const value = html`
+        <div
+          class="fb-post"
+          data-href="https//www.facebook.com/BlowflyOfficial/posts/10153426898243990"
+        ></div>
+      `
+      const expected = html`
+        <div
+          data-embed-provider="facebook"
+          data-embed-id="https://www.facebook.com/BlowflyOfficial/posts/10153426898243990"
+          data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/BlowflyOfficial/posts/10153426898243990"
+          data-embed-url="https://www.facebook.com/BlowflyOfficial/posts/10153426898243990"
+        ></div>
+      `
+
+      expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    })
+  })
+
+  describe('a post behind a redirect matchUrlFn unwraps', () => {
+    const extractMatched = resolverExtractor(parseHtml, facebookWidgetEmbedResolver, {
+      ...baseContext,
+      matchUrlFn: createProxyUnwrapFn('redirect.example.org', 'u'),
+    })
+
+    it('should build the player from the post and keep the url as written', async () => {
+      const value = html`
+        <div
+          class="fb-post"
+          data-href="https://redirect.example.org/?u=https://www.facebook.com/BlowflyOfficial/posts/10153426898243990"
+        ></div>
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/BlowflyOfficial/posts/10153426898243990',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/BlowflyOfficial/posts/10153426898243990',
+        url: 'https://redirect.example.org/?u=https://www.facebook.com/BlowflyOfficial/posts/10153426898243990',
+      }
+
+      expect(await extractMatched(value)).toEqual(expected)
     })
   })
 })
@@ -723,6 +819,37 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should keep the query of an href with no scheme', async () => {
+      const value =
+        '<iframe src="https://www.facebook.com/plugins/video.php?href=www.facebook.com/watch/?v=10153231379946729"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/video.php?v=10153231379946729',
+        src: 'https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=10153231379946729',
+        url: 'https://www.facebook.com/watch/?v=10153231379946729',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep the host of an href with no scheme as written', async () => {
+      const value =
+        '<iframe src="https://www.facebook.com/plugins/post.php?href=www.facebook.com/PageName/posts/123"></iframe>'
+      const extractMatched = resolverExtractor(parseHtml, facebookIframeEmbedResolver, {
+        ...baseContext,
+        matchUrlFn: (url) => url.replace('://www.', '://'),
+      })
+      const expected: EmbedResolverResult = {
+        provider: 'facebook',
+        id: 'https://www.facebook.com/PageName/posts/123',
+        src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
+        url: 'https://www.facebook.com/PageName/posts/123',
+      }
+
+      expect(await extractMatched(value)).toEqual(expected)
+    })
+
     // The href rides as a query value, which `resolveUrlFn` never descends into, so the resolver
     // is the only thing that can give it a scheme. Refused outright it took the whole embed with
     // it, since the plugin url is what names the provider. The rebuilt src spells it in full.
@@ -736,7 +863,7 @@ describeForEachParser('facebookIframeEmbedResolver', (parseHtml) => {
         provider: 'facebook',
         id: 'https://www.facebook.com/PageName/posts/123',
         src: 'https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123',
-        url: '//www.facebook.com/PageName/posts/123',
+        url: 'https://www.facebook.com/PageName/posts/123',
       }
 
       expect(await extract(value)).toEqual(expected)
@@ -1571,7 +1698,7 @@ describe('facebookRenderHint', () => {
 // passes that know nothing about each other.
 describeForEachParser('facebook through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   // `<fb:post>` is an empty element, so the widget pass has to claim it before the empty-tag
@@ -1580,9 +1707,9 @@ describeForEachParser('facebook through the pipeline', (parseHtml) => {
     const value = '<fb:post href="https://www.facebook.com/PageName/posts/123"></fb:post>'
     const expected = html`
       <div
-        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123"
         data-embed-provider="facebook"
         data-embed-id="https://www.facebook.com/PageName/posts/123"
+        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123"
         data-embed-url="https://www.facebook.com/PageName/posts/123"
       ></div>
     `
@@ -1597,9 +1724,9 @@ describeForEachParser('facebook through the pipeline', (parseHtml) => {
       '&lt;iframe src="https://www.facebook.com/plugins/post.php?href=https%3A%2F%2Fwww.facebook.com%2FPageName%2Fposts%2F123"&gt;&lt;/iframe&gt;'
     const expected = html`
       <div
-        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123"
         data-embed-provider="facebook"
         data-embed-id="https://www.facebook.com/PageName/posts/123"
+        data-embed-src="https://www.facebook.com/plugins/post.php?href=https://www.facebook.com/PageName/posts/123"
         data-embed-url="https://www.facebook.com/PageName/posts/123"
       ></div>
     `

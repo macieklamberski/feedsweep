@@ -31,9 +31,7 @@ const composeEmbed = (videoId: string, parsed: URL): EmbedResolverResult => {
     provider,
     id: videoId,
     src: `https://rutube.ru/play/embed/${segment}${composeQuery(getQueryParams(parsed, rutubeEmbedParams))}`,
-    url: getQueryParam(parsed.searchParams, 'p')
-      ? undefined
-      : `https://rutube.ru/video/${segment}/`,
+    url: getQueryParam(parsed, 'p') ? undefined : `https://rutube.ru/video/${segment}/`,
     ...sizes.player,
   }
 }
@@ -42,8 +40,8 @@ export const rutubeResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // An id is a uuid with the dashes stripped, and the player still plays the all-digit ids the same
   // routes carried before.
   const videoId = playlistPathRegex.test(url.pathname)
-    ? getQueryParam(url.searchParams, 'pl_video')
-    : keepIfMatches(url.pathname.match(embedPathRegex)?.[1], hexRegex)
+    ? getQueryParam(url, 'pl_video')
+    : keepIfMatches(embedPathRegex.exec(url.pathname)?.[1], hexRegex)
 
   if (!videoId) {
     return

@@ -1,5 +1,10 @@
 import { getPathSegments, isAnyOf, isPlainObject } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  ResolveUrlEmbed,
+  TransformContext,
+} from '../types.js'
 import { attr, text } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
@@ -7,6 +12,7 @@ import {
   createMarkupEmbedResolver,
   createS9eEmbedResolver,
   createUrlEmbedResolver,
+  matchUrl,
 } from '../utils/widgets.js'
 
 const provider = 'reddit'
@@ -95,8 +101,9 @@ const parseTarget = (value: URL | undefined): RedditTarget | undefined => {
 }
 
 // A profile link, which names the poster and nothing embeddable.
-const parseAuthor = (value: string | undefined): string | undefined => {
-  const [segment, name, rest] = parseRedditPath(parseUrlOnHosts(value, hosts)) ?? []
+const parseAuthor = (value: string | undefined, context: TransformContext): string | undefined => {
+  const [segment, name, rest] =
+    parseRedditPath(parseUrlOnHosts(matchUrl(value, context), hosts)) ?? []
 
   if (
     readScope(segment) !== 'user' ||
@@ -126,14 +133,17 @@ const composeEmbed = (
 
 // Everything the widget states, read in one pass over its links. The loader embeds the first
 // permalink it finds and ignores the rest, so that anchor is the target here too.
-const readWidget = (element: Element): EmbedResolverResult | undefined => {
+const readWidget = (
+  element: Element,
+  context: TransformContext,
+): EmbedResolverResult | undefined => {
   let target: RedditTarget | undefined
   let title: string | undefined
   let author: string | undefined
 
   for (const anchor of element.querySelectorAll('a[href]')) {
     const href = attr(anchor, 'href')
-    const anchorTarget = parseTarget(parseUrlOnHosts(href, hosts))
+    const anchorTarget = parseTarget(parseUrlOnHosts(matchUrl(href, context), hosts))
 
     if (target === undefined) {
       target = anchorTarget
@@ -147,7 +157,7 @@ const readWidget = (element: Element): EmbedResolverResult | undefined => {
     }
 
     if (author === undefined) {
-      author = parseAuthor(href)
+      author = parseAuthor(href, context)
     }
   }
 
@@ -187,7 +197,10 @@ export const redditIframeEmbedResolver = createUrlEmbedResolver(hosts, redditRes
 // A forum's s9e MediaEmbed helper frame, naming the post as `{subreddit}/comments/{id}` in its
 // url fragment.
 export const redditS9eEmbedResolver = createS9eEmbedResolver('reddit', (fragment) => {
-  return redditResolveEmbed(new URL(`https://www.reddit.com/r/${fragment}`))
+  // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
+  const postUrl = new URL(`https://www.reddit.com/r/${fragment}`)
+
+  return redditResolveEmbed(postUrl)
 })
 
 // The player reports its height under a `resize.embed` type, first as 0 and then as the rendered

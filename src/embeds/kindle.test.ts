@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { kindleEmbedResolver, kindleResolveEmbed } from './kindle.js'
 
 describe('kindleResolveEmbed', () => {
@@ -16,7 +16,7 @@ describe('kindleResolveEmbed', () => {
         height: 550,
       }
 
-      expect(kindleResolveEmbed(value)).toEqual(expected)
+      expect(kindleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep a British storefront card on its reader host', () => {
@@ -29,7 +29,7 @@ describe('kindleResolveEmbed', () => {
         height: 550,
       }
 
-      expect(kindleResolveEmbed(value)).toEqual(expected)
+      expect(kindleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep a Canadian storefront card on its reader host', () => {
@@ -42,7 +42,7 @@ describe('kindleResolveEmbed', () => {
         height: 550,
       }
 
-      expect(kindleResolveEmbed(value)).toEqual(expected)
+      expect(kindleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep an Indian storefront card on its reader host', () => {
@@ -55,7 +55,7 @@ describe('kindleResolveEmbed', () => {
         height: 550,
       }
 
-      expect(kindleResolveEmbed(value)).toEqual(expected)
+      expect(kindleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep a German storefront card on its reader host', () => {
@@ -69,7 +69,7 @@ describe('kindleResolveEmbed', () => {
         height: 550,
       }
 
-      expect(kindleResolveEmbed(value)).toEqual(expected)
+      expect(kindleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep a Spanish storefront card on its reader host', () => {
@@ -83,7 +83,7 @@ describe('kindleResolveEmbed', () => {
         height: 550,
       }
 
-      expect(kindleResolveEmbed(value)).toEqual(expected)
+      expect(kindleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep an Italian storefront card on its reader host', () => {
@@ -97,7 +97,7 @@ describe('kindleResolveEmbed', () => {
         height: 550,
       }
 
-      expect(kindleResolveEmbed(value)).toEqual(expected)
+      expect(kindleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep a French storefront card on its reader host', () => {
@@ -111,7 +111,7 @@ describe('kindleResolveEmbed', () => {
         height: 550,
       }
 
-      expect(kindleResolveEmbed(value)).toEqual(expected)
+      expect(kindleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep a Brazilian storefront card on its reader host', () => {
@@ -125,7 +125,7 @@ describe('kindleResolveEmbed', () => {
         height: 550,
       }
 
-      expect(kindleResolveEmbed(value)).toEqual(expected)
+      expect(kindleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should keep a Mexican storefront card on its reader host', () => {
@@ -139,7 +139,7 @@ describe('kindleResolveEmbed', () => {
         height: 550,
       }
 
-      expect(kindleResolveEmbed(value)).toEqual(expected)
+      expect(kindleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it("should drop the publisher's associate tag and link code", () => {
@@ -153,7 +153,7 @@ describe('kindleResolveEmbed', () => {
         height: 550,
       }
 
-      expect(kindleResolveEmbed(value)).toEqual(expected)
+      expect(kindleResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 
@@ -161,7 +161,7 @@ describe('kindleResolveEmbed', () => {
     it('should ignore a card naming no ASIN', () => {
       const value = 'https://read.amazon.com/kp/card?preview=inline'
 
-      expect(kindleResolveEmbed(value)).toBeUndefined()
+      expect(kindleResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should use a malformed ASIN as written, even if the card answers an error', () => {
@@ -174,25 +174,19 @@ describe('kindleResolveEmbed', () => {
         height: 550,
       }
 
-      expect(kindleResolveEmbed(value)).toEqual(expected)
-    })
-
-    it('should ignore a url that does not parse', () => {
-      const value = 'https://read.amazon.com:abc/kp/card?asin=B08DGQCKF3'
-
-      expect(kindleResolveEmbed(value)).toBeUndefined()
+      expect(kindleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should ignore the card route under another path', () => {
       const value = 'https://read.amazon.com/x/kp/card?asin=B08DGQCKF3'
 
-      expect(kindleResolveEmbed(value)).toBeUndefined()
+      expect(kindleResolveEmbed(new URL(value))).toBeUndefined()
     })
 
     it('should ignore a route extending the card route', () => {
       const value = 'https://read.amazon.com/kp/cards?asin=B08DGQCKF3'
 
-      expect(kindleResolveEmbed(value)).toBeUndefined()
+      expect(kindleResolveEmbed(new URL(value))).toBeUndefined()
     })
   })
 
@@ -207,7 +201,7 @@ describe('kindleResolveEmbed', () => {
         height: 550,
       }
 
-      expect(kindleResolveEmbed(value)).toEqual(expected)
+      expect(kindleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should mint the card on any Amazon subdomain as written, even if it serves no card', () => {
@@ -220,7 +214,7 @@ describe('kindleResolveEmbed', () => {
         height: 550,
       }
 
-      expect(kindleResolveEmbed(value)).toEqual(expected)
+      expect(kindleResolveEmbed(new URL(value))).toEqual(expected)
     })
 
     it('should read the card route with a trailing slash', () => {
@@ -233,7 +227,7 @@ describe('kindleResolveEmbed', () => {
         height: 550,
       }
 
-      expect(kindleResolveEmbed(value)).toEqual(expected)
+      expect(kindleResolveEmbed(new URL(value))).toEqual(expected)
     })
   })
 })
@@ -318,6 +312,12 @@ describeForEachParser('kindleEmbedResolver', (parseHtml) => {
   })
 
   describe('sad paths', () => {
+    it('should ignore a url that does not parse', async () => {
+      const value = '<iframe src="https://read.amazon.com:abc/kp/card?asin=B08DGQCKF3"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
     it('should ignore the card route on a foreign host', async () => {
       const value = '<iframe src="https://evil.test/kp/card?asin=B08DGQCKF3"></iframe>'
 

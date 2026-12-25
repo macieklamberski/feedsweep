@@ -5,6 +5,8 @@ import {
   getQueryParam,
   getQueryParams,
   isAnyOf,
+  parseBuiltUrl,
+  toBuiltUrl,
 } from 'trousse'
 import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
@@ -37,7 +39,7 @@ export const extractSpreakerEmbed = (
   }
 
   for (const [param, kind] of Object.entries(embedKinds)) {
-    const id = getQueryParam(url.searchParams, param)
+    const id = getQueryParam(url, param)
 
     if (!id) {
       continue
@@ -65,7 +67,7 @@ export const spreakerResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const title = attr(element, 'title')
   const query = composeQuery({
     [embed.param]: embed.id,
-    ...getQueryParams(url.search, playerParams),
+    ...getQueryParams(url, playerParams),
   })
 
   // Both kinds name a page that takes the bare id and redirects to its canonical slugged form,
@@ -94,9 +96,10 @@ export const spreakerAnchorEmbedResolver = createMarkupEmbedResolver(
     // The resource is spelled as a query fragment, `data-resource="episode_id=42"`. The anchor's
     // own href can name the show while the resource names an episode.
     const resource = attr(element, 'data-resource')
-    const result = resource
-      ? spreakerResolveEmbed(new URL(`https://widget.spreaker.com/player?${resource}`))
+    const playerUrl = resource
+      ? parseBuiltUrl(toBuiltUrl(`https://widget.spreaker.com/player?${resource}`))
       : undefined
+    const result = playerUrl ? spreakerResolveEmbed(playerUrl) : undefined
 
     if (!result) {
       return

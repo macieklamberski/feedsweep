@@ -1,8 +1,8 @@
 import { composeQuery, getQueryParam, isAnyOf } from 'trousse'
-import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import type { EmbedResolverResult, ResolveUrlEmbed, TransformContext } from '../types.js'
 import { attr, text } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'pixiv'
 
@@ -32,17 +32,21 @@ const composeFrameUrl = (illustId: string): string => {
   return `https://embed.pixiv.net/oembed_iframe.php${composeQuery({ type: 'illust', id: illustId })}`
 }
 
-const findAnchor = (anchors: Array<Element>, pathRegex: RegExp): Element | undefined => {
+const findAnchor = (
+  anchors: Array<Element>,
+  pathRegex: RegExp,
+  context: TransformContext,
+): Element | undefined => {
   return anchors.find((anchor) => {
-    const url = parseUrlOnHosts(attr(anchor, 'href'), pageHosts)
+    const url = parseUrlOnHosts(matchUrl(attr(anchor, 'href'), context), pageHosts)
 
     return url && pathRegex.test(url.pathname)
   })
 }
 
 const pixivResolveEmbed: ResolveUrlEmbed = (url) => {
-  const route = url.pathname.match(framePathRegex)?.[1]?.toLowerCase()
-  const workId = getQueryParam(url.searchParams, 'id')
+  const route = framePathRegex.exec(url.pathname)?.[1]
+  const workId = getQueryParam(url, 'id')
 
   if (!route || !workId) {
     return
@@ -52,7 +56,7 @@ const pixivResolveEmbed: ResolveUrlEmbed = (url) => {
   const page = illustIdRegex.test(workId) ? `https://www.pixiv.net/artworks/${illustId}` : undefined
 
   // `type` picks the id space, and a novel's number reads the same as an illustration's.
-  if (route === 'oembed_iframe' && !isAnyOf(getQueryParam(url.searchParams, 'type'), 'illust')) {
+  if (isAnyOf(route, 'oembed_iframe') && !isAnyOf(getQueryParam(url, 'type'), 'illust')) {
     return
   }
 
@@ -71,7 +75,7 @@ const pixivResolveEmbed: ResolveUrlEmbed = (url) => {
 // mints the frame pixiv's oEmbed answer names for the same work.
 export const pixivScriptEmbedResolver = createMarkupEmbedResolver(
   loaderHosts.map((host) => `script[src*="${host}/source/embed.js" i][data-id]`).join(', '),
-  (element) => {
+  (element, context) => {
     const workId = attr(element, 'data-id')
     const size = attr(element, 'data-size') ?? ''
     const border = attr(element, 'data-border')
@@ -79,7 +83,7 @@ export const pixivScriptEmbedResolver = createMarkupEmbedResolver(
     // The selector matches a substring any host can carry. pixiv's loader also renders nothing
     // without all three attributes.
     if (
-      !parseUrlOnHosts(attr(element, 'src'), loaderHosts) ||
+      !parseUrlOnHosts(matchUrl(attr(element, 'src'), context), loaderHosts) ||
       !workId ||
       !isAnyOf(size, loaderSizes) ||
       !border
@@ -104,9 +108,9 @@ export const pixivScriptEmbedResolver = createMarkupEmbedResolver(
     // A block holding any anchor off pixiv is another publisher's markup and is neither read nor
     // removed.
     const isPixivBlock = anchors.every((anchor) => {
-      return parseUrlOnHosts(attr(anchor, 'href'), pageHosts)
+      return parseUrlOnHosts(matchUrl(attr(anchor, 'href'), context), pageHosts)
     })
-    const work = isPixivBlock ? findAnchor(anchors, workPathRegex) : undefined
+    const work = isPixivBlock ? findAnchor(anchors, workPathRegex, context) : undefined
     const result: EmbedResolverResult = {
       provider,
       id: illustId,
@@ -117,8 +121,8 @@ export const pixivScriptEmbedResolver = createMarkupEmbedResolver(
     }
 
     // The credits name the same work and would show as a second caption under the frame.
-    if (work) {
-      fallback?.remove()
+    if (work && fallback) {
+      return { ...result, companions: [fallback] }
     }
 
     return result

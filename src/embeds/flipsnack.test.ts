@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { flipsnackEmbedResolver } from './flipsnack.js'
 
 describeForEachParser('flipsnackEmbedResolver', (parseHtml) => {
@@ -234,7 +234,7 @@ describeForEachParser('flipsnackEmbedResolver', (parseHtml) => {
 
 describeForEachParser('flipsnack through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -251,10 +251,10 @@ describeForEachParser('flipsnack through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="480"
-        data-embed-id="fu8a6imu"
         data-embed-provider="flipsnack"
+        data-embed-id="fu8a6imu"
         data-embed-src="https://cdn.flipsnack.com/widget/v2/widget.html?hash=fu8a6imu"
+        data-embed-height="480"
       ></div>
     `
 

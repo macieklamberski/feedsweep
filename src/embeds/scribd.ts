@@ -1,7 +1,8 @@
 import {
   composeQuery,
-  decodeSegment,
+  decodePathSegment,
   encodePathSegment,
+  endsWithAnyOf,
   getPathSegments,
   getQueryParam,
   getQueryParams,
@@ -25,8 +26,6 @@ const hosts = ['scribd.com']
 const flashHosts = [...hosts, 'scribdassets.com']
 
 const documentIdMarkers = ['embeds', 'document', 'doc']
-
-const flashPlayerPathRegex = /\/scribdviewer\.swf$/i
 
 // A private document opens only with its `access_key`, and `start_page` is where reading starts.
 const playerParams = ['access_key', 'start_page']
@@ -62,7 +61,7 @@ const readDocumentId = (parsed: URL): string | undefined => {
   }
 
   // Decoded here, like the Flash `document_id`, so the player url encodes it once.
-  return decodeSegment(document) ?? document
+  return decodePathSegment(document) ?? document
 }
 
 // The modern player, `scribd.com/embeds/{id}/content`. `/doc/{id}` is the pre-2018 spelling of
@@ -75,7 +74,7 @@ export const scribdResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  const params = getQueryParams(url.search, playerParams)
+  const params = getQueryParams(url, playerParams)
 
   return { ...composeEmbed(document, params), title: attr(element, 'title') }
 }
@@ -84,11 +83,11 @@ export const scribdResolveEmbed: ResolveUrlEmbed = (url, element) => {
 export const scribdIframeEmbedResolver = createUrlEmbedResolver(hosts, scribdResolveEmbed)
 
 export const scribdFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  if (!flashPlayerPathRegex.test(url.pathname)) {
+  if (!endsWithAnyOf(url.pathname, '/scribdviewer.swf')) {
     return
   }
 
-  const queryDocument = getQueryParam(url.searchParams, 'document_id')
+  const queryDocument = getQueryParam(url, 'document_id')
   const document = queryDocument ?? flashVar(element, 'document_id')
 
   if (!document) {

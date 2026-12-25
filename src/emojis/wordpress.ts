@@ -1,3 +1,4 @@
+import { matchesHostPattern } from 'trousse'
 import type { EmojiResolver, UrlPattern } from '../types.js'
 import { attr, text } from '../utils/dom.js'
 import {
@@ -7,7 +8,6 @@ import {
   resolveEmojiElement,
   resolveEmojiImage,
 } from '../utils/emojis.js'
-import { matchesUrlPattern } from '../utils/urls.js'
 import { smiliesEmojiNames } from './smilies.js'
 
 const classSelector = 'img[class~="wp-smiley" i]'
@@ -37,7 +37,7 @@ export const wordpressEmojiResolver: EmojiResolver = {
     // A broken paste nests an emoji's markup inside another image's alt, which hands the class to
     // a real picture, often an Instagram photo. An outer file that is an emoji itself stays one.
     const src = element.getAttribute('src') ?? ''
-    const isEmojiFile = matchesUrlPattern(src, emojiFiles)
+    const isEmojiFile = matchesHostPattern(src, emojiFiles)
 
     if (!isEmojiFile && element.getAttribute('alt')?.trimStart().startsWith('<img')) {
       return
@@ -49,7 +49,7 @@ export const wordpressEmojiResolver: EmojiResolver = {
     // the alt tells the emoji set from the smilies even behind a lazy placeholder.
     const alt = attr(element, 'alt')
     const isEmojiSet =
-      matchesUrlPattern(src, coreEmojiFiles) || (alt !== undefined && isEmojiShaped(alt))
+      matchesHostPattern(src, coreEmojiFiles) || (alt !== undefined && isEmojiShaped(alt))
 
     return resolveEmojiImage(element, { isStrong: true, names, keepsPictures: !isEmojiSet })
   },

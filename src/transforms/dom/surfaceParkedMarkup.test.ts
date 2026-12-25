@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { surfaceParkedMarkup } from './surfaceParkedMarkup.js'
 
@@ -613,15 +613,15 @@ describeForEachParser('surfaceParkedMarkup', (parseHtml) => {
       `
       const expected = html`
         <div
-          data-embed-ratio="16/9"
-          data-embed-thumbnail="https://i.ytimg.com/vi/3gbUgwwCTeI/hqdefault.jpg"
-          data-embed-url="https://www.youtube.com/watch?v=3gbUgwwCTeI"
-          data-embed-id="3gbUgwwCTeI"
           data-embed-provider="youtube"
+          data-embed-id="3gbUgwwCTeI"
           data-embed-src="https://www.youtube.com/embed/3gbUgwwCTeI"
+          data-embed-url="https://www.youtube.com/watch?v=3gbUgwwCTeI"
+          data-embed-thumbnail="https://i.ytimg.com/vi/3gbUgwwCTeI/hqdefault.jpg"
+          data-embed-ratio="16/9"
         ></div>
       `
-      const result = await transformContent(value, {
+      const result = await tidyContent(value, {
         parseHtmlFn: parseHtml,
         baseUrl: 'https://example.com/feed/',
       })
@@ -644,7 +644,7 @@ describeForEachParser('surfaceParkedMarkup', (parseHtml) => {
       </blockquote>
       <p><a href="https://www.instagram.com/p/ABC123/">/p/ABC123/</a></p>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://www.instagram.com/feed',
     })
@@ -668,15 +668,15 @@ describeForEachParser('surfaceParkedMarkup', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-thumbnail="https://i.ytimg.com/vi/uxPH7CB19h0/hqdefault.jpg"
-        data-embed-url="https://www.youtube.com/watch?v=uxPH7CB19h0"
-        data-embed-id="uxPH7CB19h0"
         data-embed-provider="youtube"
+        data-embed-id="uxPH7CB19h0"
         data-embed-src="https://www.youtube.com/embed/uxPH7CB19h0"
+        data-embed-url="https://www.youtube.com/watch?v=uxPH7CB19h0"
+        data-embed-thumbnail="https://i.ytimg.com/vi/uxPH7CB19h0/hqdefault.jpg"
+        data-embed-ratio="16/9"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/feed/',
     })

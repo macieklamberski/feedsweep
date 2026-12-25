@@ -1,4 +1,6 @@
-import type { MaybePromise, Pattern } from 'trousse'
+import type { CleanUrlFn, MatchUrlFn, MaybePromise, Pattern, ResolveUrlFn } from 'trousse'
+
+export type { CleanUrlFn, MatchUrlFn, ResolveUrlFn } from 'trousse'
 
 export type EnclosureThumbnail = {
   url: string
@@ -23,8 +25,6 @@ export type Enclosure = {
   groupIndex?: number
 }
 
-export type ResolveUrlFn = (url: string, baseUrl: string | undefined) => string | undefined
-
 export type EmbedResolverResult = {
   provider: string
   id?: string
@@ -47,10 +47,19 @@ export type EmbedResolverResult = {
   duration?: number
 }
 
+// Markup beside the widget that its resolver read, removed once the widget takes its place.
+export type Companions = {
+  companions?: Array<ChildNode>
+}
+
 export type ResolveEmbed = (url: string, element?: Element) => EmbedResolverResult | undefined
 
 // The reader createUrlEmbedResolver calls, handed the carrier url it already parsed.
-export type ResolveUrlEmbed = (url: URL, element?: Element) => EmbedResolverResult | undefined
+export type ResolveUrlEmbed = (
+  url: URL,
+  element?: Element,
+  context?: TransformContext,
+) => (EmbedResolverResult & Companions) | undefined
 
 export type EmbedRenderHint = {
   provider: string
@@ -65,6 +74,10 @@ export type EmbedRenderHint = {
   // Query parameters that start playback, for a load that follows a person's click. They never
   // go on the placeholder's url, since a placeholder must not start on page load.
   autoplayParams?: Record<string, string>
+  // Query parameters a reader sets to the frame's drawn size in CSS pixels, over whatever the
+  // placeholder's url carries, when it loads the player after a click, so the player picks a size
+  // that fits the frame. A reader never writes them onto the placeholder's url.
+  sizeParams?: { width?: string; height?: string }
   // The `name` a reader gives the frame before it loads. A player that reads `window.name` to
   // open its message channel posts no ready message without it.
   frameName?: string
@@ -99,12 +112,6 @@ export type EmbedRef = { provider: string; id: string; url?: string; src?: strin
 export type EnrichEmbedFn = (
   embeds: Array<EmbedRef>,
 ) => MaybePromise<Array<Partial<EmbedResolverResult> | undefined>>
-
-export type EmbedResolver = {
-  kind: 'embed'
-  selector: string
-  extract: (element: Element) => MaybePromise<EmbedResolverResult | undefined>
-}
 
 // An attribute holding a url, read on the elements `selector` matches, or on any element that
 // carries it when there is no selector.
@@ -150,12 +157,6 @@ export type EnrichCiteFn = (
   cites: Array<CiteRef>,
 ) => MaybePromise<Array<Partial<CiteResolverResult> | undefined>>
 
-export type CiteResolver = {
-  kind: 'cite'
-  selector: string
-  extract: (element: Element) => MaybePromise<CiteResolverResult | undefined>
-}
-
 export type MediaResolverResult = {
   tag: 'video' | 'audio'
   src: string
@@ -165,17 +166,20 @@ export type MediaResolverResult = {
   height?: number
 }
 
-// A platform that ships its own media as a container naming the file by an id, with no url in
-// the markup.
-export type MediaResolver = {
-  kind: 'media'
-  selector: string
-  extract: (element: Element) => MaybePromise<MediaResolverResult | undefined>
-}
-
-export type WidgetResolver = EmbedResolver | MediaResolver | CiteResolver
-
 export type WidgetResolverResult = EmbedResolverResult | MediaResolverResult | CiteResolverResult
+
+// One resolver type for every widget. The step writes whatever result extract returns, so the
+// result's shape decides the form, and `kind` names the one kind the resolver is meant to produce.
+export type WidgetResolver = {
+  // Absent reads as block, for a resolver written before the field.
+  step?: 'block'
+  kind: 'embed' | 'media' | 'cite'
+  selector: string
+  extract: (
+    element: Element,
+    context: TransformContext,
+  ) => MaybePromise<(WidgetResolverResult & Companions) | undefined>
+}
 
 export type EmojiResolverResult =
   | { glyph: string } // Replaced by the text
@@ -189,8 +193,6 @@ export type EmojiResolver = {
   selector: string
   extract: (element: Element) => EmojiResolverResult | undefined
 }
-
-export type CleanUrlFn = (url: string) => string
 
 // The role a URL plays in the output, so safety policy and neutralization can differ:
 // a `link` (anchor href) and a `media` URL (asset src) need different inert sentinels.
@@ -236,9 +238,9 @@ export type TransformContext = {
   preservedPreClasses: Array<string>
   revealableSelectors: Array<string>
   fieldCleaners: Array<FieldCleaner>
-  resolveUrlFn: ResolveUrlFn
+  resolveUrlFn?: ResolveUrlFn
   cleanUrlFn?: CleanUrlFn
-  matchUrlFn?: CleanUrlFn
+  matchUrlFn?: MatchUrlFn
   assetProxyFn?: AssetProxyFn
   isSafeUrlFn?: IsSafeUrlFn
   enrichEmbedFn?: EnrichEmbedFn
@@ -254,17 +256,18 @@ export type StringTransform = (context: TransformContext) => (html: string) => M
 
 export type ParseHtmlFn = (html: string) => MaybePromise<Document>
 
-export type TransformContentOptions = {
+export type TidyContentOptions = {
   parseHtmlFn: ParseHtmlFn
   baseUrl?: string
   sameSiteUrls?: Array<string>
   feedImageUrls?: Array<string>
   enclosures?: Array<Enclosure>
-  resolveUrlFn?: ResolveUrlFn
+  resolveUrlFn?: ResolveUrlFn // Gets the url trousse repairUrl repaired
+  // Gives the form written to the output. An empty answer drops the url.
   cleanUrlFn?: CleanUrlFn
   // Cleans a url only to compare it with another, as every duplicate check and the emoji
   // recognition do. Defaults to cleanUrlFn. The output keeps the url cleanUrlFn gives.
-  matchUrlFn?: CleanUrlFn
+  matchUrlFn?: MatchUrlFn
   assetProxyFn?: AssetProxyFn
   isSafeUrlFn?: IsSafeUrlFn
   enrichEmbedFn?: EnrichEmbedFn

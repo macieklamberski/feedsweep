@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { videaEmbedResolver, videaResolveEmbed } from './videa.js'
 
 describe('videaResolveEmbed', () => {
@@ -170,7 +170,7 @@ describeForEachParser('videaEmbedResolver', (parseHtml) => {
 
 describeForEachParser('videa through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -186,8 +186,8 @@ describeForEachParser('videa through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-id="C6rvO1ZfIkfLILrI"
         data-embed-provider="videa"
+        data-embed-id="C6rvO1ZfIkfLILrI"
         data-embed-src="https://videa.hu/player?v=C6rvO1ZfIkfLILrI"
         data-embed-ratio="16/9"
       ></div>
@@ -208,8 +208,8 @@ describeForEachParser('videa through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-id="qgjdl0tABo6homHV"
         data-embed-provider="videa"
+        data-embed-id="qgjdl0tABo6homHV"
         data-embed-src="https://videa.hu/player?v=qgjdl0tABo6homHV"
         data-embed-ratio="16/9"
       ></div>

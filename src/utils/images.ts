@@ -7,19 +7,15 @@ import {
   isAnyOf,
   type Nullish,
   normalizeUrl,
+  parseMatchedUrl,
   parseUrl,
   toMap,
 } from 'trousse'
 import { extractVideoId, hosts as youtubeHosts } from '../embeds/youtube.js'
 import type { TransformContext } from '../types.js'
 import { pixelDimensionLimit } from './dom.js'
-import {
-  cleanMatchUrl,
-  isFileName,
-  isUsableSrc,
-  parseUrlOnHosts,
-  placeholderBaseUrl,
-} from './urls.js'
+import { getUrlHooks, isFileName, isUsableSrc, parseUrlOnHosts, parseWrittenUrl } from './urls.js'
+import { matchUrl } from './widgets.js'
 
 // The parser reads a bare `225w` with no url as that candidate's url, and a proxy 404s on it.
 // Jetpack's feed export keeps only the first url, `…768w, 225w, 563w`, while the page has them all.
@@ -69,6 +65,7 @@ const sizeKeywordRanks = toMap({
   preview: 0, // Dedups but never wins: full-size on some hosts
 })
 export const sizeKeywordLiterals = [...sizeKeywordRanks.keys()]
+
 const sizeKeywordLeafRegex = new RegExp(
   `^(?:${sizeKeywordLiterals.join('|')})(\\.[a-z0-9]+)?$`,
   'i',
@@ -111,6 +108,7 @@ const pathTransforms: Array<PathTransform> = [
 
 // phpBB's `download/file.php?id=` and Wikidot's `avatar.php?userid=` name the image in the query.
 const scriptExtensionLiterals = ['php', 'aspx', 'ashx', 'axd', 'cgi']
+
 const scriptLeafRegex = new RegExp(`\\.(?:${scriptExtensionLiterals.join('|')})$`, 'i')
 
 // Size and crop parameters an image service varies between renditions of one picture.
@@ -151,18 +149,20 @@ const dimensionLeafRegex = /^(.*__)?\d{1,5}x\d{1,5}(\.[a-z0-9]+)?$/i
 const dimensionSuffixRegex = /[-_]\d{1,5}x\d{1,5}(\.[a-z0-9]+)$/i
 
 // A key two renditions of one image share, whatever their size or crop. A proxied copy shares it
-// when the caller's matchUrlFn unwraps the proxy.
+// when the caller's matchUrlFn unwraps the proxy. An empty key names no image and equals no other.
 export const getImageFingerprint = (rawUrl: string, context?: TransformContext): string => {
-  const cleaned = cleanMatchUrl(rawUrl, context) ?? rawUrl
+  const compared = getUrlHooks(context).matchUrl(rawUrl, context?.baseUrl)
+
   // With stripScheme the result would not parse, so the scheme goes when the key is built.
-  const normalized = normalizeUrl(cleaned, {
+  const normalized = normalizeUrl(compared, {
     stripWww: true,
-    stripHash: true,
+    stripFragment: true,
     collapseSlashes: true,
     normalizeEncoding: true,
     normalizeUnicode: true,
   })
 
+  // biome-ignore lint/plugin/noUrlHookBypass: The matched url, normalized for comparison.
   const parsed = parseUrl(normalized)
 
   if (!parsed) {
@@ -210,6 +210,7 @@ export const getImageFingerprint = (rawUrl: string, context?: TransformContext):
 
 const urlPairRegex = /(?:^|[/_=-])(\d{2,5})x(\d{2,5})(?=[._\-&)?/]|$)/gi
 const queryPixelsRegex = /^\d{2,5}\b/
+
 const widthQueryParams = ['w', 'width']
 const heightQueryParams = ['h', 'height']
 
@@ -236,7 +237,7 @@ export const getUrlDimensions = (
 
   // Explicit w/h query params win. Otherwise the last WxH pair in the path or
   // filename (the rendition size sits after any path digits).
-  const url = parseUrl(src, placeholderBaseUrl)
+  const url = parseWrittenUrl(src)
   let width = readQueryPixels(url, widthQueryParams)
   let height = readQueryPixels(url, heightQueryParams)
 
@@ -257,7 +258,7 @@ export const getUrlSizeHint = (url: string): number => {
     return dimensions.width * dimensions.height
   }
 
-  const queryWidth = readQueryPixels(parseUrl(url, placeholderBaseUrl), widthQueryParams)
+  const queryWidth = readQueryPixels(parseWrittenUrl(url), widthQueryParams)
   if (queryWidth > 0) {
     return queryWidth
   }
@@ -268,7 +269,7 @@ export const getUrlSizeHint = (url: string): number => {
 const leafExtensionRegex = /\.[a-z0-9]+$/i
 
 export const getSizeKeywordRank = (url: string): number => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
+  const parsed = parseWrittenUrl(url)
 
   if (!parsed) {
     return 0
@@ -315,6 +316,7 @@ export type PosterEvidence = 'id' | 'stem' | 'same'
 // An id or a file name shorter than this, like a JW Player key or `video`, also turns up inside
 // unrelated file names.
 const minimumKeyLength = 6
+
 const extensionRegex = /\.[a-z0-9]{2,5}$/i
 // A size or a rendition word a file name ends with: `-300x250`, `-poster`, `_std`.
 const renditionSuffixRegex =
@@ -347,21 +349,19 @@ const createIdRegex = (id: string): RegExp => {
 
 // A file name without its extension and rendition suffixes, so `clip-300x250.jpg` and `clip.mp4`
 // share `clip` while a gallery's `clip_2.jpg` stays apart.
-const getFileStem = (url: string): string | undefined => {
-  const fileName = decodeUrl(parseUrl(url)?.pathname.split('/').at(-1) ?? '')
+const getFileStem = (url: URL | undefined): string | undefined => {
+  const fileName = decodeUrl(url?.pathname.split('/').at(-1) ?? '')
   const stem = fileName.replace(extensionRegex, '').toLowerCase().replace(renditionSuffixRegex, '')
 
   return stem || undefined
 }
 
-const getFolder = (url: string): string | undefined => {
-  const parsed = parseUrl(url)
-
-  if (!parsed) {
+const getFolder = (url: URL | undefined): string | undefined => {
+  if (!url) {
     return
   }
 
-  return `${parsed.host}${parsed.pathname.slice(0, parsed.pathname.lastIndexOf('/'))}`
+  return `${url.host}${url.pathname.slice(0, url.pathname.lastIndexOf('/'))}`
 }
 
 // Two stems name one picture when they are equal or one adds only a width, `clip-1280` and `clip`.
@@ -379,7 +379,7 @@ const isSameStem = (left: string, right: string): boolean => {
 }
 
 // The ids a player names: a placeholder carries data-embed-*, a raw iframe carries src.
-const getVideoIds = (video: Element): Array<string> => {
+const getVideoIds = (video: Element, context?: TransformContext): Array<string> => {
   const ids = new Set<string>()
   const dataId = video.getAttribute('data-embed-id')
 
@@ -389,7 +389,7 @@ const getVideoIds = (video: Element): Array<string> => {
 
   for (const attribute of ['data-embed-src', 'data-embed-url', 'src']) {
     const href = video.getAttribute(attribute)
-    const id = extractVideoId(parseUrlOnHosts(href, youtubeHosts))
+    const id = extractVideoId(parseUrlOnHosts(matchUrl(href, context), youtubeHosts))
 
     if (id) {
       ids.add(id)
@@ -399,7 +399,7 @@ const getVideoIds = (video: Element): Array<string> => {
   return [...ids].filter((id) => id.length >= minimumKeyLength)
 }
 
-const getVideoFileStems = (video: Element): Array<string> => {
+const getVideoFileStems = (video: Element, context?: TransformContext): Array<string> => {
   if (video.localName !== 'video') {
     return []
   }
@@ -407,7 +407,7 @@ const getVideoFileStems = (video: Element): Array<string> => {
   const stems: Array<string> = []
 
   for (const file of [video, ...video.querySelectorAll('source')]) {
-    const stem = getFileStem(file.getAttribute('src') ?? '')
+    const stem = getFileStem(parseMatchedUrl(matchUrl(file.getAttribute('src'), context)))
 
     if (stem && stem.length >= minimumKeyLength) {
       stems.push(stem)
@@ -440,8 +440,10 @@ export const findPosterEvidence = (
   context?: TransformContext,
 ): PosterEvidence | undefined => {
   const decoded = decodeUrl(src)
+  const image = parseMatchedUrl(matchUrl(src, context))
+  const stem = getFileStem(image) ?? ''
 
-  for (const id of getVideoIds(video)) {
+  for (const id of getVideoIds(video, context)) {
     if (createIdRegex(id).exec(decoded)) {
       return 'id'
     }
@@ -452,23 +454,21 @@ export const findPosterEvidence = (
   if (thumbnail) {
     // A generic name like YouTube's `hqdefault.jpg` repeats across videos, so only a file beside
     // the poster counts by name.
-    const stem = getFileStem(src) ?? ''
+    const poster = parseMatchedUrl(matchUrl(thumbnail, context))
     const isSameName =
-      getFolder(src) === getFolder(thumbnail) && isSameStem(stem, getFileStem(thumbnail) ?? '')
+      getFolder(image) === getFolder(poster) && isSameStem(stem, getFileStem(poster) ?? '')
 
-    if (
-      isSameName ||
-      getImageFingerprint(thumbnail, context) === getImageFingerprint(src, context)
-    ) {
+    const fingerprint = getImageFingerprint(src, context)
+    const isSameImage = fingerprint === getImageFingerprint(thumbnail, context)
+
+    if (isSameName || isSameImage) {
       return 'same'
     }
 
     return
   }
 
-  const stem = getFileStem(src) ?? ''
-
-  if (getVideoFileStems(video).some((videoStem) => isSameStem(stem, videoStem))) {
+  if (getVideoFileStems(video, context).some((videoStem) => isSameStem(stem, videoStem))) {
     return 'stem'
   }
 }

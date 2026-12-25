@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { podomaticEmbedResolver, podomaticResolveEmbed } from './podomatic.js'
 
 describe('podomaticResolveEmbed', () => {
@@ -266,7 +266,7 @@ describeForEachParser('podomaticEmbedResolver', (parseHtml) => {
 // test reaches the path where claiming a media url would cost a reader the audio.
 describeForEachParser('podomatic through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -277,8 +277,8 @@ describeForEachParser('podomatic through the pipeline', (parseHtml) => {
     const value = '<iframe src="https://www.podomatic.com/embed/html5/episode/10076958"></iframe>'
     const expected = html`
       <div
-        data-embed-id="episode/10076958"
         data-embed-provider="podomatic"
+        data-embed-id="episode/10076958"
         data-embed-src="https://podomatic.com/embed/html5/episode/10076958"
         data-embed-height="208"
       ></div>

@@ -1,7 +1,7 @@
-import type { EmbedResolver, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import type { EmbedResolverResult, ResolveUrlEmbed, WidgetResolver } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'aparat'
 
@@ -11,6 +11,7 @@ const sizes = {
 }
 
 const hosts = ['aparat.com']
+
 const scriptPathRegex = /^\/embed\/([^/]+)$/i
 const framePathRegex = /^\/video\/video\/embed\/videohash\/([^/]+)(?:\/vt\/frame)?\/?$/i
 
@@ -27,7 +28,7 @@ const composeEmbed = (videoHash: string): EmbedResolverResult => {
 }
 
 const readVideoHash = (url: URL | undefined, pathRegex: RegExp): string | undefined => {
-  return url?.pathname.match(pathRegex)?.[1]
+  return pathRegex.exec(url?.pathname ?? '')?.[1]
 }
 
 const aparatResolveEmbed: ResolveUrlEmbed = (url, element) => {
@@ -44,7 +45,7 @@ const aparatResolveEmbed: ResolveUrlEmbed = (url, element) => {
 }
 
 // Aparat's player iframe.
-export const aparatIframeEmbedResolver: EmbedResolver = createUrlEmbedResolver(
+export const aparatIframeEmbedResolver: WidgetResolver = createUrlEmbedResolver(
   hosts,
   aparatResolveEmbed,
 )
@@ -53,11 +54,11 @@ export const aparatIframeEmbedResolver: EmbedResolver = createUrlEmbedResolver(
 // Its src is `aparat.com/embed/{hash}`, usually with no companion iframe anywhere in the item.
 export const aparatScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/embed/" i]`).join(', '),
-  (element) => {
+  (element, context) => {
     // The selector guarantees the host substring is in the src, so only the host and the path
     // shape can reject here. The `data[rnddiv]` and `data[responsive]` query the facade carries
     // name the div the script would have written into, and say nothing about the video.
-    const script = parseUrlOnHosts(attr(element, 'src'), hosts)
+    const script = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
     const videoHash = readVideoHash(script, scriptPathRegex)
 
     if (!videoHash) {

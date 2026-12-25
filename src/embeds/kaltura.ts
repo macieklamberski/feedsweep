@@ -1,4 +1,11 @@
-import { composeQuery, encodePathSegment, getQueryParam, isAnyOf } from 'trousse'
+import {
+  composeQuery,
+  encodePathSegment,
+  filterQuery,
+  getQueryParam,
+  isAnyOf,
+  isHostOf,
+} from 'trousse'
 import type {
   EmbedRenderHint,
   EmbedResolverResult,
@@ -6,8 +13,8 @@ import type {
   ResolveUrlEmbed,
 } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { filterUrlQuery, parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { parseUrlOnHosts } from '../utils/urls.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'kaltura'
 
@@ -21,7 +28,7 @@ const hosts = ['kaltura.com']
 
 // The SaaS hosts all serve the player and the thumbnail from `cdnapisec.kaltura.com`; a regional
 // API host (`api.ca.kaltura.com`) serves them only itself, so the carrier's host is kept there.
-const saasHosts = new Set(['kaltura.com', 'www.kaltura.com', 'cdnapi.kaltura.com'])
+const saasHosts = ['kaltura.com', 'www.kaltura.com', 'cdnapi.kaltura.com']
 
 // The clip's start and end, as the embedIframeJs player and the embedPlaykitJs player read them.
 const playbackParams = [
@@ -46,8 +53,8 @@ type Entry = {
 }
 
 const readEntry = (parsed: URL | undefined): Entry | undefined => {
-  const partner = parsed?.pathname.match(partnerPathRegex)?.[1]
-  const entryId = getQueryParam(parsed?.searchParams, 'entry_id')
+  const partner = partnerPathRegex.exec(parsed?.pathname ?? '')?.[1]
+  const entryId = getQueryParam(parsed, 'entry_id')
 
   if (!parsed || !partner || !entryId) {
     return
@@ -63,10 +70,10 @@ const readEntry = (parsed: URL | undefined): Entry | undefined => {
 // The player path names the partner and the player config. Without `iframeembed=true` the same
 // route answers the auto-embed script, not a player.
 const composeEmbed = ({ partner, entryId, parsed }: Entry): EmbedResolverResult => {
-  const host = saasHosts.has(parsed.hostname) ? 'cdnapisec.kaltura.com' : parsed.hostname
+  const host = isHostOf(parsed, saasHosts) ? 'cdnapisec.kaltura.com' : parsed.hostname
   const query = composeQuery({ iframeembed: 'true', entry_id: entryId })
-  const hasToken = getQueryParam(parsed.searchParams, tokenParam) !== undefined
-  const kept = filterUrlQuery(
+  const hasToken = getQueryParam(parsed, tokenParam) !== undefined
+  const kept = filterQuery(
     parsed,
     (name) =>
       isAnyOf(name, tokenParam) || isAnyOf(name, widgetParams) || isAnyOf(name, playbackParams),
@@ -107,11 +114,11 @@ export const kalturaIframeEmbedResolver = createUrlEmbedResolver(hosts, kalturaR
 // the script, and the emptied div dies as an empty tag with the video.
 export const kalturaScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/p/" i]`).join(', '),
-  (element) => {
-    const scriptUrl = parseUrlOnHosts(attr(element, 'src'), hosts)
+  (element, context) => {
+    const scriptUrl = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
     const entry = readEntry(scriptUrl)
 
-    if (!entry || !isAnyOf(getQueryParam(entry.parsed.searchParams, 'autoembed'), 'true')) {
+    if (!entry || !isAnyOf(getQueryParam(entry.parsed, 'autoembed'), 'true')) {
       return
     }
 

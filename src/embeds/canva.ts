@@ -19,7 +19,7 @@ const sizes = {
 // the id nor the token addresses the design alone, so the id carries both. No thumbnail: its
 // route answers a challenge page to every client, a real browser included.
 export const canvaResolveEmbed: ResolveUrlEmbed = (url) => {
-  const match = url.pathname.match(designPathRegex)
+  const match = designPathRegex.exec(url.pathname)
 
   if (!match) {
     return

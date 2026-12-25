@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { reverbnationEmbedResolver, reverbnationResolveEmbed } from './reverbnation.js'
 
 describe('reverbnationResolveEmbed', () => {
@@ -327,7 +327,7 @@ describeForEachParser('reverbnationEmbedResolver', (parseHtml) => {
 // test reaches the path where claiming a media url would cost a reader the audio.
 describeForEachParser('reverbnation through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -345,8 +345,8 @@ describeForEachParser('reverbnation through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-id="artist_1018382"
         data-embed-provider="reverbnation"
+        data-embed-id="artist_1018382"
         data-embed-src="https://www.reverbnation.com/widget_code/html_widget/artist_1018382"
         data-embed-height="265"
       ></div>

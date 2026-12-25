@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { composeFileTitle, wikimediaEmbedResolver } from './wikimedia.js'
 
 describe('composeFileTitle', () => {
@@ -61,7 +61,8 @@ describeForEachParser('wikimediaEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    // The player and the poster are served by whichever wiki framed the file, Commons upload or not.
+    // The player and the poster are served by whichever
+    // wiki framed the file, Commons upload or not.
     it('should mint the player and the poster on the framing wiki', async () => {
       const value = html`
         <iframe
@@ -244,6 +245,22 @@ describeForEachParser('wikimediaEmbedResolver', (parseHtml) => {
     })
 
     // Commons spells one file `Odia_Mobile.webmhd.webm`, two extensions deep.
+    it('should keep a letter outside ASCII in the id as written', async () => {
+      const value =
+        '<iframe src="https://commons.wikimedia.org/wiki/File:Köln_Dom.webm?embedplayer=yes"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'wikimedia',
+        id: 'Köln_Dom.webm',
+        src: 'https://commons.wikimedia.org/wiki/File:Köln_Dom.webm?embedplayer=yes',
+        url: 'https://commons.wikimedia.org/wiki/File:Köln_Dom.webm',
+        thumbnail: 'https://commons.wikimedia.org/wiki/Special:FilePath/Köln_Dom.webm?width=960',
+        ratio: '16/9',
+        title: 'Köln Dom',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should keep every extension in the id', async () => {
       const value = html`
         <iframe
@@ -290,7 +307,7 @@ describeForEachParser('wikimediaEmbedResolver', (parseHtml) => {
 // the files it frames from upload.wikimedia.org.
 describeForEachParser('wikimedia through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

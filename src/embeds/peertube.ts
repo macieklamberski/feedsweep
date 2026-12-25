@@ -1,8 +1,8 @@
-import { composeQuery, getPathSegments, getQueryParams, isAnyOf, parseUrl } from 'trousse'
+import { composeQuery, getOrigin, getPathSegments, getQueryParams, isAnyOf } from 'trousse'
 import type { EmbedRenderHint } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { readOrigin, uuidRegex } from '../utils/urls.js'
-import { createMarkupEmbedResolver, readRepairedCarrierUrl } from '../utils/widgets.js'
+import { parseHostedUrl, uuidRegex } from '../utils/urls.js'
+import { createMarkupEmbedResolver, matchUrl, readCarrierUrl } from '../utils/widgets.js'
 
 const provider = 'peertube'
 
@@ -57,7 +57,7 @@ const readPathId = (segments: Array<string>): string | undefined => {
 }
 
 const parseVideo = (url: URL): PeertubeVideo | undefined => {
-  const origin = readOrigin(url)
+  const origin = getOrigin(url)
 
   if (!origin) {
     return
@@ -89,9 +89,9 @@ const peertubePlaylistParams = ['playlistPosition']
 // page loads the instance's whole page, header and comments around the player, so the src is
 // rebuilt either way.
 export const peertubeEmbedResolver = createMarkupEmbedResolver(
-  'iframe[src*="/videos/embed/" i], iframe[src*="/videos/watch/" i], iframe[src*="/w/" i], iframe[src*="/video-playlists/embed/" i]',
-  (element) => {
-    const url = parseUrl(readRepairedCarrierUrl(element))
+  'iframe[src]',
+  (element, context) => {
+    const url = parseHostedUrl(matchUrl(readCarrierUrl(element), context))
 
     if (!url) {
       return

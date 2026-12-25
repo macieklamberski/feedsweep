@@ -3,6 +3,7 @@ import {
   getQueryParam,
   getQueryParams,
   includesAnyOf,
+  isAnyOf,
   isHostOrSubdomainOf,
   toMap,
 } from 'trousse'
@@ -40,7 +41,6 @@ const urnPlayerPathRegex = /^\/(?:p\/[^/]+\/embed|play\/embed)\/?$/i
 // The page players, which name a media id in `id`: the retired per-show `videoembed` answers 404,
 // and `popupvideoplayer` is a live page that renders the same player as `/play/embed`.
 const retiredPlayerPathRegex = /^\/player\/tv\/[^/]+\/videoembed\/[^/]+$/i
-const popupPlayerPathRegex = /^\/play\/tv\/popupvideoplayer$/i
 
 const readBusinessUnit = (parsed: URL): string | undefined => {
   for (const [unit, host] of playerHosts) {
@@ -51,7 +51,7 @@ const readBusinessUnit = (parsed: URL): string | undefined => {
 }
 
 const composeEmbed = (urn: string | undefined, search: string): EmbedResolverResult | undefined => {
-  const unit = urn?.match(urnUnitRegex)?.[1]
+  const unit = urnUnitRegex.exec(urn ?? '')?.[1]
   const host = unit && playerHosts.get(unit.toLowerCase())
 
   if (!urn || !host) {
@@ -76,16 +76,16 @@ const composeEmbed = (urn: string | undefined, search: string): EmbedResolverRes
 
 const srgplayResolveEmbed: ResolveUrlEmbed = (url) => {
   if (urnPlayerPathRegex.test(url.pathname)) {
-    return composeEmbed(getQueryParam(url.searchParams, 'urn'), url.search)
+    return composeEmbed(getQueryParam(url, 'urn'), url.search)
   }
 
   const isRetired = retiredPlayerPathRegex.test(url.pathname)
 
-  if (!isRetired && !popupPlayerPathRegex.test(url.pathname)) {
+  if (!isRetired && !isAnyOf(url.pathname, '/play/tv/popupvideoplayer')) {
     return
   }
 
-  const mediaId = getQueryParam(url.searchParams, 'id')
+  const mediaId = getQueryParam(url, 'id')
 
   if (!mediaId) {
     return

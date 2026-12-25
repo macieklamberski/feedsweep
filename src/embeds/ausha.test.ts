@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { aushaEmbedResolver, aushaResolveEmbed } from './ausha.js'
 
 describe('aushaResolveEmbed', () => {
@@ -268,7 +268,7 @@ describeForEachParser('aushaEmbedResolver', (parseHtml) => {
 // test reaches the path where claiming a media url would cost a reader the audio.
 describeForEachParser('ausha through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -282,8 +282,8 @@ describeForEachParser('ausha through the pipeline', (parseHtml) => {
     const value = '<iframe src="https://player.ausha.co/?podcastId=BGKwJUJG8D9m&amp;v=3"></iframe>'
     const expected = html`
       <div
-        data-embed-id="podcast/BGKwJUJG8D9m"
         data-embed-provider="ausha"
+        data-embed-id="podcast/BGKwJUJG8D9m"
         data-embed-src="https://player.ausha.co/?podcastId=BGKwJUJG8D9m&amp;v=3"
         data-embed-height="220"
       ></div>

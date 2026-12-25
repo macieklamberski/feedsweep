@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildDeferredIframes } from './rebuildDeferredIframes.js'
 
@@ -55,7 +55,7 @@ describeForEachParser('rebuildDeferredIframes', (parseHtml) => {
   it('should surface a deferred embed into a placeholder end to end', async () => {
     const value = '<div data-frame-src="https://embed.example.org/graphic/"></div>'
     const expected = '<div data-embed-src="https://embed.example.org/graphic/"></div>'
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -189,7 +189,7 @@ describeForEachParser('rebuildDeferredIframes', (parseHtml) => {
 // Each case is a carrier copied from a corpus feed, which renders no player without the entry.
 describeForEachParser('video blocks rebuildDeferredIframes hands to the resolvers', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should resolve an Enfold video whose iframe waits in a text/html script', async () => {

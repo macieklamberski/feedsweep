@@ -1,4 +1,11 @@
-import { encodePathSegment, getPathSegments, isAnyOf, isPlainObject } from 'trousse'
+import {
+  encodePathSegment,
+  getPathSegments,
+  isAnyOf,
+  isPlainObject,
+  parseBuiltUrl,
+  toBuiltUrl,
+} from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
@@ -47,7 +54,8 @@ export const formmailerWidgetEmbedResolver = createMarkupEmbedResolver(
 
     const query = prefill.length ? `?${prefill.join('?')}` : ''
 
-    const url = parseUrlOnHosts(`https://${host}/fms/${encodePathSegment(hash)}${query}`, hosts)
+    const built = toBuiltUrl(`https://${host}/fms/${encodePathSegment(hash)}${query}`)
+    const url = parseUrlOnHosts(parseBuiltUrl(built), hosts)
 
     if (!url) {
       return

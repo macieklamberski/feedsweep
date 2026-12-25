@@ -11,6 +11,7 @@ const sizes = {
 }
 
 const hosts = ['player.glomex.com']
+
 const playerPathRegex = /^\/integration\/[^/]+\/(?:integration|iframe-player)\.html$/i
 
 // The url glomex's own loader builds from a `<glomex-player>` element. The host answers the same
@@ -42,8 +43,8 @@ const glomexResolveEmbed: ResolveUrlEmbed = (url) => {
     return
   }
 
-  const integrationId = getQueryParam(url.searchParams, 'integrationId')
-  const playlistId = getQueryParam(url.searchParams, 'playlistId')
+  const integrationId = getQueryParam(url, 'integrationId')
+  const playlistId = getQueryParam(url, 'playlistId')
 
   return readEmbed(integrationId, playlistId)
 }

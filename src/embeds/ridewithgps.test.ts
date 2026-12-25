@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { ridewithgpsEmbedResolver } from './ridewithgps.js'
 
 // Every `data-embed-*` field the placeholder carries, for the shapes that only resolve once the
@@ -212,6 +212,20 @@ describeForEachParser('ridewithgpsEmbedResolver', (parseHtml) => {
   })
 
   describe('edge cases', () => {
+    it('should keep a kind written in capitals as written', async () => {
+      const value = '<iframe src="https://ridewithgps.com/embeds?type=Route&id=38984773"></iframe>'
+      const expected: EmbedResolverResult = {
+        provider: 'ridewithgps',
+        id: 'Route/38984773',
+        src: 'https://ridewithgps.com/embeds?type=Route&id=38984773',
+        url: 'https://ridewithgps.com/routes/38984773',
+        thumbnail: 'https://ridewithgps.com/routes/38984773/thumb.png',
+        height: 700,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should ignore a kind that is only a property of Object.prototype', async () => {
       const value =
         '<iframe src="https://ridewithgps.com/embeds?type=constructor&undefined=38984773"></iframe>'
@@ -389,7 +403,7 @@ describeForEachParser('ridewithgpsEmbedResolver', (parseHtml) => {
 
 describeForEachParser('ridewithgps shapes the pipeline repairs first', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

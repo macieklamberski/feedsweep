@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   extractIvooxSubject,
   type IvooxSubject,
@@ -365,7 +365,7 @@ describeForEachParser('ivooxEmbedResolver', (parseHtml) => {
 // reader the audio.
 describeForEachParser('ivoox enclosures through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -396,7 +396,7 @@ describeForEachParser('ivoox enclosures through the pipeline', (parseHtml) => {
 // the carrier the url resolver has to be reached through, so the repair is asserted end to end.
 describeForEachParser('ivoox flash carriers through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should move a dead object player onto the current one', async () => {
@@ -412,9 +412,9 @@ describeForEachParser('ivoox flash carriers through the pipeline', (parseHtml) =
     `
     const expected = html`
       <div
-        data-embed-src="https://www.ivoox.com/player_ej_1617339_6_1.html"
         data-embed-provider="ivoox"
         data-embed-id="1617339"
+        data-embed-src="https://www.ivoox.com/player_ej_1617339_6_1.html"
         data-embed-height="200"
       ></div>
     `

@@ -1,11 +1,12 @@
-import { composeQuery, encodePathSegment, getQueryParam, parseUrl } from 'trousse'
-import type { ResolveEmbed } from '../types.js'
+import { composeQuery, encodePathSegment, getQueryParam, isHostOf } from 'trousse'
+import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { placeholderBaseUrl } from '../utils/urls.js'
+import { parseRepairedUrl } from '../utils/urls.js'
 import {
   createMarkupEmbedResolver,
   embedCarrierSelector,
-  readRepairedCarrierUrl,
+  matchUrl,
+  readCarrierUrl,
 } from '../utils/widgets.js'
 
 const provider = 'kindle'
@@ -22,14 +23,12 @@ const cardPathRegex = /^\/kp\/card\/?$/i
 
 // The Kindle preview card WordPress writes for an Amazon book, `read.amazon.com/kp/card?asin=…`.
 // The cover derives from the ASIN alone on Amazon's image host.
-export const kindleResolveEmbed: ResolveEmbed = (url, element) => {
-  const parsed = parseUrl(url, placeholderBaseUrl)
-
-  if (!parsed || !readerHostRegex.test(parsed.hostname) || !cardPathRegex.test(parsed.pathname)) {
+export const kindleResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  if (!isHostOf(url, readerHostRegex) || !cardPathRegex.test(url.pathname)) {
     return
   }
 
-  const asin = getQueryParam(parsed.searchParams, 'asin')
+  const asin = getQueryParam(url, 'asin')
 
   if (!asin) {
     return
@@ -39,8 +38,8 @@ export const kindleResolveEmbed: ResolveEmbed = (url, element) => {
   // a book sold only on another store, and each host's oEmbed answers for its own store only.
   return {
     provider,
-    id: `${parsed.hostname}/${asin}`,
-    src: `https://${parsed.hostname}/kp/card${composeQuery({ asin })}`,
+    id: `${url.hostname}/${asin}`,
+    src: `https://${url.hostname}/kp/card${composeQuery({ asin })}`,
     // The ASIN comes out of the query decoded, and it goes into a path.
     thumbnail: `https://m.media-amazon.com/images/P/${encodePathSegment(asin)}.01._SCLZZZZZZZ_.jpg`,
     ...sizes.card,
@@ -49,6 +48,11 @@ export const kindleResolveEmbed: ResolveEmbed = (url, element) => {
   }
 }
 
-export const kindleEmbedResolver = createMarkupEmbedResolver(embedCarrierSelector, (element) => {
-  return kindleResolveEmbed(readRepairedCarrierUrl(element), element)
-})
+export const kindleEmbedResolver = createMarkupEmbedResolver(
+  embedCarrierSelector,
+  (element, context) => {
+    const url = parseRepairedUrl(matchUrl(readCarrierUrl(element), context))
+
+    return url && kindleResolveEmbed(url, element)
+  },
+)

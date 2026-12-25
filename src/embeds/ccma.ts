@@ -1,4 +1,4 @@
-import { encodePathSegment } from 'trousse'
+import { encodePathSegment, isAnyOf, startsWithAnyOf } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, flashVar } from '../utils/dom.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
@@ -14,8 +14,6 @@ const hosts = [
 const embedPathRegex = /^\/3cat\/video\/([^/]+)\/embed\/?$/i
 const legacyEmbedPathRegex = /^\/video\/embed\/(super3\/)?(\d+)\/?$/i
 const audioEmbedPathRegex = /^\/audio\/embed\/([^/]+)\/?$/i
-const evpPlayerPathRegex = /^\/ria\/players\//i
-const svpPlayerPathRegex = /^\/svp2\/svp2\.swf$/i
 const svpObjectIdRegex = /^SVP(\d+)IE$/i
 
 const sizes = {
@@ -69,33 +67,33 @@ const readFlashVideoId = (element: Element | undefined, name: string): string | 
 // players, both dead: the EVP generation carrying `videoid` in its flashvars, and the older SVP2
 // carrying `VIDEO_ID`.
 export const ccmaResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const framedVideoId = url.pathname.match(embedPathRegex)?.[1]
+  const framedVideoId = embedPathRegex.exec(url.pathname)?.[1]
 
   if (framedVideoId) {
     return composeResult(framedVideoId)
   }
 
-  const legacyFramed = url.pathname.match(legacyEmbedPathRegex)
+  const legacyFramed = legacyEmbedPathRegex.exec(url.pathname)
 
   if (legacyFramed) {
     return composeResult(legacyFramed[2], !!legacyFramed[1])
   }
 
-  const audioId = url.pathname.match(audioEmbedPathRegex)?.[1]
+  const audioId = audioEmbedPathRegex.exec(url.pathname)?.[1]
 
   if (audioId) {
     return composeAudioResult(audioId)
   }
 
-  if (evpPlayerPathRegex.test(url.pathname)) {
+  if (startsWithAnyOf(url.pathname, '/ria/players/')) {
     return composeResult(readFlashVideoId(element, 'videoid'))
   }
 
-  if (svpPlayerPathRegex.test(url.pathname)) {
+  if (isAnyOf(url.pathname, '/svp2/svp2.swf')) {
     const objectId = attr(element?.closest('object'), 'id')
 
     return composeResult(
-      readFlashVideoId(element, 'VIDEO_ID') ?? objectId?.match(svpObjectIdRegex)?.[1],
+      readFlashVideoId(element, 'VIDEO_ID') ?? svpObjectIdRegex.exec(objectId ?? '')?.[1],
     )
   }
 }

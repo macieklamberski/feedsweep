@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { baseContext, describeForEachParser, html, queryElement } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html, queryElement } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { stripDuplicateTitleHeading } from './stripDuplicateTitleHeading.js'
 
@@ -222,6 +222,27 @@ describeForEachParser('stripDuplicateTitleHeading', (parseHtml) => {
       const value = html`
         <img src="https://example.com/cover.jpg">
         <h1>Breaking News Today</h1>
+        <p>Body.</p>
+      `
+      const context: TransformContext = { ...baseContext, articleTitle: 'Breaking News Today' }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    it('should leave a matching heading alone when a placeholder precedes it', async () => {
+      const value = html`
+        <div data-embed-provider="youtube" data-embed-id="abc123"></div>
+        <h1>Breaking News Today</h1>
+        <p>Body.</p>
+      `
+      const context: TransformContext = { ...baseContext, articleTitle: 'Breaking News Today' }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    it('should leave a matching heading alone when it holds a placeholder', async () => {
+      const value = html`
+        <h1>Breaking News Today<div data-embed-provider="youtube" data-embed-id="abc123"></div></h1>
         <p>Body.</p>
       `
       const context: TransformContext = { ...baseContext, articleTitle: 'Breaking News Today' }

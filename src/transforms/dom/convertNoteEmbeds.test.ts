@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { convertNoteEmbeds } from './convertNoteEmbeds.js'
 
@@ -229,13 +229,13 @@ describeForEachParser('convertNoteEmbeds', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-src="https://note.com/embed/notes/n1234"
         data-embed-provider="notecom"
         data-embed-id="n1234"
+        data-embed-src="https://note.com/embed/notes/n1234"
         data-embed-url="https://note.com/n/n1234"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://note.com/user/n/n1234',
     })
@@ -256,7 +256,7 @@ describeForEachParser('convertNoteEmbeds', (parseHtml) => {
       ></figure>
     `
     const expected = '<iframe src="about:blank"></iframe>'
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://note.com/user/n/n1234',
     })
@@ -276,9 +276,9 @@ describeForEachParser('convertNoteEmbeds', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-provider="youtube"
         data-embed-id="dQw4w9WgXcQ"
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
         data-embed-url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
         data-embed-ratio="16/9"
@@ -287,7 +287,7 @@ describeForEachParser('convertNoteEmbeds', (parseHtml) => {
 
     // The two parsers write these five attributes in opposite orders, jsdom keeping the order
     // they were set in and linkedom reversing it, so the comparison has to ignore order.
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://note.com/user/n/n1234',
     })
@@ -307,7 +307,7 @@ describeForEachParser('convertNoteEmbeds', (parseHtml) => {
     `
     const expected = '<div data-embed-src="https://codepen.io/oclockten/pen/zxqLGrz"></div>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   it('should be idempotent', async () => {

@@ -8,7 +8,7 @@ import {
 } from 'trousse'
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { alphanumericRegex, lettersRegex, parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchNestedUrl } from '../utils/widgets.js'
 
 const provider = 'figma'
 
@@ -48,7 +48,7 @@ const readFileEmbed = (url: URL): EmbedResolverResult | undefined => {
     return
   }
 
-  const params = getQueryParams(url.search, contentParams)
+  const params = getQueryParams(url, contentParams)
   const path = `${kind}/${key}/${name}`
   // Figma renamed the `file` route to `design`, and both name one file, so they share one key.
   const idKind = isAnyOf(kind, 'file') ? 'design' : kind
@@ -65,13 +65,15 @@ const readFileEmbed = (url: URL): EmbedResolverResult | undefined => {
   }
 }
 
-const resolveEmbed: ResolveUrlEmbed = (url) => {
+const resolveEmbed: ResolveUrlEmbed = (url, _element, context) => {
   const segments = getPathSegments(url)
   const [route] = segments
 
   if (segments.length === 1 && isAnyOf(route, 'embed')) {
-    // The wrapper frames whatever its `url` names, so a value off figma is refused and never minted.
-    const wrapped = parseUrlOnHosts(getQueryParam(url.searchParams, 'url'), fileHosts, isHostOf)
+    // The wrapper frames whatever its `url` names, so
+    // a value off figma is refused and never minted.
+    const nested = matchNestedUrl(getQueryParam(url, 'url'), url, context)
+    const wrapped = parseUrlOnHosts(nested, fileHosts, isHostOf)
 
     if (!wrapped) {
       return

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { educaplayEmbedResolver } from './educaplay.js'
 
 describeForEachParser('educaplayEmbedResolver', (parseHtml) => {
@@ -300,7 +300,7 @@ describeForEachParser('educaplayEmbedResolver', (parseHtml) => {
 
 describeForEachParser('educaplay through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should replace the retired html5 player with a game placeholder', async () => {
@@ -314,11 +314,11 @@ describeForEachParser('educaplay through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="690"
-        data-embed-id="4582251"
         data-embed-provider="educaplay"
+        data-embed-id="4582251"
         data-embed-src="https://www.educaplay.com/game/4582251-el_universo.html"
         data-embed-url="https://www.educaplay.com/learning-resources/4582251-el_universo.html"
+        data-embed-height="690"
       ></div>
     `
 

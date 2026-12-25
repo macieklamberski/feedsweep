@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   buzzsproutIframeEmbedResolver,
   buzzsproutResolveEmbed,
@@ -74,9 +74,7 @@ describeForEachParser('buzzsproutScriptEmbedResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
-  })
 
-  describe('happy paths, show player', () => {
     // The div this script fills is empty, so refusing it deletes the player outright rather than
     // leaving a generic placeholder the way the url-keyed resolver does.
     it('should build the show placeholder from a script naming the podcast alone', async () => {
@@ -200,7 +198,7 @@ describeForEachParser('buzzsproutIframeEmbedResolver', (parseHtml) => {
 // audio on the same host as the episode page, one extension apart.
 describeForEachParser('buzzsprout through the pipeline', (parseHtml) => {
   const convert = (enclosures: Array<{ url: string; type: string }>) => {
-    return transformContent('<p>Body</p>', {
+    return tidyContent('<p>Body</p>', {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

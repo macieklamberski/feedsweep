@@ -1,4 +1,4 @@
-import { getPathSegments, isAnyOf, toMap } from 'trousse'
+import { getPathSegments, isAnyOf, type MatchedUrl, toMap } from 'trousse'
 import type { EmbedRenderHint, FieldCleaner, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
@@ -55,7 +55,7 @@ export const extractWistiaEmbed = (
 // The media a `src` names, for the carriers the factory never sees: a `<script>` and an `<iframe>`
 // are matched on a substring of their path, so the host is the only thing telling Wistia's own
 // `/embed/medias/{id}` from a foreign path that spells it.
-export const readSrcMediaId = (src: string | undefined): string | undefined => {
+export const readSrcMediaId = (src: MatchedUrl | undefined): string | undefined => {
   const url = parseUrlOnHosts(src, hosts)
 
   if (!url) {

@@ -8,10 +8,15 @@ import {
   isHostOf,
   trimObject,
 } from 'trousse'
-import type { EmbedResolverResult, FieldCleaner, ResolveUrlEmbed } from '../types.js'
+import type {
+  EmbedResolverResult,
+  FieldCleaner,
+  ResolveUrlEmbed,
+  TransformContext,
+} from '../types.js'
 import { attr, text } from '../utils/dom.js'
 import { alphanumericRegex, isFileName, parseUrlOnHosts, uuidRegex } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'codepen'
 
@@ -110,7 +115,7 @@ const parseTarget = (value: URL | undefined): CodepenTarget | undefined => {
   }
 
   const user = readUser(rawUser)
-  const queryToken = getQueryParam(parsed.searchParams, 'token')
+  const queryToken = getQueryParam(parsed, 'token')
   // A query token comes out decoded, and it goes into a path beside the raw path spelling.
   const token = pathToken ?? (queryToken ? encodePathSegment(queryToken) : undefined)
 
@@ -120,7 +125,7 @@ const parseTarget = (value: URL | undefined): CodepenTarget | undefined => {
     user,
     ownerPath: user && (isTeam ? `team/${user}` : user),
     playerOwner: isTeam ? `team/${rawUser}` : rawUser,
-    key: getQueryParam(parsed.searchParams, 'key'),
+    key: getQueryParam(parsed, 'key'),
     token,
     isEditor,
   }
@@ -128,7 +133,7 @@ const parseTarget = (value: URL | undefined): CodepenTarget | undefined => {
 
 // The key opens a private pen, so it travels with the player and the page alike.
 const composePenQuery = (target: CodepenTarget): string => {
-  return composeQuery(trimObject({ key: target.key }, Boolean))
+  return composeQuery(trimObject({ key: target.key }, { keep: Boolean }))
 }
 
 const composeThumbnail = (target: CodepenTarget): string => {
@@ -173,7 +178,10 @@ const composeEmbed = (
 
 // `data-slug-hash` is what the dialog writes today and `data-href` what it wrote before, holding
 // the pen's whole url. A prefill block carries neither.
-const readPenReference = (element: Element): CodepenTarget | undefined => {
+const readPenReference = (
+  element: Element,
+  context: TransformContext,
+): CodepenTarget | undefined => {
   const slug = attr(element, 'data-slug-hash')
 
   if (slug) {
@@ -192,13 +200,16 @@ const readPenReference = (element: Element): CodepenTarget | undefined => {
   const isSlug = alphanumericRegex.test(href)
 
   return (
-    parseTarget(parseUrlOnHosts(href, hosts, isHostOf)) ??
+    parseTarget(parseUrlOnHosts(matchUrl(href, context), hosts, isHostOf)) ??
     (isSlug ? { kind: 'embed', slug: href } : undefined)
   )
 }
 
-const readWidget = (element: Element): EmbedResolverResult | undefined => {
-  const reference = readPenReference(element)
+const readWidget = (
+  element: Element,
+  context: TransformContext,
+): EmbedResolverResult | undefined => {
+  const reference = readPenReference(element, context)
 
   if (!reference) {
     return
@@ -217,7 +228,7 @@ const readWidget = (element: Element): EmbedResolverResult | undefined => {
   // The loader follows the sentence's own link, whose text is the pen's name in an intact snippet.
   for (const anchor of element.querySelectorAll('a[href]')) {
     const href = attr(anchor, 'href')
-    const link = parseUrlOnHosts(href, hosts, isHostOf)
+    const link = parseUrlOnHosts(matchUrl(href, context), hosts, isHostOf)
     const target = parseTarget(link)
 
     if (target?.kind !== 'pen' || target.slug !== slug) {

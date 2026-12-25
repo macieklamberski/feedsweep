@@ -3,7 +3,7 @@ import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../t
 import { attr } from '../utils/dom.js'
 import { iframeResizerHeightRequest, readIframeResizerHeight } from '../utils/hints.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = '123formbuilder'
 
@@ -27,7 +27,7 @@ const composeEmbed = (formId: string): EmbedResolverResult => {
 // `my-contact-form-{id}.html`, which redirects onto the same host.
 export const oneTwoThreeFormBuilderResolveEmbed: ResolveUrlEmbed = (url) => {
   const pathname = url.pathname
-  const formId = pathname.match(formPathRegex)?.[1] ?? pathname.match(legacyFramePathRegex)?.[1]
+  const formId = formPathRegex.exec(pathname)?.[1] ?? legacyFramePathRegex.exec(pathname)?.[1]
 
   if (!formId) {
     return
@@ -40,9 +40,9 @@ export const oneTwoThreeFormBuilderResolveEmbed: ResolveUrlEmbed = (url) => {
 // the loader writes carries the host page's address in `ref`, so the form page is minted instead.
 export const oneTwoThreeFormBuilderScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/embed/" i]`).join(', '),
-  (element) => {
-    const loader = parseUrlOnHosts(attr(element, 'src'), hosts)
-    const formId = loader?.pathname.match(loaderPathRegex)?.[1]
+  (element, context) => {
+    const loader = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
+    const formId = loaderPathRegex.exec(loader?.pathname ?? '')?.[1]
 
     if (!loader || !formId) {
       return
@@ -52,7 +52,7 @@ export const oneTwoThreeFormBuilderScriptEmbedResolver = createMarkupEmbedResolv
     // in an overlay from a text link, which is chrome.
     if (
       !isAnyOf(attr(element, 'data-role'), 'form') ||
-      isAnyOf(getQueryParam(loader.searchParams, 'type'), 'lightbox')
+      isAnyOf(getQueryParam(loader, 'type'), 'lightbox')
     ) {
       return
     }

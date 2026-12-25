@@ -62,8 +62,8 @@ export const nprResolveEmbed: ResolveUrlEmbed = (url) => {
     const [storyName, mediaName] = videoRoute
 
     return composeVideoEmbed(
-      getQueryParam(url.searchParams, storyName) ?? '',
-      getQueryParam(url.searchParams, mediaName) ?? '',
+      getQueryParam(url, storyName) ?? '',
+      getQueryParam(url, mediaName) ?? '',
     )
   }
 
@@ -86,7 +86,7 @@ export const nprFlashResolveEmbed: ResolveUrlEmbed = (url) => {
   }
 
   // Some carriers join the query with `;`, so `m` would read `365995120;t=audio`.
-  const params = new URLSearchParams(url.search.replaceAll(';', '&'))
+  const params = url.search.replaceAll(';', '&')
 
   const storyId = getQueryParam(params, 'i') ?? ''
   const mediaId = getQueryParam(params, 'm') ?? ''

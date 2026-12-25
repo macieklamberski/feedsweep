@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { slideserveEmbedResolver } from './slideserve.js'
 
 describeForEachParser('slideserveEmbedResolver', (parseHtml) => {
@@ -224,7 +224,7 @@ describeForEachParser('slideserveEmbedResolver', (parseHtml) => {
 
 describeForEachParser('slideserve through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -242,10 +242,10 @@ describeForEachParser('slideserve through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="300/271"
-        data-embed-id="12675"
         data-embed-provider="slideserve"
+        data-embed-id="12675"
         data-embed-src="https://www.slideserve.com/embed/12675"
+        data-embed-ratio="300/271"
         data-embed-title="GRADUACIO"
       ></div>
     `

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
 import { parseHtml } from '../../parsers/linkedom.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { stripInterBlockBreaks } from './stripInterBlockBreaks.js'
 
@@ -169,6 +169,62 @@ describeForEachParser('stripInterBlockBreaks', (parseHtml) => {
         </a>
         Have fun!
       </p>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should remove br between an embed placeholder and following bare text', async () => {
+    const value = '<div data-embed-provider="youtube" data-embed-id="abc123"></div><br>Caption text'
+    const expected = '<div data-embed-provider="youtube" data-embed-id="abc123"></div>Caption text'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should remove br between an unclaimed frame placeholder and following bare text', async () => {
+    const value = '<div data-embed-src="https://example.com/embed/1"></div><br>Caption text'
+    const expected = '<div data-embed-src="https://example.com/embed/1"></div>Caption text'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should remove br between a cite placeholder and following bare text', async () => {
+    const value = html`
+      <div data-cite-provider="wordpress" data-cite-url="https://example.com/post"></div>
+      <br>
+      Caption text
+    `
+    const expected = html`
+      <div data-cite-provider="wordpress" data-cite-url="https://example.com/post"></div>
+      Caption text
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should remove br between a file placeholder and following bare text', async () => {
+    const value = html`
+      <div data-file-url="https://example.com/report.pdf" data-file-name="report.pdf"></div>
+      <br>
+      Caption text
+    `
+    const expected = html`
+      <div data-file-url="https://example.com/report.pdf" data-file-name="report.pdf"></div>
+      Caption text
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should remove br between a span holding only a placeholder and following bare text', async () => {
+    const value = html`
+      <span><div data-embed-provider="youtube" data-embed-id="abc123"></div></span>
+      <br>
+      Caption text
+    `
+    const expected = html`
+      <span><div data-embed-provider="youtube" data-embed-id="abc123"></div></span>
+      Caption text
     `
 
     expect(await transform(value)).toEqualHtml(expected)
@@ -358,7 +414,7 @@ describe('stripInterBlockBreaks in a colgroup', () => {
 
 describeForEachParser('stripInterBlockBreaks after convertEmojis', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml })
+    return tidyContent(value, { parseHtmlFn: parseHtml })
   }
 
   it('should remove br between two block elements', async () => {

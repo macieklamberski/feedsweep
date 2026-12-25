@@ -2,7 +2,7 @@ import { encodePathSegment } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, keepIfMatches } from '../utils/dom.js'
 import { alphanumericRegex, parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'vidyard'
 
@@ -33,7 +33,7 @@ const composeEmbed = (uuid: string, thumbnail?: string): EmbedResolverResult => 
 const vidyardResolveEmbed: ResolveUrlEmbed = (url) => {
   // Every carrier names the video with the same uuid, so one key serves them. The alphabet is what
   // refuses `{uuid}.jpg` and `{uuid}.js`, which share the player's root segment.
-  const uuid = keepIfMatches(url.pathname.match(playerPathRegex)?.[1], alphanumericRegex)
+  const uuid = keepIfMatches(playerPathRegex.exec(url.pathname)?.[1], alphanumericRegex)
 
   if (!uuid) {
     return
@@ -66,10 +66,10 @@ export const vidyardImageEmbedResolver = createMarkupEmbedResolver(
 // player in its own place. The script does not survive a feed, so nothing renders.
 export const vidyardScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/" i]`).join(', '),
-  (element) => {
+  (element, context) => {
     // The selector matches a substring any host can carry, so the host is checked here.
-    const parsed = parseUrlOnHosts(attr(element, 'src'), hosts)
-    const uuid = parsed?.pathname.match(scriptPathRegex)?.[1]
+    const parsed = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
+    const uuid = scriptPathRegex.exec(parsed?.pathname ?? '')?.[1]
 
     if (!uuid) {
       return

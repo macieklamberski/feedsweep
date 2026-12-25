@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { issuuIframeEmbedResolver, issuuWidgetEmbedResolver } from './issuu.js'
 
 describeForEachParser('issuuWidgetEmbedResolver', (parseHtml) => {
@@ -762,7 +762,7 @@ describeForEachParser('issuuIframeEmbedResolver carrier title', (parseHtml) => {
 
 describeForEachParser('the Flash reader through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should turn the object and its nested embed into one placeholder', async () => {
@@ -787,12 +787,12 @@ describeForEachParser('the Flash reader through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-title="Ramarro, supermasohero, in Moscow"
-        data-embed-ratio="5/3"
-        data-embed-url="https://issuu.com/giuseppepalumbo/docs/ramarromosca"
-        data-embed-id="giuseppepalumbo/ramarromosca"
         data-embed-provider="issuu"
+        data-embed-id="giuseppepalumbo/ramarromosca"
         data-embed-src="https://e.issuu.com/embed.html?u=giuseppepalumbo&amp;d=ramarromosca"
+        data-embed-url="https://issuu.com/giuseppepalumbo/docs/ramarromosca"
+        data-embed-ratio="5/3"
+        data-embed-title="Ramarro, supermasohero, in Moscow"
       ></div>
     `
 

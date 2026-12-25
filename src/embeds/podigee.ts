@@ -1,9 +1,9 @@
-import { getPathSegments, isAnyOf, isPlainObject, isString, parseUrl } from 'trousse'
+import { getPathSegments, isAnyOf, isHostOf, isPlainObject, isString, parseJson } from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { isPlayerJsReady, playerJsPlayRequest, readPixels } from '../utils/hints.js'
-import { placeholderBaseUrl, repairUrl } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { parseRepairedUrl } from '../utils/urls.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'podigee'
 
@@ -45,12 +45,10 @@ const composeEmbed = (parsed: URL, episode?: string): EmbedResolverResult => {
 // the markup holds the data and those keep the generic treatment.
 export const podigeeScriptEmbedResolver = createMarkupEmbedResolver(
   'script.podigee-podcast-player[data-configuration]',
-  (element) => {
+  (element, context) => {
     // The inline spellings, data-configuration="podigee" or "playerConfiguration", are not urls,
-    // so they resolve against the placeholder host and fail the show host shape. The repair is
-    // the one every carrier url gets: a glued query fixed and whitespace trimmed off each value.
-    const configuration = repairUrl(attr(element, 'data-configuration') ?? '')
-    const parsed = parseUrl(configuration, placeholderBaseUrl)
+    // so they resolve against the placeholder host and fail the show host shape.
+    const parsed = parseRepairedUrl(matchUrl(attr(element, 'data-configuration'), context))
 
     if (!parsed) {
       return
@@ -61,7 +59,7 @@ export const podigeeScriptEmbedResolver = createMarkupEmbedResolver(
 )
 
 export const podigeeResolveEmbed: ResolveUrlEmbed = (url) => {
-  if (!showHostRegex.test(url.hostname)) {
+  if (!isHostOf(url, showHostRegex)) {
     return
   }
 
@@ -100,13 +98,11 @@ export const readPodigeeHeight = (data: unknown): number | undefined => {
     return
   }
 
-  try {
-    const message: unknown = JSON.parse(data)
+  const message = parseJson(data)
 
-    if (isPlainObject(message) && message.listenTo === 'configurePlayer') {
-      return readPixels(message.height)
-    }
-  } catch {}
+  if (isPlainObject(message) && message.listenTo === 'configurePlayer') {
+    return readPixels(message.height)
+  }
 }
 
 // The player takes no query to start and speaks player.js, and Podigee's help says playback waits

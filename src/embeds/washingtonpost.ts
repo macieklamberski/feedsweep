@@ -18,8 +18,8 @@ const inlinePathRegex = /\/([^/]+)_inline\.html$/i
 // the embed route when its id is a video uuid. The older `gJQA…` ids name no uuid.
 export const washingtonpostResolveEmbed: ResolveUrlEmbed = (url) => {
   const id =
-    url.pathname.match(embedPathRegex)?.[1] ??
-    keepIfMatches(url.pathname.match(inlinePathRegex)?.[1], uuidRegex)
+    embedPathRegex.exec(url.pathname)?.[1] ??
+    keepIfMatches(inlinePathRegex.exec(url.pathname)?.[1], uuidRegex)
 
   if (!id) {
     return

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   jotformIframeEmbedResolver,
   jotformResolveEmbed,
@@ -342,7 +342,7 @@ describeForEachParser('jotformIframeEmbedResolver', (parseHtml) => {
 // Only an enclosure reaches the path where claiming an uploaded file would replace it with a form.
 describeForEachParser('jotform through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -360,9 +360,9 @@ describeForEachParser('jotform through the pipeline', (parseHtml) => {
       <p>Body</p>
       <div
         data-enclosure=""
-        data-file-type="application/pdf"
-        data-file-name="report.pdf"
         data-file-url="https://www.jotform.com/uploads/acme/260493476454061/6012345678901234567/report.pdf"
+        data-file-name="report.pdf"
+        data-file-type="application/pdf"
       ></div>
     `
 

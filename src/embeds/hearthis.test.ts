@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { hearthisEmbedResolver, hearthisRenderHint, hearthisResolveEmbed } from './hearthis.js'
 
 describe('hearthisResolveEmbed', () => {
@@ -203,7 +203,7 @@ describeForEachParser('hearthisEmbedResolver', (parseHtml) => {
 
 describeForEachParser('hearthis through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -214,8 +214,8 @@ describeForEachParser('hearthis through the pipeline', (parseHtml) => {
     const value = '<iframe src="//hearthis.at/embed/43067/transparent_black/"></iframe>'
     const expected = html`
       <div
-        data-embed-id="track/43067"
         data-embed-provider="hearthis"
+        data-embed-id="track/43067"
         data-embed-src="https://app.hearthis.at/embed/43067/"
         data-embed-height="150"
       ></div>

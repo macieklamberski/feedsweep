@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { listennotesEmbedResolver, listennotesResolveEmbed } from './listennotes.js'
 
 describe('listennotesResolveEmbed', () => {
@@ -192,6 +192,20 @@ describe('listennotesResolveEmbed', () => {
         id: 'episode/l7X8Jt3oiZ1',
         src: 'https://www.listennotes.com/podcasts/le-bulleur/le-bulleur-pr%C3%A9sente-l7X8Jt3oiZ1/embed/',
         url: 'https://www.listennotes.com/podcasts/le-bulleur/le-bulleur-pr%C3%A9sente-l7X8Jt3oiZ1/',
+        height: 180,
+      }
+
+      expect(listennotesResolveEmbed(new URL(value))).toEqual(expected)
+    })
+
+    it('should drop a three-letter locale opening the episode route', () => {
+      const value =
+        'https://www.listennotes.com/fil/podcasts/nokia-chronicles/david-wood-symbian-psion-XGD3Cq8pn9j/embed/'
+      const expected: EmbedResolverResult = {
+        provider: 'listennotes',
+        id: 'episode/XGD3Cq8pn9j',
+        src: 'https://www.listennotes.com/podcasts/nokia-chronicles/david-wood-symbian-psion-XGD3Cq8pn9j/embed/',
+        url: 'https://www.listennotes.com/podcasts/nokia-chronicles/david-wood-symbian-psion-XGD3Cq8pn9j/',
         height: 180,
       }
 
@@ -394,7 +408,7 @@ describeForEachParser('listennotesEmbedResolver', (parseHtml) => {
 
 describeForEachParser('listennotes through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -413,11 +427,11 @@ describeForEachParser('listennotes through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="180"
-        data-embed-url="https://www.listennotes.com/e/a78f04d48e2f45fcbd4b6b41af4aff35/"
-        data-embed-id="episode/a78f04d48e2f45fcbd4b6b41af4aff35"
         data-embed-provider="listennotes"
+        data-embed-id="episode/a78f04d48e2f45fcbd4b6b41af4aff35"
         data-embed-src="https://www.listennotes.com/embedded/e/a78f04d48e2f45fcbd4b6b41af4aff35/"
+        data-embed-url="https://www.listennotes.com/e/a78f04d48e2f45fcbd4b6b41af4aff35/"
+        data-embed-height="180"
       ></div>
     `
 

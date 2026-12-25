@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { extractOmnyClip, omnyEmbedResolver, omnyResolveEmbed } from './omny.js'
 
 describe('extractOmnyClip', () => {
@@ -366,7 +366,7 @@ describeForEachParser('omnyEmbedResolver', (parseHtml) => {
 // would cost a reader a playable element.
 describeForEachParser('omny through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -381,10 +381,10 @@ describeForEachParser('omny through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-thumbnail="https://omny.fm/shows/the-show/an-episode/image.jpg"
-        data-embed-src="https://omny.fm/shows/the-show/an-episode/embed"
         data-embed-provider="omny"
         data-embed-id="the-show/an-episode"
+        data-embed-src="https://omny.fm/shows/the-show/an-episode/embed"
+        data-embed-thumbnail="https://omny.fm/shows/the-show/an-episode/image.jpg"
         data-embed-height="180"
       ></div>
     `

@@ -3,7 +3,7 @@ import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../t
 import { attr, keepIfMatches } from '../utils/dom.js'
 import { readIframeResizeHeight } from '../utils/hints.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'infogram'
 
@@ -51,7 +51,7 @@ const encodeChartId = (chartId: string): string => {
 export const infogramWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.infogram-embed[data-id]:not(:has(iframe, [data-embed-src]))',
   (element) => {
-    const match = attr(element, 'data-id')?.match(mountIdRegex)
+    const match = mountIdRegex.exec(attr(element, 'data-id') ?? '')
 
     if (!match) {
       return
@@ -67,12 +67,12 @@ export const infogramWidgetEmbedResolver = createMarkupEmbedResolver(
 // when it runs. A reader never runs it, so the chart is lost.
 export const infogramScriptEmbedResolver = createMarkupEmbedResolver(
   'script[id^="infogram_" i]',
-  (element) => {
-    if (!parseUrlOnHosts(attr(element, 'src'), hosts)) {
+  (element, context) => {
+    if (!parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)) {
       return
     }
 
-    const chartId = attr(element, 'id')?.match(scriptIdRegex)?.[1]
+    const chartId = scriptIdRegex.exec(attr(element, 'id') ?? '')?.[1]
 
     if (!chartId) {
       return

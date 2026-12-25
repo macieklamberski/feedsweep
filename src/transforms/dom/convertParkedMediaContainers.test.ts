@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { convertParkedMediaContainers } from './convertParkedMediaContainers.js'
 
@@ -27,6 +27,13 @@ describeForEachParser('convertParkedMediaContainers', (parseHtml) => {
     `
 
     expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should add no media when the cleanUrlFn answers with nothing', async () => {
+    const value = '<li data-audiopath="https://x.example/track.mp3">Track one</li>'
+    const context: TransformContext = { ...baseContext, cleanUrlFn: () => '' }
+
+    expect(await transform(value, context)).toEqualHtml(value)
   })
 
   it('should keep the container and its text, adding the media in front', async () => {
@@ -239,7 +246,7 @@ describeForEachParser('convertParkedMediaContainers', (parseHtml) => {
 
 describeForEachParser('convertParkedMediaContainers through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should hand the player it adds to the widget pass', async () => {
@@ -247,10 +254,10 @@ describeForEachParser('convertParkedMediaContainers through the pipeline', (pars
       '<div data-src="https://feeds.soundcloud.com/stream/1234567890-example-episode.mp3"></div>'
     const expected = html`
       <div
-        data-embed-height="166"
-        data-embed-id="tracks/1234567890"
         data-embed-provider="soundcloud"
+        data-embed-id="tracks/1234567890"
         data-embed-src="https://w.soundcloud.com/player/?url=https://api.soundcloud.com/tracks/1234567890"
+        data-embed-height="166"
       ></div>
     `
 

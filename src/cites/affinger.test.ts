@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
-import { convertCiteCards } from '../transforms/dom/convertCiteCards.js'
+import { tidyContent } from '../tidy.js'
+import { convertWidgets } from '../transforms/dom/convertWidgets.js'
 import type { CiteResolverResult, TransformContext } from '../types.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { applyDomTransforms } from '../utils/transforms.js'
 import { affingerCiteResolver } from './affinger.js'
 
@@ -15,7 +15,7 @@ describeForEachParser('affingerCiteResolver', (parseHtml) => {
       widgetResolvers: [affingerCiteResolver],
     }
 
-    return applyDomTransforms(parseHtml(value), [convertCiteCards(context)])
+    return applyDomTransforms(parseHtml(value), [convertWidgets(context)])
   }
 
   describe('happy paths', () => {
@@ -243,7 +243,7 @@ describeForEachParser('affingerCiteResolver', (parseHtml) => {
     })
   })
 
-  describe('through convertCiteCards', () => {
+  describe('through convertWidgets', () => {
     it('should replace the wrapping anchor along with the card', async () => {
       const value = html`
         <a href="https://example.com/post" class="st-cardlink">
@@ -254,9 +254,9 @@ describeForEachParser('affingerCiteResolver', (parseHtml) => {
       `
       const expected = html`
         <div
-          data-cite-title="Page title"
-          data-cite-url="https://example.com/post"
           data-cite-provider="affinger"
+          data-cite-url="https://example.com/post"
+          data-cite-title="Page title"
         ></div>
       `
 
@@ -319,7 +319,7 @@ describeForEachParser('affinger card through the pipeline', (parseHtml) => {
         </div>
       </a>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { abcotvEmbedResolver, abcotvResolveEmbed } from './abcotv.js'
 
 describe('abcotvResolveEmbed', () => {
@@ -293,7 +293,7 @@ describeForEachParser('abcotvEmbedResolver', (parseHtml) => {
 
 describeForEachParser('abcotv player through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -311,11 +311,11 @@ describeForEachParser('abcotv player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://abc7news.com/videoClip/5860677/"
-        data-embed-id="5860677"
         data-embed-provider="abcotv"
+        data-embed-id="5860677"
         data-embed-src="https://abc7news.com/video/embed?pid=5860677"
+        data-embed-url="https://abc7news.com/videoClip/5860677/"
+        data-embed-ratio="16/9"
       ></div>
     `
 

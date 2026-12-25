@@ -1,22 +1,16 @@
 import {
   composeQuery,
+  decodeBase64UrlBinary,
   encodePathSegment,
   getPathSegments,
   getQueryParam,
+  includesAnyOf,
   type Nullish,
 } from 'trousse'
-import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
-import {
-  attr,
-  find,
-  flashVars,
-  keepIfMatches,
-  paramValue,
-  parseFlashVars,
-  text,
-} from '../utils/dom.js'
+import type { EmbedRenderHint, ResolveUrlEmbed, TransformContext } from '../types.js'
+import { attr, find, keepIfMatches, paramValue, readFlashQuery, text } from '../utils/dom.js'
 import { digitsRegex } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 type PlayerItem = {
   key: string
@@ -29,16 +23,17 @@ const sizes = {
   player: { ratio: '16/9' },
 }
 
+const accountScriptSelector = 'script[src*="players.brightcove.net" i]'
+
 // The minimum length is the only check on the id: `AQ~~` decodes to the number 1.
 // A real Brightcove id runs to ten digits and more.
 const brightcoveIdRegex = /^\d{5,}$/
 // A reference id is free text the publisher chose, named by Brightcove's own `ref:` prefix.
 const brightcoveVideoIdRegex = /^(?:\d+|ref:.+)$/
-const accountScriptSelector = 'script[src*="players.brightcove.net" i]'
 const accountScriptRegex = /players\.brightcove\.net\/(\d+)\//i
 
 // Some plugins leave the account out of `data-account` and only in the loader script's url.
-const readPlayerAccount = (element: Element): string | undefined => {
+const readPlayerAccount = (element: Element, context: TransformContext): string | undefined => {
   const stated = attr(element, 'data-account')
 
   if (stated) {
@@ -47,7 +42,7 @@ const readPlayerAccount = (element: Element): string | undefined => {
 
   const loader = element.ownerDocument.querySelector(accountScriptSelector)
 
-  return attr(loader, 'src')?.match(accountScriptRegex)?.[1]
+  return accountScriptRegex.exec(matchUrl(attr(loader, 'src'), context) ?? '')?.[1]
 }
 
 // The account is in the `playerKey`: its middle comma-separated segment is the id as big-endian
@@ -59,14 +54,10 @@ const readPlayerKeyAccount = (key: Nullish<string>): string | undefined => {
     return
   }
 
-  let bytes: string
+  // The key's base64 pads with either `~` or `.`.
+  const bytes = decodeBase64UrlBinary(encoded.replaceAll('~', '=').replaceAll('.', '='))
 
-  try {
-    // The key's base64 pads with either `~` or `.`.
-    bytes = atob(
-      encoded.replaceAll('-', '+').replaceAll('_', '/').replaceAll('~', '=').replaceAll('.', '='),
-    )
-  } catch {
+  if (bytes === undefined) {
     return
   }
 
@@ -86,6 +77,7 @@ const readPlayerKeyAccount = (key: Nullish<string>): string | undefined => {
 const readPlayerItem = (
   videoId: Nullish<string>,
   playlistId: Nullish<string>,
+  playlistVideoId?: Nullish<string>,
 ): PlayerItem | undefined => {
   if (videoId) {
     return {
@@ -94,11 +86,19 @@ const readPlayerItem = (
     }
   }
 
-  if (playlistId) {
-    return {
-      key: `playlist/${playlistId}`,
-      query: { playlistId },
-    }
+  if (!playlistId) {
+    return
+  }
+
+  const query: PlayerItem['query'] = { playlistId }
+
+  if (playlistVideoId) {
+    query.playlistVideoId = playlistVideoId
+  }
+
+  return {
+    key: `playlist/${playlistId}`,
+    query,
   }
 }
 
@@ -122,7 +122,7 @@ const composePlayerUrl = (
 // Brightcove has no public watch page.
 export const brightcoveVideoJsEmbedResolver = createMarkupEmbedResolver(
   'video-js[data-video-id], video[data-video-id], video-js[data-playlist-id], video[data-playlist-id]',
-  (element) => {
+  (element, context) => {
     // The older syntax puts the same attributes on a `<video class="video-js">`. Empty, it
     // renders as a blank video element, so the episode is lost the same way. One carrying a
     // real file is a working video and stays one: the placeholder would be a downgrade.
@@ -137,7 +137,7 @@ export const brightcoveVideoJsEmbedResolver = createMarkupEmbedResolver(
       keepIfMatches(attr(element, 'data-video-id'), brightcoveVideoIdRegex),
       keepIfMatches(attr(element, 'data-playlist-id'), digitsRegex),
     )
-    const account = item ? readPlayerAccount(element) : undefined
+    const account = item ? readPlayerAccount(element, context) : undefined
 
     if (!item || !account) {
       return
@@ -196,25 +196,23 @@ export const brightcoveSkyEmbedResolver = createMarkupEmbedResolver(
   },
 )
 
-const federatedPathRegex = /\/services\/viewer\/federated_/i
-
 // The account sits in the url as `publisherID` and the video id in `flashVars`. The federated
 // player id in the path is not a modern player id.
 const brightcoveFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  if (!federatedPathRegex.test(url.pathname)) {
+  if (!includesAnyOf(url.pathname, '/services/viewer/federated_')) {
     return
   }
 
-  const params = parseFlashVars(flashVars(element))
+  const params = readFlashQuery(element)
   // `videoId` is the older spelling of `@videoPlayer`, and a few embeds put the flashVars set in
   // the url query.
   const videoId =
     getQueryParam(params, '@videoPlayer') ??
-    getQueryParam(url.searchParams, '@videoPlayer') ??
+    getQueryParam(url, '@videoPlayer') ??
     getQueryParam(params, 'videoId') ??
-    getQueryParam(url.searchParams, 'videoId')
+    getQueryParam(url, 'videoId')
   const account =
-    getQueryParam(url.searchParams, 'publisherID') ??
+    getQueryParam(url, 'publisherID') ??
     getQueryParam(params, 'publisherID') ??
     readPlayerKeyAccount(getQueryParam(params, 'playerKey'))
 
@@ -270,8 +268,9 @@ export const brightcoveResolveEmbed: ResolveUrlEmbed = (url, element) => {
 
   const [account, player] = getPathSegments(url)
   const item = readPlayerItem(
-    getQueryParam(url.searchParams, 'videoId'),
-    getQueryParam(url.searchParams, 'playlistId'),
+    getQueryParam(url, 'videoId'),
+    getQueryParam(url, 'playlistId'),
+    getQueryParam(url, 'playlistVideoId'),
   )
 
   if (!account || !player || !item) {

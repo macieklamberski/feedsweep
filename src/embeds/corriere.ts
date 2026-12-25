@@ -1,8 +1,8 @@
-import { getPathSegments, getQueryParam, isAnyOf } from 'trousse'
+import { getPathSegments, getQueryParam, isAnyOf, type MatchedUrl } from 'trousse'
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { flashVar } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchNestedUrl, matchUrl } from '../utils/widgets.js'
 
 const provider = 'corriere'
 
@@ -29,14 +29,14 @@ const composeEmbed = (id: string): EmbedResolverResult => {
 
 // The retired players named the video by its feed, `…/widget/content/video/rss/video_{id}.rss`,
 // and the id is the one the current player takes.
-const readFeedVideo = (value: string | undefined): EmbedResolverResult | undefined => {
+const readFeedVideo = (value: MatchedUrl | undefined): EmbedResolverResult | undefined => {
   const feed = parseUrlOnHosts(value, flashHosts)
 
   if (!feed) {
     return
   }
 
-  const id = getPathSegments(feed).at(-1)?.match(rssFileRegex)?.[1]
+  const id = rssFileRegex.exec(getPathSegments(feed).at(-1) ?? '')?.[1]
 
   if (!id) {
     return
@@ -48,7 +48,7 @@ const readFeedVideo = (value: string | undefined): EmbedResolverResult | undefin
 // Corriere della Sera's player, `video.corriere.it/video-embed/{id}`, and two retired players
 // that render nothing: the Flash widget `static2.video.corriereobjects.it/widget/swf/`, with the
 // feed in the `videoUrl` flashvar, and `video.corriere.it/widget/players/`, in the `videoId` query.
-export const corriereResolveEmbed: ResolveUrlEmbed = (url, element) => {
+export const corriereResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   const flash = parseUrlOnHosts(url, flashHosts)
 
   if (flash) {
@@ -58,7 +58,7 @@ export const corriereResolveEmbed: ResolveUrlEmbed = (url, element) => {
       return
     }
 
-    return readFeedVideo(flashVar(element, 'videoUrl'))
+    return readFeedVideo(matchUrl(flashVar(element, 'videoUrl'), context))
   }
 
   const segments = getPathSegments(url)
@@ -70,7 +70,7 @@ export const corriereResolveEmbed: ResolveUrlEmbed = (url, element) => {
       return
     }
 
-    return readFeedVideo(getQueryParam(url.searchParams, 'videoId'))
+    return readFeedVideo(matchNestedUrl(getQueryParam(url, 'videoId'), url, context))
   }
 
   if (segments.length === 2) {

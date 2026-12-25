@@ -1,8 +1,13 @@
-import type { EmbedRenderHint } from '../types.js'
+import type { EmbedRenderHint, TransformContext } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { atUsername, createMarkupEmbedResolver, findBareHandle } from '../utils/widgets.js'
+import {
+  atUsername,
+  createMarkupEmbedResolver,
+  findBareHandle,
+  matchUrl,
+} from '../utils/widgets.js'
 
 const provider = 'threads'
 
@@ -15,9 +20,9 @@ const postPathRegex = /^\/(?:@([^/]+)\/post|t)\/([^/]+)/i
 
 type Post = { path: string; code: string; handle?: string }
 
-const readPostUrl = (value: string | undefined): Post | undefined => {
-  const parsed = parseUrlOnHosts(value, hosts)
-  const match = parsed?.pathname.match(postPathRegex)
+const readPostUrl = (value: string | undefined, context: TransformContext): Post | undefined => {
+  const parsed = parseUrlOnHosts(matchUrl(value, context), hosts)
+  const match = postPathRegex.exec(parsed?.pathname ?? '')
 
   if (!match) {
     return
@@ -31,15 +36,16 @@ const readPostUrl = (value: string | undefined): Post | undefined => {
 
 // Where the post is named: the attribute the dialog writes, then any anchor in the quote, which
 // a sanitized copy leaves as the only trace.
-const findPost = (element: Element): Post | undefined => {
-  const declared = readPostUrl(attr(element, 'data-text-post-permalink'))
+const findPost = (element: Element, context: TransformContext): Post | undefined => {
+  const permalink = attr(element, 'data-text-post-permalink')
+  const declared = readPostUrl(permalink, context)
 
   if (declared) {
     return declared
   }
 
   for (const anchor of element.querySelectorAll('a[href]')) {
-    const post = readPostUrl(attr(anchor, 'href'))
+    const post = readPostUrl(attr(anchor, 'href'), context)
 
     if (post) {
       return post
@@ -51,8 +57,8 @@ const findPost = (element: Element): Post | undefined => {
 // which `embed.js` replaces with the frame `{permalink}/embed/`.
 export const threadsBlockquoteEmbedResolver = createMarkupEmbedResolver(
   'blockquote.text-post-media',
-  (element) => {
-    const post = findPost(element)
+  (element, context) => {
+    const post = findPost(element, context)
 
     if (!post) {
       return

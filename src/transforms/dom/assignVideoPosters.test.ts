@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { assignVideoPosters } from './assignVideoPosters.js'
 
@@ -18,7 +18,10 @@ describeForEachParser('assignVideoPosters', (parseHtml) => {
   it('should replace the resolver thumbnail with the publisher inline poster', async () => {
     const value = html`
       <img src="https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg">
-      <div data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ" data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"></div>
+      <div
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+        data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
+      ></div>
     `
     const expected = html`
       <div
@@ -43,6 +46,20 @@ describeForEachParser('assignVideoPosters', (parseHtml) => {
     `
 
     expect(await transform(value, withCleaner)).toEqualHtml(expected)
+  })
+
+  it('should leave the image in place when the cleanUrlFn answers with nothing', async () => {
+    const value = html`
+      <img src="https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg">
+      <div data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"></div>
+    `
+    const context: TransformContext = {
+      ...baseContext,
+      cleanUrlFn: () => '',
+      matchUrlFn: (url) => url,
+    }
+
+    expect(await transform(value, context)).toEqualHtml(value)
   })
 
   it('should clean a poster moved onto a video with the provided cleanUrlFn', async () => {
@@ -509,7 +526,10 @@ describeForEachParser('assignVideoPosters', (parseHtml) => {
   it('should be idempotent', async () => {
     const value = html`
       <img src="https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg">
-      <div data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ" data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"></div>
+      <div
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+        data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
+      ></div>
     `
     const once = await transform(value)
     const twice = await transform(once)
@@ -520,7 +540,7 @@ describeForEachParser('assignVideoPosters', (parseHtml) => {
 
 describeForEachParser('assignVideoPosters under heuristics', (parseHtml) => {
   const convert = (value: string, enclosures: Array<{ url: string; type?: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.org/post',
       enclosures,
@@ -603,12 +623,12 @@ describeForEachParser('assignVideoPosters under heuristics', (parseHtml) => {
     ]
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-thumbnail="https://i.ytimg.com/vi/UaVU95gsXW8/hqdefault.jpg"
-        data-embed-url="https://www.youtube.com/watch?v=UaVU95gsXW8"
-        data-embed-id="UaVU95gsXW8"
         data-embed-provider="youtube"
+        data-embed-id="UaVU95gsXW8"
         data-embed-src="https://www.youtube.com/embed/UaVU95gsXW8"
+        data-embed-url="https://www.youtube.com/watch?v=UaVU95gsXW8"
+        data-embed-thumbnail="https://i.ytimg.com/vi/UaVU95gsXW8/hqdefault.jpg"
+        data-embed-ratio="16/9"
       ></div>
       <p>You can see the interview below.</p>
     `
@@ -628,12 +648,12 @@ describeForEachParser('assignVideoPosters under heuristics', (parseHtml) => {
     const expected = html`
       <img src="https://example.org/downloads/698/download/premiere.jpg?cb=3d7c6da47266c12d">
       <div
-        data-embed-ratio="16/9"
-        data-embed-thumbnail="https://i.ytimg.com/vi/-GraOPPwGfA/hqdefault.jpg"
-        data-embed-url="https://www.youtube.com/watch?v=-GraOPPwGfA"
-        data-embed-id="-GraOPPwGfA"
         data-embed-provider="youtube"
+        data-embed-id="-GraOPPwGfA"
         data-embed-src="https://www.youtube.com/embed/-GraOPPwGfA"
+        data-embed-url="https://www.youtube.com/watch?v=-GraOPPwGfA"
+        data-embed-thumbnail="https://i.ytimg.com/vi/-GraOPPwGfA/hqdefault.jpg"
+        data-embed-ratio="16/9"
       ></div>
       <p>All is set for the premiere.</p>
     `
@@ -669,7 +689,7 @@ describeForEachParser('assignVideoPosters under heuristics', (parseHtml) => {
 
   it('should keep the image enclosure beside a body video a measured enclosure repeats', async () => {
     const value = '<video controls src="https://example.org/videos/clip.mp4"></video>'
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.org/post',
       enclosures: [

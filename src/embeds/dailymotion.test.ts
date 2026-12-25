@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { carrierUrl, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import {
+  baseContext,
+  carrierUrl,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../utils/tests.js'
 import {
   dailymotionIframeEmbedResolver,
   dailymotionRenderHint,
@@ -31,8 +37,11 @@ const videoUrls = [
   'https://geo.dailymotion.com/player.html?video=x7tgad0',
   // Share urls append a title slug to the id.
   'https://www.dailymotion.com/video/x7tgad0_some-title',
-  // The locale Dailymotion writes into the path, on the embed route and on the watch page.
+  // The locale Dailymotion writes into the path, on the embed route and on the watch page. It is a
+  // country such as `fr` or a language such as `en` and `he`.
   'https://www.dailymotion.com/embed/fr/video/x7tgad0',
+  'https://www.dailymotion.com/embed/en/video/x7tgad0',
+  'https://www.dailymotion.com/embed/he/video/x7tgad0',
   'https://www.dailymotion.com/es/video/x7tgad0',
 ]
 
@@ -123,10 +132,11 @@ describe('extractDailymotionId', () => {
     expect(extractDailymotionId(carrierUrl(value, hosts))).toEqual(expected)
   })
 
-  it('should extract no id behind a three-letter segment where the locale sits', () => {
+  it('should step over a three-letter language where the locale sits', () => {
     const value = 'https://www.dailymotion.com/fra/video/x7tgad0'
+    const expected = 'x7tgad0'
 
-    expect(extractDailymotionId(carrierUrl(value, hosts))).toBeUndefined()
+    expect(extractDailymotionId(carrierUrl(value, hosts))).toBe(expected)
   })
 })
 
@@ -524,7 +534,7 @@ describe('readDailymotionEmbedSrc', () => {
     const value = 'https://dai.ly/x7tgad0'
     const expected = 'https://geo.dailymotion.com/player/xpiw2.html?video=x7tgad0'
 
-    expect(readDailymotionEmbedSrc(value)).toBe(expected)
+    expect(readDailymotionEmbedSrc(value, baseContext)).toBe(expected)
   })
 
   // Constructed: the transforms reading urls here get no repair from the resolver factory.
@@ -532,21 +542,21 @@ describe('readDailymotionEmbedSrc', () => {
     const value = 'https://geo.dailymotion.com/player.html?video=x7tgad0/'
     const expected = 'https://geo.dailymotion.com/player/xpiw2.html?video=x7tgad0'
 
-    expect(readDailymotionEmbedSrc(value)).toBe(expected)
+    expect(readDailymotionEmbedSrc(value, baseContext)).toBe(expected)
   })
 
   it('should build the playlist player from a playlist page, as the resolver does', () => {
     const value = 'http://www.dailymotion.com/playlist/x1cubo_jpchevenement_congres-mrc-2010'
     const expected = 'https://geo.dailymotion.com/player/xpiw2.html?playlist=x1cubo'
 
-    expect(readDailymotionEmbedSrc(value)).toBe(expected)
+    expect(readDailymotionEmbedSrc(value, baseContext)).toBe(expected)
   })
 
   it('should carry the start time of the url into the player, as the resolver does', () => {
     const value = 'http://www.dailymotion.com/embed/video/x28favj?autoplay=0&start=0'
     const expected = 'https://geo.dailymotion.com/player/xpiw2.html?video=x28favj&startTime=0'
 
-    expect(readDailymotionEmbedSrc(value)).toBe(expected)
+    expect(readDailymotionEmbedSrc(value, baseContext)).toBe(expected)
   })
 })
 
@@ -960,7 +970,7 @@ describeForEachParser('dailymotionScriptEmbedResolver', (parseHtml) => {
 // the id test: `/cdn/` opens no route word, so no segment is read as an id at all.
 describeForEachParser('dailymotion through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

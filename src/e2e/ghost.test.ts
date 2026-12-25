@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { describeForEachParser, html } from '../utils/tests.js'
 
 describeForEachParser('Ghost', (parseHtml) => {
   // ghostMediaResolver rebuilds the kg-video-card and kg-audio-card players and
@@ -40,7 +40,7 @@ describeForEachParser('Ghost', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The spacer poster and the scripted chrome both go, the figure's own thumbnail becomes the
@@ -88,7 +88,7 @@ describeForEachParser('Ghost', (parseHtml) => {
       </figure>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // Only the player container is replaced, so the cover the author uploaded survives beside the
@@ -142,7 +142,7 @@ describeForEachParser('Ghost', (parseHtml) => {
       </figure>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // Ghost's own RSS cleanup unwraps the player container and adds `controls`, so the card arrives
@@ -161,6 +161,6 @@ describeForEachParser('Ghost', (parseHtml) => {
       ></audio>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 })

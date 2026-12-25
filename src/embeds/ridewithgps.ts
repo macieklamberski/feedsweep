@@ -1,6 +1,6 @@
 import {
   composeQuery,
-  decodeSegment,
+  decodePathSegment,
   encodePathSegment,
   getPathSegments,
   getQueryParam,
@@ -86,21 +86,21 @@ const composePrivateEmbed = (
 
 // `ridewithgps.com/embeds?type={route|trip|event}`, the id in the parameter its kind names.
 const readQueryEmbed = (parsed: URL): EmbedResolverResult | undefined => {
-  const kind = getQueryParam(parsed.searchParams, 'type')?.toLowerCase() ?? ''
-  const shape = embedKinds.get(kind)
+  const kind = getQueryParam(parsed, 'type') ?? ''
+  const shape = embedKinds.get(kind.toLowerCase())
 
   if (!isAnyOf(parsed.pathname, '/embeds') || !shape) {
     return
   }
 
-  const id = getQueryParam(parsed.searchParams, shape.idParam)
+  const id = getQueryParam(parsed, shape.idParam)
 
   if (!id) {
     return
   }
 
   // `title` is the heading the player draws over the map in place of the route's own name.
-  const { title, ...playerParams } = getQueryParams(parsed.search, embedParams)
+  const { title, ...playerParams } = getQueryParams(parsed, embedParams)
   const src = composeSource(kind, shape, id, playerParams)
 
   if (playerParams.privacyCode) {
@@ -128,8 +128,8 @@ const readPathEmbed = (parsed: URL): EmbedResolverResult | undefined => {
     return
   }
 
-  const playerParams = getQueryParams(parsed.search, privateParams)
-  const src = composeSource(kind, shape, decodeSegment(id) ?? id, playerParams)
+  const playerParams = getQueryParams(parsed, privateParams)
+  const src = composeSource(kind, shape, decodePathSegment(id) ?? id, playerParams)
 
   if (playerParams.privacyCode) {
     return composePrivateEmbed(kind, id, src)

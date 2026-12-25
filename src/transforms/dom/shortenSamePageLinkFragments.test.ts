@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
-import type { CleanUrlFn, TransformContext } from '../../types.js'
+import { parseUrl } from 'trousse'
+import { tidyContent } from '../../tidy.js'
+import type { MatchUrlFn, TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { shortenSamePageLinkFragments } from './shortenSamePageLinkFragments.js'
 
 const pageContext: TransformContext = { ...baseContext, baseUrl: 'https://example.com/blog/post' }
 
-const unwrapRedirect: CleanUrlFn = (url) => {
-  const parsed = URL.parse(url)
+const unwrapRedirect: MatchUrlFn = (url) => {
+  const parsed = parseUrl(url)
 
   if (parsed?.hostname !== 'redirect.example.org') {
     return url
@@ -30,6 +31,14 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(expected)
     })
 
+    it('should shorten a same-page link when the base url has no scheme', async () => {
+      const value = '<p><a href="https://example.com/blog/post#sec">jump</a></p>'
+      const context: TransformContext = { ...baseContext, baseUrl: 'example.com/blog/post' }
+      const expected = '<p><a href="#sec">jump</a></p>'
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
     it('should shorten a protocol-relative same-page link', async () => {
       const value = '<p><a href="//example.com/blog/post#sec">jump</a></p>'
       const expected = '<p><a href="#sec">jump</a></p>'
@@ -45,6 +54,17 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
       const expected = '<h2><a name="the-system" href="#the-system"></a>The system</h2>'
 
       expect(await transform(value)).toEqualHtml(expected)
+    })
+  })
+
+  describe('with a matchUrlFn', () => {
+    it('should shorten a same-page link only the matcher unwraps', async () => {
+      const value =
+        '<p><a href="https://redirect.example.org/?u=https://example.com/blog/post#sec">jump</a></p>'
+      const context: TransformContext = { ...pageContext, matchUrlFn: unwrapRedirect }
+      const expected = '<p><a href="#sec">jump</a></p>'
+
+      expect(await transform(value, context)).toEqualHtml(expected)
     })
   })
 
@@ -135,6 +155,15 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
     })
   })
 
+  describe('with a link written wrong', () => {
+    it('should shorten a same-page link percent-encoded as a whole', async () => {
+      const value = '<p><a href="https%3A%2F%2Fexample.com%2Fblog%2Fpost%23sec">jump</a></p>'
+      const expected = '<p><a href="#sec">jump</a></p>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+  })
+
   it('should be idempotent', async () => {
     const value = html`
       <h2>
@@ -152,7 +181,7 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
 
 describeForEachParser('shortenSamePageLinkFragments after the url passes', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/blog/post',
       cleanUrlFn: unwrapRedirect,

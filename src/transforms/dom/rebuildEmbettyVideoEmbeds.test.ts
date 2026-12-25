@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildEmbettyVideoEmbeds } from './rebuildEmbettyVideoEmbeds.js'
 
@@ -201,16 +201,16 @@ describeForEachParser('rebuildEmbettyVideoEmbeds', (parseHtml) => {
       `
       const expected = html`
         <div
+          data-embed-provider="youtube"
+          data-embed-id="4BVmeh0pNnQ"
+          data-embed-src="https://www.youtube.com/embed/4BVmeh0pNnQ"
+          data-embed-url="https://www.youtube.com/watch?v=4BVmeh0pNnQ"
           data-embed-thumbnail="https://i.ytimg.com/vi/4BVmeh0pNnQ/hqdefault.jpg"
           data-embed-ratio="16/9"
-          data-embed-url="https://www.youtube.com/watch?v=4BVmeh0pNnQ"
-          data-embed-id="4BVmeh0pNnQ"
-          data-embed-provider="youtube"
-          data-embed-src="https://www.youtube.com/embed/4BVmeh0pNnQ"
         >
         </div>
       `
-      const result = await transformContent(value, {
+      const result = await tidyContent(value, {
         parseHtmlFn: parseHtml,
         baseUrl: 'https://example.com',
       })
@@ -227,15 +227,15 @@ describeForEachParser('rebuildEmbettyVideoEmbeds', (parseHtml) => {
       `
       const expected = html`
         <div
-          data-embed-url="https://vimeo.com/232524527"
-          data-embed-src="https://player.vimeo.com/video/232524527"
-          data-embed-ratio="16/9"
           data-embed-provider="vimeo"
           data-embed-id="232524527"
+          data-embed-src="https://player.vimeo.com/video/232524527"
+          data-embed-url="https://vimeo.com/232524527"
+          data-embed-ratio="16/9"
         >
         </div>
       `
-      const result = await transformContent(value, {
+      const result = await tidyContent(value, {
         parseHtmlFn: parseHtml,
         baseUrl: 'https://example.com',
       })
@@ -252,15 +252,15 @@ describeForEachParser('rebuildEmbettyVideoEmbeds', (parseHtml) => {
       `
       const expected = html`
         <div
-          data-embed-ratio="16/9"
-          data-embed-url="https://www.facebook.com/watch/?v=10153231379946729"
-          data-embed-id="https://www.facebook.com/video.php?v=10153231379946729"
           data-embed-provider="facebook"
+          data-embed-id="https://www.facebook.com/video.php?v=10153231379946729"
           data-embed-src="https://www.facebook.com/plugins/video.php?href=https://www.facebook.com/watch/?v=10153231379946729"
+          data-embed-url="https://www.facebook.com/watch/?v=10153231379946729"
+          data-embed-ratio="16/9"
         >
         </div>
       `
-      const result = await transformContent(value, {
+      const result = await tidyContent(value, {
         parseHtmlFn: parseHtml,
         baseUrl: 'https://example.com',
       })
@@ -278,16 +278,16 @@ describeForEachParser('rebuildEmbettyVideoEmbeds', (parseHtml) => {
       `
       const expected = html`
         <div
-          data-embed-ratio="16/9"
-          data-embed-thumbnail="https://example.com/images/poster.jpg"
-          data-embed-url="https://www.youtube.com/watch?v=4BVmeh0pNnQ"
-          data-embed-id="4BVmeh0pNnQ"
           data-embed-provider="youtube"
+          data-embed-id="4BVmeh0pNnQ"
           data-embed-src="https://www.youtube.com/embed/4BVmeh0pNnQ"
+          data-embed-url="https://www.youtube.com/watch?v=4BVmeh0pNnQ"
+          data-embed-thumbnail="https://example.com/images/poster.jpg"
+          data-embed-ratio="16/9"
         >
         </div>
       `
-      const result = await transformContent(value, {
+      const result = await tidyContent(value, {
         parseHtmlFn: parseHtml,
         baseUrl: 'https://example.com/post',
       })

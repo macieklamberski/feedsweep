@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   democracynowIframeEmbedResolver,
   democracynowResolveEmbed,
@@ -342,7 +342,7 @@ describeForEachParser('democracynowScriptEmbedResolver', (parseHtml) => {
 
 describeForEachParser('democracynow player through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -360,11 +360,11 @@ describeForEachParser('democracynow player through the pipeline', (parseHtml) =>
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://www.democracynow.org/shows/2023/6/27"
-        data-embed-id="show/2023/6/27"
         data-embed-provider="democracynow"
+        data-embed-id="show/2023/6/27"
         data-embed-src="https://www.democracynow.org/embed/show/2023/6/27"
+        data-embed-url="https://www.democracynow.org/shows/2023/6/27"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -380,11 +380,11 @@ describeForEachParser('democracynow player through the pipeline', (parseHtml) =>
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://www.democracynow.org/2010/6/9/scientist_bp_well_could_be_leaking"
-        data-embed-id="story/2010/6/9/scientist_bp_well_could_be_leaking"
         data-embed-provider="democracynow"
+        data-embed-id="story/2010/6/9/scientist_bp_well_could_be_leaking"
         data-embed-src="https://www.democracynow.org/embed/story/2010/6/9/scientist_bp_well_could_be_leaking"
+        data-embed-url="https://www.democracynow.org/2010/6/9/scientist_bp_well_could_be_leaking"
+        data-embed-ratio="16/9"
       ></div>
     `
 

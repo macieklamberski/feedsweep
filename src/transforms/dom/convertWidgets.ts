@@ -1,22 +1,26 @@
+import { trimString } from 'trousse'
+import { removeHatenaPlayerCitation } from '../../cites/hatena.js'
 import { isSoundcloudStream } from '../../embeds/soundcloud.js'
-import type { DomTransform, WidgetResolver } from '../../types.js'
+import type { DomTransform, TransformContext, WidgetResolver } from '../../types.js'
 import { attr, isElement, isNonWhitespaceText } from '../../utils/dom.js'
-import { cleanUnclaimedUrl, flashFileRegex, resolveOrDropUrl } from '../../utils/urls.js'
+import { cleanLoadedUrl, cleanUrl, flashFileRegex, getUrlHooks } from '../../utils/urls.js'
 import {
   createCaptionedFigure,
+  createCitePlaceholder,
   createEmbedPlaceholder,
   createIframe,
   createMediaElement,
   embedCarrierSelector,
   getEmbedSize,
   getMediaTag,
+  isCiteResult,
   isEmbedOrMediaResolver,
   isMediaResult,
   isResolvedIframe,
+  prepareCiteMetadata,
   prepareEmbedMetadata,
-  prepareMediaMetadata,
-  readCarrierUrl,
   readPlayer,
+  readPublishedCarrierUrl,
   resolveEmbedProbe,
   toPlayerKey,
 } from '../../utils/widgets.js'
@@ -34,6 +38,7 @@ const readPageMedia = async (
   media: Element,
   resolvers: ReadonlyArray<WidgetResolver>,
   document: Document,
+  context: TransformContext,
 ): Promise<PageMedia | undefined> => {
   const found: Array<PageMedia> = []
 
@@ -46,7 +51,7 @@ const readPageMedia = async (
 
     // Vimeo's `progressive_redirect` file sits on a host its resolver claims, and plays in the
     // element as written. A SoundCloud feed stream names its track, which the widget plays.
-    if (getMediaTag(url) && !isSoundcloudStream(url)) {
+    if (getMediaTag(url) && !isSoundcloudStream(url, context)) {
       return
     }
 
@@ -55,7 +60,7 @@ const readPageMedia = async (
     const frame = createIframe(document, url)
     frame.setAttribute('type', `${media.localName}/*`)
 
-    const embed = await resolveEmbedProbe(frame, resolvers)
+    const embed = await resolveEmbedProbe(frame, resolvers, context)
 
     if (!embed) {
       return
@@ -69,7 +74,7 @@ const readPageMedia = async (
   const copy = media.cloneNode(true) as Element
 
   for (const element of [copy, ...copy.querySelectorAll('source')]) {
-    if (await isResolvedIframe(element, resolvers)) {
+    if (await isResolvedIframe(element, resolvers, context)) {
       return
     }
   }
@@ -114,6 +119,12 @@ const carrierOrShell = (element: Element): Element => {
   return shell
 }
 
+const removeCompanions = (companions: Array<ChildNode> = []): void => {
+  for (const companion of companions) {
+    companion.remove()
+  }
+}
+
 // Ghost's video card already lands inside a figure carrying the author's own caption, which is
 // the case the ancestor check leaves alone.
 const captionMedia = (
@@ -122,7 +133,7 @@ const captionMedia = (
   target: Element,
   title: string | undefined,
 ): Element => {
-  const text = title?.trim()
+  const text = trimString(title)
 
   if (!text || target.parentElement?.closest('figure')) {
     return media
@@ -131,7 +142,8 @@ const captionMedia = (
   return createCaptionedFigure(document, media, text)
 }
 
-// Embed carriers as shipped: third-party iframes and dead Flash objects.
+// The block widget step: quote and link cards, third-party iframes and dead Flash objects as
+// shipped. Each element goes to the first resolver in registry order that claims it.
 export const convertWidgets: DomTransform = (context) => {
   const { widgetResolvers } = context
   const embedOrMediaResolvers = widgetResolvers.filter(isEmbedOrMediaResolver)
@@ -156,7 +168,7 @@ export const convertWidgets: DomTransform = (context) => {
     const pageMedia: Array<PageMedia> = []
 
     for (const media of document.querySelectorAll('audio, video')) {
-      const found = await readPageMedia(media, embedOrMediaResolvers, document)
+      const found = await readPageMedia(media, embedOrMediaResolvers, document, context)
 
       if (found) {
         pageMedia.push(found)
@@ -168,7 +180,7 @@ export const convertWidgets: DomTransform = (context) => {
 
     if (pageMedia.length) {
       for (const frame of document.querySelectorAll(embedCarrierSelector)) {
-        const player = await readPlayer(frame, widgetResolvers)
+        const player = await readPlayer(frame, widgetResolvers, context)
 
         if (player) {
           framedPlayers.push(player)
@@ -191,39 +203,61 @@ export const convertWidgets: DomTransform = (context) => {
       media.replaceWith(frame)
     }
 
-    for (const resolver of embedOrMediaResolvers) {
+    // Players whose url the caller's hooks refuse, which keep their published markup.
+    const refused: Array<Element> = []
+
+    const keepRefused = (element: Element, src: string): void => {
+      // A src no hook could load is not the caller's refusal, so the carrier is framed below.
+      if (!getUrlHooks().resolveUrl(src, context.baseUrl)) {
+        return
+      }
+
+      const found = pageMedia.find(({ frame }) => frame === element)
+
+      refused.push(element)
+      found?.frame.replaceWith(found.media)
+    }
+
+    for (const resolver of widgetResolvers) {
       for (const element of elementsFor(resolver.selector)) {
         // Legacy Flash pairs an `<object>` with a nested `<embed>` and a url-keyed resolver
         // matches both. Replacing the outer one detaches the inner, which is still in this
         // snapshot.
-        if (!element.parentNode) {
+        if (!element.parentNode || refused.includes(element)) {
           continue
         }
 
-        const metadata = await resolver.extract(element)
+        const result = await resolver.extract(element, context)
 
-        if (!metadata) {
+        if (!result) {
           continue
         }
 
-        const src = resolveOrDropUrl(metadata.src, context)
+        const { companions, ...metadata } = result
+
+        if (isCiteResult(metadata)) {
+          removeCompanions(companions)
+          element.replaceWith(
+            createCitePlaceholder(document, prepareCiteMetadata(metadata, context)),
+          )
+          continue
+        }
 
         if (isMediaResult(metadata)) {
+          const src = cleanLoadedUrl(metadata.src, context)
+
           if (!src) {
+            keepRefused(element, metadata.src)
             continue
           }
 
-          const prepared = prepareMediaMetadata({ ...metadata, src }, context)
-          const mediaElement = createMediaElement(document, prepared)
+          removeCompanions(companions)
+
+          const poster = cleanUrl(metadata.poster, context)
+          const mediaElement = createMediaElement(document, { ...metadata, src, poster })
           const target = carrierOrShell(element)
 
           target.replaceWith(captionMedia(document, mediaElement, target, metadata.title))
-          continue
-        }
-
-        // A src that resolves to nothing drops the embed. No src at all names a player only a
-        // fetch can find, which enrichment fills in from the provider and id.
-        if (metadata.src ? !src : !metadata.id) {
           continue
         }
 
@@ -233,12 +267,30 @@ export const convertWidgets: DomTransform = (context) => {
           { ...metadata, thumbnail: carriedThumbnail ?? metadata.thumbnail },
           context,
         )
-        const placeholder = createEmbedPlaceholder(document, {
-          ...prepared,
-          src: prepared.src ?? src,
-        })
 
-        carrierOrShell(element).replaceWith(placeholder)
+        if (metadata.src && !prepared.src) {
+          keepRefused(element, metadata.src)
+          continue
+        }
+
+        // No src at all names a player only a fetch can find, which enrichment fills in from the
+        // provider and id.
+        if (!metadata.src && !metadata.id) {
+          continue
+        }
+
+        removeCompanions(companions)
+
+        const placeholder = createEmbedPlaceholder(document, prepared)
+        const target = carrierOrShell(element)
+
+        await removeHatenaPlayerCitation(
+          target,
+          toPlayerKey(metadata),
+          embedOrMediaResolvers,
+          context,
+        )
+        target.replaceWith(placeholder)
       }
     }
 
@@ -246,17 +298,13 @@ export const convertWidgets: DomTransform = (context) => {
     // the snapshot, including the inner half of an <object>/<embed> pair, so a detached one
     // is already handled.
     for (const element of elementsFor(embedCarrierSelector)) {
-      if (!element.parentNode) {
+      if (!element.parentNode || refused.includes(element)) {
         continue
       }
 
-      const src = readCarrierUrl(element)
-
-      // resolveUrlFn rejects `about:blank`.
-      const resolved = resolveOrDropUrl(src, context)
-      // This src is the publisher's own URL, not one minted from a parsed id, so it arrives
-      // with whatever tracking params they pasted.
-      const cleaned = cleanUnclaimedUrl(resolved, context)
+      // resolveUrlFn rejects `about:blank`. This src is the publisher's own URL, not one minted
+      // from a parsed id, so it arrives with whatever tracking params they pasted.
+      const cleaned = cleanLoadedUrl(readPublishedCarrierUrl(element), context)
 
       if (!cleaned) {
         continue
@@ -287,8 +335,10 @@ export const convertWidgets: DomTransform = (context) => {
         src: cleaned,
         ...getEmbedSize(element),
       })
+      const target = carrierOrShell(element)
 
-      carrierOrShell(element).replaceWith(placeholder)
+      await removeHatenaPlayerCitation(target, undefined, embedOrMediaResolvers, context)
+      target.replaceWith(placeholder)
     }
   }
 }

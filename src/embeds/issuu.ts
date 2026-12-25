@@ -1,6 +1,6 @@
 import {
   composeQuery,
-  decodeSegment,
+  decodePathSegment,
   encodePathSegment,
   getPathSegments,
   getQueryParam,
@@ -8,9 +8,9 @@ import {
   trimObject,
 } from 'trousse'
 import type { EmbedResolverResult, FieldCleaner, ResolveUrlEmbed } from '../types.js'
-import { attr, flashVars, parseFlashVars } from '../utils/dom.js'
+import { attr, readFlashQuery } from '../utils/dom.js'
 import { isFileName, parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'issuu'
 
@@ -80,8 +80,8 @@ const readDocumentUrl = (parsed: URL | undefined): EmbedResolverResult | undefin
 
   // Decoded here, so the url and the reader encode them once.
   return composeDocumentEmbed(
-    decodeSegment(publisher) ?? publisher,
-    decodeSegment(documentName) ?? documentName,
+    decodePathSegment(publisher) ?? publisher,
+    decodePathSegment(documentName) ?? documentName,
     isAnyOf(page, storyRoute) ? undefined : page,
   )
 }
@@ -91,16 +91,16 @@ const readDocumentUrl = (parsed: URL | undefined): EmbedResolverResult | undefin
 // `data-url` into the `u`, `d` and `p` query.
 export const issuuWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.issuuembed[data-configid], div.issuuembed[data-url]',
-  (element) => {
+  (element, context) => {
     const configEmbed = composeConfigEmbed(attr(element, 'data-configid'))
 
     if (configEmbed) {
       return configEmbed
     }
 
-    const documentUrl = parseUrlOnHosts(attr(element, 'data-url'), hosts)
+    const declared = matchUrl(attr(element, 'data-url'), context)
 
-    return readDocumentUrl(documentUrl)
+    return readDocumentUrl(parseUrlOnHosts(declared, hosts))
   },
 )
 
@@ -108,10 +108,7 @@ export const issuuWidgetEmbedResolver = createMarkupEmbedResolver(
 // `documentName` by the older snippet, in the swf query or in flashvars, beside a `documentId`
 // that is a third id space neither url form accepts.
 const readFlashDocument = (parsed: URL, element?: Element): EmbedResolverResult | undefined => {
-  const settings =
-    getQueryParam(parsed.searchParams, 'docName') !== undefined
-      ? parsed.searchParams
-      : parseFlashVars(flashVars(element))
+  const settings = getQueryParam(parsed, 'docName') !== undefined ? parsed : readFlashQuery(element)
   const embed = composeDocumentEmbed(
     getQueryParam(settings, 'username') ?? getQueryParam(settings, 'documentUsername'),
     getQueryParam(settings, 'docName') ?? getQueryParam(settings, 'documentName'),
@@ -154,11 +151,7 @@ const issuuResolveEmbed: ResolveUrlEmbed = (url, element) => {
   // pair in the fragment, else the publisher and document names in the query.
   const embed =
     composeConfigEmbed(url.hash.replace('#', '')) ??
-    composeDocumentEmbed(
-      getQueryParam(url.searchParams, 'u'),
-      getQueryParam(url.searchParams, 'd'),
-      getQueryParam(url.searchParams, 'p'),
-    )
+    composeDocumentEmbed(getQueryParam(url, 'u'), getQueryParam(url, 'd'), getQueryParam(url, 'p'))
 
   if (!embed) {
     return

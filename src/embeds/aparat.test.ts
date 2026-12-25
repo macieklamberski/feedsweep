@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { aparatIframeEmbedResolver, aparatScriptEmbedResolver } from './aparat.js'
 
 describeForEachParser('aparatIframeEmbedResolver', (parseHtml) => {
@@ -210,7 +210,7 @@ describeForEachParser('aparatScriptEmbedResolver', (parseHtml) => {
 // block survives that div.
 describeForEachParser('the aparat facade the pipeline used to delete', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should keep the video that the empty wrapper used to take with it', async () => {

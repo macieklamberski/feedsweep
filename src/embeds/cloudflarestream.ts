@@ -7,9 +7,9 @@ import {
   isHostOrSubdomainOf,
 } from 'trousse'
 import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
-import { attr, keepIfMatches } from '../utils/dom.js'
-import { absoluteUrlRegex, parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { attr } from '../utils/dom.js'
+import { getUrlHooks, parseUrlOnHosts } from '../utils/urls.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'cloudflarestream'
 
@@ -37,15 +37,15 @@ const composeThumbnail = (videoId: string, host: string): string => {
 
 const readVideoId = (parsed: URL): string | undefined => {
   if (isHostOf(parsed, deliveryPlayerHosts)) {
-    return parsed.pathname.match(deliveryPathRegex)?.[1]
+    return deliveryPathRegex.exec(parsed.pathname)?.[1]
   }
 
   if (isHostOrSubdomainOf(parsed, hosts)) {
-    return parsed.pathname.match(playerPathRegex)?.[1]
+    return playerPathRegex.exec(parsed.pathname)?.[1]
   }
 }
 
-export const cloudflarestreamResolveEmbed: ResolveUrlEmbed = (url) => {
+export const cloudflarestreamResolveEmbed: ResolveUrlEmbed = (url, _element, context) => {
   const videoId = readVideoId(url)
 
   if (!videoId) {
@@ -58,7 +58,7 @@ export const cloudflarestreamResolveEmbed: ResolveUrlEmbed = (url) => {
   // The image is served from the bare host.
   const thumbnailHost = isDelivery ? 'videodelivery.net' : url.hostname
   // A relative `poster` would resolve against the feed, not the player, so it is not read.
-  const poster = keepIfMatches(getQueryParam(url.searchParams, 'poster'), absoluteUrlRegex)
+  const poster = getUrlHooks(context).resolveUrl(getQueryParam(url, 'poster'))
 
   return {
     provider,
@@ -80,10 +80,10 @@ export const cloudflarestreamIframeEmbedResolver = createUrlEmbedResolver(
 // runs no script, so the video is only in the loader's own `?video=`.
 export const cloudflarestreamScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="videodelivery.net/embed/" i], script[src*="cloudflarestream.com/embed/" i]',
-  (element) => {
+  (element, context) => {
     // The selector matches a substring any host can carry, so the host is checked here.
-    const parsed = parseUrlOnHosts(attr(element, 'src'), hosts)
-    const videoId = getQueryParam(parsed?.searchParams, 'video')
+    const parsed = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
+    const videoId = getQueryParam(parsed, 'video')
 
     if (!videoId) {
       return

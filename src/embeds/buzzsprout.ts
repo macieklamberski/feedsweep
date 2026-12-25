@@ -1,18 +1,19 @@
 import { composeQuery, getQueryParams } from 'trousse'
 import type {
   EmbedRenderHint,
-  EmbedResolver,
   EmbedResolverResult,
   ResolveUrlEmbed,
+  WidgetResolver,
 } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { isPlayerJsReady, playerJsPlayRequest } from '../utils/hints.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'buzzsprout'
 
 const hosts = ['buzzsprout.com']
+
 // /{podcast}/{episode}-{slug}.js, with or without episodes/.
 const episodeScriptPathRegex = /^\/(\d+)\/(?:episodes\/)?(\d+)(?:-[^/]*)?\.js$/i
 // A script naming the podcast alone is the show player, which carries every episode.
@@ -52,7 +53,7 @@ const composeEmbed = (
 
 // Buzzsprout's player iframe, whose title names the episode.
 export const buzzsproutResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const match = url.pathname.match(episodePagePathRegex)
+  const match = episodePagePathRegex.exec(url.pathname)
 
   if (!match) {
     return
@@ -64,7 +65,7 @@ export const buzzsproutResolveEmbed: ResolveUrlEmbed = (url, element) => {
   return title ? { ...result, title } : result
 }
 
-export const buzzsproutIframeEmbedResolver: EmbedResolver = createUrlEmbedResolver(
+export const buzzsproutIframeEmbedResolver: WidgetResolver = createUrlEmbedResolver(
   hosts,
   buzzsproutResolveEmbed,
 )
@@ -73,25 +74,25 @@ export const buzzsproutIframeEmbedResolver: EmbedResolver = createUrlEmbedResolv
 // Feeds carrying the shortcode have no enclosure for the episode either.
 export const buzzsproutScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}" i]`).join(', '),
-  (element) => {
+  (element, context) => {
     // The selector guarantees a src containing the host substring, so only the host and
     // path checks can reject.
-    const url = parseUrlOnHosts(attr(element, 'src'), hosts)
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
 
     if (!url) {
       return
     }
 
-    const episode = url.pathname.match(episodeScriptPathRegex)
+    const episode = episodeScriptPathRegex.exec(url.pathname)
 
     if (episode?.[1] && episode[2]) {
       return composeEmbed(episode[1], episode[2])
     }
 
-    const show = url.pathname.match(showScriptPathRegex)
+    const show = showScriptPathRegex.exec(url.pathname)
 
     if (show?.[1]) {
-      return composeEmbed(show[1], undefined, getQueryParams(url.search, showPlayerParams))
+      return composeEmbed(show[1], undefined, getQueryParams(url, showPlayerParams))
     }
   },
 )

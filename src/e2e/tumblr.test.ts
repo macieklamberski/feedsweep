@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, jsonAttrValue } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { describeForEachParser, html, jsonAttrValue } from '../utils/tests.js'
 
 describeForEachParser('Tumblr', (parseHtml) => {
   // tumblrCiteResolver owns both NPF link shapes: the bare .npf_link anchor with its
@@ -38,7 +38,7 @@ describeForEachParser('Tumblr', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // The other shape carries no JSON at all: the card is painted as markup, with the poster
@@ -68,7 +68,7 @@ describeForEachParser('Tumblr', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // No cleanUrlFn is set here, so the redirector reaches the placeholder whole. That is the
@@ -95,7 +95,7 @@ describeForEachParser('Tumblr', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should play the audio file an audio player frame names', async () => {
@@ -117,7 +117,7 @@ describeForEachParser('Tumblr', (parseHtml) => {
       ></audio>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should convert a post embed into a placeholder and drop its loader', async () => {
@@ -147,7 +147,7 @@ describeForEachParser('Tumblr', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should convert a hydrated post frame into a placeholder', async () => {
@@ -167,7 +167,7 @@ describeForEachParser('Tumblr', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should convert the s9e helper frame a forum writes into a placeholder', async () => {
@@ -189,6 +189,6 @@ describeForEachParser('Tumblr', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 })

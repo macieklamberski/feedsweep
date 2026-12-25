@@ -1,15 +1,15 @@
 import {
   composeQuery,
-  decodeSegment,
+  decodePathSegment,
   getPathSegments,
   getQueryParam,
   isAnyOf,
-  parseUrl,
+  parseMatchedUrl,
 } from 'trousse'
-import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
+import type { EmbedRenderHint, ResolveUrlEmbed, TransformContext } from '../types.js'
 import { attr, flashVar } from '../utils/dom.js'
-import { isFileName, placeholderBaseUrl } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { isFileName } from '../utils/urls.js'
+import { createUrlEmbedResolver, matchNestedUrl } from '../utils/widgets.js'
 
 const provider = 'mixcloud'
 
@@ -57,8 +57,8 @@ const readShow = (segments: Array<string>): Show | undefined => {
     return
   }
 
-  const user = decodeSegment(rawUser) ?? rawUser
-  const slug = decodeSegment(rawSlug) ?? rawSlug
+  const user = decodePathSegment(rawUser) ?? rawUser
+  const slug = decodePathSegment(rawSlug) ?? rawSlug
 
   if (isAnyOf(user, siteSegments) || isAnyOf(slug, sectionSlugs)) {
     return
@@ -67,11 +67,11 @@ const readShow = (segments: Array<string>): Show | undefined => {
   return { key: `${user}/${slug}`, path: `${rawUser}/${rawSlug}` }
 }
 
-const readShowUrl = (url: URL, flashFeed?: string): Show | undefined => {
+const readShowUrl = (url: URL, element?: Element, context?: TransformContext): Show | undefined => {
   // The feed parameter holds a path in the newer embeds and a whole url in the Flash
   // mixcloudLoader.swf one, which takes it in its query or in its flashvars.
-  const feed = getQueryParam(url.searchParams, 'feed') ?? flashFeed
-  const source = feed ? parseUrl(feed, placeholderBaseUrl) : url
+  const feed = getQueryParam(url, 'feed') ?? flashVar(element, 'feed')
+  const source = feed ? parseMatchedUrl(matchNestedUrl(feed, url, context)) : url
 
   // Mixcloud serves the show audio and the artwork from subdomains of mixcloud.com.
   // A file path has a show's two segments, so a claimed enclosure would lose its element.
@@ -86,8 +86,8 @@ export const extractMixcloudShow = (url: URL): string | undefined => {
   return readShowUrl(url)?.key
 }
 
-export const mixcloudResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const show = readShowUrl(url, flashVar(element, 'feed'))
+export const mixcloudResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
+  const show = readShowUrl(url, element, context)
 
   if (!show) {
     return

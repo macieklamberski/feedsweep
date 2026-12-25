@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html, jsonAttrValue, resolverExtractor } from '../tests.js'
 import type { CiteResolverResult } from '../types.js'
+import { describeForEachParser, html, jsonAttrValue, resolverExtractor } from '../utils/tests.js'
 import {
   substackCrossPostCiteResolver,
   substackOwnPostCiteResolver,

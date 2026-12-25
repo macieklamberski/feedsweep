@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { wrapBareInlineInParagraphs } from './wrapBareInlineInParagraphs.js'
 
@@ -203,6 +203,17 @@ describeForEachParser('wrapBareInlineInParagraphs', (parseHtml) => {
     it('should split a trailing image from the preceding text', async () => {
       const value = '<div>Some intro text<img src="x.jpg"></div>'
       const expected = '<div><p>Some intro text</p><img src="x.jpg"></div>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should keep a span holding only a placeholder out of the following paragraph', async () => {
+      const value =
+        '<span><div data-embed-provider="youtube" data-embed-id="abc123"></div></span>Caption'
+      const expected = html`
+        <span><div data-embed-provider="youtube" data-embed-id="abc123"></div></span>
+        <p>Caption</p>
+      `
 
       expect(await transform(value)).toEqualHtml(expected)
     })

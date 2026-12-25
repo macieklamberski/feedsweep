@@ -1,9 +1,16 @@
-import { isString, type NormalizeOptions, normalizeUrl, parseUrl } from 'trousse'
+import { isString, type NormalizeOptions, normalizeUrl, stripUrlIgnorableChars } from 'trousse'
 import type { Enclosure, TransformContext } from '../types.js'
 import { setInnerHtml } from './dom.js'
 import { getImageFingerprint, getSizeKeywordRank, getUrlSizeHint } from './images.js'
-import { absoluteUrlRegex, cleanMatchUrl, resolveOrKeepUrl } from './urls.js'
-import { getEmbedSize } from './widgets.js'
+import {
+  cleanUrl,
+  getUrlHooks,
+  isMediaFile,
+  isMediaWikiFilePage,
+  isUrlShaped,
+  parseWrittenUrl,
+} from './urls.js'
+import { getEmbedSize, resolveNestedUrl } from './widgets.js'
 
 // Marks an injected element so a repeat run skips it and stripDuplicateEnclosures (an
 // opt-in heuristic) can tell it from the item's own inline content.
@@ -15,6 +22,7 @@ const enclosureKinds = ['audio', 'video', 'image'] as const
 // A JSON-escaped `&` that lost its backslash, `\u0026` or `\u0026amp;` without its semicolon,
 // anywhere after the `?`. A file name can carry the text `u0026` as written.
 const strippedJsonAmpersandRegex = /(?<=\?.*)u0026(?:amp)?/g
+const playableTypeRegex = /^(?:audio|video)\//i
 
 // The server never sees a url's hash, so a file's hash cannot name another file. A player page's
 // script reads its hash, which can name the item, as Issuu's `embed.html#{configId}` does.
@@ -36,15 +44,15 @@ export const isFileElement = (element: Element): boolean => {
 }
 
 // One file written over `http` and `https` is one fingerprint, and the output keeps what the feed
-// wrote.
+// wrote. An empty fingerprint names no file and equals no other.
 export const buildUrlFingerprint = (
   url: string,
   isFile: boolean,
   context?: TransformContext,
 ): string => {
-  return normalizeUrl(cleanMatchUrl(url, context) ?? url, {
+  return normalizeUrl(getUrlHooks(context).matchUrl(url, context?.baseUrl), {
     ...mediaFingerprintOptions,
-    stripHash: isFile,
+    stripFragment: isFile,
   })
 }
 
@@ -82,6 +90,17 @@ export const isEnclosureKind = (
 // An enclosure of a media kind names a file, and an untyped one may name a player page.
 const isFileEnclosure = (enclosure: Enclosure): boolean => {
   return enclosureKinds.some((kind) => isEnclosureKind(enclosure, kind))
+}
+
+// A page can name a file in its query, as `/watch?file=one.mp4` does, or in a wiki's `File:` path.
+export const hasMediaFilePath = (enclosure: Enclosure): boolean => {
+  const pathname = parseWrittenUrl(enclosure.url)?.pathname ?? ''
+
+  return isMediaFile(pathname) && !isMediaWikiFilePage(pathname)
+}
+
+export const isPlayableFile = (enclosure: Enclosure): boolean => {
+  return playableTypeRegex.test(enclosure.type ?? '') || hasMediaFilePath(enclosure)
 }
 
 const isPreferredVariant = (incoming: Enclosure, kept: Enclosure): boolean => {
@@ -197,14 +216,11 @@ const outranksRendition = (incoming: Enclosure, kept: Enclosure): boolean => {
   return false
 }
 
-// A media group is one thing in several renditions, so only one of them renders. A group with
-// nothing to load renders nothing.
+// A media group is one thing in several renditions, so only one of them renders.
 const pickGroupRendition = (renditions: ReadonlyArray<Enclosure>): Enclosure | undefined => {
-  const renderable = renditions.filter((rendition) => rendition.url ?? rendition.playerUrl)
+  let picked = renditions[0]
 
-  let picked = renderable[0]
-
-  for (const rendition of renderable) {
+  for (const rendition of renditions) {
     if (outranksRendition(rendition, picked)) {
       picked = rendition
     }
@@ -301,7 +317,9 @@ const collapseGroups = (
       continue
     }
 
-    const rendition = pickGroupRendition(renditions)
+    // A group whose every url the caller's hooks refuse renders nothing.
+    const accepted = renditions.filter(({ playerUrl, url }) => cleanUrl(playerUrl ?? url, context))
+    const rendition = pickGroupRendition(accepted)
 
     if (rendition) {
       collapsed.push(rendition)
@@ -311,10 +329,10 @@ const collapseGroups = (
   return collapsed
 }
 
-// Query param values that are themselves absolute URLs, e.g. the file URL inside
-// a player page like player.example.com/?media_url=<file>.
-const extractNestedUrls = (url: string): Array<string> => {
-  const parsed = parseUrl(url)
+// Query param values that are themselves urls, e.g. the file url inside a player page like
+// player.example.com/?media_url=<file>.
+const extractNestedUrls = (url: string, context: TransformContext): Array<string> => {
+  const parsed = parseWrittenUrl(url)
 
   if (!parsed) {
     return []
@@ -323,17 +341,27 @@ const extractNestedUrls = (url: string): Array<string> => {
   const nested: Array<string> = []
 
   for (const value of parsed.searchParams.values()) {
-    if (absoluteUrlRegex.test(value)) {
-      nested.push(value)
+    const nestedUrl = isUrlShaped(value) ? resolveNestedUrl(value, parsed, context) : undefined
+
+    if (nestedUrl) {
+      nested.push(nestedUrl)
     }
   }
 
   return nested
 }
 
+const hasPlayerUrl = ({ playerUrl }: Enclosure): boolean => {
+  return isString(playerUrl) && !!stripUrlIgnorableChars(playerUrl)
+}
+
 // rawvoice:embed carries the player as raw embed HTML: an iframe, or a native <audio> for the
 // enclosure's own file, or plain text.
-const extractEnclosureFromEmbed = (enclosure: Enclosure, document: Document): Enclosure => {
+const extractEnclosureFromEmbed = (
+  enclosure: Enclosure,
+  document: Document,
+  context: TransformContext,
+): Enclosure => {
   if (!enclosure.playerEmbed) {
     return enclosure
   }
@@ -349,35 +377,45 @@ const extractEnclosureFromEmbed = (enclosure: Enclosure, document: Document): En
   }
 
   // The size moves whole from whichever source states one, the enclosure's own Media RSS
-  // dimensions first and the frame's otherwise: a width the feed stated beside a height the
-  // iframe stated is a box neither describes. A lone height is the size a fixed-height player states.
+  // dimensions first and the frame's otherwise: a width the feed stated beside a height the iframe
+  // stated is a box neither describes. A lone height is the size a fixed-height player states.
+  const { resolveUrl } = getUrlHooks(context)
   const frameSize = getEmbedSize(frame, 0)
   const stated = rest.width || rest.height ? rest : frameSize
+  // The frame is a player page, so it is no file to show in place of the stated player.
+  const frameUrl = hasPlayerUrl(rest) ? undefined : (frame.getAttribute('src') ?? undefined)
 
   return {
     ...rest,
-    url: rest.url ?? frame.getAttribute('src') ?? undefined,
+    url: resolveUrl(rest.url, context.baseUrl) ?? frameUrl,
     ...(stated.width && { width: stated.width }),
     ...(stated.height && { height: stated.height }),
   }
 }
 
-const readEnclosure = (
+export const readEnclosure = (
   enclosure: Enclosure,
   document: Document,
   context: TransformContext,
 ): Enclosure => {
-  const extracted = extractEnclosureFromEmbed(enclosure, document)
+  const extracted = extractEnclosureFromEmbed(enclosure, document, context)
   let url = extracted.url
 
   if (isString(url)) {
     url = url.replace(strippedJsonAmpersandRegex, '&')
   }
 
+  const { resolveUrl } = getUrlHooks(context)
+  const { playerUrl } = extracted
+
+  // A player url the resolver refuses stays as published, so the enclosure still counts as one
+  // with a player: without it a page of a video would go into a <video>.
   return {
     ...extracted,
-    url: resolveOrKeepUrl(url, context),
-    playerUrl: resolveOrKeepUrl(extracted.playerUrl, context),
+    url: resolveUrl(url, context.baseUrl),
+    playerUrl: hasPlayerUrl(extracted)
+      ? (resolveUrl(playerUrl, context.baseUrl) ?? playerUrl)
+      : undefined,
   }
 }
 
@@ -397,9 +435,10 @@ const mergePlayerEnclosures = (
       }
 
       // A url read out of a player page's query may name a page, so both keep their hash.
-      const fingerprint = buildUrlFingerprint(candidate.url, false, context)
-
-      return fingerprint === buildUrlFingerprint(nestedUrl, false, context)
+      return (
+        buildUrlFingerprint(candidate.url, false, context) ===
+        buildUrlFingerprint(nestedUrl, false, context)
+      )
     })
   }
 
@@ -410,7 +449,7 @@ const mergePlayerEnclosures = (
       continue
     }
 
-    for (const nested of extractNestedUrls(player.url)) {
+    for (const nested of extractNestedUrls(player.url, context)) {
       const fileIndex = findFileIndex(nested, playerIndex)
 
       if (fileIndex === -1) {
@@ -418,10 +457,16 @@ const mergePlayerEnclosures = (
       }
 
       const file = result[fileIndex]
-      // A player page often carries the display size the file entry lacks.
-      const merged: Enclosure = { ...player, ...file, playerUrl: file.playerUrl ?? player.url }
+      const isPageRefused = !file.playerUrl && !cleanUrl(player.url, context)
+      // A player page often carries the display size the file entry lacks. A refused one names a
+      // player that is not shown, so its size is not the file's.
+      const page = isPageRefused ? {} : player
 
-      result[Math.min(playerIndex, fileIndex)] = merged
+      result[Math.min(playerIndex, fileIndex)] = {
+        ...page,
+        ...file,
+        playerUrl: file.playerUrl ?? player.url,
+      }
       removed.add(Math.max(playerIndex, fileIndex))
       break
     }
@@ -430,15 +475,13 @@ const mergePlayerEnclosures = (
   return result.filter((_, index) => !removed.has(index))
 }
 
-// Reads the enclosures and gets them into the shape injection works with: one rendition per
-// group, image variants collapsed, player pages merged with their files.
+// Gets the read enclosures into the shape injection works with: one rendition per group, image
+// variants collapsed, player pages merged with their files.
 export const prepareEnclosures = (
   enclosures: ReadonlyArray<Enclosure>,
-  document: Document,
   context: TransformContext,
 ): Array<Enclosure> => {
-  const resolved = enclosures.map((enclosure) => readEnclosure(enclosure, document, context))
-  const collapsed = collapseGroups(resolved, context)
+  const collapsed = collapseGroups(enclosures, context)
   const deduped = dedupeImageEnclosures(collapsed, context)
 
   return mergePlayerEnclosures(deduped, context)

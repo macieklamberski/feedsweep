@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { pixivIframeEmbedResolver, pixivScriptEmbedResolver } from './pixiv.js'
 
 describeForEachParser('pixivScriptEmbedResolver', (parseHtml) => {
@@ -659,7 +659,7 @@ describeForEachParser('pixivIframeEmbedResolver', (parseHtml) => {
 // pipeline shows the two folding into one placeholder. Only the pipeline offers enclosures.
 describeForEachParser('pixiv through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -749,12 +749,12 @@ describeForEachParser('pixiv through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-height="315"
         data-embed-provider="pixiv"
         data-embed-id="21083839"
         data-embed-src="https://embed.pixiv.net/oembed_iframe.php?type=illust&amp;id=21083839"
         data-embed-url="https://www.pixiv.net/artworks/21083839"
         data-embed-width="600"
+        data-embed-height="315"
       ></div>
     `
 

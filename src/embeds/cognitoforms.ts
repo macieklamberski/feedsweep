@@ -9,14 +9,13 @@ import {
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, find, text } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'cognitoforms'
 
 // `services.cognitoforms.com` is the older embed host, and still serves the same forms.
 const hosts = ['www.cognitoforms.com', 'services.cognitoforms.com']
 
-const seamlessPathRegex = /^\/f\/seamless\.js$/i
 // The loader's `Cognito.load` refuses any kind but `"forms"`, and mounts the form named by `id`.
 const loadCallRegex = /Cognito\.load\(\s*"forms"\s*,\s*\{\s*id\s*:\s*"([^"]+)"/
 
@@ -41,7 +40,7 @@ const composeEmbed = (orgKey: string, formNumber: string, query = ''): EmbedReso
 export const cognitoformsResolveEmbed: ResolveUrlEmbed = (url) => {
   const [route, orgKey, pathNumber, ...rest] = getPathSegments(url)
   // A query form number comes out decoded, and it goes into a path.
-  const formNumber = pathNumber ?? encodePathSegment(getQueryParam(url.searchParams, 'id') ?? '')
+  const formNumber = pathNumber ?? encodePathSegment(getQueryParam(url, 'id') ?? '')
 
   if (!isAnyOf(route, 'f') || !orgKey || !formNumber || rest.length > 0) {
     return
@@ -55,13 +54,13 @@ export const cognitoformsResolveEmbed: ResolveUrlEmbed = (url) => {
 // the pipeline drops.
 export const cognitoformsScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="cognitoforms.com/f/seamless.js" i][data-key][data-form]',
-  (element) => {
-    const loader = parseUrlOnHosts(attr(element, 'src'), hosts)
+  (element, context) => {
+    const loader = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
     // Both come out of their attributes decoded, and both go into a path.
     const orgKey = encodePathSegment(attr(element, 'data-key') ?? '')
     const formNumber = encodePathSegment(attr(element, 'data-form') ?? '')
 
-    if (!loader || !seamlessPathRegex.test(loader.pathname) || !orgKey || !formNumber) {
+    if (!loader || !isAnyOf(loader.pathname, '/f/seamless.js') || !orgKey || !formNumber) {
       return
     }
 
@@ -78,16 +77,16 @@ export const cognitoformsIframeEmbedResolver = createUrlEmbedResolver(
 // `Cognito.load` call, which mount the form into the div only when a page runs them.
 export const cognitoformsWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.cognito',
-  (element) => {
+  (element, context) => {
     const loaderSrc = attr(find(element, 'script[src]'), 'src')
-    const loader = parseUrlOnHosts(loaderSrc, hosts)
+    const loader = parseUrlOnHosts(matchUrl(loaderSrc, context), hosts)
 
     if (!loader) {
       return
     }
 
     const [route, orgKey, ...rest] = getPathSegments(loader)
-    const loadedNumber = text(element, 'script:not([src])')?.match(loadCallRegex)?.[1]
+    const loadedNumber = loadCallRegex.exec(text(element, 'script:not([src])') ?? '')?.[1]
     // The script's string goes into a path.
     const formNumber = loadedNumber ? encodePathSegment(loadedNumber) : undefined
 

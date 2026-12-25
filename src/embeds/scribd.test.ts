@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   scribdFlashEmbedResolver,
   scribdFlashResolveEmbed,
@@ -380,7 +380,7 @@ describe('scribdFlashResolveEmbed', () => {
 // document url. Scoping it to the site's own host is what leaves the attachment as itself.
 describeForEachParser('scribd through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -408,10 +408,10 @@ describeForEachParser('scribd through the pipeline', (parseHtml) => {
 
     const expected = html`
       <div
-        data-embed-url="https://www.scribd.com/document/108992419"
-        data-embed-id="108992419"
         data-embed-provider="scribd"
+        data-embed-id="108992419"
         data-embed-src="https://www.scribd.com/embeds/108992419/content"
+        data-embed-url="https://www.scribd.com/document/108992419"
         data-embed-height="600"
       ></div>
     `

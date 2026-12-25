@@ -1,4 +1,4 @@
-import { getPathSegments, isAnyOf, parseUrl } from 'trousse'
+import { getPathSegments, isAnyOf } from 'trousse'
 import type { ResolveUrlEmbed } from '../types.js'
 import { attr, keepIfMatches } from '../utils/dom.js'
 import { hexRegex } from '../utils/urls.js'
@@ -25,7 +25,7 @@ export const extractGeniallyViewId = (link: URL): string | undefined => {
   }
 
   // The view host serves views alone, and answers 404 for a site page such as `/de`.
-  if (parseUrl(link)?.hostname.startsWith('view.')) {
+  if (link.hostname.startsWith('view.')) {
     return keepIfMatches(route, hexRegex)
   }
 

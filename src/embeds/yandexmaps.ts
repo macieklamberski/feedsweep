@@ -2,7 +2,7 @@ import { composeQuery, getQueryParam, getQueryParams, isAnyOf } from 'trousse'
 import type { EmbedResolverResult } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'yandexmaps'
 
@@ -12,6 +12,7 @@ const scriptHosts = ['api-maps.yandex.ru']
 const hosts = ['yandex.by', 'yandex.com', 'yandex.ru']
 
 const widgetPath = '/map-widget/v1/'
+
 // A short link the map's share dialog writes, `/map-widget/v1/-/{code}`. The code names the same
 // map on every regional host.
 const shortLinkPathRegex = /^\/map-widget\/v1\/-\/(?<code>[^/]+)\/?$/i
@@ -46,11 +47,11 @@ const composeWidget = (host: string, um: string, position: Record<string, string
 
 const resolveConstructorMap = (
   host: string,
-  query: URLSearchParams,
+  url: URL,
   position: Record<string, string>,
 ): EmbedResolverResult | undefined => {
   const constructorId =
-    getQueryParam(query, 'um')?.match(constructorIdRegex)?.[1] ?? getQueryParam(query, 'sid')
+    constructorIdRegex.exec(getQueryParam(url, 'um') ?? '')?.[1] ?? getQueryParam(url, 'sid')
 
   if (!constructorId) {
     return
@@ -69,19 +70,19 @@ const resolveConstructorMap = (
 
 const resolveCoordinateMap = (
   host: string,
-  query: URLSearchParams,
+  url: URL,
   element: Element | undefined,
 ): EmbedResolverResult | undefined => {
-  const names = [...query.keys()]
+  const names = [...url.searchParams.keys()]
 
   if (
-    getQueryParam(query, 'll') === undefined ||
+    getQueryParam(url, 'll') === undefined ||
     !names.every((name) => isAnyOf(name, positionParams))
   ) {
     return
   }
 
-  const positionValues = getQueryParams(query.toString(), positionParams)
+  const positionValues = getQueryParams(url, positionParams)
   const position = composeQuery(positionValues)
 
   return {
@@ -96,22 +97,22 @@ const resolveCoordinateMap = (
 // renders as nothing. Its own query states the id.
 export const yandexMapsScriptEmbedResolver = createMarkupEmbedResolver(
   scriptHosts.map((host) => `script[src*="${host}/services/constructor/" i]`).join(', '),
-  (element): EmbedResolverResult | undefined => {
+  (element, context): EmbedResolverResult | undefined => {
     // The selector matches a substring any host can carry, so the host is checked here.
-    const url = parseUrlOnHosts(attr(element, 'src'), scriptHosts)
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), scriptHosts)
 
     if (!url) {
       return
     }
 
-    return resolveConstructorMap('yandex.ru', url.searchParams, {})
+    return resolveConstructorMap('yandex.ru', url, {})
   },
 )
 
 // The frame the Constructor's iframe snippet writes, which names the map by `um` alone, the frame
 // of a short link, and a coordinate map's frame.
 export const yandexMapsIframeEmbedResolver = createUrlEmbedResolver(hosts, (url, element) => {
-  const code = url.pathname.match(shortLinkPathRegex)?.groups?.code
+  const code = shortLinkPathRegex.exec(url.pathname)?.groups?.code
 
   if (code) {
     return {
@@ -127,10 +128,10 @@ export const yandexMapsIframeEmbedResolver = createUrlEmbedResolver(hosts, (url,
     return
   }
 
-  const position = getQueryParams(url.search, positionParams)
+  const position = getQueryParams(url, positionParams)
 
   return (
-    resolveConstructorMap(url.hostname, url.searchParams, position) ??
-    resolveCoordinateMap(url.hostname, url.searchParams, element)
+    resolveConstructorMap(url.hostname, url, position) ??
+    resolveCoordinateMap(url.hostname, url, element)
   )
 })

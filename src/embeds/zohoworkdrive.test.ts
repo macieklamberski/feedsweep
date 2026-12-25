@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { zohoworkdriveEmbedResolver } from './zohoworkdrive.js'
 
 describeForEachParser('zohoworkdriveEmbedResolver', (parseHtml) => {
@@ -261,7 +261,7 @@ describeForEachParser('zohoworkdriveEmbedResolver', (parseHtml) => {
 
 describeForEachParser('zohoworkdrive through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should replace the embed frame with the placeholder', async () => {
@@ -277,12 +277,12 @@ describeForEachParser('zohoworkdrive through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-thumbnail="https://previewengine.zohoexternal.com/thumbnail/WD/nyn890d57781aad364bac82edd53e2a1d6b36?size=l"
-        data-embed-url="https://workdrive.zohoexternal.com/embed/nyn890d57781aad364bac82edd53e2a1d6b36"
-        data-embed-id="embed/nyn890d57781aad364bac82edd53e2a1d6b36"
         data-embed-provider="zohoworkdrive"
+        data-embed-id="embed/nyn890d57781aad364bac82edd53e2a1d6b36"
         data-embed-src="https://workdrive.zohoexternal.com/embed/nyn890d57781aad364bac82edd53e2a1d6b36?loop=true"
+        data-embed-url="https://workdrive.zohoexternal.com/embed/nyn890d57781aad364bac82edd53e2a1d6b36"
+        data-embed-thumbnail="https://previewengine.zohoexternal.com/thumbnail/WD/nyn890d57781aad364bac82edd53e2a1d6b36?size=l"
+        data-embed-ratio="16/9"
       ></div>
     `
 

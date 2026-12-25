@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { hoistBlocksFromParagraphs } from './hoistBlocksFromParagraphs.js'
 
@@ -486,8 +486,9 @@ describeForEachParser('hoistBlocksFromParagraphs', (parseHtml) => {
         </dialog>
       `
       const document = parseHtml(await transformParagraph(value))
+      const dialog = document.querySelector('img')?.closest('dialog')
 
-      expect(document.querySelector('img')?.closest('dialog')).toBeNull()
+      expect(dialog).toBeNull()
     })
   })
 

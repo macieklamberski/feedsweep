@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { indavideoEmbedResolver, indavideoResolveEmbed } from './indavideo.js'
 
 describe('indavideoResolveEmbed', () => {
@@ -253,7 +253,7 @@ describeForEachParser('indavideoEmbedResolver', (parseHtml) => {
 
 describeForEachParser('indavideo through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -270,8 +270,8 @@ describeForEachParser('indavideo through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-id="c75c95c854"
         data-embed-provider="indavideo"
+        data-embed-id="c75c95c854"
         data-embed-src="https://indavideo.hu/player/video/c75c95c854/"
         data-embed-url="https://indavideo.hu/video/c75c95c854"
         data-embed-ratio="16/9"
@@ -292,8 +292,8 @@ describeForEachParser('indavideo through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-id="3ddcb61602"
         data-embed-provider="indavideo"
+        data-embed-id="3ddcb61602"
         data-embed-src="https://indavideo.hu/player/video/3ddcb61602/"
         data-embed-url="https://indavideo.hu/video/3ddcb61602"
         data-embed-ratio="16/9"

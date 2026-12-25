@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildWordpressEmbeds } from './rebuildWordpressEmbeds.js'
 
@@ -358,6 +358,23 @@ describeForEachParser('rebuildWordpressEmbeds', (parseHtml) => {
     })
   })
 
+  describe('a link written unlike its text', () => {
+    it('should rebuild the frame when the href is escaped twice', async () => {
+      const value = html`
+        <div class="wp-block-embed__wrapper">
+          <a href="https://www.youtube.com/watch?v=KFbeFLLJbWo&amp;amp;t=5">https://www.youtube.com/watch?v=KFbeFLLJbWo&amp;t=5</a>
+        </div>
+      `
+      const expected = html`
+        <div class="wp-block-embed__wrapper">
+          <iframe src="https://www.youtube.com/watch?v=KFbeFLLJbWo&amp;t=5"></iframe>
+        </div>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+  })
+
   describe('edge cases', () => {
     it('should rebuild a url autolinked onto itself with a trailing space', async () => {
       const value = html`
@@ -396,7 +413,7 @@ describeForEachParser('rebuildWordpressEmbeds', (parseHtml) => {
 
 describeForEachParser('rebuildWordpressEmbeds through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should turn a url held as text into the player', async () => {
@@ -408,7 +425,7 @@ describeForEachParser('rebuildWordpressEmbeds through the pipeline', (parseHtml)
       </figure>
     `
     const expected =
-      '<div data-embed-ratio="16/9" data-embed-thumbnail="https://i.ytimg.com/vi/xfdNWD6Xrjw/hqdefault.jpg" data-embed-url="https://www.youtube.com/watch?v=xfdNWD6Xrjw" data-embed-id="xfdNWD6Xrjw" data-embed-provider="youtube" data-embed-src="https://www.youtube.com/embed/xfdNWD6Xrjw"></div>'
+      '<div data-embed-provider="youtube" data-embed-id="xfdNWD6Xrjw" data-embed-src="https://www.youtube.com/embed/xfdNWD6Xrjw" data-embed-url="https://www.youtube.com/watch?v=xfdNWD6Xrjw" data-embed-thumbnail="https://i.ytimg.com/vi/xfdNWD6Xrjw/hqdefault.jpg" data-embed-ratio="16/9"></div>'
 
     expect(await convert(value)).toEqualHtml(expected)
   })
@@ -427,7 +444,7 @@ describeForEachParser('rebuildWordpressEmbeds through the pipeline', (parseHtml)
       </figure>
     `
     const expected =
-      '<div data-embed-url="https://www.instagram.com/p/DZsKxhUOtvr/" data-embed-id="p/DZsKxhUOtvr" data-embed-provider="instagram" data-embed-src="https://www.instagram.com/p/DZsKxhUOtvr/embed/captioned/"></div>'
+      '<div data-embed-provider="instagram" data-embed-id="p/DZsKxhUOtvr" data-embed-src="https://www.instagram.com/p/DZsKxhUOtvr/embed/captioned/" data-embed-url="https://www.instagram.com/p/DZsKxhUOtvr/"></div>'
 
     expect(await convert(value)).toEqualHtml(expected)
   })
@@ -441,7 +458,7 @@ describeForEachParser('rebuildWordpressEmbeds through the pipeline', (parseHtml)
       </figure>
     `
     const expected =
-      '<div data-embed-ratio="16/9" data-embed-thumbnail="https://i.ytimg.com/vi/xK628wrPMIk/hqdefault.jpg" data-embed-url="https://www.youtube.com/watch?v=xK628wrPMIk" data-embed-id="xK628wrPMIk" data-embed-provider="youtube" data-embed-src="https://www.youtube.com/embed/xK628wrPMIk"></div>'
+      '<div data-embed-provider="youtube" data-embed-id="xK628wrPMIk" data-embed-src="https://www.youtube.com/embed/xK628wrPMIk" data-embed-url="https://www.youtube.com/watch?v=xK628wrPMIk" data-embed-thumbnail="https://i.ytimg.com/vi/xK628wrPMIk/hqdefault.jpg" data-embed-ratio="16/9"></div>'
 
     expect(await convert(value)).toEqualHtml(expected)
   })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   bundestagIframeEmbedResolver,
   bundestagResolveEmbed,
@@ -173,7 +173,7 @@ describeForEachParser('bundestagScriptEmbedResolver', (parseHtml) => {
 
 describeForEachParser('bundestag players through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should replace the frame with the player', async () => {
@@ -186,11 +186,11 @@ describeForEachParser('bundestag players through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://dbtg.tv/cvid/7657467"
-        data-embed-id="7657467"
         data-embed-provider="bundestag"
+        data-embed-id="7657467"
         data-embed-src="https://webtv.bundestag.de/pservices/player/embed/nokey?e=bt-od&amp;ep=69&amp;a=144277506&amp;c=7657467"
+        data-embed-url="https://dbtg.tv/cvid/7657467"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -206,11 +206,11 @@ describeForEachParser('bundestag players through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://dbtg.tv/cvid/7466652"
-        data-embed-id="7466652"
         data-embed-provider="bundestag"
+        data-embed-id="7466652"
         data-embed-src="https://webtv.bundestag.de/pservices/player/embed/nokey?e=bt-od&amp;ep=69&amp;a=144277506&amp;c=7466652"
+        data-embed-url="https://dbtg.tv/cvid/7466652"
+        data-embed-ratio="16/9"
       ></div>
     `
 

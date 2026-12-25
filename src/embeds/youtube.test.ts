@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { carrierUrl, describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { EmbedResolverResult } from '../types.js'
+import {
+  baseContext,
+  carrierUrl,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../utils/tests.js'
+import { matchUrl } from '../utils/widgets.js'
 import {
   composeEmbedUrl,
   composeThumbnailUrl,
@@ -183,7 +190,7 @@ describe('readYoutubeEmbedSrc', () => {
       const value = 'https://youtu.be/QeVsMPBbBhY?si=DzWjantVNcWOd7kn&t=260'
       const expected = 'https://www.youtube.com/embed/QeVsMPBbBhY?start=260'
 
-      expect(readYoutubeEmbedSrc(value)).toBe(expected)
+      expect(readYoutubeEmbedSrc(value, baseContext)).toBe(expected)
     })
 
     // Constructed: the transforms reading urls here get no repair from the resolver factory.
@@ -191,7 +198,7 @@ describe('readYoutubeEmbedSrc', () => {
       const value = 'http://www.youtube.com/v/dQw4w9WgXcQ&hl=en_US&start=30/'
       const expected = 'https://www.youtube.com/embed/dQw4w9WgXcQ?start=30'
 
-      expect(readYoutubeEmbedSrc(value)).toBe(expected)
+      expect(readYoutubeEmbedSrc(value, baseContext)).toBe(expected)
     })
 
     it('should build the playlist player from a playlist page, as the resolver does', () => {
@@ -199,7 +206,7 @@ describe('readYoutubeEmbedSrc', () => {
       const expected =
         'https://www.youtube.com/embed/videoseries?list=PL2ISb9UZjIYjfWzI7qiacTvVu09-Z0Wxr'
 
-      expect(readYoutubeEmbedSrc(value)).toBe(expected)
+      expect(readYoutubeEmbedSrc(value, baseContext)).toBe(expected)
     })
   })
 
@@ -207,13 +214,13 @@ describe('readYoutubeEmbedSrc', () => {
     it('should ignore a youtube url that names no video', () => {
       const value = 'https://www.youtube.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw'
 
-      expect(readYoutubeEmbedSrc(value)).toBeUndefined()
+      expect(readYoutubeEmbedSrc(value, baseContext)).toBeUndefined()
     })
 
     it('should ignore a foreign host carrying a video path', () => {
       const value = 'https://evil.test/watch?v=QeVsMPBbBhY'
 
-      expect(readYoutubeEmbedSrc(value)).toBeUndefined()
+      expect(readYoutubeEmbedSrc(value, baseContext)).toBeUndefined()
     })
   })
 })
@@ -278,50 +285,57 @@ describe('youtubeResolveEmbed', () => {
   it.each(watchOffsetCases)('should read the offset t=%s as %s seconds', (t, start) => {
     const value = `https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=${t}`
     const expected = `https://www.youtube.com/embed/dQw4w9WgXcQ?start=${start}`
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(carrierUrl(value, hosts))?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should let a stated start win over the watch link offset', () => {
     const value = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=10&t=42'
     const expected = 'https://www.youtube.com/embed/dQw4w9WgXcQ?start=10'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(carrierUrl(value, hosts))?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should ignore a watch link offset that is not a duration', () => {
     const value = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=abc'
     const expected = 'https://www.youtube.com/embed/dQw4w9WgXcQ'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(carrierUrl(value, hosts))?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should ignore a watch link offset with a trailing word', () => {
     const value = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=90x'
     const expected = 'https://www.youtube.com/embed/dQw4w9WgXcQ'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(carrierUrl(value, hosts))?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should ignore a watch link offset with a leading word', () => {
     const value = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=x90'
     const expected = 'https://www.youtube.com/embed/dQw4w9WgXcQ'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(carrierUrl(value, hosts))?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should ignore a clock offset with a trailing word', () => {
     const value = 'https://www.youtube.com/embed/vy9FEjsBVvY#t=24:09x'
     const expected = 'https://www.youtube.com/embed/vy9FEjsBVvY'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(carrierUrl(value, hosts))?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should ignore a clock offset with a leading word', () => {
     const value = 'https://www.youtube.com/embed/vy9FEjsBVvY#t=x24:09'
     const expected = 'https://www.youtube.com/embed/vy9FEjsBVvY'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(carrierUrl(value, hosts))?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should carry the offset the Flash-era path spelling leaves after the id', () => {
@@ -341,8 +355,9 @@ describe('youtubeResolveEmbed', () => {
   it('should read the query after a name the Flash-era path spelling leaves after the id', () => {
     const value = 'https://www.youtube.com/embed/OgiAa5Xi6ok&t?start=30'
     const expected = 'https://www.youtube.com/embed/OgiAa5Xi6ok?start=30'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(carrierUrl(value, hosts))?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should carry a fragment offset over as the start', () => {
@@ -404,8 +419,9 @@ describe('youtubeResolveEmbed', () => {
   it('should read a fragment offset with a space before the glued query', () => {
     const value = 'https://www.youtube.com/embed/JOKhbv58_Ss#t=35m58s ?wmode=opaque'
     const expected = 'https://www.youtube.com/embed/JOKhbv58_Ss?start=2158'
+    const src = youtubeResolveEmbed(carrierUrl(value, hosts))?.src
 
-    expect(youtubeResolveEmbed(carrierUrl(value, hosts))?.src).toBe(expected)
+    expect(src).toBe(expected)
   })
 
   it('should preserve the playlist and its position', () => {
@@ -568,10 +584,9 @@ describe('youtubeResolveEmbed', () => {
       'https://www.youtube.com/embed/live_stream?channel=PBS',
     ]
     const expected = ['playlist/PBS', 'user/PBS', 'channel/PBS']
+    const ids = values.map((value) => youtubeResolveEmbed(carrierUrl(value, hosts))?.id)
 
-    expect(values.map((value) => youtubeResolveEmbed(carrierUrl(value, hosts))?.id)).toEqual(
-      expected,
-    )
+    expect(ids).toEqual(expected)
   })
 
   it('should return undefined for a videoseries embed with no list', () => {
@@ -763,7 +778,7 @@ const thumbnailUrls: Array<string> = [
 describe('readThumbnailVideoId', () => {
   describe('happy paths', () => {
     it.each(thumbnailUrls)('should read the video id off %s', (value) => {
-      expect(readThumbnailVideoId(value)).toBe('dQw4w9WgXcQ')
+      expect(readThumbnailVideoId(matchUrl(value, baseContext))).toBe('dQw4w9WgXcQ')
     })
 
     it('should read the video id off a parsed url', () => {
@@ -777,25 +792,25 @@ describe('readThumbnailVideoId', () => {
     it('should ignore the channel art route', () => {
       const value = 'https://i.ytimg.com/an/cv7KJIAsiddB2YRegvrF7g/featured_channel.jpg?v=5ad3b468'
 
-      expect(readThumbnailVideoId(value)).toBeUndefined()
+      expect(readThumbnailVideoId(matchUrl(value, baseContext))).toBeUndefined()
     })
 
     it("should ignore Blogger's own poster route", () => {
       const value = 'https://i9.ytimg.com/vi_blogger/Gs4OK9-5zGb0/1.jpg'
 
-      expect(readThumbnailVideoId(value)).toBeUndefined()
+      expect(readThumbnailVideoId(matchUrl(value, baseContext))).toBeUndefined()
     })
 
     it('should ignore a static asset', () => {
       const value = 'https://s.ytimg.com/yt/img/pixel-vfl3z5WfW.gif'
 
-      expect(readThumbnailVideoId(value)).toBeUndefined()
+      expect(readThumbnailVideoId(matchUrl(value, baseContext))).toBeUndefined()
     })
 
     it('should ignore a foreign host carrying the same path', () => {
       const value = 'https://example.com/vi/dQw4w9WgXcQ/hqdefault.jpg'
 
-      expect(readThumbnailVideoId(value)).toBeUndefined()
+      expect(readThumbnailVideoId(matchUrl(value, baseContext))).toBeUndefined()
     })
 
     it('should ignore a missing url', () => {
@@ -807,11 +822,13 @@ describe('readThumbnailVideoId', () => {
     it('should read the route in any case', () => {
       const value = 'https://i.ytimg.com/VI/dQw4w9WgXcQ/hqdefault.jpg'
 
-      expect(readThumbnailVideoId(value)).toBe('dQw4w9WgXcQ')
+      expect(readThumbnailVideoId(matchUrl(value, baseContext))).toBe('dQw4w9WgXcQ')
     })
 
     it('should read back the url composeThumbnailUrl writes', () => {
-      expect(readThumbnailVideoId(composeThumbnailUrl('dQw4w9WgXcQ'))).toBe('dQw4w9WgXcQ')
+      const value = matchUrl(composeThumbnailUrl('dQw4w9WgXcQ'), baseContext)
+
+      expect(readThumbnailVideoId(value)).toBe('dQw4w9WgXcQ')
     })
   })
 })
@@ -1475,6 +1492,19 @@ describeForEachParser('youtubeFrontendEmbedResolver', (parseHtml) => {
 
     it('should ignore an instance host whose path opens on another route', async () => {
       const value = '<iframe src="https://invidious.example.com/videos/embed/zz5KauCbjPI"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a path opening on a backslash and a host', async () => {
+      const value =
+        '<iframe src="https://invidious.example.com/\\example.com/embed/zz5KauCbjPI"></iframe>'
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
+    it('should ignore a path opening on a backslash and a malformed host', async () => {
+      const value = '<iframe src="https://invidious.example.com/\\[x/embed/zz5KauCbjPI"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })

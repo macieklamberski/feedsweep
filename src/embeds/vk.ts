@@ -6,6 +6,7 @@ import {
   isPlainObject,
   isPresent,
   isString,
+  parseJson,
   toMap,
   trimObject,
 } from 'trousse'
@@ -59,18 +60,18 @@ const widgetFrameKey = 'feeds'
 // VK's player, `video_ext.php?oid={ownerId}&id={videoId}`, the clip player beside it, and a
 // video's page.
 export const vkResolveEmbed: ResolveUrlEmbed = (url) => {
-  const page = url.pathname.match(videoPageRegex)?.groups
+  const page = videoPageRegex.exec(url.pathname)?.groups
   const player = players.get(page ? '/video_ext.php' : url.pathname.toLowerCase())
-  const ownerId = page?.owner ?? getQueryParam(url.searchParams, 'oid') ?? ''
-  const videoId = page?.video ?? getQueryParam(url.searchParams, 'id') ?? ''
+  const ownerId = page?.owner ?? getQueryParam(url, 'oid') ?? ''
+  const videoId = page?.video ?? getQueryParam(url, 'id') ?? ''
 
   if (!player || !ownerId || !videoId) {
     return
   }
 
   const params = page
-    ? { oid: ownerId, id: videoId, ...getQueryParams(url.search, ['t']) }
-    : getQueryParams(url.search, playerParams)
+    ? { oid: ownerId, id: videoId, ...getQueryParams(url, ['t']) }
+    : getQueryParams(url, playerParams)
   const id = `${ownerId}_${videoId}`
   // See: https://dev.vk.com/ru/widgets/video, which writes the player on vk.ru.
   const src = `https://vk.ru${player.path}${composeQuery(params)}`
@@ -151,7 +152,7 @@ export const vkWidgetEmbedResolver = createMarkupEmbedResolver(
     const scripts = [...(element.parentElement?.querySelectorAll('script') ?? [])]
     const app = scripts
       .map((script) => {
-        return script.textContent?.match(initCallRegex)?.groups?.app
+        return initCallRegex.exec(script.textContent ?? '')?.groups?.app
       })
       .find(isPresent)
 
@@ -166,12 +167,14 @@ export const vkWidgetEmbedResolver = createMarkupEmbedResolver(
         continue
       }
 
+      const result = composeWidgetEmbed(call.groups, app)
+
       // One script can fill several divs, so it goes only when this div is all it fills.
-      if (calls.length === 1) {
-        script.remove()
+      if (!result || calls.length > 1) {
+        return result
       }
 
-      return composeWidgetEmbed(call.groups, app)
+      return { ...result, companions: [script] }
     }
   },
 )
@@ -188,13 +191,11 @@ export const readVkHeight = (data: unknown): number | undefined => {
     return
   }
 
-  try {
-    const message: unknown = JSON.parse(data.slice(widgetFrameKey.length + 1))
+  const message = parseJson(data.slice(widgetFrameKey.length + 1))
 
-    if (Array.isArray(message) && message[0] === 'resize' && Array.isArray(message[1])) {
-      return readPixels(message[1][0])
-    }
-  } catch {}
+  if (Array.isArray(message) && message[0] === 'resize' && Array.isArray(message[1])) {
+    return readPixels(message[1][0])
+  }
 }
 
 // See: https://vk.com/js/api/videoplayer.js.

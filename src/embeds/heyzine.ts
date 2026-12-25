@@ -62,7 +62,7 @@ const readCustomFlipBook = (name: string): FlipBook | undefined => {
 }
 
 const readPage = (parsed: URL): string => {
-  return parsed.hash.match(pageFragmentRegex)?.[0] ?? ''
+  return pageFragmentRegex.exec(parsed.hash)?.[0] ?? ''
 }
 
 // Heyzine's flipbook viewer, which renders on its own and is its own page.

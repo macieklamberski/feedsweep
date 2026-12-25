@@ -20,7 +20,7 @@ const pageKinds = ['s', 'p']
 // real id and 404s a fabricated one, and its logo sits on the cdn under the guide id.
 export const tuneinResolveEmbed: ResolveUrlEmbed = (url) => {
   const [embed, player, guideId, ...rest] = getPathSegments(url)
-  const kind = guideId?.match(guideIdRegex)?.[1]
+  const kind = guideIdRegex.exec(guideId ?? '')?.[1]
 
   if (!isAnyOf(embed, 'embed') || !isAnyOf(player, 'player') || !guideId || !kind || rest.length) {
     return

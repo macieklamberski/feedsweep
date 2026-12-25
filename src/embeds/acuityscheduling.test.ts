@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   acuityschedulingEmbedResolver,
   acuityschedulingResolveEmbed,
@@ -194,7 +194,7 @@ describe('readAcuityschedulingHeight', () => {
 
 describeForEachParser('acuityscheduling through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -211,10 +211,10 @@ describeForEachParser('acuityscheduling through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-url="https://app.acuityscheduling.com/schedule.php?owner=12572531&amp;appointmentType=1914136"
-        data-embed-id="12572531/1914136"
         data-embed-provider="acuityscheduling"
+        data-embed-id="12572531/1914136"
         data-embed-src="https://app.acuityscheduling.com/schedule.php?owner=12572531&amp;appointmentType=1914136"
+        data-embed-url="https://app.acuityscheduling.com/schedule.php?owner=12572531&amp;appointmentType=1914136"
       ></div>
     `
 

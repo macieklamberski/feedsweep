@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { dvidsEmbedResolver, dvidsResolveEmbed } from './dvids.js'
 
 describe('dvidsResolveEmbed', () => {
@@ -153,7 +153,7 @@ describeForEachParser('dvidsEmbedResolver', (parseHtml) => {
 
 describeForEachParser('dvids player through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -172,11 +172,11 @@ describeForEachParser('dvids player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://www.dvidshub.net/video/549765"
-        data-embed-id="549765"
         data-embed-provider="dvids"
+        data-embed-id="549765"
         data-embed-src="https://www.dvidshub.net/video/embed/549765"
+        data-embed-url="https://www.dvidshub.net/video/549765"
+        data-embed-ratio="16/9"
       ></div>
     `
 

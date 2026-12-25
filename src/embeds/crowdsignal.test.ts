@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { EmbedResolverResult } from '../types.js'
+import { tidyContent } from '../tidy.js'
+import { convertWidgets } from '../transforms/dom/convertWidgets.js'
+import type { EmbedResolverResult, TransformContext } from '../types.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   crowdsignalFlashEmbedResolver,
   crowdsignalIframeEmbedResolver,
@@ -245,6 +246,11 @@ describeForEachParser('crowdsignalScriptEmbedResolver', (parseHtml) => {
   // The pipeline surfaces a poll.fm frame out of its <noscript> before the loader is read, so
   // only the resolver alone reaches a <noscript> that still holds the frame.
   describe('the noscript after the loader', () => {
+    const context: TransformContext = {
+      ...baseContext,
+      widgetResolvers: [crowdsignalScriptEmbedResolver],
+    }
+
     it('should remove a noscript holding the same poll frame', async () => {
       const value = html`
         <div>
@@ -253,9 +259,8 @@ describeForEachParser('crowdsignalScriptEmbedResolver', (parseHtml) => {
         </div>
       `
       const document = parseHtml(value)
-      const loader = document.querySelector('script') as Element
 
-      await crowdsignalScriptEmbedResolver.extract(loader)
+      await convertWidgets(context)(document)
 
       expect(document.querySelector('noscript')).toBeNull()
     })
@@ -268,9 +273,8 @@ describeForEachParser('crowdsignalScriptEmbedResolver', (parseHtml) => {
         </div>
       `
       const document = parseHtml(value)
-      const loader = document.querySelector('script') as Element
 
-      await crowdsignalScriptEmbedResolver.extract(loader)
+      await convertWidgets(context)(document)
 
       expect(document.querySelector('noscript')).not.toBeNull()
     })
@@ -283,9 +287,8 @@ describeForEachParser('crowdsignalScriptEmbedResolver', (parseHtml) => {
         </div>
       `
       const document = parseHtml(value)
-      const loader = document.querySelector('script') as Element
 
-      await crowdsignalScriptEmbedResolver.extract(loader)
+      await convertWidgets(context)(document)
 
       expect(document.querySelector('noscript')).toBeNull()
     })
@@ -403,7 +406,7 @@ describeForEachParser('crowdsignalFlashEmbedResolver', (parseHtml) => {
 // shows what each comes out as.
 describeForEachParser('crowdsignal snippets through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should turn the loader and its noscript link into one placeholder', async () => {
@@ -419,11 +422,11 @@ describeForEachParser('crowdsignal snippets through the pipeline', (parseHtml) =
     `
     const expected = html`
       <div
-        data-embed-height="533"
         data-embed-provider="crowdsignal"
         data-embed-id="13332507"
         data-embed-src="https://poll.fm/13332507/embed"
         data-embed-url="https://poll.fm/13332507"
+        data-embed-height="533"
       ></div>
     `
 
@@ -444,11 +447,11 @@ describeForEachParser('crowdsignal snippets through the pipeline', (parseHtml) =
     const expected = html`
       <p>Vote in <a href="https://poll.fm/13332507">our poll</a> before Friday.</p>
       <div
-        data-embed-height="533"
         data-embed-provider="crowdsignal"
         data-embed-id="13332507"
         data-embed-src="https://poll.fm/13332507/embed"
         data-embed-url="https://poll.fm/13332507"
+        data-embed-height="533"
       ></div>
     `
 
@@ -464,11 +467,11 @@ describeForEachParser('crowdsignal snippets through the pipeline', (parseHtml) =
     const expected = html`
       <p>Intro.</p>
       <div
-        data-embed-height="533"
         data-embed-provider="crowdsignal"
         data-embed-id="13332507"
         data-embed-src="https://poll.fm/13332507/embed"
         data-embed-url="https://poll.fm/13332507"
+        data-embed-height="533"
       ></div>
       <p>Last week's <a href="https://poll.fm/13332507">poll</a> said yes.</p>
     `
@@ -485,11 +488,11 @@ describeForEachParser('crowdsignal snippets through the pipeline', (parseHtml) =
     `
     const expected = html`
       <div
-        data-embed-height="533"
         data-embed-provider="crowdsignal"
         data-embed-id="1333"
         data-embed-src="https://poll.fm/1333/embed"
         data-embed-url="https://poll.fm/1333"
+        data-embed-height="533"
       ></div>
       <p>Last week's <a href="https://poll.fm/13332507">poll</a> said yes.</p>
     `
@@ -506,11 +509,11 @@ describeForEachParser('crowdsignal snippets through the pipeline', (parseHtml) =
     `
     const expected = html`
       <div
-        data-embed-height="533"
         data-embed-provider="crowdsignal"
         data-embed-id="1804433"
         data-embed-src="https://poll.fm/1804433/embed"
         data-embed-url="https://poll.fm/1804433"
+        data-embed-height="533"
       ></div>
     `
 
@@ -528,11 +531,11 @@ describeForEachParser('crowdsignal snippets through the pipeline', (parseHtml) =
     `
     const expected = html`
       <div
-        data-embed-height="533"
         data-embed-provider="crowdsignal"
         data-embed-id="13332507"
         data-embed-src="https://poll.fm/13332507/embed"
         data-embed-url="https://poll.fm/13332507"
+        data-embed-height="533"
       ></div>
       <p>Enable JS to see <a href="https://example.org/other">our other survey</a>.</p>
     `
@@ -549,11 +552,11 @@ describeForEachParser('crowdsignal snippets through the pipeline', (parseHtml) =
     `
     const expected = html`
       <div
-        data-embed-height="533"
         data-embed-provider="crowdsignal"
         data-embed-id="13332507"
         data-embed-src="https://poll.fm/13332507/embed"
         data-embed-url="https://poll.fm/13332507"
+        data-embed-height="533"
       ></div>
       <p><noscript><a href="https://poll.fm/13332508">POLL: Another question?</a></noscript></p>
     `
@@ -570,11 +573,11 @@ describeForEachParser('crowdsignal snippets through the pipeline', (parseHtml) =
     `
     const expected = html`
       <div
-        data-embed-height="533"
         data-embed-provider="crowdsignal"
         data-embed-id="13332507"
         data-embed-src="https://poll.fm/13332507/embed"
         data-embed-url="https://poll.fm/13332507"
+        data-embed-height="533"
       ></div>
       <p><noscript><a href="https://poll.fm/13332507/results">View Results</a></noscript></p>
     `
@@ -591,11 +594,11 @@ describeForEachParser('crowdsignal snippets through the pipeline', (parseHtml) =
     `
     const expected = html`
       <div
-        data-embed-height="533"
         data-embed-provider="crowdsignal"
         data-embed-id="1804433"
         data-embed-src="https://poll.fm/1804433/embed"
         data-embed-url="https://poll.fm/1804433"
+        data-embed-height="533"
       ></div>
       <p><noscript><a href="https://polldaddy.com/poll/1804434/">View This Poll</a></noscript></p>
     `
@@ -612,11 +615,11 @@ describeForEachParser('crowdsignal snippets through the pipeline', (parseHtml) =
     `
     const expected = html`
       <div
-        data-embed-height="533"
         data-embed-provider="crowdsignal"
         data-embed-id="1804433"
         data-embed-src="https://poll.fm/1804433/embed"
         data-embed-url="https://poll.fm/1804433"
+        data-embed-height="533"
       ></div>
       <p><noscript><a href="https://polldaddy.com/x/poll/1804433/">View This Poll</a></noscript></p>
     `
@@ -633,11 +636,11 @@ describeForEachParser('crowdsignal snippets through the pipeline', (parseHtml) =
     `
     const expected = html`
       <div
-        data-embed-height="533"
         data-embed-provider="crowdsignal"
         data-embed-id="1804433"
         data-embed-src="https://poll.fm/1804433/embed"
         data-embed-url="https://poll.fm/1804433"
+        data-embed-height="533"
       ></div>
       <p><noscript><a href="https://polldaddy.com/poll/1804433/extra">View This Poll</a></noscript></p>
     `
@@ -679,12 +682,12 @@ describeForEachParser('crowdsignal snippets through the pipeline', (parseHtml) =
       <figure class="wp-block-embed is-provider-crowdsignal">
         <p><script>var pd_tags = new Array;pd_tags["17125374-src"]="poll-oembed-simple";</script></p>
         <div
-          data-embed-title="A question?"
-          data-embed-height="533"
           data-embed-provider="crowdsignal"
           data-embed-id="17125374"
           data-embed-src="https://poll.fm/17125374/embed"
           data-embed-url="https://poll.fm/17125374"
+          data-embed-height="533"
+          data-embed-title="A question?"
         ></div>
       </figure>
     `

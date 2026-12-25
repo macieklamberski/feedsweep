@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 import { parseHtml } from '../../parsers/linkedom.js'
-import { baseContext, describeForEachParser, html, queryElement } from '../../tests.js'
 import type { HighlightFn, TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html, queryElement } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { detectLanguage, highlightCode } from './highlightCode.js'
 
+type CodeBlock = { pre: Element; code: Element | null }
+
 describe('detectLanguage', () => {
-  const createElement = (value: string): { pre: Element; code: Element | null } => {
+  const createElement = (value: string): CodeBlock => {
     const document = parseHtml(value)
     const pre = queryElement(document, 'pre')
     const code = pre.querySelector('code')
@@ -757,9 +759,9 @@ describeForEachParser('highlightCode', (parseHtml) => {
       '  -H "Authorization: Bearer TOKEN" \\',
       `  -d '{"title":"hi"}'</pre>`,
     ].join('\n')
-    const expected = `<pre data-language="bash" data-pre-language="bash" data-pre-label="Bash"><code class="hljs">curl -X POST https://api.example.com/posts \\
-  -H <span class="hljs-string">"Authorization: Bearer TOKEN"</span> \\
-  -d <span class="hljs-string">'{"title":"hi"}'</span></code></pre>`
+    const expected = `<pre data-language="bash" data-pre-language="bash" data-pre-label="Bash"><code class="hljs">curl <span class="hljs-attr">-X</span> POST https://api.example.com/posts \\
+  <span class="hljs-attr">-H</span> <span class="hljs-string">"Authorization: Bearer TOKEN"</span> \\
+  <span class="hljs-attr">-d</span> <span class="hljs-string">'{"title":"hi"}'</span></code></pre>`
 
     expect(await transform(value)).toEqualHtml(expected)
   })
@@ -798,8 +800,8 @@ describeForEachParser('highlightCode', (parseHtml) => {
       '<div><code data-language="bash">curl -X POST https://api.example.com/posts \\',
       '  -H "Authorization: Bearer TOKEN"</code></div>',
     ].join('\n')
-    const expected = `<div><pre data-pre-language="bash" data-pre-label="Bash"><code data-language="bash" class="hljs">curl -X POST https://api.example.com/posts \\
-  -H <span class="hljs-string">"Authorization: Bearer TOKEN"</span></code></pre></div>`
+    const expected = `<div><pre data-pre-language="bash" data-pre-label="Bash"><code data-language="bash" class="hljs">curl <span class="hljs-attr">-X</span> POST https://api.example.com/posts \\
+  <span class="hljs-attr">-H</span> <span class="hljs-string">"Authorization: Bearer TOKEN"</span></code></pre></div>`
 
     expect(await transform(value)).toEqualHtml(expected)
   })
@@ -1004,7 +1006,7 @@ describeForEachParser('highlightCode', (parseHtml) => {
       const value =
         '<div class="highlight-shell-session notranslate"><div class="highlight"><pre>$ ls -la</pre></div></div>'
       const expected =
-        '<div class="highlight-shell-session notranslate"><div class="highlight"><pre data-pre-label="Shell" data-pre-language="shell-session"><code class="hljs"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">ls</span> -la</span></code></pre></div></div>'
+        '<div class="highlight-shell-session notranslate"><div class="highlight"><pre data-pre-label="Shell" data-pre-language="shell-session"><code class="hljs"><span class="hljs-meta prompt_">$ </span><span class="language-bash"><span class="hljs-built_in">ls</span> <span class="hljs-attr">-la</span></span></code></pre></div></div>'
 
       expect(await transform(value)).toEqualHtml(expected)
     })

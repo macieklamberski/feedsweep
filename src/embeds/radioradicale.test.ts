@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { radioradicaleEmbedResolver, radioradicaleResolveEmbed } from './radioradicale.js'
 
 describe('radioradicaleResolveEmbed', () => {
@@ -234,7 +234,7 @@ describeForEachParser('radioradicaleEmbedResolver', (parseHtml) => {
 
 describeForEachParser('radioradicale player through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -252,11 +252,11 @@ describeForEachParser('radioradicale player through the pipeline', (parseHtml) =
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://www.radioradicale.it/scheda/761070"
-        data-embed-id="761070"
         data-embed-provider="radioradicale"
+        data-embed-id="761070"
         data-embed-src="https://www.radioradicale.it/scheda/761070/iframe"
+        data-embed-url="https://www.radioradicale.it/scheda/761070"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -283,11 +283,11 @@ describeForEachParser('radioradicale player through the pipeline', (parseHtml) =
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://www.radioradicale.it/scheda/401265"
-        data-embed-id="401265"
         data-embed-provider="radioradicale"
+        data-embed-id="401265"
         data-embed-src="https://www.radioradicale.it/scheda/401265/iframe"
+        data-embed-url="https://www.radioradicale.it/scheda/401265"
+        data-embed-ratio="16/9"
       ></div>
     `
 

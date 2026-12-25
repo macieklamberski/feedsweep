@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { tmzEmbedResolver, tmzResolveEmbed } from './tmz.js'
 
 describe('tmzResolveEmbed', () => {
@@ -137,7 +137,7 @@ describeForEachParser('tmzEmbedResolver', (parseHtml) => {
 
 describeForEachParser('tmz player through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -154,11 +154,11 @@ describeForEachParser('tmz player through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="2021-12-13-121321-danny-carey-1322198"
         data-embed-provider="tmz"
+        data-embed-id="2021-12-13-121321-danny-carey-1322198"
         data-embed-src="https://share.tmz.com/videos/2021-12-13-121321-danny-carey-1322198/"
         data-embed-url="https://www.tmz.com/watch/2021-12-13-121321-danny-carey-1322198/"
+        data-embed-ratio="16/9"
       ></div>
     `
 

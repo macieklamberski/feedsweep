@@ -2,7 +2,7 @@ import { composeQuery, encodePathSegment, getQueryParam, isAnyOf, type Nullish }
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
 import { attr, flashVar } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'cnn'
 
@@ -66,7 +66,7 @@ const resolveVideoId = (value: Nullish<string>): EmbedResolverResult | undefined
 
 const resolveTarget = (url: URL): EmbedResolverResult | undefined => {
   if (isAnyOf(url.pathname, '/v1/fav/')) {
-    return resolveVideoId(getQueryParam(url.searchParams, 'video'))
+    return resolveVideoId(getQueryParam(url, 'video'))
   }
 
   if (isAnyOf(url.pathname, '/video/api/embed.html')) {
@@ -74,7 +74,7 @@ const resolveTarget = (url: URL): EmbedResolverResult | undefined => {
   }
 
   if (isAnyOf(url.pathname, '/video/savp/evp/')) {
-    return resolveVideoId(getQueryParam(url.searchParams, 'vid'))
+    return resolveVideoId(getQueryParam(url, 'vid'))
   }
 }
 
@@ -105,7 +105,7 @@ export const cnnFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  return resolveVideoId(getQueryParam(url.searchParams, 'videoId') ?? flashVar(element, 'videoId'))
+  return resolveVideoId(getQueryParam(url, 'videoId') ?? flashVar(element, 'videoId'))
 }
 
 // CNN's Flash player swf as an <embed> or an <object>, which no browser runs today.
@@ -116,9 +116,9 @@ export const cnnScriptEmbedResolver = createMarkupEmbedResolver(
   cdnHosts
     .map((host) => `script[src*="${host}/cnn/.element/js/" i][src*="/video/evp/module.js" i]`)
     .join(', '),
-  (element) => {
-    const parsed = parseUrlOnHosts(attr(element, 'src'), cdnHosts)
+  (element, context) => {
+    const parsed = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), cdnHosts)
 
-    return resolveVideoId(getQueryParam(parsed?.searchParams, 'vid'))
+    return resolveVideoId(getQueryParam(parsed, 'vid'))
   },
 )

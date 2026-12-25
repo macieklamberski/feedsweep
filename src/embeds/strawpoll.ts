@@ -27,7 +27,7 @@ const composeEmbed = (pollId: string): EmbedResolverResult => {
 
 // StrawPoll's poll frame, `/embed/{id}`, and the older `/embed/polls/{id}` it still serves.
 export const strawpollResolveEmbed: ResolveUrlEmbed = (url) => {
-  const pollId = url.pathname.match(embedPathRegex)?.[1]
+  const pollId = embedPathRegex.exec(url.pathname)?.[1]
 
   if (!pollId) {
     return

@@ -1,8 +1,8 @@
 import { encodePathSegment } from 'trousse'
-import type { DomTransform } from '../../types.js'
+import type { DomTransform, TransformContext } from '../../types.js'
 import { attr, isElement, isSkippable, isText } from '../../utils/dom.js'
 import { absoluteUrlRegex, parseUrlOnHosts } from '../../utils/urls.js'
-import { createLink } from '../../utils/widgets.js'
+import { createLink, matchUrl } from '../../utils/widgets.js'
 
 const hosts = ['gist.github.com']
 
@@ -34,7 +34,7 @@ const encodeGistPath = (value: string): string => {
   return value.split('/').map(encodePathSegment).join('/')
 }
 
-const readGistPath = (element: Element): string | undefined => {
+const readGistPath = (element: Element, context: TransformContext): string | undefined => {
   // <amp-gist> names the gist by id alone, with no owner. `gist.github.com/{id}` redirects to
   // the owned URL, so the bare id makes the same link the script form does.
   if (element.localName === 'amp-gist') {
@@ -65,10 +65,10 @@ const readGistPath = (element: Element): string | undefined => {
     return encodeGistPath(gist)
   }
 
-  const src = element.getAttribute('src')
-  const script = src?.match(gistScriptRegex)?.groups
+  const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
+  const script = gistScriptRegex.exec(url?.href ?? '')?.groups
 
-  if (!parseUrlOnHosts(src, hosts) || !script) {
+  if (!script) {
     return
   }
 
@@ -90,7 +90,7 @@ const composeFileAnchor = (name: string): string => {
 // The loader overwrites its mount, which holds a placeholder such as "Loading ....". Anything more
 // is kept: a <pre> fallback with the code, a gist <script> of its own, or the rest of the post
 // swallowed by a mount the feed left unclosed.
-const isPlaceholderMount = (element: Element): boolean => {
+const isPlaceholderMount = (element: Element, context: TransformContext): boolean => {
   let hasTextRun = false
 
   for (const node of element.childNodes) {
@@ -98,7 +98,7 @@ const isPlaceholderMount = (element: Element): boolean => {
       continue
     }
 
-    if (isElement(node) && node.localName === 'script' && !readGistPath(node)) {
+    if (isElement(node) && node.localName === 'script' && !readGistPath(node, context)) {
       continue
     }
 
@@ -117,13 +117,13 @@ const isPlaceholderMount = (element: Element): boolean => {
 // fills: gist-Blogger's `div.gistLoad[data-id]`, gist-embed's `[data-gist-id]` and the
 // `div[data-gist]` other loaders write. None renders without JS. A bare id makes a working
 // link, since gist.github.com/{id} redirects to the owner.
-export const linkifyGistEmbeds: DomTransform = () => (document) => {
+export const linkifyGistEmbeds: DomTransform = (context) => (document) => {
   for (const element of document.querySelectorAll(gistCarrierSelector)) {
-    if (element.matches(gistMountSelector) && !isPlaceholderMount(element)) {
+    if (element.matches(gistMountSelector) && !isPlaceholderMount(element, context)) {
       continue
     }
 
-    const path = readGistPath(element)
+    const path = readGistPath(element, context)
 
     if (!path) {
       continue

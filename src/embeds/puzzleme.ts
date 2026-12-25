@@ -33,9 +33,9 @@ const composePuzzlemeEmbed = (kind: string, id: string, set: string): EmbedResol
 }
 
 const puzzlemeResolveEmbed: ResolveUrlEmbed = (url) => {
-  const kind = url.pathname.match(playerPathRegex)?.[1]
-  const id = getQueryParam(url.searchParams, 'id')
-  const set = getQueryParam(url.searchParams, 'set')
+  const kind = playerPathRegex.exec(url.pathname)?.[1]
+  const id = getQueryParam(url, 'id')
+  const set = getQueryParam(url, 'set')
 
   if (!kind || !id || !set) {
     return

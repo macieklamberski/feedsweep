@@ -7,7 +7,7 @@ import type {
 } from '../types.js'
 import { attr, flashVar } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'audioboom'
 
@@ -25,7 +25,7 @@ const flashHosts = ['boos.audioboo.fm', 'abfiles.s3.amazonaws.com']
 const bucketHosts = ['s3.amazonaws.com']
 
 // The `mp3` flashvar names the audio file, the post page with `.mp3` on its last segment.
-const mp3ExtensionRegex = /\.mp3(?=\?|$)/i
+const mp3ExtensionRegex = /\.mp3$/i
 
 // `/posts/{id}/embed[/v4]` is current. `/boos/{id}/embed` is the pre-rename spelling.
 const postIdMarkers = ['posts', 'boos']
@@ -46,7 +46,7 @@ export const extractAudioboomPost = (link: URL): string | undefined => {
 
   const [, postSlug] = segments.slice(marker)
 
-  return postSlug?.match(postIdRegex)?.[1]
+  return postIdRegex.exec(postSlug ?? '')?.[1]
 }
 
 // Every carrier, the older compact player and the Flash player included, is minted onto v4.
@@ -81,8 +81,8 @@ export const audioboomIframeEmbedResolver = createUrlEmbedResolver(hosts, audiob
 // `data-boourl` holds the same player url the iframe form holds.
 export const audioboomWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.ab-player[data-boourl]',
-  (element) => {
-    const parsed = parseUrlOnHosts(attr(element, 'data-boourl'), hosts)
+  (element, context) => {
+    const parsed = parseUrlOnHosts(matchUrl(attr(element, 'data-boourl'), context), hosts)
 
     return parsed && audioboomResolveEmbed(parsed)
   },
@@ -90,7 +90,7 @@ export const audioboomWidgetEmbedResolver = createMarkupEmbedResolver(
 
 // Audioboo's Flash player, which no browser runs. It names the post only in its flashvars, as the
 // page in `mp3LinkURL` or the audio file in `mp3`.
-const audioboomFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
+const audioboomFlashResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
   // Another bucket, path-style or on its own subdomain of S3's host, is not Audioboo's.
   const isPathStyle = isHostOf(url, bucketHosts)
   const [bucket] = getPathSegments(url)
@@ -103,12 +103,16 @@ const audioboomFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  const link = flashVar(element, 'mp3LinkURL') ?? flashVar(element, 'mp3')
-  const parsed = parseUrlOnHosts(link?.replace(mp3ExtensionRegex, ''), hosts)
+  const link =
+    matchUrl(flashVar(element, 'mp3LinkURL'), context) ??
+    matchUrl(flashVar(element, 'mp3'), context)
+  const parsed = parseUrlOnHosts(link, hosts)
 
   if (!parsed) {
     return
   }
+
+  parsed.pathname = parsed.pathname.replace(mp3ExtensionRegex, '')
 
   const postId = extractAudioboomPost(parsed)
 

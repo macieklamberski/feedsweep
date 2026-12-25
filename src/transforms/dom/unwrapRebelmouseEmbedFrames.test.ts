@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { unwrapRebelmouseEmbedFrames } from './unwrapRebelmouseEmbedFrames.js'
 
@@ -83,6 +83,14 @@ describeForEachParser('unwrapRebelmouseEmbedFrames', (parseHtml) => {
       const value =
         '<iframe src="https://www.gbnews.com/res/scraper/embed/?video_url=https%3A%2F%2Fplayer.example.com%2Fembed%2F123"></iframe>'
       const expected = '<iframe src="https://player.example.com/embed/123"></iframe>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should point the frame at a player whose host has no scheme', async () => {
+      const value =
+        '<iframe src="https://example.com/res/scraper/embed/?video_url=www.youtube.com/embed/dQw4w9WgXcQ"></iframe>'
+      const expected = '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>'
 
       expect(await transform(value)).toEqualHtml(expected)
     })
@@ -218,7 +226,7 @@ describeForEachParser('unwrapRebelmouseEmbedFrames', (parseHtml) => {
 // a player, so the pipeline is what shows the frame ending up as that provider's placeholder.
 describeForEachParser('unwrapRebelmouseEmbedFrames through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should let the JW resolver claim a frame on any publisher domain', async () => {
@@ -233,9 +241,9 @@ describeForEachParser('unwrapRebelmouseEmbedFrames through the pipeline', (parse
     `
     const expected = html`
       <div
-        data-embed-src="https://cdn.jwplayer.com/players/hVoHh4GA-FvQKszTI.html"
         data-embed-provider="jwplayer"
         data-embed-id="hVoHh4GA"
+        data-embed-src="https://cdn.jwplayer.com/players/hVoHh4GA-FvQKszTI.html"
         data-embed-thumbnail="https://cdn.jwplayer.com/v2/media/hVoHh4GA/poster.jpg"
         data-embed-ratio="16/9"
       ></div>
@@ -260,9 +268,9 @@ describeForEachParser('unwrapRebelmouseEmbedFrames through the pipeline', (parse
     `
     const expected = html`
       <div
-        data-embed-src="https://platform.twitter.com/embed/Tweet.html?id=723349244531204096"
         data-embed-provider="twitter"
         data-embed-id="723349244531204096"
+        data-embed-src="https://platform.twitter.com/embed/Tweet.html?id=723349244531204096"
         data-embed-url="https://x.com/yeswecode/status/723349244531204096"
         data-embed-author="@yeswecode"
       ></div>

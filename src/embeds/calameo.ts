@@ -1,6 +1,6 @@
 import { composeQuery, encodePathSegment, getQueryParam, isAnyOf, trimObject } from 'trousse'
 import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
-import { attr, flashVars, parseFlashVars } from '../utils/dom.js'
+import { attr, readFlashQuery } from '../utils/dom.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'calameo'
@@ -17,15 +17,17 @@ const libraryPathRegex = /^\/library\/?$/i
 // draws its shelves 185 pixels a row at its default thumbnail size. It reads `rows` with
 // `parseInt`, and a count below one fills the frame, which at that height is one row.
 const resolveLibrary = (url: URL): EmbedResolverResult | undefined => {
-  const accountId = getQueryParam(url.searchParams, 'id')
+  const accountId = getQueryParam(url, 'id')
 
-  if (!isAnyOf(getQueryParam(url.searchParams, 'type'), 'account') || !accountId) {
+  if (!isAnyOf(getQueryParam(url, 'type'), 'account') || !accountId) {
     return
   }
 
-  const rows = getQueryParam(url.searchParams, 'rows')
+  const rows = getQueryParam(url, 'rows')
   const rowCount = Number.parseInt(rows ?? '', 10)
-  const query = composeQuery(trimObject({ type: 'account', id: accountId, rows }, Boolean))
+  const query = composeQuery(
+    trimObject({ type: 'account', id: accountId, rows }, { keep: Boolean }),
+  )
 
   return {
     provider,
@@ -44,11 +46,7 @@ export const calameoResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return resolveLibrary(url)
   }
 
-  const urlParams = url.searchParams
-  const params =
-    urlParams && getQueryParam(urlParams, 'bkcode') !== undefined
-      ? urlParams
-      : parseFlashVars(flashVars(element))
+  const params = getQueryParam(url, 'bkcode') !== undefined ? url : readFlashQuery(element)
   const code = getQueryParam(params, 'bkcode')
 
   if (!code) {
@@ -59,7 +57,7 @@ export const calameoResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const authId = getQueryParam(params, 'authid')
   // The page the viewer opens on.
   const page = getQueryParam(params, 'page')
-  const query = composeQuery(trimObject({ bkcode: code, page, authid: authId }, Boolean))
+  const query = composeQuery(trimObject({ bkcode: code, page, authid: authId }, { keep: Boolean }))
   const src = `https://v.calameo.com/${query}`
 
   // The book page answers 404 without the token, and the token stays in the player url alone.

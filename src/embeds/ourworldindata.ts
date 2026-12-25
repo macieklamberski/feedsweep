@@ -20,7 +20,7 @@ const sizes = {
 // Our World in Data's chart and explorer iframes, `/grapher/{slug}` and `/explorers/{slug}`, the
 // site's own page framed with its display query.
 const ourworldindataResolveEmbed: ResolveUrlEmbed = (url) => {
-  const match = url.pathname.match(chartPathRegex)
+  const match = chartPathRegex.exec(url.pathname)
 
   if (!match) {
     return
@@ -41,8 +41,7 @@ const ourworldindataResolveEmbed: ResolveUrlEmbed = (url) => {
 
   return {
     provider,
-    // The site redirects any other case of a slug to its lowercase spelling.
-    id: `${kind}/${slug.toLowerCase()}`,
+    id: `${kind}/${slug}`,
     src,
     url: src,
     // An explorer's image shows its default view whatever the query names.

@@ -1,12 +1,15 @@
 import { encodePathSegment } from 'trousse'
-import type { EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
-import { attr, find, text, textNode } from '../utils/dom.js'
+import type { EmbedResolverResult, ResolveUrlEmbed, TransformContext } from '../types.js'
+import { attr, collectParagraphs, find, text, textNode } from '../utils/dom.js'
+import { readEmojiText } from '../utils/emojis.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
 import {
   atUsername,
   createMarkupEmbedResolver,
   createS9eEmbedResolver,
   createUrlEmbedResolver,
+  matchUrl,
+  readWrittenCarrierUrl,
 } from '../utils/widgets.js'
 
 const provider = 'tiktok'
@@ -37,30 +40,39 @@ const readWatchUrl = (parsed: URL | undefined): Clip => {
     return {}
   }
 
-  const [, handle, videoId] = parsed.pathname.match(watchPathRegex) ?? []
+  const [, handle, videoId] = watchPathRegex.exec(parsed.pathname) ?? []
 
   return { handle, videoId }
 }
 
 // A profile url and nothing else: `/@handle`, with no video segment after it.
 const profilePathRegex = /^\/@([^/]+)\/?$/
+
 // The account's opaque id, which TikTok writes where a handle goes.
 const secUidPrefix = 'MS4wLjABAAAA'
 
-const readProfileHandle = (anchor: Element | undefined): string | undefined => {
-  return parseUrlOnHosts(attr(anchor, 'href'), hosts)?.pathname.match(profilePathRegex)?.[1]
+const readProfileHandle = (
+  anchor: Element | undefined,
+  context: TransformContext,
+): string | undefined => {
+  return profilePathRegex.exec(
+    parseUrlOnHosts(matchUrl(attr(anchor, 'href'), context), hosts)?.pathname ?? '',
+  )?.[1]
 }
 
-const resolveClip = (element: Element): EmbedResolverResult | undefined => {
+const resolveClip = (
+  element: Element,
+  context: TransformContext,
+): EmbedResolverResult | undefined => {
   const declared = attr(element, 'data-video-id')
-  const cite = attr(element, 'cite')
+  const cite = matchUrl(attr(element, 'cite'), context)
   const cited = readWatchUrl(parseUrlOnHosts(cite, hosts))
 
   let linked: Clip = {}
 
   for (const anchor of element.querySelectorAll('a[href]')) {
     const href = attr(anchor, 'href')
-    const clip = readWatchUrl(parseUrlOnHosts(href, hosts))
+    const clip = readWatchUrl(parseUrlOnHosts(matchUrl(href, context), hosts))
 
     if (clip.videoId) {
       linked = clip
@@ -78,17 +90,17 @@ const resolveClip = (element: Element): EmbedResolverResult | undefined => {
   // The declared id comes out of its attribute decoded, and it goes into a path.
   const segment = encodePathSegment(videoId)
 
-  const profile = find(element, 'section a[href]', (anchor) => !!readProfileHandle(anchor))
+  const profile = find(element, 'section a[href]', (anchor) => !!readProfileHandle(anchor, context))
   const byline = text(profile)
-  const profileHandle = readProfileHandle(profile)
+  const profileHandle = readProfileHandle(profile, context)
   // Where the link holds a secUid, the account name survives only in the link's `title`, as
   // `@{name}`, which is not always the handle.
   const author = profileHandle?.startsWith(secUidPrefix) ? attr(profile, 'title') : profileHandle
-  const caption = find(element, 'section p', (paragraph) => {
-    const value = text(paragraph)
-
-    return Boolean(value && value !== byline && !value.startsWith('♬'))
-  })
+  // The snippet's caption is a <p> in the section, or a loose text run where a copy dropped it.
+  const caption = collectParagraphs(element)
+    .filter((paragraph) => Boolean(paragraph[0]?.parentElement?.closest('section')))
+    .map((paragraph) => readEmojiText(paragraph))
+    .find((value) => Boolean(value && value !== byline && !value.startsWith('♬')))
 
   // A handle read from a path is already a segment.
   const handle = cited.handle ?? linked.handle ?? profileHandle
@@ -104,8 +116,8 @@ const resolveClip = (element: Element): EmbedResolverResult | undefined => {
     id: watchPath ?? videoId,
     src: `https://www.tiktok.com/embed/v2/${segment}`,
     // A sanitized cite is truncated to the bare host, which links nothing worth keeping.
-    url: cited.videoId ? cite : watchPath && `https://www.tiktok.com/${watchPath}`,
-    description: text(caption),
+    url: cited.videoId ? attr(element, 'cite') : watchPath && `https://www.tiktok.com/${watchPath}`,
+    description: caption,
     author: author ? atUsername(author) : undefined,
     ...sizes.video,
   }
@@ -114,7 +126,10 @@ const resolveClip = (element: Element): EmbedResolverResult | undefined => {
 // The account a blockquote names, from `data-unique-id` where the creator widget declares it,
 // otherwise from the profile anchor, the only source the half-encoded shape keeps. The attribute
 // comes out decoded, and the anchor's path is already a segment.
-const readHandle = (element: Element): { handle: string; segment: string } | undefined => {
+const readHandle = (
+  element: Element,
+  context: TransformContext,
+): { handle: string; segment: string } | undefined => {
   const declared = attr(element, 'data-unique-id')
 
   if (declared) {
@@ -122,7 +137,7 @@ const readHandle = (element: Element): { handle: string; segment: string } | und
   }
 
   for (const anchor of element.querySelectorAll('a[href]')) {
-    const handle = readProfileHandle(anchor)
+    const handle = readProfileHandle(anchor, context)
 
     if (handle) {
       return { handle, segment: handle }
@@ -130,8 +145,11 @@ const readHandle = (element: Element): { handle: string; segment: string } | und
   }
 }
 
-const resolveAccount = (element: Element): EmbedResolverResult | undefined => {
-  const account = readHandle(element)
+const resolveAccount = (
+  element: Element,
+  context: TransformContext,
+): EmbedResolverResult | undefined => {
+  const account = readHandle(element, context)
 
   if (!account) {
     return
@@ -139,14 +157,14 @@ const resolveAccount = (element: Element): EmbedResolverResult | undefined => {
 
   const { handle, segment } = account
 
-  const cite = attr(element, 'cite')
+  const cite = matchUrl(attr(element, 'cite'), context)
   const isCitedProfile = Boolean(cite && parseUrlOnHosts(cite, hosts))
 
   return {
     provider,
     id: atUsername(handle),
     src: `https://www.tiktok.com/embed/@${segment}`,
-    url: isCitedProfile ? cite : `https://www.tiktok.com/@${segment}`,
+    url: isCitedProfile ? attr(element, 'cite') : `https://www.tiktok.com/@${segment}`,
     ...sizes.profile,
     description: textNode(element),
     author: atUsername(handle),
@@ -156,12 +174,12 @@ const resolveAccount = (element: Element): EmbedResolverResult | undefined => {
 // TikTok's oEmbed blockquote: caption and hashtag anchors that only embed.js turns into a player.
 export const tiktokBlockquoteEmbedResolver = createMarkupEmbedResolver(
   'blockquote.tiktok-embed',
-  (element) => resolveClip(element) ?? resolveAccount(element),
+  (element, context) => resolveClip(element, context) ?? resolveAccount(element, context),
 )
 
 // A post has no name: its words go to `description`, and the frame's title is not read.
-export const tiktokResolveEmbed: ResolveUrlEmbed = (url) => {
-  const playerId = url.pathname.match(playerPathRegex)?.[1]
+export const tiktokResolveEmbed: ResolveUrlEmbed = (url, element) => {
+  const playerId = playerPathRegex.exec(url.pathname)?.[1]
 
   if (playerId) {
     return {
@@ -182,7 +200,7 @@ export const tiktokResolveEmbed: ResolveUrlEmbed = (url) => {
     provider,
     id: handle ? `@${handle}/video/${videoId}` : videoId,
     src: `https://www.tiktok.com/embed/v2/${videoId}`,
-    url: url.href,
+    url: readWrittenCarrierUrl(url, element),
     ...sizes.video,
   }
 }
@@ -192,6 +210,7 @@ export const tiktokIframeEmbedResolver = createUrlEmbedResolver(hosts, tiktokRes
 
 // A forum's s9e MediaEmbed helper frame, naming the clip id in its url fragment.
 export const tiktokS9eEmbedResolver = createS9eEmbedResolver('tiktok', (videoId) => {
+  // biome-ignore lint/plugin/noBareNewUrl: The host is fixed, so this cannot throw.
   const playerUrl = new URL(`https://www.tiktok.com/embed/v2/${encodePathSegment(videoId)}`)
 
   return tiktokResolveEmbed(playerUrl)
@@ -200,7 +219,7 @@ export const tiktokS9eEmbedResolver = createS9eEmbedResolver('tiktok', (videoId)
 // MetaSlider Pro's TikTok slide: a poster image that only the plugin's script swaps for the player.
 export const tiktokMetasliderEmbedResolver = createMarkupEmbedResolver(
   'li.ms-tiktok div.tiktok[data-video-id]',
-  (element) => {
+  (element, context) => {
     const videoId = attr(element, 'data-video-id')
 
     if (!videoId) {
@@ -210,7 +229,7 @@ export const tiktokMetasliderEmbedResolver = createMarkupEmbedResolver(
     // The id comes out of its attribute decoded, and it goes into a path.
     const segment = encodePathSegment(videoId)
 
-    const cite = attr(element, 'data-cite')
+    const cite = matchUrl(attr(element, 'data-cite'), context)
     const { handle } = readWatchUrl(parseUrlOnHosts(cite, hosts))
     const watchPath = handle ? `@${handle}/video/${segment}` : undefined
 

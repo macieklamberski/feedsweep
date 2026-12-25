@@ -1,9 +1,14 @@
-import { decodeSegment, encodePathSegment, isString, type Nullish } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import { decodePathSegment, encodePathSegment, isString, type Nullish, parseJson } from 'trousse'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  ResolveUrlEmbed,
+  TransformContext,
+} from '../types.js'
 import { attr, paramValue, text } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 type View = {
   workbook: string
@@ -73,8 +78,10 @@ const composeNamedEmbed = (
 
 // The snippet's image of the viz, written from the same workbook and sheet as the viz. Its
 // public.tableau.com copy is a blank 1x1 png for most workbooks that still exist.
-const readStaticImage = (url: string | undefined): View | undefined => {
-  const match = parseUrlOnHosts(url, staticImageHosts)?.pathname.match(staticImagePathRegex)
+const readStaticImage = (url: string | undefined, context: TransformContext): View | undefined => {
+  const match = staticImagePathRegex.exec(
+    parseUrlOnHosts(matchUrl(url, context), staticImageHosts)?.pathname ?? '',
+  )
 
   if (!match) {
     return
@@ -91,11 +98,13 @@ const readStaticImage = (url: string | undefined): View | undefined => {
 // image.
 export const tableauWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.tableauPlaceholder',
-  (element) => {
+  (element, context) => {
     const noscript = element.querySelector('noscript')
     const image = noscript?.querySelector('img')
-    const escapedSrc = text(noscript)?.replace(escapedSlashRegex, '/').match(imageUrlRegex)?.[0]
-    const view = readStaticImage(attr(image, 'src') ?? escapedSrc)
+    const escapedSrc = imageUrlRegex.exec(
+      text(noscript)?.replace(escapedSlashRegex, '/') ?? '',
+    )?.[0]
+    const view = readStaticImage(attr(image, 'src') ?? escapedSrc, context)
 
     if (!view) {
       return
@@ -108,10 +117,10 @@ export const tableauWidgetEmbedResolver = createMarkupEmbedResolver(
 // The snippet's object on its own, not hidden, so its params reach the widget pass.
 export const tableauObjectEmbedResolver = createMarkupEmbedResolver(
   'object.tableauViz',
-  (element) => {
+  (element, context) => {
     // `viz_v1.js` decodes `host_url` before it builds the frame url on it.
-    const hostUrl = decodeSegment(paramValue(element, 'host_url'))
-    const match = paramValue(element, 'name')?.match(viewNameRegex)
+    const hostUrl = matchUrl(decodePathSegment(paramValue(element, 'host_url')), context)
+    const match = viewNameRegex.exec(paramValue(element, 'name') ?? '')
 
     if (!parseUrlOnHosts(hostUrl, hosts) || !match) {
       return
@@ -128,11 +137,11 @@ const readProfileView = (parsed: URL | undefined): Nullish<RegExpMatchArray> => 
     return
   }
 
-  return parsed.hash.match(vizHomeHashRegex)
+  return vizHomeHashRegex.exec(parsed.hash)
 }
 
 const tableauResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const view = url.pathname.match(viewPathRegex)
+  const view = viewPathRegex.exec(url.pathname)
 
   if (view) {
     return composeTableauEmbed(view[1], view[2], attr(element, 'title'))
@@ -157,18 +166,16 @@ export const readTableauHeight = (data: unknown): number | undefined => {
     return
   }
 
-  try {
-    const message: SizeMessage = JSON.parse(data.match(sizeMessageRegex)?.[1] ?? '')
-    const command: SizeCommand = JSON.parse(message['api.commandData'] ?? '')
-    const constraints = command.sizeConstraints
-    const vizHeight = readPixels(constraints?.maxHeight) ?? readPixels(constraints?.minHeight)
+  const message = parseJson<SizeMessage>(sizeMessageRegex.exec(data)?.[1])
+  const command = parseJson<SizeCommand>(message?.['api.commandData'])
+  const constraints = command?.sizeConstraints
+  const vizHeight = readPixels(constraints?.maxHeight) ?? readPixels(constraints?.minHeight)
 
-    if (!vizHeight) {
-      return
-    }
+  if (!vizHeight) {
+    return
+  }
 
-    return vizHeight + (readPixels(command.chromeHeight) ?? 0)
-  } catch {}
+  return vizHeight + (readPixels(command?.chromeHeight) ?? 0)
 }
 
 export const tableauRenderHint: EmbedRenderHint = {

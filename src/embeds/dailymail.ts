@@ -18,7 +18,7 @@ const chromeHeight = 234
 
 // MailOnline's video player, `/embed/video/{id}.html`.
 export const dailymailResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const id = url.pathname.match(playerPathRegex)?.[1]
+  const id = playerPathRegex.exec(url.pathname)?.[1]
 
   if (!id) {
     return

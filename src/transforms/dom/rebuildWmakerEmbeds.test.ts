@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { composeEmbedUrl, isFlashPlayerUrl } from '../../embeds/wmaker.js'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildWmakerEmbeds } from './rebuildWmakerEmbeds.js'
 
@@ -162,9 +162,9 @@ describeForEachParser('rebuildWmakerEmbeds', (parseHtml) => {
         <object data="https://www.chevenement.fr/v/00266a5a3ad268199c4be738478536b66d91a857"></object>
       `
 
-      const url = 'https://www.chevenement.fr/Halte-au-Hollande-bashing-_a1485.html'
+      const baseUrl = 'https://www.chevenement.fr/Halte-au-Hollande-bashing-_a1485.html'
 
-      expect(await transformWith(value, url)).toEqualHtml(value)
+      expect(await transformWith(value, baseUrl)).toEqualHtml(value)
     })
   })
 
@@ -211,7 +211,7 @@ describeForEachParser('rebuildWmakerEmbeds', (parseHtml) => {
 
 describeForEachParser('dead WMaker players the pipeline repairs into an embed', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: permalink })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: permalink })
   }
 
   it('should turn the repaired player into an embed placeholder', async () => {
@@ -227,9 +227,9 @@ describeForEachParser('dead WMaker players the pipeline repairs into an embed', 
     `
     const expected = html`
       <div
-        data-embed-height="360"
-        data-embed-width="640"
         data-embed-src="https://www.hospitalia.fr/embed/4183/"
+        data-embed-width="640"
+        data-embed-height="360"
       ></div>
     `
 

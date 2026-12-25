@@ -1,9 +1,15 @@
 import type { DomTransform } from '../../types.js'
 import { attr, text } from '../../utils/dom.js'
-import { createIframe, isEmbedOrMediaResolver, isResolvedIframe } from '../../utils/widgets.js'
+import {
+  createIframe,
+  isEmbedOrMediaResolver,
+  isResolvedIframe,
+  matchUrl,
+} from '../../utils/widgets.js'
 
 const wrapperSelector = '.wp-block-embed__wrapper'
 const contentSelector = 'img, video, audio, iframe, object, embed[src]'
+
 const whitespaceRegex = /\s/
 
 // A WordPress embed block whose oEmbed call never rendered: the wrapper holds only the source url,
@@ -22,7 +28,7 @@ export const rebuildWordpressEmbeds: DomTransform = (context) => {
 
       const anchor = wrapper.querySelector('a')
 
-      if (anchor && attr(anchor, 'href') !== url) {
+      if (anchor && matchUrl(attr(anchor, 'href'), context) !== matchUrl(url, context)) {
         continue
       }
 
@@ -42,7 +48,7 @@ export const rebuildWordpressEmbeds: DomTransform = (context) => {
       // url stays as the text or link it is.
       const probe = createIframe(document, url)
 
-      if (!(await isResolvedIframe(probe, resolvers))) {
+      if (!(await isResolvedIframe(probe, resolvers, context))) {
         continue
       }
 

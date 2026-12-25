@@ -1,4 +1,12 @@
-import { getPathSegments, isAnyOf, isPlainObject, isString } from 'trousse'
+import {
+  getPathSegments,
+  isAnyOf,
+  isPlainObject,
+  isString,
+  parseBuiltUrl,
+  parseJson,
+  toBuiltUrl,
+} from 'trousse'
 import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
 import { attr, find } from '../utils/dom.js'
 import { readPixels } from '../utils/hints.js'
@@ -7,6 +15,7 @@ import {
   createMarkupEmbedResolver,
   createS9eEmbedResolver,
   createUrlEmbedResolver,
+  matchUrl,
 } from '../utils/widgets.js'
 
 const provider = 'tumblr'
@@ -48,8 +57,8 @@ export const tumblrIframeEmbedResolver = createUrlEmbedResolver(hosts, readPostE
 // the pipeline drops, so the post renders as nothing but the anchor under it.
 export const tumblrPostEmbedResolver = createMarkupEmbedResolver(
   'div.tumblr-post[data-href]',
-  (element) => {
-    const frameUrl = parseUrlOnHosts(attr(element, 'data-href'), hosts)
+  (element, context) => {
+    const frameUrl = parseUrlOnHosts(matchUrl(attr(element, 'data-href'), context), hosts)
     const result = readPostEmbed(frameUrl)
 
     if (!result) {
@@ -58,16 +67,16 @@ export const tumblrPostEmbedResolver = createMarkupEmbedResolver(
 
     // The anchor under the div is the post page. Its text is that url again, never a title.
     const href = attr(find(element, 'a'), 'href')
-    const postUrl = parseUrlOnHosts(href, postHosts)
+    const isPostUrl = parseUrlOnHosts(matchUrl(href, context), postHosts)
 
-    return { ...result, url: postUrl?.href }
+    return { ...result, url: isPostUrl ? href : undefined }
   },
 )
 
 // A forum's s9e MediaEmbed helper frame, naming the post as `{blogKey}/{postId}` in its url
 // fragment.
 export const tumblrS9eEmbedResolver = createS9eEmbedResolver('tumblr', (fragment) => {
-  return readPostEmbed(new URL(`https://embed.tumblr.com/embed/post/${fragment}`))
+  return readPostEmbed(parseBuiltUrl(toBuiltUrl(`https://embed.tumblr.com/embed/post/${fragment}`)))
 })
 
 // The frame posts its height unasked, as a JSON string whose `args` holds the body's scroll
@@ -77,17 +86,15 @@ export const readTumblrHeight = (data: unknown): number | undefined => {
     return
   }
 
-  try {
-    const message: unknown = JSON.parse(data)
+  const message = parseJson(data)
 
-    if (
-      isPlainObject(message) &&
-      message.method === 'tumblr-post:sizeChange' &&
-      Array.isArray(message.args)
-    ) {
-      return readPixels(message.args[0])
-    }
-  } catch {}
+  if (
+    isPlainObject(message) &&
+    message.method === 'tumblr-post:sizeChange' &&
+    Array.isArray(message.args)
+  ) {
+    return readPixels(message.args[0])
+  }
 }
 
 export const tumblrRenderHint: EmbedRenderHint = {

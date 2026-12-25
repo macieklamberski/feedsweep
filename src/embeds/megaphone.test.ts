@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   extractMegaphoneEmbed,
   megaphoneEmbedResolver,
@@ -69,6 +69,18 @@ describe('extractMegaphoneEmbed', () => {
   // NPR writes its bare story number into ?e=, and an episode id opens with letters.
   it('should not read a bare number as an episode id', () => {
     const value = 'https://playlist.megaphone.fm/?e=510310'
+
+    expect(extractMegaphoneEmbed(new URL(value))).toBeUndefined()
+  })
+
+  it('should not read a lowercase episode id', () => {
+    const value = 'https://playlist.megaphone.fm/?e=glt2131296942'
+
+    expect(extractMegaphoneEmbed(new URL(value))).toBeUndefined()
+  })
+
+  it('should not read an episode id with a character outside the format', () => {
+    const value = 'https://playlist.megaphone.fm/?e=AUDD4761726018%26autoplay%3D1'
 
     expect(extractMegaphoneEmbed(new URL(value))).toBeUndefined()
   })
@@ -236,18 +248,6 @@ describe('megaphoneResolveEmbed', () => {
     expect(megaphoneResolveEmbed(new URL(value))).toEqual(expected)
   })
 
-  it('should use a malformed episode id as written, even if the player answers an error', () => {
-    const value = 'https://playlist.megaphone.fm/?e=AUDD4761726018%26autoplay%3D1'
-    const expected: EmbedResolverResult = {
-      provider: 'megaphone',
-      id: 'episode/AUDD4761726018&autoplay=1',
-      src: 'https://playlist.megaphone.fm/?e=AUDD4761726018%26autoplay=1',
-      height: 200,
-    }
-
-    expect(megaphoneResolveEmbed(new URL(value))).toEqual(expected)
-  })
-
   it('should use a malformed playlist id as written, even if the player answers an error', () => {
     const value = 'https://playlist.megaphone.fm/?p=NSM7546490835%26light%3Dtrue'
     const expected: EmbedResolverResult = {
@@ -333,7 +333,7 @@ describeForEachParser('megaphoneEmbedResolver', (parseHtml) => {
 // where claiming a file url would cost a reader the element they can already see.
 describeForEachParser('megaphone through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

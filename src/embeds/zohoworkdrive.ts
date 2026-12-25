@@ -38,7 +38,7 @@ export const zohoworkdriveResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  const fileId = url.pathname.match(embedPathRegex)?.[1]
+  const fileId = embedPathRegex.exec(url.pathname)?.[1]
 
   if (fileId) {
     const page = `https://workdrive.${domain}/embed/${fileId}`
@@ -53,7 +53,7 @@ export const zohoworkdriveResolveEmbed: ResolveUrlEmbed = (url, element) => {
     }
   }
 
-  const linkId = url.pathname.match(externalPathRegex)?.[1]
+  const linkId = externalPathRegex.exec(url.pathname)?.[1]
 
   if (!linkId) {
     return

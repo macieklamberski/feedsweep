@@ -22,13 +22,13 @@ const matterportResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  const id = getQueryParam(url.searchParams, 'm')
+  const id = getQueryParam(url, 'm')
 
   if (!id) {
     return
   }
 
-  const query = composeQuery({ m: id, ...getQueryParams(url.search, navigationParams) })
+  const query = composeQuery({ m: id, ...getQueryParams(url, navigationParams) })
 
   return {
     provider,

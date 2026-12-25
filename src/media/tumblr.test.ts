@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { MediaResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { tumblrMediaResolver } from './tumblr.js'
 
 describeForEachParser('tumblrMediaResolver', (parseHtml) => {
@@ -91,6 +91,23 @@ describeForEachParser('tumblrMediaResolver', (parseHtml) => {
       const expected: MediaResolverResult = {
         tag: 'audio',
         src: 'https://example.org/tumblr_abc.mp3',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+  })
+
+  describe('a file not written in full', () => {
+    it('should play a file whose scheme lost its colon', async () => {
+      const value = html`
+        <iframe
+          class="tumblr_audio_player"
+          src="https://example.tumblr.com/post/138955950803/audio_player_iframe/example/tumblr_o297fiIHk11so8a6o?audio_file=https//a.tumblr.com/tumblr_o297fiIHk11so8a6oo1.mp3"
+        ></iframe>
+      `
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'https://a.tumblr.com/tumblr_o297fiIHk11so8a6oo1.mp3',
       }
 
       expect(await extract(value)).toEqual(expected)

@@ -1,7 +1,7 @@
-import { decodeSegment, encodePathSegment } from 'trousse'
+import { decodePathSegment, encodePathSegment } from 'trousse'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'mediavine'
 
@@ -46,10 +46,10 @@ const hosts = ['mediavine.com']
 // Neither renders: a reader strips the script, then the empty div.
 export const mediavineScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="video.mediavine.com/videos/" i]',
-  (element) => {
+  (element, context) => {
     // The selector matches a substring any host can carry, so the host is checked here.
-    const parsed = parseUrlOnHosts(attr(element, 'src'), hosts)
-    const videoId = parsed?.pathname.match(scriptIdRegex)?.[1]
+    const parsed = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
+    const videoId = scriptIdRegex.exec(parsed?.pathname ?? '')?.[1]
 
     if (!videoId) {
       return
@@ -59,7 +59,7 @@ export const mediavineScriptEmbedResolver = createMarkupEmbedResolver(
       provider,
       id: videoId,
       // The script path id is decoded, like the div's attribute, so the player url encodes it once.
-      src: composeEmbedUrl(decodeSegment(videoId) ?? videoId),
+      src: composeEmbedUrl(decodePathSegment(videoId) ?? videoId),
       ...sizes.player,
     }
   },

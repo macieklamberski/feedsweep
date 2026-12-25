@@ -31,7 +31,7 @@ export const mozillaEmojiResolver: EmojiResolver = {
   kind: 'emoji',
   selector: 'span[class*="moz-smiley-s" i]',
   extract: (element) => {
-    const code = smileyCodes.get(attr(element, 'class')?.match(classRegex)?.[1] ?? '')
+    const code = smileyCodes.get(classRegex.exec(attr(element, 'class') ?? '')?.[1] ?? '')
     const title = attr(element, 'title')
     const content = text(element)
 

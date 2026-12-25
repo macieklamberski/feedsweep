@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { hudlIframeEmbedResolver, hudlResolveEmbed, hudlWidgetEmbedResolver } from './hudl.js'
 
 describe('hudlResolveEmbed', () => {
@@ -341,7 +341,7 @@ describeForEachParser('hudlWidgetEmbedResolver', (parseHtml) => {
 
 describeForEachParser('hudl through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -359,10 +359,10 @@ describeForEachParser('hudl through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-id="athlete/3949971/207852394"
         data-embed-provider="hudl"
+        data-embed-id="athlete/3949971/207852394"
         data-embed-src="https://www.hudl.com/embed/athlete/3949971/highlights/207852394"
+        data-embed-ratio="16/9"
       ></div>
     `
 
@@ -381,11 +381,11 @@ describeForEachParser('hudl through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-ratio="16/9"
-        data-embed-url="https://www.hudl.com/video/3/5290399/57e98e2d842eb2648c8f2338"
-        data-embed-id="video/3/5290399/57e98e2d842eb2648c8f2338"
         data-embed-provider="hudl"
+        data-embed-id="video/3/5290399/57e98e2d842eb2648c8f2338"
         data-embed-src="https://www.hudl.com/embed/video/3/5290399/57e98e2d842eb2648c8f2338"
+        data-embed-url="https://www.hudl.com/video/3/5290399/57e98e2d842eb2648c8f2338"
+        data-embed-ratio="16/9"
       ></div>
     `
 

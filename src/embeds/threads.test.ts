@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedRenderHint, EmbedResolverResult } from '../types.js'
 import { readPixels } from '../utils/hints.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { threadsBlockquoteEmbedResolver, threadsRenderHint } from './threads.js'
 
 describeForEachParser('threadsBlockquoteEmbedResolver', (parseHtml) => {
@@ -331,7 +331,7 @@ describe('threadsRenderHint', () => {
 
 describeForEachParser('threads through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -356,11 +356,11 @@ describeForEachParser('threads through the pipeline', (parseHtml) => {
     `
     const expected = html`
       <div
-        data-embed-author="@jeremyburge"
-        data-embed-url="https://www.threads.com/@jeremyburge/post/DM1953uN6IJ"
-        data-embed-id="DM1953uN6IJ"
         data-embed-provider="threads"
+        data-embed-id="DM1953uN6IJ"
         data-embed-src="https://www.threads.com/@jeremyburge/post/DM1953uN6IJ/embed/"
+        data-embed-url="https://www.threads.com/@jeremyburge/post/DM1953uN6IJ"
+        data-embed-author="@jeremyburge"
       ></div>
     `
 
