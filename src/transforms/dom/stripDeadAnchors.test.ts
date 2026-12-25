@@ -212,4 +212,13 @@ describeForEachParser('stripDeadAnchors in the pipeline', (parseHtml) => {
 
     expect(await convert(value)).toEqualHtml(expected)
   })
+
+  it('should link a url inside an anchor with an empty href', async () => {
+    const value = '<p>See <a href="">https://example.com/x</a>.</p>'
+    const expected = html`
+      <p>See <a href="https://example.com/x">https://example.com/x</a>.</p>
+    `
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
 })
