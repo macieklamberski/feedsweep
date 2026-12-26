@@ -26,10 +26,8 @@ describeForEachParser('movePostOutOfPictures', (parseHtml) => {
   })
 
   it('should move a link that holds text and an image', async () => {
-    const value =
-      '<picture><source srcset="a.webp"><a href="/b"><img src="b.jpg"> Next</a></picture>'
-    const expected =
-      '<picture><source srcset="a.webp"></picture><a href="/b"><img src="b.jpg"> Next</a>'
+    const value = '<picture><img src="a.jpg"><a href="/b"><img src="b.jpg"> Next</a></picture>'
+    const expected = '<picture><img src="a.jpg"></picture><a href="/b"><img src="b.jpg"> Next</a>'
 
     expect(await transform(value)).toBe(expected)
   })
@@ -62,6 +60,7 @@ describeForEachParser('movePostOutOfPictures', (parseHtml) => {
     '<source srcset="a.webp"><br><!-- Photo --><img src="a.jpg">',
     '<img src="a.jpg"><source srcset="a.webp">',
     '<amp-img src="a.jpg"></amp-img>',
+    '<amp-img src="a.jpg"><div fallback="">Offline</div></amp-img>',
     '<script>load()</script><img src="a.jpg">',
   ]
 
@@ -76,6 +75,12 @@ describeForEachParser('movePostOutOfPictures', (parseHtml) => {
 
   it('should leave a picture that holds no image before the post', async () => {
     const value = '<picture><p>Text</p><img src="a.jpg"></picture>'
+
+    expect(await transform(value)).toBe(value)
+  })
+
+  it('should leave a picture whose image sits in a block after a source', async () => {
+    const value = '<picture><source srcset="a.webp"><div><img src="a.jpg"></div></picture>'
 
     expect(await transform(value)).toBe(value)
   })
@@ -97,6 +102,7 @@ describeForEachParser('movePostOutOfPictures', (parseHtml) => {
     const value = html`
       <picture class="alignright" width="300" height="200">
         <source srcset="https://example.com/1.webp" type="image/webp">
+        <img src="https://example.com/1.jpg">
         <h2>Heading</h2>
         <picture>
           <source srcset="https://example.com/2.webp" type="image/webp">
@@ -109,6 +115,9 @@ describeForEachParser('movePostOutOfPictures', (parseHtml) => {
       <img
         src="https://example.com/1.webp"
         srcset="https://example.com/1.webp"
+        width="300"
+        height="200"
+        data-align="right"
       >
       <h2>Heading</h2>
       <img src="https://example.com/2.webp" srcset="https://example.com/2.webp">

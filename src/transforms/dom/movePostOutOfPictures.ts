@@ -37,7 +37,14 @@ const findPostStart = (children: Array<ChildNode>): number => {
 
     const isImage = contains(node, imageSelector)
 
-    if (contains(node, postSelector) || containsText(node) || (hasImage && isImage)) {
+    if (hasImage && isImage) {
+      return true
+    }
+
+    // The children of an <amp-img> are its fallback, shown when the image fails.
+    const isAmpImage = isElement(node) && node.localName === 'amp-img'
+
+    if (!isAmpImage && (contains(node, postSelector) || containsText(node))) {
       return true
     }
 
@@ -60,9 +67,7 @@ export const movePostOutOfPictures: DomTransform = () => {
       }
 
       const post = children.slice(start)
-      const hasOwnImage = children
-        .slice(0, start)
-        .some((node) => contains(node, `${imageSelector}, source`))
+      const hasOwnImage = children.slice(0, start).some((node) => contains(node, imageSelector))
 
       // An item moved out of the picture lands inside another item, which a second run splits.
       if (!hasOwnImage || post.some((node) => isElement(node) && node.matches(itemSelector))) {
