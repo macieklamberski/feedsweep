@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'bun:test'
-import { baseContext, describeForEachParser } from '../tests.js'
+import { fixMalformedQuery } from 'trousse'
 import type { Enclosure, TransformContext } from '../types.js'
-import { buildMediaFingerprint, isEnclosureKind, prepareEnclosures } from './enclosures.js'
+import {
+  buildMediaFingerprint,
+  isEnclosureKind,
+  prepareEnclosures,
+  readEnclosure,
+} from './enclosures.js'
+import { baseContext, describeForEachParser } from './tests.js'
 
 describeForEachParser('prepareEnclosures', (parseHtml) => {
   const prepare = (
     enclosures: Array<Enclosure>,
     context: TransformContext = baseContext,
   ): Array<Enclosure> => {
-    return prepareEnclosures(enclosures, parseHtml(''), context)
+    const document = parseHtml('')
+    const read = enclosures.map((enclosure) => readEnclosure(enclosure, document, context))
+
+    return prepareEnclosures(read, context)
   }
 
   const prepareUrls = (
@@ -662,6 +671,18 @@ describeForEachParser('prepareEnclosures', (parseHtml) => {
       expect(prepare(enclosures)).toEqual(expected)
     })
 
+    it('should read the frame of a playerEmbed enclosure whose own url the resolver refuses', () => {
+      const enclosures: Array<Enclosure> = [
+        {
+          url: 'mailto:show@example.com',
+          playerEmbed: '<iframe src="https://player.example.com/one"></iframe>',
+        },
+      ]
+      const expected: Array<Enclosure> = [{ url: 'https://player.example.com/one' }]
+
+      expect(prepare(enclosures)).toEqual(expected)
+    })
+
     it('should drop a playerEmbed enclosure without an iframe src', () => {
       const enclosures: Array<Enclosure> = [
         { playerEmbed: '<p>player</p>' },
@@ -755,6 +776,43 @@ describeForEachParser('prepareEnclosures', (parseHtml) => {
     })
   })
 
+  describe('urls the matcher drops', () => {
+    const context: TransformContext = { ...baseContext, matchUrlFn: () => '' }
+
+    it('should keep two images whose match form is empty', () => {
+      const value: Array<Enclosure> = [
+        { url: 'https://example.com/one.jpg', type: 'image/jpeg' },
+        { url: 'https://example.com/two.jpg', type: 'image/jpeg' },
+      ]
+      const expected = ['https://example.com/one.jpg', 'https://example.com/two.jpg']
+
+      expect(prepareUrls(value, context)).toEqual(expected)
+    })
+
+    it('should keep a file beside a group whose match form is empty', () => {
+      const value: Array<Enclosure> = [
+        { url: 'https://example.com/one.mp3', type: 'audio/mpeg' },
+        { url: 'https://example.com/two.mp3', type: 'audio/mpeg', groupIndex: 0 },
+      ]
+      const expected = ['https://example.com/one.mp3', 'https://example.com/two.mp3']
+
+      expect(prepareUrls(value, context)).toEqual(expected)
+    })
+
+    it('should keep a file beside a player page whose match form is empty', () => {
+      const value: Array<Enclosure> = [
+        { url: 'https://example.com/one.mp3', type: 'audio/mpeg' },
+        { url: 'https://player.example.com/?media_url=https://example.com/two.mp3' },
+      ]
+      const expected = [
+        'https://example.com/one.mp3',
+        'https://player.example.com/?media_url=https://example.com/two.mp3',
+      ]
+
+      expect(prepareUrls(value, context)).toEqual(expected)
+    })
+  })
+
   describe('feed damage', () => {
     it('should repair a JSON-escaped ampersand left as text', () => {
       const enclosures: Array<Enclosure> = [
@@ -796,6 +854,24 @@ describeForEachParser('prepareEnclosures', (parseHtml) => {
       ]
 
       expect(prepareUrls(enclosures)).toEqual(expected)
+    })
+  })
+
+  describe('a player page naming its file by a path', () => {
+    it('should merge the page with the file on its own host', () => {
+      const enclosures: Array<Enclosure> = [
+        { url: 'https://player.example.com/?media_url=/media/episode.mp3' },
+        { url: 'https://player.example.com/media/episode.mp3', type: 'audio/mpeg' },
+      ]
+      const expected = [
+        {
+          url: 'https://player.example.com/media/episode.mp3',
+          type: 'audio/mpeg',
+          playerUrl: 'https://player.example.com/?media_url=/media/episode.mp3',
+        },
+      ]
+
+      expect(prepare(enclosures)).toEqual(expected)
     })
   })
 })
@@ -851,13 +927,12 @@ describeForEachParser('buildMediaFingerprint', (parseHtml) => {
     return element
   }
 
-  it('should repair a glued query before the cleaner keys a media file', () => {
+  it('should key a media file by the url the matcher repairs', () => {
     const value = getElement('<audio src="https://example.com/track.mp3&t=1"></audio>')
+    const context: TransformContext = { ...baseContext, matchUrlFn: fixMalformedQuery }
     const expected = 'example.com/track.mp3?t=1'
 
-    expect(buildMediaFingerprint(value, { ...baseContext, cleanUrlFn: (url) => url })).toBe(
-      expected,
-    )
+    expect(buildMediaFingerprint(value, context)).toBe(expected)
   })
 
   it('should key an image rendition like the original image', () => {

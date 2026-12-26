@@ -76,7 +76,7 @@ const composeEmbed = (urn: string | undefined, search: string): EmbedResolverRes
 
 const srgplayResolveEmbed: ResolveUrlEmbed = (url) => {
   if (urnPlayerPathRegex.test(url.pathname)) {
-    return composeEmbed(getQueryParam(url.searchParams, 'urn'), url.search)
+    return composeEmbed(getQueryParam(url, 'urn'), url.search)
   }
 
   const isRetired = retiredPlayerPathRegex.test(url.pathname)
@@ -85,7 +85,7 @@ const srgplayResolveEmbed: ResolveUrlEmbed = (url) => {
     return
   }
 
-  const mediaId = getQueryParam(url.searchParams, 'id')
+  const mediaId = getQueryParam(url, 'id')
 
   if (!mediaId) {
     return

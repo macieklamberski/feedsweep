@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { createProxyUnwrapFn, describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { CleanUrlFn, EmbedResolverResult } from '../types.js'
+import {
+  createProxyUnwrapFn,
+  describeForEachParser,
+  html,
+  resolverExtractor,
+} from '../utils/tests.js'
 import { stackblitzIframeEmbedResolver, stackblitzResolveEmbed } from './stackblitz.js'
 
 const unwrapEmbedlyFn = createProxyUnwrapFn('cdn.embedly.com', 'src')
@@ -434,7 +439,7 @@ describeForEachParser('stackblitzIframeEmbedResolver', (parseHtml) => {
 // assertion belongs at the end of the pipeline.
 describeForEachParser('stackblitz shapes the pipeline repairs first', (parseHtml) => {
   const convert = (value: string, cleanUrlFn?: CleanUrlFn): Promise<string> => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       cleanUrlFn,
@@ -492,7 +497,7 @@ describeForEachParser('stackblitz shapes the pipeline repairs first', (parseHtml
       <p>Body</p>
     `
 
-    const result = await transformContent('<p>Body</p>', {
+    const result = await tidyContent('<p>Body</p>', {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

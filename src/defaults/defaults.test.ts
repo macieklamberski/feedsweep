@@ -1,19 +1,17 @@
 import { describe, expect, it } from 'bun:test'
-import {
-  defaultEmbedRenderHints,
-  defaultFieldCleaners,
-  defaultNonContentSelectors,
-  defaultStandardDomTransforms,
-  defaultWidgetResolvers,
-} from './defaults.js'
-import { parseHtml } from './parsers/linkedom.js'
-import { linkifyPodomaticPlaylists } from './transforms/dom/linkifyPodomaticPlaylists.js'
-import { unwrapWpcomWidgetFrames } from './transforms/dom/unwrapWpcomWidgetFrames.js'
+import { parseHtml } from '../parsers/linkedom.js'
+import { linkifyPodomaticPlaylists } from '../transforms/dom/linkifyPodomaticPlaylists.js'
+import { unwrapWpcomWidgetFrames } from '../transforms/dom/unwrapWpcomWidgetFrames.js'
 import {
   createCitePlaceholder,
   createEmbedPlaceholder,
   createMediaElement,
-} from './utils/widgets.js'
+} from '../utils/widgets.js'
+import { defaultFieldCleaners } from './cleaners.js'
+import { defaultEmbedRenderHints } from './hints.js'
+import { defaultWidgetResolvers } from './resolvers.js'
+import { defaultNonContentSelectors } from './selectors.js'
+import { defaultStandardDomTransforms } from './transforms.js'
 
 describe('defaults', () => {
   // convertWidgets hands every resolver the same document, in registration order, with

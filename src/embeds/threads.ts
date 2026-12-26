@@ -20,8 +20,8 @@ const postPathRegex = /^\/(?:@([^/]+)\/post|t)\/([^/]+)/i
 
 type Post = { path: string; code: string; handle?: string }
 
-const readPostUrl = (value: string | undefined): Post | undefined => {
-  const parsed = parseUrlOnHosts(value, hosts)
+const readPostUrl = (value: string | undefined, context: TransformContext): Post | undefined => {
+  const parsed = parseUrlOnHosts(matchUrl(value, context), hosts)
   const match = postPathRegex.exec(parsed?.pathname ?? '')
 
   if (!match) {
@@ -37,15 +37,15 @@ const readPostUrl = (value: string | undefined): Post | undefined => {
 // Where the post is named: the attribute the dialog writes, then any anchor in the quote, which
 // a sanitized copy leaves as the only trace.
 const findPost = (element: Element, context: TransformContext): Post | undefined => {
-  const permalink = matchUrl(attr(element, 'data-text-post-permalink'), context)
-  const declared = readPostUrl(permalink)
+  const permalink = attr(element, 'data-text-post-permalink')
+  const declared = readPostUrl(permalink, context)
 
   if (declared) {
     return declared
   }
 
   for (const anchor of element.querySelectorAll('a[href]')) {
-    const post = readPostUrl(attr(anchor, 'href'))
+    const post = readPostUrl(attr(anchor, 'href'), context)
 
     if (post) {
       return post

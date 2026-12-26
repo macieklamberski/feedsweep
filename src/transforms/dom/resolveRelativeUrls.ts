@@ -1,14 +1,9 @@
 import { stringifySrcset } from 'srcset'
-import { isString } from 'trousse'
+import { collapseSlashRuns, isString } from 'trousse'
 import type { DomTransform, TransformContext } from '../../types.js'
 import { svgHrefAttribute } from '../../utils/dom.js'
 import { countSrcsetCandidates, parseSrcset } from '../../utils/images.js'
-import {
-  absoluteUrlRegex,
-  collapseSlashRuns,
-  resolveOrKeepUrl,
-  urlAttributes,
-} from '../../utils/urls.js'
+import { absoluteUrlRegex, getUrlHooks, resolveOrKeepUrl, urlAttributes } from '../../utils/urls.js'
 import { paramObjectSelector } from '../../utils/widgets.js'
 
 const hostPrefixedUrlRegex =
@@ -37,7 +32,10 @@ const resolveAttribute = (element: Element, attribute: string, context: Transfor
 
   if (attribute === 'src' && hostPrefixedSrcTags.includes(element.localName)) {
     const unprefixed = stripSiteHostPrefix(resolved)
-    element.setAttribute(attribute, collapseSlashRuns(unprefixed))
+    const isScript = element.localName === 'script'
+
+    // The widget resolvers select a script by its host and path, and no script reaches the output.
+    element.setAttribute(attribute, isScript ? collapseSlashRuns(unprefixed) : unprefixed)
 
     return
   }
@@ -62,7 +60,7 @@ const resolveSrcset = (element: Element, context: TransformContext): void => {
 
   const resolved = entries.map((entry) => ({
     ...entry,
-    url: context.resolveUrlFn(entry.url, context.baseUrl) ?? entry.url,
+    url: getUrlHooks(context).resolveUrl(entry.url, context.baseUrl) ?? entry.url,
   }))
 
   element.setAttribute('srcset', stringifySrcset(resolved))

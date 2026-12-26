@@ -19,10 +19,10 @@ npm install feedsweep linkedom
 ## Quick Start
 
 ```typescript
-import { transformContent } from 'feedsweep'
+import { tidyContent } from 'feedsweep'
 import { parseHtml } from 'feedsweep/linkedom'
 
-const result = await transformContent('<p>Check <img data-src="photo.jpg"> and visit /about</p>', {
+const result = await tidyContent('<p>Check <img data-src="photo.jpg"> and visit /about</p>', {
   parseHtmlFn: parseHtml,
   baseUrl: 'https://example.com/post/1',
 })
@@ -30,7 +30,7 @@ const result = await transformContent('<p>Check <img data-src="photo.jpg"> and v
 
 ## Transforms
 
-Inventory of every transform exported from the package. Most are enabled by default; pass a custom `stringTransforms` / `domTransforms` array via `transformContent` options to override. Transforms marked _Heuristic (opt-in)_ make a best-judgement guess and may drop content, so they are excluded from the standard pipeline — enable them with `heuristics: true` (see Options).
+Inventory of every transform exported from the package. Most are enabled by default; pass a custom `stringTransforms` / `domTransforms` array via `tidyContent` options to override. Transforms marked _Heuristic (opt-in)_ make a best-judgement guess and may drop content, so they are excluded from the standard pipeline. Enable them with `heuristics: true` (see Options).
 
 | Transform | Description |
 | --- | --- |
@@ -55,8 +55,8 @@ Inventory of every transform exported from the package. Most are enabled by defa
 | `demoteHeadings` | Shift headings down a level so they sit below the reader's page title |
 | `unwrapHeadingBold` | Unwrap redundant bold wrapping a whole heading |
 | `normalizeAnchoredHeadings` | Strip static-site-generator permalink anchors from headings (Sphinx/MkDocs, Docusaurus, AnchorJS, Zola) |
-| `cleanAnchorUrls` | Clean anchor hrefs (redirects, tracking params) via the `cleanUrlFn` option, after the shared url repair: an escaped `&amp;`, a run of slashes, a query glued onto the path and whitespace in values |
-| `stripDeadAnchors` | Unwrap links with empty, `#`, or `javascript:` hrefs |
+| `cleanAnchorUrls` | Clean links (redirects, tracking params) via the `cleanUrlFn` option: `a` and `area` hrefs and `cite` urls |
+| `stripDeadAnchors` | Unwrap links with empty, `#`, or `javascript:` hrefs, and link one to the url it shows |
 | `stripNonContentElements` | Strip non-content chrome — subscribe/share/related widgets, ads, author bios |
 | `convertUcozSpoilerButtons` | Replace a titled uCoz spoiler button with its title in bold |
 | `stripHiddenElements` | Strip elements hidden from view (`hidden` attribute, inline `display:none` / `visibility:hidden`), and unhide the slides, spoilers, tabs and players a reader can reveal |
@@ -116,7 +116,6 @@ Inventory of every transform exported from the package. Most are enabled by defa
 | `stripDuplicateEnclosures` | _Heuristic (opt-in):_ remove an injected enclosure that duplicates inline content (image size-variants, exact audio/video/embed) |
 | `stripDuplicateLeadingImages` | _Heuristic (opt-in):_ remove a leading image the body repeats as the very next image (featured-image prepends), keeping the larger copy |
 | `stripWordpressEmbedFrames` | Remove the frame of a WordPress post embed whose blockquote becomes a cite, so the post shows once |
-| `convertCiteCards` | _Deprecated:_ `convertWidgets` converts cites. Convert link-preview cards into `data-cite-*` placeholders |
 | `enrichEmbedPlaceholders` | Fill placeholder metadata via the caller's `enrichEmbedFn` (no-op unless set) |
 | `enrichCitePlaceholders` | Fill cite placeholder metadata via the caller's `enrichCiteFn` (no-op unless set) |
 | `neutralizeUnsafeUrls` | Replace dangerous-scheme URLs (and any the `isSafeUrlFn` option rejects) with an inert sentinel, keeping the element |
@@ -141,7 +140,7 @@ Inventory of every transform exported from the package. Most are enabled by defa
 | `stripEmptyTags` | Remove empty elements |
 | `stripComments` | Remove HTML comments |
 | `unwrapCdataComments` | Unwrap malformed `<!--[CDATA[ … ]]-->` wrappers before parsing |
-| `unwrapCdataMarkers` | Unwrap a whole-value `<![CDATA[ … ]]>` marker so content isn't dropped |
+| `unwrapCdataMarkers` | Unwrap `<![CDATA[ … ]]>` markers around a post and keep an unclosed one quoted in code as text, so content isn't dropped |
 | `stripControlChars` | Strip rendering-hostile control characters before parsing |
 
 An embed placeholder states how big it is in one of two ways, never both. Where something really measured the player, it carries `data-embed-width` and `data-embed-height` in pixels, or just one of them where that is all the platform states (a podcast player 200 pixels tall has no width worth naming). Where nothing measured it and only the shape is known, from a responsive wrapper or the platform's own ratio attribute, it carries `data-embed-ratio` instead: a CSS aspect-ratio value written from the numbers the source stated, such as `16/9`, `800/600` or `1.7777777777777777/1`, and ready to assign to `style.aspectRatio` as it stands. Nothing is reduced or rounded, so the value traces back to what the markup said. A player that adds a fixed panel below its video, such as a tracklist or a toolbar, also carries `data-embed-ratio-height-offset`: the pixels to add to the ratio's height, so a reader can size it as `padding-bottom: calc(100% * 9 / 16 + 175px)`. It appears only beside `data-embed-ratio`.
@@ -155,29 +154,43 @@ A placeholder may also carry `data-embed-params`: settings the publisher chose f
 ## Options
 
 ```typescript
-import { fixLazyImages, resolveRelativeUrls, stripControlChars, transformContent } from 'feedsweep'
+import { fixLazyImages, resolveRelativeUrls, stripControlChars, tidyContent } from 'feedsweep'
 import { parseHtml } from 'feedsweep/linkedom'
-import { cleanUrl, defaultUnwrappers, downloadMeasurementUnwrappers, imageProxyUnwrappers } from 'urlpurify'
+import { collapseSlashRuns, fixMalformedQuery, trimUrlValues } from 'trousse'
+import {
+  defaultUnwrappers,
+  downloadMeasurementUnwrappers,
+  imageProxyUnwrappers,
+  purifyUrl,
+  unwrapUrl,
+} from 'urlpurifier'
 
-const result = transformContent(html, {
+const result = tidyContent(html, {
   // Required: function that turns an HTML string into a `Document`. See "DOM library".
   parseHtmlFn: parseHtml,
   // Base URL for resolving relative URLs.
   baseUrl: 'https://example.com/post/1',
   // Other URLs of the same item, such as its guid. An in-page link written against one of them shortens to a fragment.
   sameSiteUrls: ['https://example.com/?p=1'],
-  // Resolve a relative URL against the base URL (defaults to standard URL resolution).
+  // Resolve a relative URL against the base URL (defaults to trousse `resolveUrl`). It gets the url
+  // trousse `repairUrl` repaired, and only an absolute http(s) answer is kept.
   resolveUrlFn: (url, baseUrl) => resolve(url, baseUrl),
-  // Rewrite anchor hrefs: unwrap redirects and strip tracking params, also on the url and the src of embed placeholders.
-  // The resolvers read every carrier url through it too, so a cleaner that unwraps an embed proxy hands them the player.
-  cleanUrlFn: cleanUrl,
-  // Clean a url only to compare it with another, as every duplicate check and the emoji
-  // recognition do. The output keeps the url cleanUrlFn gives. Defaults to cleanUrlFn. The image
-  // proxy unwrappers let a resized copy match its source and a proxied emoji be recognised.
-  matchUrlFn: (url) =>
-    cleanUrl(url, {
-      unwrappers: [...defaultUnwrappers, ...downloadMeasurementUnwrappers, ...imageProxyUnwrappers],
-    }),
+  // Rewrite the links and the embed, cite and enclosure urls feedsweep writes: unwrap redirects and strip tracking params.
+  cleanUrlFn: purifyUrl,
+  // Give the form a url is compared by in every duplicate check, and recognised by as a player or an emoji. It is never
+  // written to the output. Defaults to cleanUrlFn. The image proxy unwrappers, such as Jetpack's, Blogger's, Gmail's and
+  // Invision Community's, let a resized copy match its source and a proxied emoji be recognised.
+  matchUrlFn: (url) => {
+    const unwrappers = [...defaultUnwrappers, ...downloadMeasurementUnwrappers, ...imageProxyUnwrappers]
+    let unwrapped = url
+
+    // `unwrapUrl` opens one wrapper a call, and a podcast url can hold several.
+    for (let target = unwrapUrl(url, { unwrappers }); target; target = unwrapUrl(target, { unwrappers })) {
+      unwrapped = target
+    }
+
+    return trimUrlValues(fixMalformedQuery(collapseSlashRuns(unwrapped)))
+  },
   // Feed item enclosures (audio/video/image), injected into the content.
   enclosures: [{ url: 'https://example.com/audio.mp3', type: 'audio/mpeg' }],
   // Images also attached to the feed itself (logo, icon). An item enclosure that repeats one of them is not injected.
@@ -209,7 +222,7 @@ const result = transformContent(html, {
 })
 ```
 
-All caller-provided functions (`parseHtmlFn`, `resolveUrlFn`, `cleanUrlFn`, `matchUrlFn`, `assetProxyFn`, `isSafeUrlFn`, `enrichEmbedFn`, `enrichCiteFn`, `parseDateFn`, `highlightFn`) must not throw — an exception is not caught and rejects the `transformContent` promise.
+All caller-provided functions (`parseHtmlFn`, `resolveUrlFn`, `cleanUrlFn`, `matchUrlFn`, `assetProxyFn`, `isSafeUrlFn`, `enrichEmbedFn`, `enrichCiteFn`, `parseDateFn`, `highlightFn`) must not throw: an exception is not caught and rejects the `tidyContent` promise. The url hooks (`resolveUrlFn`, `cleanUrlFn`, `matchUrlFn`) are sync: one that returns a promise rejects it with a `TypeError`.
 
 Code blocks are highlighted only when they declare a language (`language-*` class, `data-language`, Pandoc/Rouge/Expressive Code/etc.); unlabeled blocks are left plain rather than guessed at. The default highlighter is highlight.js (exported as `defaultHighlightFn` / `hljsHighlightFn`); replace it with `highlightFn`.
 
@@ -225,25 +238,25 @@ Feedsweep is parser-agnostic. You provide `parseHtmlFn` — a function that turn
 
 ```typescript
 // linkedom (recommended default)
-import { transformContent } from 'feedsweep'
+import { tidyContent } from 'feedsweep'
 import { parseHtml } from 'feedsweep/linkedom'
 
-await transformContent(html, { parseHtmlFn: parseHtml, baseUrl })
+await tidyContent(html, { parseHtmlFn: parseHtml, baseUrl })
 
 // jsdom
-import { transformContent } from 'feedsweep'
+import { tidyContent } from 'feedsweep'
 import { JSDOM } from 'jsdom'
 
-await transformContent(html, {
+await tidyContent(html, {
   parseHtmlFn: (raw) => new JSDOM(`<!doctype html><body>${raw}</body>`).window.document,
   baseUrl,
 })
 
 // happy-dom
-import { transformContent } from 'feedsweep'
+import { tidyContent } from 'feedsweep'
 import { Window } from 'happy-dom'
 
-await transformContent(html, {
+await tidyContent(html, {
   parseHtmlFn: (raw) => {
     const window = new Window()
     window.document.body.innerHTML = raw
@@ -254,3 +267,85 @@ await transformContent(html, {
 ```
 
 The bundled `feedsweep/linkedom` parser bakes in two workarounds for linkedom-specific spec violations (attribute case-folding and SVG XML mode). jsdom and happy-dom do not need them.
+
+## Migration
+
+### From 2.x to 3.x
+
+#### Node.js 22 is required
+
+Version 3.x requires Node.js 22 or later.
+
+#### `transformContent` is renamed to `tidyContent`
+
+The options type `TransformContentOptions` is now `TidyContentOptions`.
+
+```typescript
+// 2.x
+import { transformContent } from 'feedsweep'
+
+// 3.x
+import { tidyContent } from 'feedsweep'
+```
+
+#### Players behind an embed proxy need a url hook
+
+Feedsweep no longer opens an Embedly, Iframely or Drupal frame to reach the player inside it. Without a hook, such a frame becomes a placeholder with no provider. Unwrap them in `cleanUrlFn` with `embedProxyUnwrappers` from urlpurifier:
+
+```typescript
+import { tidyContent } from 'feedsweep'
+import { parseHtml } from 'feedsweep/linkedom'
+import { defaultUnwrappers, embedProxyUnwrappers, purifyUrl } from 'urlpurifier'
+
+const unwrappers = [...defaultUnwrappers, ...embedProxyUnwrappers]
+
+const result = await tidyContent(html, {
+  parseHtmlFn: parseHtml,
+  baseUrl,
+  cleanUrlFn: (url) => purifyUrl(url, { unwrappers }),
+})
+```
+
+If you pass your own `matchUrlFn`, add `embedProxyUnwrappers` to it too.
+
+#### An empty answer from `cleanUrlFn` drops the url
+
+In 2.x an empty string kept the original url. In 3.x it removes the url: a link loses its `href`, an enclosure is not injected and no player is built. Return the url you were given to keep it.
+
+#### Url hooks are sync
+
+`tidyContent` rejects with a `TypeError` when `resolveUrlFn`, `cleanUrlFn` or `matchUrlFn` returns a promise. An answer from `resolveUrlFn` that is not an absolute http(s) url is dropped.
+
+#### Some url repairs moved to your hooks
+
+A doubled slash, a malformed query or a trailing encoded space stays as written. Without a `baseUrl`, a url such as `example.com/a.mp3` is read as a relative path, where 2.x put `https://` in front. This `resolveUrlFn` repairs them as 2.x did, with helpers from trousse:
+
+```typescript
+import {
+  addMissingScheme,
+  collapseSlashRuns,
+  fixMalformedQuery,
+  resolveUrl,
+  trimUrlValues,
+} from 'trousse'
+
+const resolveUrlFn = (url: string, baseUrl?: string) => {
+  const absoluteUrl = resolveUrl(baseUrl ? url : addMissingScheme(url), baseUrl)
+
+  return absoluteUrl && trimUrlValues(fixMalformedQuery(collapseSlashRuns(absoluteUrl)))
+}
+```
+
+#### Custom transforms and resolvers
+
+- `context.resolveUrlFn` is `undefined` unless you pass one, so a transform that calls it needs a fallback.
+- `extract` on a `WidgetResolver` takes the context as its second argument.
+
+#### Removed exports
+
+| 2.x | 3.x |
+| --- | --- |
+| `convertCiteCards` | `convertWidgets`, which converts cites, players and media |
+| `EmbedResolver`, `MediaResolver`, `CiteResolver` | `WidgetResolver` |
+| `unwrapDrupalOembedIframes` | `embedProxyUnwrappers` from urlpurifier, in a url hook |
+| `defaultResolveUrlFn` | `resolveUrl` from trousse, after `repairUrl` |

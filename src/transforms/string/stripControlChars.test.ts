@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser } from '../../utils/tests.js'
 import { stripControlChars } from './stripControlChars.js'
 
 describe('stripControlChars', () => {
@@ -119,7 +119,7 @@ describe('stripControlChars', () => {
 
 describeForEachParser('stripControlChars before parsing', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should strip a control character the parser keeps in the text', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { umapEmbedResolver } from './umap.js'
 
 describeForEachParser('umapEmbedResolver', (parseHtml) => {
@@ -217,8 +217,8 @@ describeForEachParser('umapEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
-    it('should leave a protocol-relative src to the pipeline', async () => {
-      const value = '<iframe src="//umap.openstreetmap.fr/fr/map/maison_203723"></iframe>'
+    it('should ignore a src naming no host', async () => {
+      const value = '<iframe src="/fr/map/maison_203723"></iframe>'
 
       expect(await extract(value)).toBeUndefined()
     })
@@ -243,7 +243,7 @@ describeForEachParser('umapEmbedResolver', (parseHtml) => {
 // Most carriers write a protocol-relative src, which only resolveRelativeUrls makes absolute.
 describeForEachParser('umap through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should claim a protocol-relative map on OpenStreetMap France', async () => {

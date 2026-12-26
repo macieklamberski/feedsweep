@@ -44,7 +44,7 @@ const fc2FlashResolveEmbed: ResolveUrlEmbed = (url) => {
     return
   }
 
-  const videoId = getQueryParam(url.searchParams, 'i')
+  const videoId = getQueryParam(url, 'i')
 
   if (!videoId) {
     return
@@ -53,11 +53,11 @@ const fc2FlashResolveEmbed: ResolveUrlEmbed = (url) => {
   // The id comes out of the query decoded, and it goes into a path.
   const contentId = encodePathSegment(videoId)
 
-  const duration = Number(getQueryParam(url.searchParams, 'd'))
+  const duration = Number(getQueryParam(url, 'd'))
 
   return {
     ...composeEmbed(contentId),
-    title: getQueryParam(url.searchParams, 'tl'),
+    title: getQueryParam(url, 'tl'),
     duration: duration > 0 ? duration : undefined,
   }
 }
@@ -66,7 +66,7 @@ const fc2FlashResolveEmbed: ResolveUrlEmbed = (url) => {
 export const fc2PlayerScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="static.fc2.com/video/js/outerplayer" i]',
   (element, context) => {
-    if (!parseUrlOnHosts(attr(element, 'src'), 'static.fc2.com')) {
+    if (!parseUrlOnHosts(matchUrl(attr(element, 'src'), context), 'static.fc2.com')) {
       return
     }
 
@@ -95,9 +95,9 @@ export const fc2PlayerScriptEmbedResolver = createMarkupEmbedResolver(
 // FC2's blog-side shim, which document.writes the loader above and states the id on its own url.
 export const fc2BlogScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="admin.blog.fc2.com/fc2video2.php" i]',
-  (element) => {
-    const loader = parseUrlOnHosts(attr(element, 'src'), 'admin.blog.fc2.com')
-    const videoId = getQueryParam(loader?.searchParams, 'id')
+  (element, context) => {
+    const loader = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), 'admin.blog.fc2.com')
+    const videoId = getQueryParam(loader, 'id')
 
     if (!loader || !videoId) {
       return

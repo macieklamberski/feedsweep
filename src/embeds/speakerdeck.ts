@@ -2,7 +2,7 @@ import { composeQuery, encodePathSegment, getPathSegments, getQueryParam, isAnyO
 import type { EmbedResolverResult, FieldCleaner, ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { isFileName, parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'speakerdeck'
 
@@ -60,8 +60,8 @@ export const speakerdeckScriptEmbedResolver = createMarkupEmbedResolver(
 // above with the same deck id.
 export const speakerdeckLegacyScriptEmbedResolver = createMarkupEmbedResolver(
   hosts.map((host) => `script[src*="${host}/embed/" i]`).join(', '),
-  (element) => {
-    const url = parseUrlOnHosts(attr(element, 'src'), hosts)
+  (element, context) => {
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
     const deckId = legacyScriptPathRegex.exec(url?.pathname ?? '')?.[1]
 
     if (!deckId) {
@@ -82,7 +82,7 @@ export const speakerdeckResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  const slide = getQueryParam(url.searchParams, 'slide')
+  const slide = getQueryParam(url, 'slide')
 
   return composeEmbed(deckId, { slide, title: attr(element, 'title') })
 }

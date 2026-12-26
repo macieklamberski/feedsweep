@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
+import { tidyContent } from '../tidy.js'
+import { convertWidgets } from '../transforms/dom/convertWidgets.js'
+import type { EmbedResolverResult } from '../types.js'
 import {
   baseContext,
   describeForEachParser,
   html,
   jsonAttrValue,
   resolverExtractor,
-} from '../tests.js'
-import { convertWidgets } from '../transforms/dom/convertWidgets.js'
-import type { EmbedResolverResult } from '../types.js'
+} from '../utils/tests.js'
 import { applyDomTransforms } from '../utils/transforms.js'
 import { isSoundcloudStream, soundcloudEmbedResolver } from './soundcloud.js'
 
@@ -17,19 +17,19 @@ describe('isSoundcloudStream', () => {
     const value =
       'https://feeds.soundcloud.com/stream/829184995-arizona-capitol-times-the-breakdown-the-breakdown-a-sine-die-surprise.mp3'
 
-    expect(isSoundcloudStream(value)).toBe(true)
+    expect(isSoundcloudStream(value, baseContext)).toBe(true)
   })
 
   it('should answer false for the stream path on another host', () => {
     const value = 'https://evil.test/stream/829184995-a-sine-die-surprise.mp3'
 
-    expect(isSoundcloudStream(value)).toBe(false)
+    expect(isSoundcloudStream(value, baseContext)).toBe(false)
   })
 
   it('should answer false for a stream path behind a prefix', () => {
     const value = 'https://feeds.soundcloud.com/podcast/stream/829184995-a-sine-die-surprise.mp3'
 
-    expect(isSoundcloudStream(value)).toBe(false)
+    expect(isSoundcloudStream(value, baseContext)).toBe(false)
   })
 })
 
@@ -1162,7 +1162,7 @@ describeForEachParser('soundcloudEmbedResolver', (parseHtml) => {
 // claiming a media url costs the reader the audio itself.
 describeForEachParser('soundcloud through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

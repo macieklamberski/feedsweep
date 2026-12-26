@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { CleanUrlFn, MediaResolverResult } from '../types.js'
+import { tidyContent } from '../tidy.js'
+import type { MatchUrlFn, MediaResolverResult } from '../types.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { odeoMediaResolver } from './odeo.js'
 
 describeForEachParser('odeoMediaResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, odeoMediaResolver)
 
   // A measurement prefix, `measure.example.com/{host}/{path}`, the caller's matchUrlFn unwraps.
-  const unwrapMeasurementFn: CleanUrlFn = (url) => {
+  const unwrapMeasurementFn: MatchUrlFn = (url) => {
     return url.replace('https://measure.example.com/', 'https://')
   }
 
@@ -114,7 +114,7 @@ describeForEachParser('odeoMediaResolver', (parseHtml) => {
 // inner one with it.
 describeForEachParser('the nested pair the odeo snippet usually ships', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should play the file once when the embed sits inside its object', async () => {

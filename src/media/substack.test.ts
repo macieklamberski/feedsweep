@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, jsonAttrValue, resolverExtractor } from '../tests.js'
 import type { MediaResolverResult } from '../types.js'
+import { describeForEachParser, jsonAttrValue, resolverExtractor } from '../utils/tests.js'
 import { substackMediaResolver } from './substack.js'
 
 const uploadId = 'de58e4a3-5505-45a7-8abc-b46c5c0f6e7a'

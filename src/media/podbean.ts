@@ -1,8 +1,8 @@
 import { getPathSegments, getQueryParam, isAnyOf } from 'trousse'
 import type { WidgetResolver } from '../types.js'
 import { paramValue } from '../utils/dom.js'
-import { parseUrlOnHosts } from '../utils/urls.js'
-import { matchUrl, pluginCarrierSelector, readCarrierUrl } from '../utils/widgets.js'
+import { completeNestedHost, parseUrlOnHosts } from '../utils/urls.js'
+import { matchUrl, pluginCarrierSelector, readCarrierUrlOnHosts } from '../utils/widgets.js'
 
 const hosts = ['podbean.com']
 const playerRoute = 'podcast-audio-video-blog-player'
@@ -18,13 +18,9 @@ export const podbeanFlashMediaResolver: WidgetResolver = {
     'object[classid]',
   ].join(', '),
   extract: (element, context) => {
-    let playerUrl: string | undefined = matchUrl(readCarrierUrl(element), context)
-
-    if (!playerUrl) {
-      playerUrl = matchUrl(paramValue(element, 'movie'), context)
-    }
-
-    const player = parseUrlOnHosts(playerUrl, hosts)
+    const player =
+      readCarrierUrlOnHosts(element, hosts, context) ??
+      parseUrlOnHosts(matchUrl(paramValue(element, 'movie'), context), hosts)
 
     if (!player) {
       return
@@ -36,15 +32,16 @@ export const podbeanFlashMediaResolver: WidgetResolver = {
       return
     }
 
-    const src = getQueryParam(player.searchParams, 'audioPath')
+    // A swf's query holds its flashvars, so a relative file belongs to the post's site.
+    const file = getQueryParam(player, 'audioPath')
 
-    if (!src) {
+    if (!file) {
       return
     }
 
     return {
       tag: 'audio',
-      src,
+      src: completeNestedHost(file),
     }
   },
 }

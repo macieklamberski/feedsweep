@@ -21,7 +21,7 @@ const imagePagePathRegex = /^\/p\/embed\/([^/]+\/image-[^/]+)\.html$/i
 // The id is the whole key the platform's own endpoint takes. Its thumbnails are pathed by the
 // blog's own user id, which the carrier does not name, so no poster is minted.
 export const amebaResolveEmbed: ResolveUrlEmbed = (url) => {
-  const videoId = getQueryParam(url.searchParams, 'v')
+  const videoId = getQueryParam(url, 'v')
 
   if (!videoId) {
     return

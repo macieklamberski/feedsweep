@@ -21,7 +21,7 @@ const readCmedia = (parsed: URL): Nullish<string> => {
   }
 
   if (isAnyOf(parsed.pathname, '/_video/iblogvision.aspx')) {
-    return getQueryParam(parsed.searchParams, 'cmedia')
+    return getQueryParam(parsed, 'cmedia')
   }
 
   return flashPlayerPathRegex.exec(parsed.pathname)?.[1]

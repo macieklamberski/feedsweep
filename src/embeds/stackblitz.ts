@@ -1,7 +1,7 @@
-import { getPathSegments, isAnyOf, isHostOf } from 'trousse'
+import { filterQuery, getPathSegments, isAnyOf, isHostOf } from 'trousse'
 import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { filterUrlQuery, isFileName, parseUrlOnHosts } from '../utils/urls.js'
+import { isFileName, parseUrlOnHosts } from '../utils/urls.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
 const provider = 'stackblitz'
@@ -45,7 +45,7 @@ const parseTarget = (value: URL | undefined): StackblitzTarget | undefined => {
     return
   }
 
-  const options = filterUrlQuery(parsed, (name) => isAnyOf(name, stackblitzEmbedParams))
+  const options = filterQuery(parsed, (name) => isAnyOf(name, stackblitzEmbedParams))
 
   // `embed=1` is what the share dialog writes, and it opens the embed view at any width.
   return { id: slug, query: `?embed=1${options.replace('?', '&')}` }

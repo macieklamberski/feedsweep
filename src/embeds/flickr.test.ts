@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { CleanUrlFn, EmbedResolverResult } from '../types.js'
+import { tidyContent } from '../tidy.js'
+import type { EmbedResolverResult, MatchUrlFn } from '../types.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { flickrAnchorEmbedResolver, flickrIframeEmbedResolver } from './flickr.js'
 
 const photonHostRegex = /^i\d\.wp\.com$/
 
 // WordPress's Photon serves a copy of an image at `i{n}.wp.com/{host}/{path}`, which the caller's
 // matchUrlFn unwraps to the original.
-const unwrapPhoton: CleanUrlFn = (url) => {
+const unwrapPhoton: MatchUrlFn = (url) => {
   const parsed = new URL(url)
 
   if (!photonHostRegex.test(parsed.hostname)) {
@@ -2732,7 +2732,7 @@ describeForEachParser('flickrAnchorEmbedResolver', (parseHtml) => {
 // resolver.
 describeForEachParser('flickr through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

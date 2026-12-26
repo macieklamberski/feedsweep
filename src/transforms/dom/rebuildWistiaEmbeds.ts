@@ -41,7 +41,7 @@ const readMediaId = (element: Element, context: TransformContext): string | unde
   }
 
   if (element.localName === 'script') {
-    return readSrcMediaId(attr(element, 'src'))
+    return readSrcMediaId(matchUrl(attr(element, 'src'), context))
   }
 
   const asyncId = wistiaIdRegex.exec(element.className)?.[1]

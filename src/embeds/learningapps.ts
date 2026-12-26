@@ -24,8 +24,8 @@ export const learningappsResolveEmbed: ResolveUrlEmbed = (url) => {
     return
   }
 
-  const param = exerciseParams.find((name) => getQueryParam(url.searchParams, name) !== undefined)
-  const appId = param ? getQueryParam(url.searchParams, param) : undefined
+  const param = exerciseParams.find((name) => getQueryParam(url, name) !== undefined)
+  const appId = param ? getQueryParam(url, param) : undefined
 
   if (!appId) {
     return

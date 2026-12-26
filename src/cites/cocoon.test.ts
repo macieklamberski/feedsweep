@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { CiteResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { cocoonCiteResolver } from './cocoon.js'
 
 describeForEachParser('cocoonCiteResolver', (parseHtml) => {
@@ -178,7 +178,7 @@ describeForEachParser('cocoon card through the pipeline', (parseHtml) => {
     const parseDateFn = (raw: string) => {
       return raw.replaceAll('.', '-')
     }
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       parseDateFn,

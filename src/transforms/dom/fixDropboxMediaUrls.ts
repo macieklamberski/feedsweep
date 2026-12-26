@@ -1,6 +1,7 @@
 import { composeQuery } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { parseUrlOnHosts } from '../../utils/urls.js'
+import { matchUrl } from '../../utils/widgets.js'
 
 const dropboxHosts = ['dropbox.com']
 
@@ -11,7 +12,8 @@ const sharePathRegex = /^\/+(?:s|scl\/fi)\//i
 // element pointed at one plays nothing. `dl=1` wins over `raw=1` and has to go.
 export const fixDropboxMediaUrls: DomTransform = () => (document) => {
   for (const element of document.querySelectorAll('audio[src], video[src], source[src]')) {
-    const url = parseUrlOnHosts(element.getAttribute('src'), dropboxHosts)
+    // The url goes back to the output, so the caller's matcher stays out of it.
+    const url = parseUrlOnHosts(matchUrl(element.getAttribute('src'), undefined), dropboxHosts)
 
     if (!url || !sharePathRegex.test(url.pathname)) {
       continue

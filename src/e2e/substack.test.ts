@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { createProxyUnwrapFn, describeForEachParser, html, jsonAttrValue } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { createProxyUnwrapFn, describeForEachParser, html, jsonAttrValue } from '../utils/tests.js'
 
 const unwrapIframelyFn = createProxyUnwrapFn('cdn.iframe.ly', 'url')
 
@@ -31,7 +31,7 @@ describeForEachParser('Substack', (parseHtml) => {
       ></div>
     `
 
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/',
     })
@@ -48,7 +48,7 @@ describeForEachParser('Substack', (parseHtml) => {
     `
     const expected = '<p>Text</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toBe(expected)
   })
 
   // The card follows a sentence introducing it often enough that stripping it left the sentence
@@ -76,7 +76,7 @@ describeForEachParser('Substack', (parseHtml) => {
         data-cite-icon="https://cdn.example.com/logo.png"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/',
     })
@@ -136,7 +136,7 @@ describeForEachParser('Substack', (parseHtml) => {
         </figure>
       `
 
-      expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+      expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
     })
 
     it('should normalize a Substack captioned image that has no caption', async () => {
@@ -164,7 +164,7 @@ describeForEachParser('Substack', (parseHtml) => {
         </figure>
       `
 
-      expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+      expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
     })
   })
 
@@ -229,7 +229,7 @@ describeForEachParser('Substack', (parseHtml) => {
         <figcaption class="image-caption">The caption</figcaption>
       </figure>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       assetProxyFn: (url, type) => `https://proxy.example.com/${type}/${encodeURIComponent(url)}`,
     })
@@ -261,7 +261,7 @@ describeForEachParser('Substack', (parseHtml) => {
         </a>
       </figure>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -285,7 +285,7 @@ describeForEachParser('Substack', (parseHtml) => {
       <video src="https://api.substack.com/api/v1/video/upload/${uploadId}/src" controls></video>
       <p>The talk in full.</p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -311,7 +311,7 @@ describeForEachParser('Substack', (parseHtml) => {
       <audio src="https://api.substack.com/api/v1/video/upload/${uploadId}/src" controls></audio>
       <p>Interview companion audio.</p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -355,7 +355,7 @@ describeForEachParser('Substack', (parseHtml) => {
         data-embed-ratio="16/9"
       ></div>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -397,7 +397,7 @@ describeForEachParser('Substack', (parseHtml) => {
         data-embed-publisher="Casey Host"
       ></div>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -415,7 +415,7 @@ describeForEachParser('Substack', (parseHtml) => {
     const expected = html`
       <p>Thanks to <a href="https://substack.com/profile/123456">@Jane Miller</a> for the idea.</p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -463,7 +463,7 @@ describeForEachParser('Substack', (parseHtml) => {
         data-cite-icon="https://substackcdn.com/image/fetch/f_auto/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Flogo_1080x1080.png"
       ></div>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -493,7 +493,7 @@ describeForEachParser('Substack', (parseHtml) => {
         data-cite-author="Casey Author"
       ></div>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -525,7 +525,7 @@ describeForEachParser('Substack', (parseHtml) => {
       </div>
     `
     const expected = '<p>Thank you for being here.</p>'
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -558,7 +558,7 @@ describeForEachParser('Substack', (parseHtml) => {
       ></div>
     `
     const expected = '<p>Come say hi.</p>'
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -580,7 +580,7 @@ describeForEachParser('Substack', (parseHtml) => {
       ><a class="button primary" href="https://examplepub.substack.com/subscribe?"><span>Subscribe now</span></a></p>
     `
     const expected = '<p>Please feel free to share this.</p>'
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -601,7 +601,7 @@ describeForEachParser('Substack', (parseHtml) => {
       ><a class="button primary" href="https://examplepub.substack.com/p/the-post/comments"><span>Leave a comment</span></a></p>
     `
     const expected = '<p>Before.</p>'
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -622,7 +622,7 @@ describeForEachParser('Substack', (parseHtml) => {
       ><a class="button primary" href="https://examplepub.substack.com/p/the-post?action=share"><span>Share</span></a></p>
     `
     const expected = '<p>Before.</p>'
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -644,7 +644,7 @@ describeForEachParser('Substack', (parseHtml) => {
         data-component-name="ButtonCreateButton"
       ><a class="button primary button-wrapper" href="https://example.com/donate?campaign=spring"><span>One-time and recurring donations</span></a></p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(value)
   })
@@ -673,7 +673,7 @@ describeForEachParser('Substack', (parseHtml) => {
       </div>
     `
     const expected = '<p>Before.</p>'
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -699,7 +699,7 @@ describeForEachParser('Substack', (parseHtml) => {
       </p>
       <p>The footnote text.</p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -709,7 +709,7 @@ describeForEachParser('Substack', (parseHtml) => {
     // nonContentSelectors, so it survives as a paragraph above the pre.
     const value = `<div class="preformatted-block" data-component-name="PreformattedTextBlockToDOM"><label class="hide-text" contenteditable="false">Text within this block will maintain its original spacing when published</label><pre class="text">Moving about in worlds not realised,\n     High instincts before which our mortal Nature</pre></div>`
     const expected = `<p><label class="hide-text" contenteditable="false">Text within this block will maintain its original spacing when published</label></p><pre class="text"><code>Moving about in worlds not realised,\n     High instincts before which our mortal Nature</code></pre>`
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -722,7 +722,7 @@ describeForEachParser('Substack', (parseHtml) => {
     })
     const value = `<div class="highlighted_code_block" data-attrs="${codeAttrs}" data-component-name="HighlightedCodeBlockToDOM"><pre class="shiki"><code class="language-markdown">- [ ] Onboarding form\n- [ ] Wins feed</code></pre></div>`
     const expected = `<pre data-pre-label="Markdown" data-pre-language="markdown" class="shiki"><code class="language-markdown hljs"><span class="hljs-bullet">-</span> [ ] Onboarding form\n<span class="hljs-bullet">-</span> [ ] Wins feed</code></pre>`
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -769,7 +769,7 @@ describeForEachParser('Substack', (parseHtml) => {
         <a href="https://gist.github.com/caseyauthor/abc123/raw/">view raw</a> hosted with ❤ by <a href="https://github.com">GitHub</a>
       </p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -815,7 +815,7 @@ describeForEachParser('Substack', (parseHtml) => {
         </a>
       </p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -855,7 +855,7 @@ describeForEachParser('Substack', (parseHtml) => {
         data-embed-ratio="16/9"
       ></div>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -900,7 +900,7 @@ describeForEachParser('Substack', (parseHtml) => {
         data-embed-duration="4419"
       ></div>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -937,7 +937,7 @@ describeForEachParser('Substack', (parseHtml) => {
       <a href="https://datawrapper.dwcdn.net/aB1cD/"><img src="https://datawrapper.dwcdn.net/aB1cD/full.png"></a>
       <p><script type="text/javascript">!function(){"use strict";window.addEventListener("message",(function(e){}))}();</script></p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -975,7 +975,7 @@ describeForEachParser('Substack', (parseHtml) => {
         data-embed-height="120"
       ></div>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1019,7 +1019,7 @@ describeForEachParser('Substack', (parseHtml) => {
         data-embed-author="Example Radio"
       ></div>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1087,7 +1087,7 @@ describeForEachParser('Substack', (parseHtml) => {
         >
       </a>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       cleanUrlFn: unwrapIframelyFn,
     })
@@ -1126,7 +1126,7 @@ describeForEachParser('Substack', (parseHtml) => {
         data-embed-height="405"
       ></div>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1152,7 +1152,7 @@ describeForEachParser('Substack', (parseHtml) => {
     const expected = html`
       <video src="https://api.substack.com/api/v1/video/upload/c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f/src" controls></video>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1206,7 +1206,7 @@ describeForEachParser('Substack', (parseHtml) => {
         <figcaption class="imageCaption-iHC8xR">Flowers from a grab bag</figcaption>
       </figure>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1222,7 +1222,7 @@ describeForEachParser('Substack', (parseHtml) => {
       <p>Text before. <img width="240" height="298" src="https://substackcdn.com/image/fetch/w_1100,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2Faa11bb22-cc33-4d44-8e55-ff6677889900_240x298" data-component-name="ImageToDOM">
       </p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1301,7 +1301,7 @@ describeForEachParser('Substack', (parseHtml) => {
         </div>
       </figure>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1327,7 +1327,7 @@ describeForEachParser('Substack', (parseHtml) => {
         data-component-name="MentionUser"
       >Casey Author</a></span> wrote.</p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(value)
   })
@@ -1371,7 +1371,7 @@ describeForEachParser('Substack', (parseHtml) => {
         data-cite-icon="https://substackcdn.com/image/fetch/f_auto/logo.png"
       ></div>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1394,7 +1394,7 @@ describeForEachParser('Substack', (parseHtml) => {
       <p>Before.</p>
       <p>After.</p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1431,7 +1431,7 @@ describeForEachParser('Substack', (parseHtml) => {
       </p>
       <p>After.</p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1458,7 +1458,7 @@ describeForEachParser('Substack', (parseHtml) => {
       <p>Public part.</p>
       <p>Paid part.</p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1476,7 +1476,7 @@ describeForEachParser('Substack', (parseHtml) => {
       <p>Before.</p>
       <p>After.</p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1504,7 +1504,7 @@ describeForEachParser('Substack', (parseHtml) => {
       <p>Before.</p>
       <p>After.</p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1530,7 +1530,7 @@ describeForEachParser('Substack', (parseHtml) => {
       <p>Before.</p>
       <p>After.</p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1551,7 +1551,7 @@ describeForEachParser('Substack', (parseHtml) => {
       <p>The OLS fit gives:</p>
       <p>with a high fit quality.</p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1568,7 +1568,7 @@ describeForEachParser('Substack', (parseHtml) => {
       ></span> returned 105% from entry.</p>
     `
     const expected = '<p>Rocket Lab  returned 105% from entry.</p>'
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1590,7 +1590,7 @@ describeForEachParser('Substack', (parseHtml) => {
       <h3>Cake Goop</h3>
       <h3>Books</h3>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })
@@ -1615,7 +1615,7 @@ describeForEachParser('Substack', (parseHtml) => {
       <p>Before.</p>
       <p>After.</p>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toEqualHtml(expected)
   })

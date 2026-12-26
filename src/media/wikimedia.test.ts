@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
 import type { MediaResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { wikimediaMediaResolver } from './wikimedia.js'
 
 describeForEachParser('wikimediaMediaResolver', (parseHtml) => {
@@ -32,6 +32,18 @@ describeForEachParser('wikimediaMediaResolver', (parseHtml) => {
         tag: 'audio',
         src: 'https://commons.wikimedia.org/wiki/Special:FilePath/Fennec_Singing.ogg',
         title: 'Fennec Singing',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should keep a letter outside ASCII in the file name as written', async () => {
+      const value =
+        '<iframe src="https://commons.wikimedia.org/wiki/File:Köln_Dom.ogg?embedplayer=yes"></iframe>'
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'https://commons.wikimedia.org/wiki/Special:FilePath/Köln_Dom.ogg',
+        title: 'Köln Dom',
       }
 
       expect(await extract(value)).toEqual(expected)

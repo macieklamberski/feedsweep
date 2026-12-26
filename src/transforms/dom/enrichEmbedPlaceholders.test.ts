@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test'
 import { sleep } from 'trousse'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { EmbedRef, EmbedResolverResult, EnrichEmbedFn, TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { enrichEmbedPlaceholders } from './enrichEmbedPlaceholders.js'
 

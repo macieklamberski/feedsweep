@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { describeForEachParser, html } from '../utils/tests.js'
 
 describeForEachParser('Discourse', (parseHtml) => {
   // discourseCiteResolver turns generic onebox cards into cites, passing through the
@@ -53,7 +53,7 @@ describeForEachParser('Discourse', (parseHtml) => {
       ></div>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // A social post is not a link preview, so the engines in omittedOneboxClasses keep their
@@ -95,7 +95,7 @@ describeForEachParser('Discourse', (parseHtml) => {
       </aside>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should keep the code excerpt of a file onebox', async () => {
@@ -141,7 +141,7 @@ describeForEachParser('Discourse', (parseHtml) => {
       </aside>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   // Bluesky has no onebox engine of its own, so its posts arrive through the generic one and
@@ -178,7 +178,7 @@ describeForEachParser('Discourse', (parseHtml) => {
       </aside>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should replace an emoji from the unicode set on the Discourse CDN', async () => {
@@ -197,7 +197,7 @@ describeForEachParser('Discourse', (parseHtml) => {
     `
     const expected = '<p>Thanks 🙂</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should rebuild an uploaded video from its placeholder div', async () => {
@@ -217,7 +217,7 @@ describeForEachParser('Discourse', (parseHtml) => {
       ></video>
     `
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 
   it('should replace a stock emoji gemoji does not know', async () => {
@@ -236,6 +236,6 @@ describeForEachParser('Discourse', (parseHtml) => {
     `
     const expected = '<p>Signed 🫆</p>'
 
-    expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
   })
 })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { defaultTrackingUrls } from '../../defaults.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { defaultTrackingUrls } from '../../defaults/hosts.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { removeTrackingPixels } from './removeTrackingPixels.js'
 
@@ -257,6 +257,13 @@ describeForEachParser('removeTrackingPixels', (parseHtml) => {
       expect(await transform(value)).toEqualHtml('')
     })
 
+    it('should keep a relative image when a tracking host is example.com', async () => {
+      const value = '<img src="/t.gif?id=abc">'
+      const context: TransformContext = { ...baseContext, trackingUrls: [{ host: 'example.com' }] }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
     it('should not remove The Conversation content images on other subdomains', async () => {
       const value = '<img src="https://images.theconversation.com/files/1/photo.jpg" alt="Photo">'
 
@@ -310,7 +317,11 @@ describeForEachParser('removeTrackingPixels', (parseHtml) => {
 
     it('should keep a content-sized image on a tracking-host subdomain', async () => {
       const value = html`
-        <img src="https://media.beehiiv.com/cdn-cgi/image/fit=scale-down/uploads/photo.png" width="1200" height="800">
+        <img
+          src="https://www.hubspot.com/hubfs/photo.png"
+          width="1200"
+          height="800"
+        >
       `
 
       expect(await transform(value)).toEqualHtml(value)
@@ -323,7 +334,7 @@ describeForEachParser('removeTrackingPixels', (parseHtml) => {
     })
 
     it('should keep a tracking-host image sized by inline style', async () => {
-      const value = '<img src="https://media.beehiiv.com/uploads/photo.png" style="width:800px">'
+      const value = '<img src="https://www.hubspot.com/hubfs/photo.png" style="width:800px">'
 
       expect(await transform(value)).toEqualHtml(value)
     })
@@ -469,6 +480,33 @@ describeForEachParser('removeTrackingPixels', (parseHtml) => {
     })
   })
 
+  describe('beehiiv open pixel', () => {
+    it('should remove the image', async () => {
+      const value =
+        '<img src="https://link.mail.beehiiv.com/ss/o/u001.Qx7aP2/4fl/kT9bW3/ho.gif" alt="">'
+
+      expect(await transform(value)).toEqualHtml('')
+    })
+
+    it('should keep an unsized post image', async () => {
+      const value = html`
+        <img
+          src="https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/uploads/asset/file/ab22f054-9559-4c38-b4e2-f95c73b8c053/chart.png"
+          alt="Chart"
+        >
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should keep an unsized post image the feed links without the resizer', async () => {
+      const value =
+        '<img src="https://media.beehiiv.com/uploads/asset/file/ab22f054/chart.png" alt="Chart">'
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+  })
+
   describe('path words', () => {
     it('should keep an unsized image whose file is named pixel', async () => {
       const value = '<img src="https://example.com/pixel.gif?id=abc">'
@@ -531,6 +569,49 @@ describeForEachParser('removeTrackingPixels', (parseHtml) => {
       const value = '<img src="http://[invalid">'
 
       expect(await transform(value)).toEqualHtml(value)
+    })
+  })
+
+  describe('urls the feed writes another way', () => {
+    const proxiedUrls: Array<string> = [
+      'https://i0.wp.com/no-cache.hubspot.com/cta/default/59176/x.png?ssl=1',
+      'https://res.cloudinary.com/demo/image/fetch/https://blog.hubspot.com/x.png',
+    ]
+
+    it.each(proxiedUrls)(
+      'should keep a picture proxied from a tracking host as %s',
+      async (src) => {
+        const value = `<img src="${src}">`
+        const context: TransformContext = {
+          ...baseContext,
+          matchUrlFn: () => 'https://no-cache.hubspot.com/x.png',
+        }
+
+        expect(await transform(value, context)).toEqualHtml(value)
+      },
+    )
+
+    it('should remove an image whose path starts with two slashes', async () => {
+      const value = '<img src="https://www.facebook.com//tr?id=1&ev=PageView">'
+
+      expect(await transform(value)).toEqualHtml('')
+    })
+
+    it('should remove an image whose scheme lost its colon', async () => {
+      const value = '<img src="https//www.facebook.com/tr?id=1&ev=PageView">'
+
+      expect(await transform(value)).toEqualHtml('')
+    })
+
+    it('should keep a relative image on a page of a tracking host', async () => {
+      const value = '<img src="/hero.jpg">'
+      const context: TransformContext = {
+        ...baseContext,
+        baseUrl: 'https://www.sentry.io/blog/post',
+        matchUrlFn: (url) => url.replace('://www.', '://'),
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
     })
   })
 

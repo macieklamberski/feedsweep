@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   extractJwplayerId,
   isJwplayerReady,
@@ -885,7 +885,7 @@ describeForEachParser('jwplayerSetupEmbedResolver through the pipeline', (parseH
         jwplayer("x").setup({"playlist":"https://cdn.jwplayer.com/v2/media/hwhuyhFf"});
       </script>
     `
-    const result = await transformContent(value, { parseHtmlFn: parseHtml })
+    const result = await tidyContent(value, { parseHtmlFn: parseHtml })
 
     expect(result).toContainHtml('data-embed-id="hwhuyhFf"')
   })
@@ -904,7 +904,7 @@ describeForEachParser('jwplayerIframeEmbedResolver through the pipeline', (parse
       <p>Body</p>
     `
 
-    const result = await transformContent('<p>Body</p>', {
+    const result = await tidyContent('<p>Body</p>', {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -918,7 +918,7 @@ describeForEachParser('jwplayerIframeEmbedResolver through the pipeline', (parse
 // them, and only the pipeline shows the setup call leaving with the library.
 describeForEachParser('jwplayerLibraryEmbedResolver through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should replace the library and its setup call and keep the mount text', async () => {
@@ -1032,7 +1032,7 @@ describeForEachParser('jwplayerLibraryEmbedResolver through the pipeline', (pars
 
 describeForEachParser('jwplayerMountEmbedResolver through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should replace a lazy data-key mount with the player', async () => {

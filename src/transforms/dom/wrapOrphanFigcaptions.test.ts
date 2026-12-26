@@ -1,7 +1,7 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { wrapOrphanFigcaptions } from './wrapOrphanFigcaptions.js'
 
@@ -233,7 +233,7 @@ describeForEachParser('wrapOrphanFigcaptions through the pipeline', (parseHtml) 
       </figure>
     `
 
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://www.kolide.com/blog/post',
     })

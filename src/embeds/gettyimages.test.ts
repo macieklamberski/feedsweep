@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { composeEmbedUrl, gettyImagesEmbedResolver, readWidgetConfig } from './gettyimages.js'
 
 // The config is a JavaScript object literal rather than JSON, so it is read key by key. No
@@ -248,7 +248,7 @@ describeForEachParser('gettyimages doubly escaped src', (parseHtml) => {
         data-embed-ratio="3/2"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })
@@ -261,7 +261,7 @@ describeForEachParser('gettyimages doubly escaped src', (parseHtml) => {
 // one to every url-keyed resolver.
 describeForEachParser('gettyimages enclosures', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,

@@ -1,4 +1,4 @@
-import { decodeSegment, encodePathSegment, isAnyOf } from 'trousse'
+import { decodePathSegment, encodePathSegment, isAnyOf } from 'trousse'
 import type { ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
@@ -17,7 +17,7 @@ const claimRegex = /^[^:]+(?::[0-9a-f]+)?$/i
 
 const readClaimPath = (parsed: URL): string | undefined => {
   // The current share code percent-encodes the whole path, $ and / included.
-  const pathname = decodeSegment(parsed.pathname)
+  const pathname = decodePathSegment(parsed.pathname)
 
   if (pathname === undefined) {
     return

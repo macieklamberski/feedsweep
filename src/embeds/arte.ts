@@ -1,8 +1,13 @@
 import { getPathSegments, getQueryParam, isAnyOf } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  ResolveUrlEmbed,
+  TransformContext,
+} from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createUrlEmbedResolver } from '../utils/widgets.js'
+import { createUrlEmbedResolver, matchNestedUrl } from '../utils/widgets.js'
 
 const provider = 'arte'
 
@@ -29,8 +34,12 @@ const readProgram = (language: string | undefined, id: string | undefined): Prog
 // The retired players took the config url as `json_url`, `api.arte.tv/api/player/v{1,2}/config/
 // {lang}/{id}`, which names the program. Older `json_url`s pointed at ARTE Concert's own player
 // and at a `papi` guide feed, both gone with no program id to carry over.
-const readLegacyProgram = (parsed: URL): Program | undefined => {
-  const config = parseUrlOnHosts(getQueryParam(parsed.searchParams, 'json_url'), ['api.arte.tv'])
+const readLegacyProgram = (
+  parsed: URL,
+  context: TransformContext | undefined,
+): Program | undefined => {
+  const nested = matchNestedUrl(getQueryParam(parsed, 'json_url'), parsed, context)
+  const config = parseUrlOnHosts(nested, ['api.arte.tv'])
 
   if (!config) {
     return
@@ -58,7 +67,10 @@ const composeEmbed = ({ language, id }: Program): EmbedResolverResult => {
   }
 }
 
-const readProgramFromPlayer = (parsed: URL): Program | undefined => {
+const readProgramFromPlayer = (
+  parsed: URL,
+  context: TransformContext | undefined,
+): Program | undefined => {
   const [route, language, id] = getPathSegments(parsed)
 
   if (isAnyOf(route, 'embeds')) {
@@ -66,12 +78,12 @@ const readProgramFromPlayer = (parsed: URL): Program | undefined => {
   }
 
   if (legacyPlayerPathRegex.test(parsed.pathname)) {
-    return readLegacyProgram(parsed)
+    return readLegacyProgram(parsed, context)
   }
 }
 
-const arteResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const program = readProgramFromPlayer(url)
+const arteResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
+  const program = readProgramFromPlayer(url, context)
 
   if (!program) {
     return

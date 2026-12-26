@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { MediaResolverResult } from '../types.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { onePixelOutFlashMediaResolver, onePixelOutWidgetMediaResolver } from './1pixelout.js'
 
 describeForEachParser('onePixelOutFlashMediaResolver', (parseHtml) => {
@@ -395,6 +395,46 @@ describeForEachParser('onePixelOutFlashMediaResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
   })
+
+  describe('a file not written in full', () => {
+    const extractOnPage = resolverExtractor(parseHtml, onePixelOutFlashMediaResolver, {
+      ...baseContext,
+      baseUrl: 'https://example.com/post/',
+    })
+
+    it('should resolve a relative file the swf url names against the post', async () => {
+      const value = '<embed src="https://example.org/player.swf?soundFile=/media/episode.mp3">'
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'https://example.com/media/episode.mp3',
+      }
+
+      expect(await extractOnPage(value)).toEqual(expected)
+    })
+
+    it('should read a host written with no scheme as a host', async () => {
+      const value =
+        '<embed src="https://example.org/player.swf?soundFile=www.example.net/episode.mp3">'
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'https://www.example.net/episode.mp3',
+      }
+
+      expect(await extractOnPage(value)).toEqual(expected)
+    })
+
+    it('should resolve a file the flashvars name against the page', async () => {
+      const value = html`
+        <embed src="https://example.org/player.swf" flashvars="soundFile=/media/episode.mp3">
+      `
+      const expected: MediaResolverResult = {
+        tag: 'audio',
+        src: 'https://example.com/media/episode.mp3',
+      }
+
+      expect(await extractOnPage(value)).toEqual(expected)
+    })
+  })
 })
 
 describeForEachParser('onePixelOutWidgetMediaResolver', (parseHtml) => {
@@ -545,7 +585,7 @@ describeForEachParser('onePixelOutWidgetMediaResolver', (parseHtml) => {
 
 describeForEachParser('1 pixel out shapes the pipeline places', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should replace the mount with the file and its title', async () => {

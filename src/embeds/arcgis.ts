@@ -1,19 +1,21 @@
 import {
   composeQuery,
   encodePathSegment,
+  filterQuery,
   getAnyOf,
   getPathSegments,
   getQueryParam,
   isAnyOf,
   isHostOf,
   isHostOrSubdomainOf,
-  parseUrl,
+  parseBuiltUrl,
+  setKey,
+  toBuiltUrl,
   trimObject,
 } from 'trousse'
 import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
-import { filterUrlQuery } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 type Item = {
   id: string
@@ -96,7 +98,7 @@ const composeClassicSource = (
   positionParams: Array<string>,
 ): string => {
   const query = composeQuery({ webmap: webMapId })
-  const position = filterUrlQuery(url, (name) => isAnyOf(name, positionParams))
+  const position = filterQuery(url, (name) => isAnyOf(name, positionParams))
 
   return `https://www.arcgis.com${path}${query}${position.replace('?', '&')}`
 }
@@ -117,7 +119,7 @@ const composeWebMapSource = (url: URL, path: string, webMapId: string): string =
   // retired template moves to the classic embed viewer. Its `extent` is the same longitude and
   // latitude box OnePane wrote as `gcsextent`.
   if (path === onePanePath) {
-    const extent = getQueryParam(url.searchParams, 'gcsextent')
+    const extent = getQueryParam(url, 'gcsextent')
     const query = composeQuery(trimObject({ webmap: webMapId, extent }, { keep: Boolean }))
 
     return `https://www.arcgis.com${embedViewerPath}${query}`
@@ -125,7 +127,7 @@ const composeWebMapSource = (url: URL, path: string, webMapId: string): string =
 
   const query = composeQuery({ configurableview: 'true', webmap: webMapId })
   const src = `https://www.arcgis.com/apps/mapviewer/index.html${query}`
-  const position = filterUrlQuery(url, (name) => isAnyOf(name, mapViewerPositionParams))
+  const position = filterQuery(url, (name) => isAnyOf(name, mapViewerPositionParams))
 
   return `${src}${position.replace('?', '&')}`
 }
@@ -134,7 +136,7 @@ const readPortalItem = (url: URL): Item | undefined => {
   const webMapPath = getAnyOf(url.pathname, webMapPaths)
 
   if (webMapPath) {
-    const webMapId = getQueryParam(url.searchParams, 'webmap')
+    const webMapId = getQueryParam(url, 'webmap')
 
     if (!webMapId) {
       return
@@ -153,7 +155,7 @@ const readPortalItem = (url: URL): Item | undefined => {
   const template = instantPathRegex.exec(url.pathname)?.[1]
 
   if (template) {
-    const appId = getQueryParam(url.searchParams, 'appid')
+    const appId = getQueryParam(url, 'appid')
 
     if (!appId) {
       return
@@ -189,7 +191,7 @@ const readItem = (url: URL): Item | undefined => {
 
   if (isHostOf(url, storyMapsHosts) && storyRoute) {
     const page = `https://storymaps.arcgis.com/${storyRoute}/${itemId}`
-    const position = filterUrlQuery(url, (name) => isAnyOf(name, collectionPositionParams))
+    const position = filterQuery(url, (name) => isAnyOf(name, collectionPositionParams))
 
     return { id: itemId, src: `${page}${position}`, url: page }
   }
@@ -225,7 +227,7 @@ export const arcgisIframeEmbedResolver = createUrlEmbedResolver(hosts, arcgisRes
 // first.
 export const arcgisWidgetEmbedResolver = createMarkupEmbedResolver(
   'arcgis-embedded-map, arcgis-map[item-id]',
-  (element) => {
+  (element, context) => {
     const itemId = attr(element, 'item-id')
 
     if (!itemId) {
@@ -238,12 +240,12 @@ export const arcgisWidgetEmbedResolver = createMarkupEmbedResolver(
       const value = attr(element, name)
 
       if (value) {
-        params[name] = value
+        setKey(params, name, value)
       }
     }
 
-    const portalUrl = attr(element, 'portal-url') ?? defaultPortalUrl
-    const url = parseUrl(`${mapViewerPath}${composeQuery(params)}`, portalUrl)
+    const portalUrl = matchUrl(attr(element, 'portal-url'), context) ?? defaultPortalUrl
+    const url = parseBuiltUrl(toBuiltUrl(`${mapViewerPath}${composeQuery(params)}`), portalUrl)
 
     if (!url) {
       return

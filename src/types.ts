@@ -1,4 +1,6 @@
-import type { MaybePromise, Pattern } from 'trousse'
+import type { CleanUrlFn, MatchUrlFn, MaybePromise, Pattern, ResolveUrlFn } from 'trousse'
+
+export type { CleanUrlFn, MatchUrlFn, ResolveUrlFn } from 'trousse'
 
 export type EnclosureThumbnail = {
   url: string
@@ -23,8 +25,6 @@ export type Enclosure = {
   groupIndex?: number
 }
 
-export type ResolveUrlFn = (url: string, baseUrl: string | undefined) => string | undefined
-
 export type EmbedResolverResult = {
   provider: string
   id?: string
@@ -47,6 +47,11 @@ export type EmbedResolverResult = {
   duration?: number
 }
 
+// Markup beside the widget that its resolver read, removed once the widget takes its place.
+export type Companions = {
+  companions?: Array<ChildNode>
+}
+
 export type ResolveEmbed = (url: string, element?: Element) => EmbedResolverResult | undefined
 
 // The reader createUrlEmbedResolver calls, handed the carrier url it already parsed.
@@ -54,7 +59,7 @@ export type ResolveUrlEmbed = (
   url: URL,
   element?: Element,
   context?: TransformContext,
-) => EmbedResolverResult | undefined
+) => (EmbedResolverResult & Companions) | undefined
 
 export type EmbedRenderHint = {
   provider: string
@@ -173,17 +178,8 @@ export type WidgetResolver = {
   extract: (
     element: Element,
     context: TransformContext,
-  ) => MaybePromise<WidgetResolverResult | undefined>
+  ) => MaybePromise<(WidgetResolverResult & Companions) | undefined>
 }
-
-/** @deprecated Use `WidgetResolver`. */
-export type EmbedResolver = WidgetResolver
-
-/** @deprecated Use `WidgetResolver`. */
-export type MediaResolver = WidgetResolver
-
-/** @deprecated Use `WidgetResolver`. */
-export type CiteResolver = WidgetResolver
 
 export type EmojiResolverResult =
   | { glyph: string } // Replaced by the text
@@ -197,8 +193,6 @@ export type EmojiResolver = {
   selector: string
   extract: (element: Element) => EmojiResolverResult | undefined
 }
-
-export type CleanUrlFn = (url: string) => string
 
 // The role a URL plays in the output, so safety policy and neutralization can differ:
 // a `link` (anchor href) and a `media` URL (asset src) need different inert sentinels.
@@ -244,9 +238,9 @@ export type TransformContext = {
   preservedPreClasses: Array<string>
   revealableSelectors: Array<string>
   fieldCleaners: Array<FieldCleaner>
-  resolveUrlFn: ResolveUrlFn
+  resolveUrlFn?: ResolveUrlFn
   cleanUrlFn?: CleanUrlFn
-  matchUrlFn?: CleanUrlFn
+  matchUrlFn?: MatchUrlFn
   assetProxyFn?: AssetProxyFn
   isSafeUrlFn?: IsSafeUrlFn
   enrichEmbedFn?: EnrichEmbedFn
@@ -262,17 +256,18 @@ export type StringTransform = (context: TransformContext) => (html: string) => M
 
 export type ParseHtmlFn = (html: string) => MaybePromise<Document>
 
-export type TransformContentOptions = {
+export type TidyContentOptions = {
   parseHtmlFn: ParseHtmlFn
   baseUrl?: string
   sameSiteUrls?: Array<string>
   feedImageUrls?: Array<string>
   enclosures?: Array<Enclosure>
-  resolveUrlFn?: ResolveUrlFn
+  resolveUrlFn?: ResolveUrlFn // Gets the url trousse repairUrl repaired
+  // Gives the form written to the output. An empty answer drops the url.
   cleanUrlFn?: CleanUrlFn
   // Cleans a url only to compare it with another, as every duplicate check and the emoji
   // recognition do. Defaults to cleanUrlFn. The output keeps the url cleanUrlFn gives.
-  matchUrlFn?: CleanUrlFn
+  matchUrlFn?: MatchUrlFn
   assetProxyFn?: AssetProxyFn
   isSafeUrlFn?: IsSafeUrlFn
   enrichEmbedFn?: EnrichEmbedFn

@@ -50,7 +50,7 @@ export const traileraddictResolveEmbed: ResolveUrlEmbed = (url) => {
   }
 
   if (isAnyOf(url.pathname, playerPath)) {
-    const id = getQueryParam(url.searchParams, 'id')
+    const id = getQueryParam(url, 'id')
 
     if (!id) {
       return

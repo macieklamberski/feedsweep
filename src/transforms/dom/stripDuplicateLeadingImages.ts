@@ -42,7 +42,7 @@ export const stripDuplicateLeadingImages: DomTransform = (context) => (document)
     const firstKey = getImageFingerprint(firstSrc, context)
     const secondKey = getImageFingerprint(secondSrc, context)
 
-    if (firstKey !== secondKey) {
+    if (!firstKey || firstKey !== secondKey) {
       return
     }
 

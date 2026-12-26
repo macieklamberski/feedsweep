@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import type { Nullish } from 'trousse'
-import { baseContext, describeForEachParser, html } from '../tests.js'
+import { fixMalformedQuery, type Nullish } from 'trousse'
 import type { TransformContext } from '../types.js'
 import {
   countSrcsetCandidates,
@@ -15,6 +14,7 @@ import {
   sizeKeywordLiterals,
   widestSrcsetUrl,
 } from './images.js'
+import { baseContext, describeForEachParser, html } from './tests.js'
 
 describe('parseSrcset', () => {
   it('should keep well-formed width and density candidates', () => {
@@ -169,11 +169,8 @@ const renditionQueryCases: Array<[string, string]> = [
 ]
 
 describe('getImageFingerprint', () => {
-  it('should repair a query glued onto the path before the cleaner keys it', () => {
-    const context = {
-      ...baseContext,
-      cleanUrlFn: (url: string) => url,
-    }
+  it('should key a glued query like the bare file when the matcher repairs it', () => {
+    const context: TransformContext = { ...baseContext, matchUrlFn: fixMalformedQuery }
     const glued = getImageFingerprint('https://example.com/photo.jpg&w=100', context)
     const bare = getImageFingerprint('https://example.com/photo.jpg', context)
 
@@ -200,11 +197,10 @@ describe('getImageFingerprint', () => {
     expect(wrapped).toBe(bare)
   })
 
-  it('should repair a glued query before keying it when there is no cleaner', () => {
-    const glued = getImageFingerprint('https://example.com/photo.jpg&w=100')
-    const bare = getImageFingerprint('https://example.com/photo.jpg')
+  it('should return an empty key for a blank url', () => {
+    const value = ' '
 
-    expect(glued).toBe(bare)
+    expect(getImageFingerprint(value)).toBe('')
   })
 
   it('should drop the query so resize variants collapse', () => {
@@ -814,6 +810,14 @@ describeForEachParser('findPosterEvidence', (parseHtml) => {
     const video = document.querySelector('video') as Element
 
     expect(findPosterEvidence('interview-1280.jpg', video)).toBeUndefined()
+  })
+
+  it('should match by name a poster whose scheme lost its colon', () => {
+    const document = parseHtml('<video src="https://example.com/media/interview.mp4"></video>')
+    const video = document.querySelector('video') as Element
+    const value = 'https//example.com/media/interview.jpg'
+
+    expect(findPosterEvidence(value, video)).toBe('stem')
   })
 })
 

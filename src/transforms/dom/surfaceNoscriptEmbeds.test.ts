@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, createProxyUnwrapFn, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, createProxyUnwrapFn, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { surfaceNoscriptEmbeds } from './surfaceNoscriptEmbeds.js'
 
@@ -80,7 +80,7 @@ describeForEachParser('surfaceNoscriptEmbeds', (parseHtml) => {
         data-embed-ratio="16/9"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
     })
@@ -104,7 +104,7 @@ describeForEachParser('surfaceNoscriptEmbeds', (parseHtml) => {
         data-embed-ratio="16/9"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com',
       cleanUrlFn: unwrapDrupalFn,

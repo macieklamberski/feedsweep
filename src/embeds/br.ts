@@ -1,4 +1,4 @@
-import { decodeSegment, encodePathSegment, getPathSegments, isAnyOf } from 'trousse'
+import { decodePathSegment, encodePathSegment, getPathSegments, isAnyOf } from 'trousse'
 import type { EmbedRenderHint, ResolveUrlEmbed } from '../types.js'
 import { createUrlEmbedResolver } from '../utils/widgets.js'
 
@@ -15,7 +15,7 @@ const mediaTokenRegex = /av:[^/]+$/
 
 const brResolveEmbed: ResolveUrlEmbed = (url) => {
   const [section, route, slot] = getPathSegments(url)
-  const token = mediaTokenRegex.exec(decodeSegment(slot) ?? '')?.[0]
+  const token = mediaTokenRegex.exec(decodePathSegment(slot) ?? '')?.[0]
 
   if (!isAnyOf(section, 'mediathek') || !isAnyOf(route, 'embed') || !token) {
     return

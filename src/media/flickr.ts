@@ -1,6 +1,7 @@
 import type { WidgetResolver } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
+import { matchUrl } from '../utils/widgets.js'
 
 const hosts = ['flickr.com']
 
@@ -16,7 +17,8 @@ export const flickrMediaResolver: WidgetResolver = {
   kind: 'media',
   selector: 'video[src*="/play/iphone_wifi/" i]',
   extract: (element) => {
-    const url = parseUrlOnHosts(attr(element, 'src'), hosts)
+    // The url goes back to the output, so the caller's matcher stays out of it.
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), undefined), hosts)
 
     if (!url || !retiredRouteRegex.test(url.pathname)) {
       return

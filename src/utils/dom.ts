@@ -1,5 +1,6 @@
 import {
   coerceNumber,
+  fixEscapedAmpersands,
   getQueryParam,
   isAnyOf,
   isLooseMatch,
@@ -11,7 +12,7 @@ import {
 } from 'trousse'
 import type { ScopedAttribute } from '../types.js'
 import * as styles from './styles.js'
-import { foldEscapedAmpersands, isUrlShaped } from './urls.js'
+import { isUrlShaped } from './urls.js'
 
 // Linkedom mis-types Node as `() => void` in facades.d.ts (WebReflection/linkedom#167).
 export const Node = { ELEMENT_NODE: 1, TEXT_NODE: 3, COMMENT_NODE: 8 } as const
@@ -205,16 +206,14 @@ export const flashVars = (element: Nullish<Element>): string | undefined => {
   return attr(element, 'flashvars') ?? paramValue(paramOwner(element), 'flashvars')
 }
 
-// A flashvars query string read as pairs, its twice-escaped `&amp;` folded.
-export const parseFlashVars = (query: Nullish<string>): URLSearchParams => {
-  return new URLSearchParams(foldEscapedAmpersands(query ?? ''))
+// The flashvars query string with its twice-escaped `&amp;` folded, for the query readers.
+export const readFlashQuery = (element: Nullish<Element>): string => {
+  return fixEscapedAmpersands(flashVars(element) ?? '')
 }
 
 // One named value out of that configuration, for a carrier that names a single thing.
 export const flashVar = (element: Nullish<Element>, name: string): string | undefined => {
-  const params = parseFlashVars(flashVars(element))
-
-  return getQueryParam(params, name)
+  return getQueryParam(readFlashQuery(element), name)
 }
 
 // Publishers spell a `<param>` name in every case, so it is matched in any case.

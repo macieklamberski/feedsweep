@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { ultimediaEmbedResolver } from './ultimedia.js'
 
 describeForEachParser('ultimediaEmbedResolver', (parseHtml) => {
@@ -188,7 +188,7 @@ describeForEachParser('ultimediaEmbedResolver', (parseHtml) => {
 
 describeForEachParser('ultimedia urls the pipeline absolutises first', (parseHtml) => {
   const convert = (value: string): Promise<string> => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should hand the resolver an absolute src when the carrier was protocol-relative', async () => {

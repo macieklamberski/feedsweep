@@ -1,6 +1,6 @@
 import {
   composeQuery,
-  decodeSegment,
+  decodePathSegment,
   encodePathSegment,
   endsWithAnyOf,
   getPathSegments,
@@ -61,7 +61,7 @@ const readDocumentId = (parsed: URL): string | undefined => {
   }
 
   // Decoded here, like the Flash `document_id`, so the player url encodes it once.
-  return decodeSegment(document) ?? document
+  return decodePathSegment(document) ?? document
 }
 
 // The modern player, `scribd.com/embeds/{id}/content`. `/doc/{id}` is the pre-2018 spelling of
@@ -87,7 +87,7 @@ export const scribdFlashResolveEmbed: ResolveUrlEmbed = (url, element) => {
     return
   }
 
-  const queryDocument = getQueryParam(url.searchParams, 'document_id')
+  const queryDocument = getQueryParam(url, 'document_id')
   const document = queryDocument ?? flashVar(element, 'document_id')
 
   if (!document) {

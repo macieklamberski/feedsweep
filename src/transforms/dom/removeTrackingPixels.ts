@@ -1,5 +1,12 @@
-import { getQueryParam, isAnyOf, isNonEmptyString, parseUrl, webImageExtensions } from 'trousse'
-import type { DomTransform } from '../../types.js'
+import {
+  collapseSlashRuns,
+  getQueryParam,
+  isAnyOf,
+  isNonEmptyString,
+  matchesHostPattern,
+  webImageExtensions,
+} from 'trousse'
+import type { DomTransform, TransformContext } from '../../types.js'
 import {
   type ElementDimensions,
   getElementDimensions,
@@ -7,7 +14,7 @@ import {
   isElementHidden,
   pixelDimensionLimit,
 } from '../../utils/dom.js'
-import { matchesUrlPattern, placeholderBaseUrl } from '../../utils/urls.js'
+import { getUrlHooks, parseWrittenUrl } from '../../utils/urls.js'
 
 const isPixelDimension = (value: number | undefined): boolean => {
   return value !== undefined && value <= pixelDimensionLimit
@@ -37,7 +44,7 @@ const formatQueryParams = ['format', 'fm', 'output']
 
 // A format value can name several formats, such as `webp,auto`.
 const hasRasterFormatQuery = (src: string): boolean => {
-  const url = parseUrl(src, placeholderBaseUrl)
+  const url = parseWrittenUrl(src)
 
   return formatQueryParams.some((name) => {
     const formats = getQueryParam(url, name)?.split(',') ?? []
@@ -65,10 +72,16 @@ const hasContentImageSignal = (image: Element, dimensions: ElementDimensions): b
   return !!src && (rasterExtensionRegex.test(src) || hasRasterFormatQuery(src))
 }
 
+// Compared without the caller's matcher, since an image proxy serves real pictures of a listed host
+// too, and without the page url, since a relative src names no host.
+const isOnTrackingUrl = (image: Element, context: TransformContext): boolean => {
+  const src = getUrlHooks(context).repairUrl(image.getAttribute('src'))
+
+  return !!src && matchesHostPattern(collapseSlashRuns(src), context.trackingUrls)
+}
+
 // A tracking pixel: a hidden or pixel-sized <img> whose only job is to fire a request.
 export const removeTrackingPixels: DomTransform = (context) => {
-  const entries = context.trackingUrls
-
   return (document) => {
     const images = document.querySelectorAll('img')
 
@@ -85,12 +98,8 @@ export const removeTrackingPixels: DomTransform = (context) => {
         continue
       }
 
-      if (!isContentSized(dimensions)) {
-        const src = image.getAttribute('src')
-
-        if (src && matchesUrlPattern(src, entries)) {
-          image.remove()
-        }
+      if (!isContentSized(dimensions) && isOnTrackingUrl(image, context)) {
+        image.remove()
       }
     }
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { surfaceParkedMarkup } from './surfaceParkedMarkup.js'
 
@@ -621,7 +621,7 @@ describeForEachParser('surfaceParkedMarkup', (parseHtml) => {
           data-embed-ratio="16/9"
         ></div>
       `
-      const result = await transformContent(value, {
+      const result = await tidyContent(value, {
         parseHtmlFn: parseHtml,
         baseUrl: 'https://example.com/feed/',
       })
@@ -644,7 +644,7 @@ describeForEachParser('surfaceParkedMarkup', (parseHtml) => {
       </blockquote>
       <p><a href="https://www.instagram.com/p/ABC123/">/p/ABC123/</a></p>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://www.instagram.com/feed',
     })
@@ -676,7 +676,7 @@ describeForEachParser('surfaceParkedMarkup', (parseHtml) => {
         data-embed-ratio="16/9"
       ></div>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/feed/',
     })

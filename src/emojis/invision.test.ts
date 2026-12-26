@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, emojiConverters, html } from '../tests.js'
+import { tidyContent } from '../tidy.js'
+import { describeForEachParser, emojiConverters, html } from '../utils/tests.js'
 
 describeForEachParser('invisionEmojiResolver', (parseHtml) => {
   const { transform, transformKeeping } = emojiConverters(parseHtml)
@@ -95,7 +95,7 @@ describeForEachParser('invisionEmojiResolver', (parseHtml) => {
         </p>
       `
 
-      expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+      expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
     })
 
     it('should mark a stock filename behind a data-emoticon marker', async () => {
@@ -121,7 +121,7 @@ describeForEachParser('invisionEmojiResolver', (parseHtml) => {
         </p>
       `
 
-      expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+      expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
     })
   })
 
@@ -156,7 +156,7 @@ describeForEachParser('invisionEmojiResolver', (parseHtml) => {
         </p>
       `
 
-      expect(await transformContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+      expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
     })
 
     it('should leave a stock filename among the host other media untouched', async () => {

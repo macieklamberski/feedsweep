@@ -8,7 +8,7 @@ const widgetHeight = 560
 
 // GoFundMe's campaign widget: an empty div carrying the campaign url in `data-url`, which only
 // its sibling loader script turns into an iframe.
-export const rebuildGofundmeEmbeds: DomTransform = () => (document) => {
+export const rebuildGofundmeEmbeds: DomTransform = (context) => (document) => {
   for (const element of document.querySelectorAll('div.gfm-embed[data-url]')) {
     // A div that already holds the hydrated player or a donation link keeps what it carries.
     if (!isEmptyElement(element)) {
@@ -16,7 +16,7 @@ export const rebuildGofundmeEmbeds: DomTransform = () => (document) => {
     }
 
     // `gfm` also abbreviates GitHub Flavored Markdown, so the class alone does not name GoFundMe.
-    const src = composeEmbedUrl(attr(element, 'data-url'))
+    const src = composeEmbedUrl(attr(element, 'data-url'), context)
 
     if (!src) {
       continue

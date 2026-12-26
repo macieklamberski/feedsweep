@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { stripDuplicateLeadingImages } from './stripDuplicateLeadingImages.js'
 
@@ -295,6 +295,16 @@ describeForEachParser('stripDuplicateLeadingImages', (parseHtml) => {
     })
   })
 
+  it('should keep two leading images whose match form is empty', async () => {
+    const value = html`
+      <img src="https://example.com/one.jpg">
+      <img src="https://example.com/two.jpg">
+    `
+    const context: TransformContext = { ...baseContext, matchUrlFn: () => '' }
+
+    expect(await transform(value, context)).toEqualHtml(value)
+  })
+
   it('should be idempotent', async () => {
     const value = html`
       <img src="https://example.com/uploads/photo.jpg">
@@ -310,7 +320,7 @@ describeForEachParser('stripDuplicateLeadingImages', (parseHtml) => {
 
 describeForEachParser('stripDuplicateLeadingImages under heuristics', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, heuristics: true })
+    return tidyContent(value, { parseHtmlFn: parseHtml, heuristics: true })
   }
 
   it('should remove a leading image repeated as the next image', async () => {

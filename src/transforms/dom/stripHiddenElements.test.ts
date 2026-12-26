@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
-import { defaultRevealableSelectors } from '../../defaults.js'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { defaultRevealableSelectors } from '../../defaults/selectors.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { stripHiddenElements } from './stripHiddenElements.js'
 
@@ -486,7 +486,7 @@ describeForEachParser('stripHiddenElements', (parseHtml) => {
 
 describeForEachParser('stripHiddenElements through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should keep the slides of a slider hidden until its script starts', async () => {

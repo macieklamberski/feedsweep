@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { defaultWidgetResolvers } from '../../defaults.js'
+import { defaultWidgetResolvers } from '../../defaults/resolvers.js'
+import { soundcloudEmbedResolver } from '../../embeds/soundcloud.js'
+import { vimeoIframeEmbedResolver } from '../../embeds/vimeo.js'
 import { youtubeIframeEmbedResolver } from '../../embeds/youtube.js'
 import { tumblrMediaResolver } from '../../media/tumblr.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
 import type { TransformContext, WidgetResolver } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { convertWidgets } from './convertWidgets.js'
 
@@ -797,16 +799,14 @@ describeForEachParser('convertWidgets', (parseHtml) => {
     expect(await transform(value, customContext)).toEqualHtml(expected)
   })
 
-  it('should let consumer override resolveUrlFn to allow non-default schemes', async () => {
+  it('should keep a frame whose resolveUrlFn answers a non-http(s) scheme', async () => {
     const customContext: TransformContext = {
       ...baseContext,
       widgetResolvers: [],
       resolveUrlFn: (url) => url,
     }
     const value = '<iframe src="custom-scheme://payload"></iframe>'
-    const expected = html`
-      <div data-embed-src="custom-scheme://payload"></div>
-    `
+    const expected = '<iframe src="custom-scheme://payload"></iframe>'
 
     expect(await transform(value, customContext)).toEqualHtml(expected)
   })
@@ -900,9 +900,7 @@ describeForEachParser('convertWidgets', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
-    // Reading an empty answer as the cleaned url would leave the placeholder with no url to
-    // honour, and the whole embed is dropped over that. The url handed to the cleaner stands.
-    it('should keep the resolver url when the cleanUrlFn answers with nothing', async () => {
+    it('should keep the carrier as published when the cleanUrlFn answers with nothing', async () => {
       const urlResolver: WidgetResolver = {
         step: 'block',
         kind: 'embed',
@@ -919,15 +917,60 @@ describeForEachParser('convertWidgets', (parseHtml) => {
         cleanUrlFn: () => '',
       }
       const value = '<iframe src="https://example.com/e/x"></iframe>'
-      const expected = html`
-        <div
-          data-embed-provider="example"
-          data-embed-src="https://example.com/e/x"
-          data-embed-url="https://example.com/watch/x"
-        ></div>
-      `
 
-      expect(await transform(value, context)).toEqualHtml(expected)
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    const refusedPlayers = [
+      '<iframe src="https://www.youtube.com/watch?v=dQw4w9WgXcQ"></iframe>',
+      '<embed src="https://vimeo.com/moogaloop.swf?clip_id=76979871">',
+      '<video src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" controls></video>',
+    ]
+
+    it.each(refusedPlayers)('should keep %s when cleanUrlFn refuses its player', async (value) => {
+      const context: TransformContext = {
+        ...baseContext,
+        widgetResolvers: [youtubeIframeEmbedResolver, vimeoIframeEmbedResolver],
+        cleanUrlFn: (url) => {
+          return url.includes('/embed/') || url.includes('player.vimeo.com') ? undefined : url
+        },
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    it('should keep the credit links beside a player cleanUrlFn refuses', async () => {
+      const value = html`
+        <iframe src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1"></iframe>
+        <div>
+          <a href="https://soundcloud.com/artist">Artist</a> ·
+          <a href="https://soundcloud.com/artist/track">Track title</a>
+        </div>
+      `
+      const context: TransformContext = {
+        ...baseContext,
+        widgetResolvers: [soundcloudEmbedResolver],
+        cleanUrlFn: (url) => (url.includes('w.soundcloud.com') ? undefined : url),
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    it('should keep the frame when cleanUrlFn refuses the file its resolver reads', async () => {
+      const fileResolver: WidgetResolver = {
+        step: 'block',
+        kind: 'media',
+        selector: 'iframe[src*="example.com"]',
+        extract: () => ({ tag: 'audio', src: 'https://example.com/one.mp3' }),
+      }
+      const context: TransformContext = {
+        ...baseContext,
+        widgetResolvers: [fileResolver],
+        cleanUrlFn: (url) => (url.endsWith('.mp3') ? undefined : url),
+      }
+      const value = '<iframe src="https://example.com/player/one"></iframe>'
+
+      expect(await transform(value, context)).toEqualHtml(value)
     })
 
     it('should leave an empty iframe with no recoverable content', async () => {
@@ -1509,10 +1552,11 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
     expect(await transform(value, context)).toEqualHtml(expected)
   })
 
-  it('should keep the media src when the cleanUrlFn answers with nothing', async () => {
+  it('should keep the media carrier as published when the cleanUrlFn answers with nothing', async () => {
     const context: TransformContext = {
       ...withResolver(tumblrMediaResolver),
       cleanUrlFn: () => '',
+      matchUrlFn: (url) => url,
     }
     const value = html`
       <iframe
@@ -1520,14 +1564,8 @@ describeForEachParser('convertWidgets (media results)', (parseHtml) => {
         src="https://wehavesuchfilmstoshowyou.tumblr.com/post/127428120413/audio_player_iframe/wehavesuchfilmstoshowyou/tumblr_ntk06kXey81twzean?audio_file=http%3A%2F%2Fwww.podtrac.com%2Fpts%2Fredirect.mp3%2Fstormsabrewin.org%2Fihaventseenthat%2Fihaventseenthat_065.mp3"
       ></iframe>
     `
-    const expected = html`
-      <audio
-        src="http://www.podtrac.com/pts/redirect.mp3/stormsabrewin.org/ihaventseenthat/ihaventseenthat_065.mp3"
-        controls
-      ></audio>
-    `
 
-    expect(await transform(value, context)).toEqualHtml(expected)
+    expect(await transform(value, context)).toEqualHtml(value)
   })
 
   it('should write a poster onto a video', async () => {
@@ -2109,7 +2147,7 @@ describeForEachParser('convertWidgets (media elements naming a platform page)', 
   })
 
   it('should leave the element and its companion markup to the resolver that claims it', async () => {
-    // Constructed: a resolver that reads and removes its credit sibling, as SoundCloud's does.
+    // Constructed: a resolver that reads and removes its credit sibling.
     const creditResolver: WidgetResolver = {
       step: 'block',
       kind: 'embed',

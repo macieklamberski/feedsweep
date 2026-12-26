@@ -1,8 +1,8 @@
 import { expect, it } from 'bun:test'
-import { defaultLazyIframeAttributes } from '../../defaults.js'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { defaultLazyIframeAttributes } from '../../defaults/attributes.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { fixLazyIframes } from './fixLazyIframes.js'
 
@@ -391,7 +391,7 @@ describeForEachParser('fixLazyIframes', (parseHtml) => {
 // pipeline proves: the same Complianz carrier used to end as a provider-less placeholder.
 describeForEachParser('fixLazyIframes through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should let the provider claim a protocol-relative parked url', async () => {
@@ -404,7 +404,7 @@ describeForEachParser('fixLazyIframes through the pipeline', (parseHtml) => {
         height="720"
       ></iframe>
     `
-    const result = await transformContent(value, {
+    const result = await tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
     })

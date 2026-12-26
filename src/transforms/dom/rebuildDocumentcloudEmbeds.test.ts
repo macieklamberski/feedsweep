@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../../index.js'
-import { baseContext, describeForEachParser, html } from '../../tests.js'
+import { tidyContent } from '../../tidy.js'
+import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { rebuildDocumentcloudEmbeds } from './rebuildDocumentcloudEmbeds.js'
 
@@ -108,7 +108,7 @@ describeForEachParser('rebuildDocumentcloudEmbeds', (parseHtml) => {
 
 describeForEachParser('rebuildDocumentcloudEmbeds through the pipeline', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should keep the document as a placeholder in place of the snippet', async () => {

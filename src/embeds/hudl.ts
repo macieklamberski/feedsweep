@@ -1,7 +1,7 @@
 import type { ResolveUrlEmbed } from '../types.js'
 import { attr, find } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'hudl'
 
@@ -53,9 +53,9 @@ export const hudlIframeEmbedResolver = createUrlEmbedResolver(hosts, hudlResolve
 // that link alone.
 export const hudlWidgetEmbedResolver = createMarkupEmbedResolver(
   'div.hudl-embed, div.hudl-highlights-embed',
-  (element) => {
+  (element, context) => {
     const href = attr(find(element, 'a[href]'), 'href')
-    const url = parseUrlOnHosts(href, hosts)
+    const url = parseUrlOnHosts(matchUrl(href, context), hosts)
 
     if (!url) {
       return

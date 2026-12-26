@@ -1,11 +1,18 @@
-import { encodePathSegment, getQueryParam, isHostOrSubdomainOf, parseUrl } from 'trousse'
-import type { EmbedRenderHint, EmbedResolverResult, ResolveUrlEmbed } from '../types.js'
+import { encodePathSegment, getQueryParam, isHostOrSubdomainOf, parseMatchedUrl } from 'trousse'
+import type {
+  EmbedRenderHint,
+  EmbedResolverResult,
+  ResolveUrlEmbed,
+  TransformContext,
+} from '../types.js'
 import { attr, flashVar } from '../utils/dom.js'
 import * as styles from '../utils/styles.js'
 import { parseUrlOnHosts, placeholderBaseUrl } from '../utils/urls.js'
 import {
   createMarkupEmbedResolver,
   createUrlEmbedResolver,
+  matchNestedUrl,
+  matchUrl,
   readCarrierUrlOnHosts,
 } from '../utils/widgets.js'
 
@@ -71,7 +78,11 @@ const composeSubject = (subject: string): EmbedResolverResult | undefined => {
   }
 }
 
-const resolveTarget = (url: URL, element?: Element): EmbedResolverResult | undefined => {
+const resolveTarget = (
+  url: URL,
+  element: Element | undefined,
+  context: TransformContext | undefined,
+): EmbedResolverResult | undefined => {
   const parsed = parseUrlOnHosts(url, hosts)
 
   if (!parsed) {
@@ -83,17 +94,14 @@ const resolveTarget = (url: URL, element?: Element): EmbedResolverResult | undef
       return
     }
 
-    const movieSrc = getQueryParam(parsed.searchParams, 'movieSrc') ?? flashVar(element, 'movieSrc')
+    const movieSrc = getQueryParam(parsed, 'movieSrc') ?? flashVar(element, 'movieSrc')
 
     if (movieSrc) {
       return composeSubject(movieSrc)
     }
 
-    const parPath = parseUrl(
-      getQueryParam(parsed.searchParams, 'par') ?? '',
-      placeholderBaseUrl,
-    )?.pathname
-    const par = flashParPathRegex.exec(parPath ?? '')
+    const parUrl = matchNestedUrl(getQueryParam(parsed, 'par'), parsed, context)
+    const par = flashParPathRegex.exec(parseMatchedUrl(parUrl)?.pathname ?? '')
 
     if (!par) {
       return
@@ -123,14 +131,19 @@ const resolveTarget = (url: URL, element?: Element): EmbedResolverResult | undef
   return composeSubject(modern.slice(1).join('/'))
 }
 
-const readPreviewVideoId = (thumbnail: string | undefined): string | undefined => {
-  const previewUrl = getQueryParam(parseUrl(thumbnail, placeholderBaseUrl)?.searchParams, 'url')
+const readPreviewVideoId = (
+  thumbnail: string | undefined,
+  context: TransformContext,
+): string | undefined => {
+  const preview = parseMatchedUrl(matchUrl(thumbnail, context), placeholderBaseUrl)
+  const nested = preview && matchNestedUrl(getQueryParam(preview, 'url'), preview, context)
+  const video = parseMatchedUrl(nested, placeholderBaseUrl)
 
-  return previewVideoIdRegex.exec(parseUrl(previewUrl, placeholderBaseUrl)?.pathname ?? '')?.[1]
+  return previewVideoIdRegex.exec(video?.pathname ?? '')?.[1]
 }
 
-export const mailruResolveEmbed: ResolveUrlEmbed = (url, element) => {
-  const target = resolveTarget(url, element)
+export const mailruResolveEmbed: ResolveUrlEmbed = (url, element, context) => {
+  const target = resolveTarget(url, element, context)
 
   if (!target) {
     return
@@ -158,7 +171,7 @@ export const mailruWidgetEmbedResolver = createMarkupEmbedResolver(
     }
 
     const thumbnail = styles.bgImage(element)
-    const videoIds = [subject.id, readPreviewVideoId(thumbnail)]
+    const videoIds = [subject.id, readPreviewVideoId(thumbnail, context)]
     const frames = Array.from(element.ownerDocument.querySelectorAll('iframe[src]'))
 
     // A republished card sits beside the my.mail.ru iframe of the same video, which already plays.

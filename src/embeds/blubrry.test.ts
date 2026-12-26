@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { baseContext, describeForEachParser, html, resolverExtractor } from '../tests.js'
-import type { CleanUrlFn, EmbedResolverResult } from '../types.js'
+import { tidyContent } from '../tidy.js'
+import type { CleanUrlFn, EmbedResolverResult, MatchUrlFn } from '../types.js'
+import { baseContext, describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import {
   type BlubrryPlayer,
   blubrryIframeEmbedResolver,
@@ -421,7 +421,7 @@ describeForEachParser('blubrryIframeEmbedResolver', (parseHtml) => {
 // test reaches the path where claiming a media url would cost a reader the audio.
 describeForEachParser('blubrry through the pipeline', (parseHtml) => {
   const convert = (value: string, enclosures?: Array<{ url: string; type: string }>) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       enclosures,
@@ -521,7 +521,7 @@ describeForEachParser('blubrryPowerpressEmbedResolver', (parseHtml) => {
   const extract = resolverExtractor(parseHtml, blubrryPowerpressEmbedResolver)
 
   describe('a frame whose url matchUrlFn rewrites', () => {
-    const stripMediumFn: CleanUrlFn = (url) => {
+    const stripMediumFn: MatchUrlFn = (url) => {
       return url.replace('&utm_medium=feed', '')
     }
     const extractMatched = resolverExtractor(parseHtml, blubrryPowerpressEmbedResolver, {
@@ -774,7 +774,7 @@ describeForEachParser('blubrryPowerpressEmbedResolver', (parseHtml) => {
 
 describeForEachParser('blubrryPowerpressEmbedResolver through the pipeline', (parseHtml) => {
   const convert = (value: string, cleanUrlFn?: CleanUrlFn) => {
-    return transformContent(value, {
+    return tidyContent(value, {
       parseHtmlFn: parseHtml,
       baseUrl: 'https://example.com/post',
       cleanUrlFn,

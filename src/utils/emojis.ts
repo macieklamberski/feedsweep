@@ -1,9 +1,9 @@
-import { coerceArray, type Nullish, t, toMap, trimString } from 'trousse'
+import { coerceArray, type Nullish, setKey, t, toMap, trimString } from 'trousse'
 import locales from '../locales.json' with { type: 'json' }
 import type { EmojiResolverResult, TransformContext } from '../types.js'
 import { attr, isElement, isText } from './dom.js'
 import { emojiShortcodes } from './shortcodes.js'
-import { cleanMatchUrl } from './urls.js'
+import { getUrlHooks } from './urls.js'
 
 // A glyph, or false for a known name whose picture differs per engine, which is only marked.
 export type EmojiGlyph = string | false
@@ -95,7 +95,7 @@ export const mergeEmojiNames = (tables: Array<EmojiNameTable>): Record<string, E
         )
       }
 
-      merged[name] = glyph
+      setKey(merged, name, glyph)
     }
   }
 
@@ -141,7 +141,7 @@ export const unwrapProxiedEmoji = (element: Element, context: TransformContext):
     return element
   }
 
-  const source = cleanMatchUrl(src, context)
+  const source = getUrlHooks(context).matchUrl(src, context.baseUrl)
 
   if (source === src) {
     return element

@@ -52,7 +52,7 @@ const readResource = (url: URL): Resource | undefined => {
   // language such as `en` or a country such as `us` there, which tells it from a route word.
   const route = isLocaleOrRegion(locale) ? segments.slice(1) : segments
   // A query value comes out decoded, and the id goes into a path beside the raw path spellings.
-  const query = (name: string) => encodePathSegment(getQueryParam(url.searchParams, name) ?? '')
+  const query = (name: string) => encodePathSegment(getQueryParam(url, name) ?? '')
 
   // The current widget, `widget.deezer.com/widget/{theme}/{type}/{id}`.
   if (isAnyOf(route[0], 'widget')) {

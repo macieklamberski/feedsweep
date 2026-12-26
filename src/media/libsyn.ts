@@ -1,4 +1,4 @@
-import { includesAnyOf, parseUrl } from 'trousse'
+import { includesAnyOf, parseMatchedUrl } from 'trousse'
 import type { WidgetResolver } from '../types.js'
 import { flashVar } from '../utils/dom.js'
 import { audioFileRegex, placeholderBaseUrl } from '../utils/urls.js'
@@ -26,11 +26,10 @@ export const libsynMediaResolver: WidgetResolver = {
       return
     }
 
-    const matched = matchUrl(source, context)
-    const path = parseUrl(matched, placeholderBaseUrl)?.pathname ?? ''
+    const file = parseMatchedUrl(matchUrl(source, context), placeholderBaseUrl)
 
     // JW Player also takes a YouTube watch page in `file`, which an audio element cannot play.
-    if (!audioFileRegex.test(path)) {
+    if (!audioFileRegex.test(file?.pathname ?? '')) {
       return
     }
 

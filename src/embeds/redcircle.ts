@@ -2,7 +2,7 @@ import { getPathSegments, isAnyOf, toMap } from 'trousse'
 import type { ResolveUrlEmbed } from '../types.js'
 import { attr } from '../utils/dom.js'
 import { parseUrlOnHosts } from '../utils/urls.js'
-import { createMarkupEmbedResolver, createUrlEmbedResolver } from '../utils/widgets.js'
+import { createMarkupEmbedResolver, createUrlEmbedResolver, matchUrl } from '../utils/widgets.js'
 
 const provider = 'redcircle'
 
@@ -88,8 +88,8 @@ export const redcircleResolveEmbed: ResolveUrlEmbed = (url) => {
 // page for an invented episode.
 export const redcircleScriptEmbedResolver = createMarkupEmbedResolver(
   'script[src*="podcache.net/embedded-" i]',
-  (element) => {
-    const url = parseUrlOnHosts(attr(element, 'src'), hosts)
+  (element, context) => {
+    const url = parseUrlOnHosts(matchUrl(attr(element, 'src'), context), hosts)
 
     if (!url) {
       return

@@ -1,3 +1,4 @@
+import { collapseWhitespace } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import {
   headingSelector,
@@ -10,10 +11,8 @@ import {
 
 const mediaSelector = `img, picture, video, audio, iframe, svg, ${placeholderSelector}`
 
-const whitespaceRunRegex = /\s+/g
-
 const normalize = (value: string): string => {
-  return value.trim().toLowerCase().replace(whitespaceRunRegex, ' ')
+  return collapseWhitespace(value)?.toLowerCase() ?? ''
 }
 
 const markupRegex = /[&<]/

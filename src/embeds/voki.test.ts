@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
-import { transformContent } from '../index.js'
-import { describeForEachParser, html, resolverExtractor } from '../tests.js'
+import { tidyContent } from '../tidy.js'
 import type { EmbedResolverResult } from '../types.js'
+import { describeForEachParser, html, resolverExtractor } from '../utils/tests.js'
 import { vokiFlashEmbedResolver, vokiIframeEmbedResolver } from './voki.js'
 
 describeForEachParser('vokiFlashEmbedResolver', (parseHtml) => {
@@ -255,7 +255,7 @@ describeForEachParser('vokiIframeEmbedResolver', (parseHtml) => {
 
 describeForEachParser('voki shapes the pipeline repairs first', (parseHtml) => {
   const convert = (value: string) => {
-    return transformContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
+    return tidyContent(value, { parseHtmlFn: parseHtml, baseUrl: 'https://example.com/post' })
   }
 
   it('should replace the Flash object that names the player only in its params', async () => {
