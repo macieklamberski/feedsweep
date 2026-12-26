@@ -645,6 +645,68 @@ describeForEachParser('assignVideoPosters', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should drop another size of an image it moved to the poster', async () => {
+    const value = html`
+      <video src="https://example.org/posts/interview.mp4"></video>
+      <img src="https://example.org/posts/interview.jpg">
+      <img
+        src="https://example.org/posts/interview-300x169.jpg"
+        alt="The minister at her desk"
+      >
+    `
+    const expected = html`
+      <video
+        src="https://example.org/posts/interview.mp4"
+        poster="https://example.org/posts/interview.jpg"
+      ></video>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should move an image whose caption is only the file name', async () => {
+    const value = html`
+      <video src="https://example.org/uploads/com-sona.mp4"></video>
+      <figure>
+        <img src="https://example.org/uploads/com-sona.png">
+        <figcaption>com-sona.png</figcaption>
+      </figure>
+    `
+    const expected = html`
+      <video
+        src="https://example.org/uploads/com-sona.mp4"
+        poster="https://example.org/uploads/com-sona.png"
+      ></video>
+      <figure>
+        <figcaption>com-sona.png</figcaption>
+      </figure>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should take no enclosure for the poster beside a described one named after the video', async () => {
+    const value = html`
+      <img
+        src="https://example.org/uploads/harbour-tour.png"
+        alt="A map of the docks"
+        data-enclosure=""
+      >
+      <img src="https://example.org/uploads/logo.png" data-enclosure="">
+      <video src="https://example.org/uploads/harbour-tour.mp4"></video>
+    `
+    const expected = html`
+      <img
+        src="https://example.org/uploads/harbour-tour.png"
+        alt="A map of the docks"
+      >
+      <img src="https://example.org/uploads/logo.png">
+      <video src="https://example.org/uploads/harbour-tour.mp4"></video>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
   it('should drop an image with alt text that is the video poster in another size', async () => {
     const value = html`
       <img

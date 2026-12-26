@@ -1,6 +1,6 @@
 import { matchesHostPattern } from 'trousse'
 import type { DomTransform, TransformContext, UrlPattern } from '../../types.js'
-import { attr, hasText, removeWithEmptyWrappers } from '../../utils/dom.js'
+import { attr, removeWithEmptyWrappers, text } from '../../utils/dom.js'
 import { buildMediaFingerprint, enclosureMarker } from '../../utils/enclosures.js'
 import { describesImage, findPosterEvidence, getVideoThumbnail } from '../../utils/images.js'
 import { cleanUrl, isUsableSrc } from '../../utils/urls.js'
@@ -85,7 +85,9 @@ const isDescribed = (image: Element, video: Element, context: TransformContext):
     return false
   }
 
-  return hasText(figure.querySelector('figcaption, .wp-caption-text'))
+  const caption = text(figure, 'figcaption, .wp-caption-text')
+
+  return describesImage(caption, attr(image, 'src') ?? '', context)
 }
 
 // Give the video its poster, then drop the now-redundant standalone image. By default an
@@ -129,6 +131,7 @@ export const assignVideoPosters: DomTransform = (context) => (document) => {
   const players = [...document.querySelectorAll(playerSelector)]
   const repeats = findRepeats(players, context)
   const videos = players.filter((player) => !repeats.has(player))
+  const describedVideos = new Set<Element>()
   const feedThumbnails = new Map(videos.map((video) => [video, getVideoThumbnail(video)]))
 
   for (const image of videos.length ? document.querySelectorAll('img[src]') : []) {
@@ -141,17 +144,17 @@ export const assignVideoPosters: DomTransform = (context) => (document) => {
         continue
       }
 
-      // A poster this pass set is an image of the post, so a likeness to it ties nothing to the
-      // video.
+      // A poster this pass set is an image of the post, so its name ties nothing to the video.
       const hasFeedThumbnail = getVideoThumbnail(video) === feedThumbnails.get(video)
 
-      if (evidence !== 'id' && !hasFeedThumbnail) {
+      if (evidence === 'stem' && !hasFeedThumbnail) {
         continue
       }
 
       // A site can name every file of a post after the post, so the name alone never takes an
       // image the post describes.
       if (evidence === 'stem' && isDescribed(image, video, context)) {
+        describedVideos.add(video)
         continue
       }
 
@@ -181,7 +184,8 @@ export const assignVideoPosters: DomTransform = (context) => (document) => {
   // that repeats a body player as an enclosure lists the post's media, so the image is as often a
   // featured photo or a logo as the video's poster.
   const hasThumbnail = getVideoThumbnail(video) !== undefined
-  const isPoster = !hasThumbnail && repeats.size === 0
+  // Where the image named after the video is a picture of the post, no other one is its poster.
+  const isPoster = !hasThumbnail && repeats.size === 0 && !describedVideos.has(video)
 
   if (isPoster) {
     moveImageToVideoPoster(poster, video, context)
