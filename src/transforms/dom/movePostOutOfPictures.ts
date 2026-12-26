@@ -14,7 +14,7 @@ const postSelector = [...blockElements, 'picture'].join(', ')
 const hiddenTextElements = ['noscript', 'template', ...rawTextElements]
 
 // Elements that end an open one of their own kind when the output is parsed again.
-const itemElements = ['dd', 'dt', 'li', 'td', 'th', 'tr']
+const itemSelector = 'dd, dt, li, td, th, tr'
 
 const contains = (node: Node, selector: string): boolean => {
   return isElement(node) && (node.matches(selector) || node.querySelector(selector) !== null)
@@ -65,7 +65,7 @@ export const movePostOutOfPictures: DomTransform = () => {
         .some((node) => contains(node, `${imageSelector}, source`))
 
       // An item moved out of the picture lands inside another item, which a second run splits.
-      if (!hasOwnImage || post.some((node) => itemElements.includes((node as Element).localName))) {
+      if (!hasOwnImage || post.some((node) => isElement(node) && node.matches(itemSelector))) {
         continue
       }
 
