@@ -36,6 +36,30 @@ describe('closeUnclosedPictures', () => {
     expect(transform(value)).toBe(expected)
   })
 
+  it('should close a picture after the span around its image', () => {
+    const value = '<picture><source srcset="a.webp"><span><img src="a.jpg"></span><p>Text</p>'
+    const expected =
+      '<picture><source srcset="a.webp"><span><img src="a.jpg"></span></picture><p>Text</p>'
+
+    expect(transform(value)).toBe(expected)
+  })
+
+  it('should close a picture after the noscript copy that follows its image', () => {
+    const value = '<picture><img data-src="a.jpg"><noscript><img src="a.jpg"></noscript><p>Text</p>'
+    const expected =
+      '<picture><img data-src="a.jpg"><noscript><img src="a.jpg"></noscript></picture><p>Text</p>'
+
+    expect(transform(value)).toBe(expected)
+  })
+
+  it('should close a picture after an image that follows its noscript copy', () => {
+    const value = '<picture><noscript><img src="a.jpg"></noscript><img data-src="a.jpg"><p>Text</p>'
+    const expected =
+      '<picture><noscript><img src="a.jpg"></noscript><img data-src="a.jpg"></picture><p>Text</p>'
+
+    expect(transform(value)).toBe(expected)
+  })
+
   it('should close a picture before a link that holds text', () => {
     const value = '<picture><source srcset="a.webp"><a href="/b"><img src="b.jpg"> Next</a>'
     const expected =

@@ -8,6 +8,9 @@ const whitespaceRegex = /\s*/y
 const commentStart = '<!--'
 const commentEnd = '-->'
 
+// What a publisher or a lazy loader puts around the image.
+const imageWrappers = ['a', 'noscript', 'span']
+
 type Tag = {
   name: string
   end: number
@@ -82,13 +85,13 @@ const readTag = (html: string, position: number): Tag | undefined => {
   }
 }
 
-// The end of an image, or of a link that holds nothing else.
+// The end of an image, or of a wrapper that holds nothing else.
 const findImageEnd = (html: string, tag: Tag): number | undefined => {
   if (tag.name === 'img') {
     return tag.end
   }
 
-  if (tag.name !== 'a') {
+  if (!imageWrappers.includes(tag.name)) {
     return
   }
 
@@ -100,12 +103,13 @@ const findImageEnd = (html: string, tag: Tag): number | undefined => {
 
   const close = readTag(html, image.end)
 
-  if (close?.name === '/a') {
+  if (close?.name === `/${tag.name}`) {
     return close.end
   }
 }
 
-// The end of what belongs to the <picture> at the position: its sources and one image.
+// The end of what belongs to the <picture> at the position: its sources and one image,
+// with the copy a lazy loader keeps in a <noscript>.
 const findPictureEnd = (html: string, start: number): number | undefined => {
   let end = readTag(html, start)?.end
   let hasImage = false
@@ -122,14 +126,15 @@ const findPictureEnd = (html: string, start: number): number | undefined => {
       continue
     }
 
-    const imageEnd = hasImage ? undefined : findImageEnd(html, tag)
+    const isCopy = tag.name === 'noscript'
+    const imageEnd = findImageEnd(html, tag)
 
-    if (!imageEnd) {
+    if (!imageEnd || (hasImage && !isCopy)) {
       break
     }
 
     end = imageEnd
-    hasImage = true
+    hasImage = hasImage || !isCopy
   }
 
   return end
