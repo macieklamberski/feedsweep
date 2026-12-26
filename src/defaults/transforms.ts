@@ -40,6 +40,7 @@ import { markTimestamps } from '../transforms/dom/markTimestamps.js'
 import { mergeConsecutiveOneLinerPres } from '../transforms/dom/mergeConsecutiveOneLinerPres.js'
 import { mergeFragmentedLists } from '../transforms/dom/mergeFragmentedLists.js'
 import { mergeWrappedCaptionText } from '../transforms/dom/mergeWrappedCaptionText.js'
+import { movePostOutOfPictures } from '../transforms/dom/movePostOutOfPictures.js'
 import { neutralizeUnsafeUrls } from '../transforms/dom/neutralizeUnsafeUrls.js'
 import { normalizeAnchoredHeadings } from '../transforms/dom/normalizeAnchoredHeadings.js'
 import { proxyAssetUrls } from '../transforms/dom/proxyAssetUrls.js'
@@ -101,7 +102,6 @@ import { wrapBareInlineInParagraphs } from '../transforms/dom/wrapBareInlineInPa
 import { wrapCargoGalleryImages } from '../transforms/dom/wrapCargoGalleryImages.js'
 import { wrapOrphanFigcaptions } from '../transforms/dom/wrapOrphanFigcaptions.js'
 import { wrapTablesForScroll } from '../transforms/dom/wrapTablesForScroll.js'
-import { closeUnclosedPictures } from '../transforms/string/closeUnclosedPictures.js'
 import { paragraphizePlainText } from '../transforms/string/paragraphizePlainText.js'
 import { stripControlChars } from '../transforms/string/stripControlChars.js'
 import { stripOversizedBase64Sources } from '../transforms/string/stripOversizedBase64Sources.js'
@@ -114,9 +114,6 @@ export const defaultStringTransforms: Array<StringTransform> = [
   stripOversizedBase64Sources,
   unwrapCdataComments,
   unwrapCdataMarkers,
-
-  // Runs after the CDATA passes, which can bring a post out of a comment.
-  closeUnclosedPictures,
   paragraphizePlainText,
 ]
 
@@ -128,6 +125,10 @@ export const defaultStandardDomTransforms: Array<DomTransform> = [
   // kind, so every pass below (comment and hidden-element stripping, the rebuilds and
   // convertWidgets) has to see it.
   surfaceParkedMarkup,
+
+  // Runs after the two passes above, which can write a <picture>, and before every pass that reads
+  // one, so none of them takes the post for part of the image.
+  movePostOutOfPictures,
   stripComments,
 
   // Runs before stripHiddenElements, which deletes an album div the plugin hides with inline
