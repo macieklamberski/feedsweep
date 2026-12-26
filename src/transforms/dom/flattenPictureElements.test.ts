@@ -1,5 +1,6 @@
-import { expect, it } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import { defaultLazyAltAttributes } from '../../defaults/attributes.js'
+import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
 import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
@@ -342,6 +343,131 @@ describeForEachParser('flattenPictureElements', (parseHtml) => {
     `
 
     expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  // A feed that never closes a <picture> leaves the rest of the post inside it.
+  describe('with a picture nothing closes', () => {
+    it('should keep the content after the image', async () => {
+      const value = html`
+        <p>Intro</p>
+        <picture>
+          <source srcset="https://example.com/a.webp" type="image/webp">
+          <img src="https://example.com/a.jpg">
+          <h2>Heading</h2>
+          <p>Text with <a href="https://example.com/link">a link</a></p>
+      `
+      const expected = html`
+        <p>Intro</p>
+        <img src="https://example.com/a.webp" srcset="https://example.com/a.webp">
+        <h2>Heading</h2>
+        <p>Text with <a href="https://example.com/link">a link</a></p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should give each nested picture its own image', async () => {
+      const value = html`
+        <picture>
+          <source srcset="https://example.com/1.webp" type="image/webp">
+          <img src="https://example.com/1.jpg">
+          <p>First</p>
+          <picture>
+            <source srcset="https://example.com/2.avif" type="image/avif">
+            <img src="https://example.com/2.jpg">
+            <p>Second</p>
+            <picture>
+              <source srcset="https://example.com/3.webp" type="image/webp">
+              <img src="https://example.com/3.jpg">
+            </picture>
+            <p>Third</p>
+      `
+      const expected = html`
+        <img src="https://example.com/1.webp" srcset="https://example.com/1.webp">
+        <p>First</p>
+        <img src="https://example.com/2.avif" srcset="https://example.com/2.avif">
+        <p>Second</p>
+        <img src="https://example.com/3.webp" srcset="https://example.com/3.webp">
+        <p>Third</p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should keep the content after an image built from a source', async () => {
+      const value = html`
+        <picture>
+          <source srcset="https://example.com/1.jpg">
+          <p>First</p>
+          <picture>
+            <source srcset="https://example.com/2.webp" type="image/webp">
+            <img src="https://example.com/2.jpg">
+          </picture>
+          <p>Second</p>
+      `
+      const expected = html`
+        <img src="https://example.com/1.jpg" srcset="https://example.com/1.jpg">
+        <p>First</p>
+        <img src="https://example.com/2.webp" srcset="https://example.com/2.webp">
+        <p>Second</p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should keep the content of a picture with no usable source', async () => {
+      const value = html`
+        <picture>
+          <source type="image/webp">
+          <p>First</p>
+          <picture>
+            <source srcset="https://example.com/2.webp" type="image/webp">
+          </picture>
+          <p>Second</p>
+      `
+      const expected = html`
+        <p>First</p>
+        <img src="https://example.com/2.webp" srcset="https://example.com/2.webp">
+        <p>Second</p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should keep the sources of a video after the image', async () => {
+      const value = html`
+        <picture>
+          <img src="https://example.com/a.jpg">
+          <video controls>
+            <source src="https://example.com/clip.mp4" type="video/mp4">
+          </video>
+      `
+      const expected = html`
+        <img src="https://example.com/a.jpg">
+        <video controls>
+          <source src="https://example.com/clip.mp4" type="video/mp4">
+        </video>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should keep the content through the default pipeline', async () => {
+      const value = html`
+        <p>Intro</p>
+        <picture>
+          <source srcset="https://example.com/a.webp" type="image/webp">
+          <img src="https://example.com/a.jpg">
+          <p>Text</p>
+      `
+      const expected = html`
+        <p>Intro</p>
+        <img src="https://example.com/a.webp" srcset="https://example.com/a.webp">
+        <p>Text</p>
+      `
+
+      expect(await tidyContent(value, { parseHtmlFn: parseHtml })).toEqualHtml(expected)
+    })
   })
 
   it('should be idempotent', async () => {
