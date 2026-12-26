@@ -1,5 +1,6 @@
 import { parseSrcset as parseRawSrcset } from 'srcset'
 import {
+  collapseWhitespace,
   decodePercent,
   escapeRegex,
   getPathSegments,
@@ -10,11 +11,19 @@ import {
   parseMatchedUrl,
   parseUrl,
   toMap,
+  trimString,
 } from 'trousse'
 import { extractVideoId, hosts as youtubeHosts } from '../embeds/youtube.js'
 import type { TransformContext } from '../types.js'
 import { pixelDimensionLimit } from './dom.js'
-import { getUrlHooks, isFileName, isUsableSrc, parseUrlOnHosts, parseWrittenUrl } from './urls.js'
+import {
+  getUrlHooks,
+  imageFileRegex,
+  isFileName,
+  isUsableSrc,
+  parseUrlOnHosts,
+  parseWrittenUrl,
+} from './urls.js'
 import { matchUrl } from './widgets.js'
 
 // The parser reads a bare `225w` with no url as that candidate's url, and a proxy 404s on it.
@@ -356,6 +365,52 @@ const getFileStem = (url: URL | undefined): string | undefined => {
   return stem || undefined
 }
 
+// Text a publishing tool wrote where a description would go, lowercased.
+const placeholderTexts = [
+  'thumbnail', // Duda
+  'main image', // Duda
+  'getassetsmediafromrepository', // Newsweek Polska
+  'undefined', // A Mastodon client posting an image with no alt text
+]
+
+// A single token holding a digit, an underscore or a hyphen: an upload's file name.
+const fileNameRegex = /^(?=.*[\d_-])[\w.-]+$/
+const nonWordRegex = /[^\p{L}\p{N}]+/gu
+
+const normalizeText = (value: Nullish<string>): string => {
+  return collapseWhitespace(value)?.toLowerCase() ?? ''
+}
+
+// Whether the text beside an image is a tool's filler, a file name or the post's title.
+export const isPlaceholderText = (value: string, context: TransformContext): boolean => {
+  const normalized = normalizeText(value)
+
+  return (
+    placeholderTexts.includes(normalized) ||
+    fileNameRegex.test(value) ||
+    imageFileRegex.test(value) ||
+    normalized === normalizeText(context.articleTitle)
+  )
+}
+
+// Whether an alt text or a title says what the image shows. A media library fills an empty one
+// from the file name, `com-sona.png` as `Com Sona`.
+export const describesImage = (
+  value: Nullish<string>,
+  src: string,
+  context: TransformContext,
+): boolean => {
+  const text = trimString(value)
+
+  if (!text || isPlaceholderText(text, context)) {
+    return false
+  }
+
+  const stem = getFileStem(parseMatchedUrl(matchUrl(src, context))) ?? ''
+
+  return text.toLowerCase().replace(nonWordRegex, '') !== stem.replace(nonWordRegex, '')
+}
+
 const getFolder = (url: URL | undefined): string | undefined => {
   if (!url) {
     return
@@ -431,9 +486,9 @@ export const getVideoThumbnail = (video: Element): string | undefined => {
   }
 }
 
-// Whether an image is a player's poster, from urls alone: the url names the player's id, it is
-// the thumbnail under another rendition or file name, as `clip-1280.jpg` beside `clip.jpg`, or,
-// with no thumbnail, its file is named after the video file, as `clip-1280.jpg` beside `clip.mp4`.
+// Whether an image is a player's poster, from urls alone: `id` when the url names the player's id,
+// `same` when it is the thumbnail, and `stem` when only the file name matches, the thumbnail's or,
+// with no thumbnail, the video file's, as `clip-1280.jpg` beside `clip.jpg` or `clip.mp4`.
 export const findPosterEvidence = (
   src: string,
   video: Element,
@@ -461,8 +516,12 @@ export const findPosterEvidence = (
     const fingerprint = getImageFingerprint(src, context)
     const isSameImage = fingerprint === getImageFingerprint(thumbnail, context)
 
-    if (isSameName || isSameImage) {
+    if (isSameImage) {
       return 'same'
+    }
+
+    if (isSameName) {
+      return 'stem'
     }
 
     return

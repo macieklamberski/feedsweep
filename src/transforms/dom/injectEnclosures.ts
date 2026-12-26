@@ -18,8 +18,13 @@ import {
   prepareEnclosures,
   readEnclosure,
 } from '../../utils/enclosures.js'
-import { findPosterEvidence, getImageFingerprint } from '../../utils/images.js'
-import { cleanLoadedUrl, cleanUrl, flashFileRegex, imageFileRegex } from '../../utils/urls.js'
+import {
+  describesImage,
+  findPosterEvidence,
+  getImageFingerprint,
+  isPlaceholderText,
+} from '../../utils/images.js'
+import { cleanLoadedUrl, cleanUrl, flashFileRegex } from '../../utils/urls.js'
 import {
   createCaptionedFigure,
   createEmbedPlaceholder,
@@ -32,18 +37,7 @@ import {
   setDimensions,
 } from '../../utils/widgets.js'
 
-// Text a publishing tool wrote where a description would go, lowercased.
-const placeholderCaptions = [
-  'thumbnail', // Duda
-  'main image', // Duda
-  'getassetsmediafromrepository', // Newsweek Polska
-  'undefined', // A Mastodon client posting an image with no alt text
-]
-
 const mediaTags = ['audio', 'video'] as const
-
-// A single token holding a digit, an underscore or a hyphen: an upload's file name.
-const fileNameRegex = /^[\w.-]*[\d_-][\w.-]*$/
 
 // The audio and video enclosure branches below produce the native element for a media result.
 const resolveEnclosure = (
@@ -172,15 +166,11 @@ const readImageCaption = (
   const caption = trimString(enclosure.description)
   const normalized = normalize(caption)
 
-  if (!caption || placeholderCaptions.includes(normalized)) {
+  if (!caption || isPlaceholderText(caption, context)) {
     return
   }
 
-  if (fileNameRegex.test(caption) || imageFileRegex.test(caption)) {
-    return
-  }
-
-  if (normalized === normalize(enclosure.title) || normalized === normalize(context.articleTitle)) {
+  if (normalized === normalize(enclosure.title)) {
     return
   }
 
@@ -367,13 +357,22 @@ export const injectEnclosures: DomTransform = (context) => {
       }
 
       // An image enclosure is almost always the lead image, scaled or cropped, on another url.
+      if (hasContentImage) {
+        continue
+      }
+
+      const caption = readImageCaption(enclosure, document, context)
+      const isDescribed = !!caption || describesImage(enclosure.title, mediaSource, context)
+
       // Beside a player's thumbnail only the image tied to that player is its poster again, and a
       // featured photo still shows.
       const isThumbnail = thumbnailed.some((player) => {
-        return findPosterEvidence(mediaSource, player, context)
+        const evidence = findPosterEvidence(mediaSource, player, context)
+
+        return evidence === 'stem' ? !isDescribed : evidence !== undefined
       })
 
-      if (hasContentImage || isThumbnail) {
+      if (isThumbnail) {
         continue
       }
 
@@ -383,7 +382,6 @@ export const injectEnclosures: DomTransform = (context) => {
         continue
       }
 
-      const caption = readImageCaption(enclosure, document, context)
       created.push(imageElement)
 
       if (caption) {
