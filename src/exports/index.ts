@@ -109,6 +109,7 @@ export { wrapBareInlineInParagraphs } from '../transforms/dom/wrapBareInlineInPa
 export { wrapCargoGalleryImages } from '../transforms/dom/wrapCargoGalleryImages.js'
 export { wrapOrphanFigcaptions } from '../transforms/dom/wrapOrphanFigcaptions.js'
 export { wrapTablesForScroll } from '../transforms/dom/wrapTablesForScroll.js'
+export { closeUnclosedPictures } from '../transforms/string/closeUnclosedPictures.js'
 export { paragraphizePlainText } from '../transforms/string/paragraphizePlainText.js'
 export { stripControlChars } from '../transforms/string/stripControlChars.js'
 export { stripOversizedBase64Sources } from '../transforms/string/stripOversizedBase64Sources.js'

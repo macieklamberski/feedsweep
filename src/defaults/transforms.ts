@@ -101,6 +101,7 @@ import { wrapBareInlineInParagraphs } from '../transforms/dom/wrapBareInlineInPa
 import { wrapCargoGalleryImages } from '../transforms/dom/wrapCargoGalleryImages.js'
 import { wrapOrphanFigcaptions } from '../transforms/dom/wrapOrphanFigcaptions.js'
 import { wrapTablesForScroll } from '../transforms/dom/wrapTablesForScroll.js'
+import { closeUnclosedPictures } from '../transforms/string/closeUnclosedPictures.js'
 import { paragraphizePlainText } from '../transforms/string/paragraphizePlainText.js'
 import { stripControlChars } from '../transforms/string/stripControlChars.js'
 import { stripOversizedBase64Sources } from '../transforms/string/stripOversizedBase64Sources.js'
@@ -113,6 +114,9 @@ export const defaultStringTransforms: Array<StringTransform> = [
   stripOversizedBase64Sources,
   unwrapCdataComments,
   unwrapCdataMarkers,
+
+  // Runs after the CDATA passes, which can bring a post out of a comment.
+  closeUnclosedPictures,
   paragraphizePlainText,
 ]
 
