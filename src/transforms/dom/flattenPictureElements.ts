@@ -1,6 +1,6 @@
 import { isPresent, toMap } from 'trousse'
 import type { DomTransform } from '../../types.js'
-import { find, getLazyValue, isEmptyElement } from '../../utils/dom.js'
+import { getLazyValue, isEmptyElement } from '../../utils/dom.js'
 import { widestSrcsetUrl } from '../../utils/images.js'
 import { isUsableSrc } from '../../utils/urls.js'
 import { createImage } from '../../utils/widgets.js'
@@ -12,13 +12,28 @@ const formatRank = toMap({
   'image/webp': 1,
 })
 
-// A <picture> the feed never closes holds the rest of the post, with its pictures and videos.
-const isOwnedBy = (element: Element, picture: Element): boolean => {
-  return element.closest('picture, video, audio') === picture
-}
+// The images or the sources of each <picture>. One the feed never closes holds the rest of the
+// post, with its pictures and videos, so an element belongs to the nearest of them.
+const groupByPicture = (document: Document, selector: string): Map<Element, Array<Element>> => {
+  const groups = new Map<Element, Array<Element>>()
 
-const findOwnSources = (picture: Element): Array<Element> => {
-  return [...picture.querySelectorAll('source')].filter((source) => isOwnedBy(source, picture))
+  for (const element of document.querySelectorAll(selector)) {
+    const owner = element.closest('picture, video, audio')
+
+    if (owner?.localName !== 'picture') {
+      continue
+    }
+
+    const group = groups.get(owner)
+
+    if (group) {
+      group.push(element)
+    } else {
+      groups.set(owner, [element])
+    }
+  }
+
+  return groups
 }
 
 // Best format-only <source>: has a srcset, has no media attribute (so
@@ -66,22 +81,25 @@ const replacePicture = (picture: Element, sources: Array<Element>, image?: Eleme
     source.remove()
   }
 
-  if (isEmptyElement(picture)) {
-    picture.remove()
-    return
+  if (!isEmptyElement(picture)) {
+    while (picture.firstChild) {
+      picture.before(picture.firstChild)
+    }
   }
 
-  picture.replaceWith(...picture.childNodes)
+  picture.remove()
 }
 
 // A <picture> whose AVIF or WebP lives only in a <source>, sometimes with no <img> fallback.
 export const flattenPictureElements: DomTransform = (context) => {
   return (document) => {
     const pictures = document.querySelectorAll('picture')
+    const images = groupByPicture(document, 'picture img')
+    const pictureSources = groupByPicture(document, 'picture source')
 
     for (const picture of pictures) {
-      const existing = find(picture, 'img', (image) => isOwnedBy(image, picture))
-      const sources = findOwnSources(picture)
+      const existing = images.get(picture)?.[0]
+      const sources = pictureSources.get(picture) ?? []
       const modern = pickModernSource(sources)
 
       if (existing) {

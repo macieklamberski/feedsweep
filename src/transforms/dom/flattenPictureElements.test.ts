@@ -452,6 +452,14 @@ describeForEachParser('flattenPictureElements', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(expected)
     })
 
+    it('should keep a very long run of content after the image', async () => {
+      const rest = 'Line<br>'.repeat(150_000)
+      const value = `<picture><img src="https://example.com/a.jpg">${rest}`
+
+      // The image, then 150,000 lines of eight characters.
+      expect(await transform(value)).toHaveLength(1_200_037)
+    })
+
     it('should keep the content through the default pipeline', async () => {
       const value = html`
         <p>Intro</p>
