@@ -9,6 +9,7 @@ import {
   getUrlDimensions,
   getUrlSizeHint,
   getVideoThumbnail,
+  isPlaceholderText,
   type PosterEvidence,
   parseSrcset,
   pickLargerImageUrl,
@@ -837,6 +838,20 @@ describeForEachParser('findPosterEvidence', (parseHtml) => {
       expect(findPosterEvidence(value, video)).toBe(expected)
     },
   )
+})
+
+describe('isPlaceholderText', () => {
+  const fileNames = ['1399918141', 'harbour_tour', 'harbour-tour', 'harbour.tour-2', 'Harbour.jpg']
+
+  it.each(fileNames)('should take %s for a file name', (value) => {
+    expect(isPlaceholderText(value, baseContext)).toBe(true)
+  })
+
+  const descriptions = ['Harbour', 'Docks in 1920', 'harbour-tour!']
+
+  it.each(descriptions)('should not take %s for a file name', (value) => {
+    expect(isPlaceholderText(value, baseContext)).toBe(false)
+  })
 })
 
 describeForEachParser('getVideoThumbnail', (parseHtml) => {
