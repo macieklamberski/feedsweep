@@ -10,11 +10,6 @@ const isRule = (node: Node | null): boolean => {
 export const stripDuplicateRules: DomTransform = () => {
   return (document) => {
     for (const rule of document.querySelectorAll('hr')) {
-      // An earlier rule of the same run removed this one.
-      if (!rule.parentNode) {
-        continue
-      }
-
       let next = rule.nextSibling
 
       while (next && (isWhitespaceText(next) || isComment(next) || isRule(next))) {
