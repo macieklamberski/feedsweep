@@ -152,7 +152,7 @@ describeForEachParser('unwrapHeadingBold', (parseHtml) => {
     })
 
     it('should unwrap nested bold beside many empty elements', async () => {
-      const spacers = '<i></i>'.repeat(10000)
+      const spacers = '<i></i>'.repeat(30000)
       const value = `<h2>${spacers}${'<b>'.repeat(200)}Title${'</b>'.repeat(200)}</h2>`
       const expected = '<i></i>Title</h2>'
 
