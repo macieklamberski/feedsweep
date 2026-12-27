@@ -132,8 +132,6 @@ export const parseHtml = (html: string): Document => {
   )
 
   normalizeAttributeCase(document)
-  // linkedom makes a text node per character reference, which cuts a url at its `&amp;`.
-  document.normalize()
 
   return document
 }

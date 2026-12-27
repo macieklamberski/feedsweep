@@ -25,6 +25,9 @@ const nonCollapsingWhitespaceRegex = /[^ \t\n\f\r]/
 // Ordinary leading whitespace collapses at the start of a block and renders no indent.
 export const stripLeadingIndentation: DomTransform = () => {
   return (document) => {
+    // A comment or a tracking pixel removed from inside the run leaves it in two text nodes.
+    document.body.normalize()
+
     for (const block of document.querySelectorAll(targetSelector)) {
       // Descend the leftmost path to the first text node, stepping through inline
       // wrappers but stopping at nested blocks, which their own match handles.

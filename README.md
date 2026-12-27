@@ -265,7 +265,7 @@ await tidyContent(html, {
 })
 ```
 
-The bundled `feedsweep/linkedom` parser bakes in three workarounds for linkedom-specific spec violations (attribute case-folding, SVG XML mode and a text node per character reference). jsdom and happy-dom do not need them.
+The bundled `feedsweep/linkedom` parser bakes in two workarounds for linkedom-specific spec violations (attribute case-folding and SVG XML mode). jsdom and happy-dom do not need them.
 
 ## Migration
 

@@ -120,6 +120,18 @@ describeForEachParser('stripLeadingIndentation in the pipeline', (parseHtml) => 
     expect(await convert(value)).toEqualHtml(expected)
   })
 
+  const splitIndents = [
+    '<!-- more -->',
+    '<img src="https://pixel.wp.com/b.gif" width="1" height="1">',
+    '<span style="display: none">Hidden</span>',
+  ]
+
+  it.each(splitIndents)('should strip an nbsp run around %s', async (value) => {
+    const expected = '<p>Lorem ipsum</p>'
+
+    expect(await convert(`<p>&nbsp;${value}&nbsp;Lorem ipsum</p>`)).toEqualHtml(expected)
+  })
+
   it('should leave no space for an inline wrapper that holds only the indent', async () => {
     const value = '<p><span>&nbsp;</span><span style="color: red">Lorem ipsum</span></p>'
     const expected = '<p><span style="color: red">Lorem ipsum</span></p>'

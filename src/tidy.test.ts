@@ -1,8 +1,10 @@
-import { expect, it } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
+import { parseHTML } from 'linkedom'
 import { parseHttpUrl, resolveUrl } from 'trousse'
 import { defaultStandardDomTransforms } from './defaults/transforms.js'
 import { tidyContent } from './tidy.js'
 import { enrichEmbedPlaceholders } from './transforms/dom/enrichEmbedPlaceholders.js'
+import { linkifyUrls } from './transforms/dom/linkifyUrls.js'
 import type { Enclosure, TidyContentOptions } from './types.js'
 import { describeForEachParser, html } from './utils/tests.js'
 
@@ -1561,5 +1563,38 @@ describeForEachParser('url hooks', (parseHtml) => {
     })
 
     expect(result).not.toContain('https://example.com/post')
+  })
+})
+
+describe('a parser that splits text at character references', () => {
+  const parseHtmlFn = (value: string) => {
+    return parseHTML(`<!doctype html><html><head></head><body>${value}</body></html>`).document
+  }
+
+  it('should link a whole url in the default pipeline', async () => {
+    const value = '<p>&nbsp;&nbsp;https://example.com/path?key=value&amp;other=1</p>'
+    const expected = html`
+      <p>
+        <a
+          href="https://example.com/path?key=value&amp;other=1"
+        >https://example.com/path?key=value&amp;other=1</a>
+      </p>
+    `
+
+    expect(await tidyContent(value, { parseHtmlFn })).toEqualHtml(expected)
+  })
+
+  it('should link a whole url in a custom pipeline', async () => {
+    const value = '<p>https://example.com/path?key=value&amp;other=1</p>'
+    const options: TidyContentOptions = { parseHtmlFn, domTransforms: [linkifyUrls] }
+    const expected = html`
+      <p>
+        <a
+          href="https://example.com/path?key=value&amp;other=1"
+        >https://example.com/path?key=value&amp;other=1</a>
+      </p>
+    `
+
+    expect(await tidyContent(value, options)).toEqualHtml(expected)
   })
 })

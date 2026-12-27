@@ -4,6 +4,9 @@ export const applyDomTransforms = async (
   document: Document,
   transforms: Array<(document: Document) => MaybePromise<void>>,
 ): Promise<string> => {
+  // linkedom makes a text node per character reference, which cuts a url at its `&amp;`.
+  document.normalize()
+
   for (const transform of transforms) {
     await transform(document)
   }
