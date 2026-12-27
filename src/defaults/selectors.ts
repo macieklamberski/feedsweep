@@ -291,6 +291,7 @@ export const defaultNonContentSelectors = [
   'drupal-render-placeholder', // Drupal lazy-render markers for comments/forms/flag widgets.
   '.mcnPreviewText', // Mailchimp hidden email preheader text.
   '.tmblr-alt-text-helper', // Tumblr badge rendering a stray "ALT" beside an image that keeps its own alt attribute.
+  'a.image-slide-anchor > .v6-visually-hidden', // Squarespace gallery "View fullsize" label, hidden by a stylesheet the feed leaves behind.
   'img[src*="steamcommunity.com" i][src*="placeholder" i]', // Steam news static poster gif shown before its JS swaps in the YouTube iframe.
 
   // uCoz spoiler toggle with no title, reading "Open spoiler" over text that is already revealed.
