@@ -21,7 +21,7 @@
         "kvalita": "^1.54.1",
         "linkedom": "^0.18.15",
         "trousse": "^5.2.1",
-        "tsdown": "0.23.11",
+        "tsdown": "^0.23.11",
       },
       "peerDependencies": {
         "linkedom": "^0.18.15",
