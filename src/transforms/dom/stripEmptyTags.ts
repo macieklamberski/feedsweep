@@ -1,3 +1,5 @@
+import { htmlTagNames } from 'html-tag-names'
+import { mathmlTagNames } from 'mathml-tag-names'
 import { isNonEmptyString } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { isBlockElement, isElement, isGeneratedWrapper, isText } from '../../utils/dom.js'
@@ -28,30 +30,15 @@ const preserveWhenEmpty = new Set([
   'wbr',
 ])
 
-// Every element inside a <math>. An empty one is an alignment cell, a gap or a base with nothing
-// in it, and MathML reads the elements around it by position.
-const collectMathElements = (document: Document): Set<Element> => {
-  const elements = new Set<Element>()
-
-  for (const math of document.querySelectorAll('math')) {
-    if (elements.has(math)) {
-      continue
-    }
-
-    for (const element of math.querySelectorAll('*')) {
-      elements.add(element)
-    }
-  }
-
-  return elements
-}
+// MathML reads its elements by position, so an empty one is an alignment cell, a gap or a base with
+// nothing in it. HTML's own names include `math`, so a formula with nothing in it is still dropped.
+const mathTags = new Set(mathmlTagNames.filter((name) => !htmlTagNames.includes(name)))
 
 // An empty element is a spacer or a leftover wrapper that renders as a blank gap.
 // A spacer ships as `<div>&nbsp;</div>`.
 export const stripEmptyTags: DomTransform = () => {
   return (document) => {
     const all = document.body.querySelectorAll('*')
-    const mathElements = collectMathElements(document)
 
     for (let i = all.length - 1; i >= 0; i--) {
       const element = all[i]
@@ -82,7 +69,7 @@ export const stripEmptyTags: DomTransform = () => {
         continue
       }
 
-      if (structuralTags.includes(tagName) || mathElements.has(element)) {
+      if (structuralTags.includes(tagName) || mathTags.has(tagName)) {
         continue
       }
 
