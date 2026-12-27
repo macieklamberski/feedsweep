@@ -12,7 +12,7 @@ const wrapperSelectors = [
   // jsdom rejects a `:has` nested in another `:has`, so each clause stands on its own.
   'figure:has(a):not(:has(* ~ *)):not(:has(a *)):not(:has([data-embed-provider], [data-cite-provider]))',
   // Tumblr's `tmblr-embed` and Gutenberg's `wp-block-embed` figures hold only the placeholder.
-  'figure:has(> [data-embed-provider], > [data-cite-provider]):not(:has(> * ~ *))',
+  'figure:has(> [data-embed-provider]:only-child, > [data-cite-provider]:only-child)',
 ]
 
 // Dissolving a wrapper exposes new matches, and the bound stops a match nothing can remove.

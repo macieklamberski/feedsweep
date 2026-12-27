@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { parseHtml } from '../../parsers/linkedom.js'
 import type { TransformContext } from '../../types.js'
 import { rawTextElements } from '../../utils/dom.js'
 import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
@@ -303,5 +304,18 @@ describeForEachParser('decodeDoubleEncodedTags', (parseHtml) => {
     const twice = await transform(once)
 
     expect(twice).toEqualHtml(once)
+  })
+})
+
+// linkedom only: jsdom's parser is itself superlinear in nesting depth.
+describe('decodeDoubleEncodedTags with deep nesting', () => {
+  it('should keep the tags inside the outermost of nested code samples as text', async () => {
+    const opening = '&lt;pre&gt;'.repeat(4000)
+    const closing = '&lt;/pre&gt;'.repeat(4000)
+    const document = parseHtml(`<div>${opening}a${closing}</div>`.repeat(40))
+
+    await applyDomTransforms(document, [decodeDoubleEncodedTags(baseContext)])
+
+    expect(document.querySelectorAll('pre')).toHaveLength(40)
   })
 })

@@ -23,7 +23,7 @@ const lineBoundaryTimestampRegex = new RegExp(
 )
 
 const leadingSpacesRegex = /^[ \t]+/
-const trailingSpacesRegex = /[ \t]+$/
+const trailingSpacesRegex = /(?<![ \t])[ \t]+$/
 
 // The seconds a MM:SS or HH:MM:SS timestamp names, or undefined when a part is out of range.
 // Minutes are unbounded in the MM:SS form, so 90:00 is valid.

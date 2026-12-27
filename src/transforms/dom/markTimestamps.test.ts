@@ -278,6 +278,13 @@ describeForEachParser('markTimestamps', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
+  it('should mark a timestamp after an inline element with a long run of spaces', async () => {
+    const value = `<p><b>a${' '.repeat(200000)}b\n</b>1:00</p>`
+    const expected = '<span data-timestamp="60">1:00</span></p>'
+
+    expect(await transform(value)).toEndWith(expected)
+  })
+
   it('should be idempotent', async () => {
     const value = '<p>01:21 - Intro</p>'
     const once = await transform(value)

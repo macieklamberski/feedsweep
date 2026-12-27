@@ -8,11 +8,19 @@ const cargoImageSelector = 'img[src*="cargo.site" i], img[data-src*="cargo.site"
 // The images are served from freight.cargo.site and a PREV/NEXT nav trails the run.
 export const wrapCargoGalleryImages: DomTransform = () => {
   return (document) => {
+    const textlessLinks = new Map<Element, boolean>()
+
     for (const image of document.querySelectorAll(cargoImageSelector)) {
       // Wrap the enclosing textless link when the image is a bare gallery link, so the
       // anchor stays intact and the whole thing becomes one block.
       const parent = image.parentElement
-      const target = parent?.localName === 'a' && !hasText(parent) ? parent : image
+      let target = image
+
+      if (parent?.localName === 'a') {
+        const isTextless = textlessLinks.get(parent) ?? !hasText(parent)
+        textlessLinks.set(parent, isTextless)
+        target = isTextless ? parent : image
+      }
 
       // Leave images already inside a figure (keeps the pass idempotent) or inside a
       // paragraph/heading/caption, where they read as intentionally inline and a

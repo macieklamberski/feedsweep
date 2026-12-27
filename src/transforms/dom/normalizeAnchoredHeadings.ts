@@ -160,8 +160,7 @@ export const normalizeAnchoredHeadings: DomTransform = (context) => {
 
         // A generator-class anchor beside the title carries a label like "link", not heading
         // text. Any other qualifying anchor holds the title itself, so its text stays.
-        const wrapsHeading = (text(heading) ?? '') === visible
-        const isLabelledMarker = hasKnownClass && !wrapsHeading
+        const isLabelledMarker = !isSymbolOnly && hasKnownClass && (text(heading) ?? '') !== visible
 
         if (!isSymbolOnly && !isLabelledMarker) {
           while (anchor.firstChild) {

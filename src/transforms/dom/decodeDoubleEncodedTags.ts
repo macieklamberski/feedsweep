@@ -53,11 +53,14 @@ export const decodeDoubleEncodedTags: DomTransform = () => {
 
       // An escaped <pre> or <code> is a code sample, so the tags inside it are meant as text.
       for (const element of tempDiv.querySelectorAll('code')) {
-        element.textContent = element.innerHTML
+        // One inside another is text by now.
+        if (tempDiv.contains(element)) {
+          element.textContent = element.innerHTML
+        }
       }
 
       for (const element of tempDiv.querySelectorAll('pre')) {
-        if (!element.querySelector('code')) {
+        if (tempDiv.contains(element) && !element.querySelector('code')) {
           element.textContent = element.innerHTML
         }
       }
