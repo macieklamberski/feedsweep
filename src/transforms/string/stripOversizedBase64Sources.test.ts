@@ -103,6 +103,20 @@ describe('stripOversizedBase64Sources', () => {
     expect(await transform(value)).toBe(value)
   })
 
+  it('should strip a source inside a data uri that a missing quote left open', async () => {
+    const largeData = 'A'.repeat(60 * 1024)
+    const value = `<img src="data:image/svg+xml,<svg><img src="data:image/png;base64,${largeData}">`
+    const expected = '<img src="data:image/svg+xml,<svg><img src="">'
+
+    expect(await transform(value)).toBe(expected)
+  })
+
+  it('should leave an unclosed source untouched however often it names base64', async () => {
+    const value = `<img src="data:${';base64,'.repeat(40000)}`
+
+    expect(await transform(value)).toBe(value)
+  })
+
   it('should handle empty input', async () => {
     expect(await transform('')).toBe('')
   })
