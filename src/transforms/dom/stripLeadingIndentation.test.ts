@@ -1,4 +1,5 @@
-import { expect, it } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
+import { parseHTML } from 'linkedom'
 import { tidyContent } from '../../tidy.js'
 import type { TransformContext } from '../../types.js'
 import { baseContext, describeForEachParser } from '../../utils/tests.js'
@@ -137,5 +138,16 @@ describeForEachParser('stripLeadingIndentation in the pipeline', (parseHtml) => 
     const expected = '<p><span style="color: red">Lorem ipsum</span></p>'
 
     expect(await convert(value)).toBe(expected)
+  })
+})
+
+describe('stripLeadingIndentation on a document with no body', () => {
+  it('should strip the indent of every paragraph', async () => {
+    const value = '<p>&nbsp;&nbsp;Lorem ipsum</p><p>&nbsp;&nbsp;Dolor sit</p>'
+    const expected = '<p>Lorem ipsum</p><p>Dolor sit</p>'
+    const { document } = parseHTML(value)
+    await stripLeadingIndentation(baseContext)(document)
+
+    expect(document.toString()).toBe(expected)
   })
 })

@@ -26,7 +26,7 @@ const nonCollapsingWhitespaceRegex = /[^ \t\n\f\r]/
 export const stripLeadingIndentation: DomTransform = () => {
   return (document) => {
     // A comment or a tracking pixel removed from inside the run leaves it in two text nodes.
-    document.body.normalize()
+    document.normalize()
 
     for (const block of document.querySelectorAll(targetSelector)) {
       // Descend the leftmost path to the first text node, stepping through inline
