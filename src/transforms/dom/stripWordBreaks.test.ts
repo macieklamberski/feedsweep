@@ -95,4 +95,13 @@ describe('stripWordBreaks with deep nesting', () => {
 
     expect(document.querySelectorAll('wbr')).toHaveLength(0)
   })
+
+  it('should merge the text of many elements inside one nested element', async () => {
+    const elements = '<b>one<wbr>two</b>'.repeat(120000)
+    const document = parseHtml(`${'<i>'.repeat(20000)}${elements}${'</i>'.repeat(20000)}`)
+
+    await applyDomTransforms(document, [stripWordBreaks(baseContext)])
+
+    expect(queryElement(document, 'b').firstChild?.textContent).toBe('onetwo')
+  })
 })

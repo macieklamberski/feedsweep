@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { parseHtml } from '../../parsers/linkedom.js'
 import type { TransformContext } from '../../types.js'
 import { rawTextElements } from '../../utils/dom.js'
-import { baseContext, describeForEachParser, html } from '../../utils/tests.js'
+import { baseContext, describeForEachParser, html, queryElement } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
 import { decodeDoubleEncodedTags } from './decodeDoubleEncodedTags.js'
 
@@ -317,5 +317,17 @@ describe('decodeDoubleEncodedTags with deep nesting', () => {
     await applyDomTransforms(document, [decodeDoubleEncodedTags(baseContext)])
 
     expect(document.querySelectorAll('pre')).toHaveLength(40)
+  })
+
+  it('should keep the tags inside many code samples in one nested element as text', async () => {
+    const opening = '&lt;i&gt;'.repeat(10000)
+    const sample = '&lt;code&gt;&lt;b&gt;a&lt;/b&gt;&lt;/code&gt;'
+    const samples = '&lt;code&gt;a&lt;/code&gt;'.repeat(500000)
+    const closing = '&lt;/i&gt;'.repeat(10000)
+    const document = parseHtml(`${opening}${sample}${samples}${closing}`)
+
+    await applyDomTransforms(document, [decodeDoubleEncodedTags(baseContext)])
+
+    expect(queryElement(document, 'code').textContent).toBe('<b>a</b>')
   })
 })
