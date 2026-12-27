@@ -28,11 +28,30 @@ const preserveWhenEmpty = new Set([
   'wbr',
 ])
 
+// Every element inside a <math>. An empty one is an alignment cell, a gap or a base with nothing
+// in it, and MathML reads the elements around it by position.
+const collectMathElements = (document: Document): Set<Element> => {
+  const elements = new Set<Element>()
+
+  for (const math of document.querySelectorAll('math')) {
+    if (elements.has(math)) {
+      continue
+    }
+
+    for (const element of math.querySelectorAll('*')) {
+      elements.add(element)
+    }
+  }
+
+  return elements
+}
+
 // An empty element is a spacer or a leftover wrapper that renders as a blank gap.
 // A spacer ships as `<div>&nbsp;</div>`.
 export const stripEmptyTags: DomTransform = () => {
   return (document) => {
     const all = document.body.querySelectorAll('*')
+    const mathElements = collectMathElements(document)
 
     for (let i = all.length - 1; i >= 0; i--) {
       const element = all[i]
@@ -63,7 +82,7 @@ export const stripEmptyTags: DomTransform = () => {
         continue
       }
 
-      if (structuralTags.includes(tagName)) {
+      if (structuralTags.includes(tagName) || mathElements.has(element)) {
         continue
       }
 
