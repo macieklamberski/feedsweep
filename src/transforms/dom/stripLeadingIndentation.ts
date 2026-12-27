@@ -34,37 +34,23 @@ export const stripLeadingIndentation: DomTransform = () => {
         node = node.firstChild
       }
 
-      // Consecutive entities parse to adjacent text nodes, so one node never holds the whole run.
-      let combinedLeading = ''
-      const whitespaceNodes: Array<Text> = []
-      let boundaryNode = null
-      let boundaryLength = 0
-
-      while (isText(node)) {
-        const leading = leadingWhitespaceRegex.exec(node.data)?.[0] ?? ''
-        combinedLeading += leading
-
-        if (leading.length === node.data.length) {
-          whitespaceNodes.push(node)
-          node = node.nextSibling
-        } else {
-          boundaryNode = node
-          boundaryLength = leading.length
-          break
-        }
-      }
-
-      if (!nonCollapsingWhitespaceRegex.test(combinedLeading)) {
+      if (!isText(node)) {
         continue
       }
 
-      for (const whitespaceNode of whitespaceNodes) {
-        whitespaceNode.remove()
+      const leading = leadingWhitespaceRegex.exec(node.data)?.[0] ?? ''
+
+      if (!nonCollapsingWhitespaceRegex.test(leading)) {
+        continue
       }
 
-      if (boundaryNode) {
-        boundaryNode.data = boundaryNode.data.slice(boundaryLength)
+      // An empty text node left behind keeps the inline wrapper around it from counting as empty.
+      if (leading.length === node.data.length) {
+        node.remove()
+        continue
       }
+
+      node.data = node.data.slice(leading.length)
     }
   }
 }

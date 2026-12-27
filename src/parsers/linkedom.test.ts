@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { html, queryElement } from '../utils/tests.js'
+import { describeForEachParser, html, queryElement } from '../utils/tests.js'
 import { parseHtml } from './linkedom.js'
 
 describe('parseHtml', () => {
@@ -149,5 +149,15 @@ describe('parseHtml', () => {
 
       expect(document.body.innerHTML).toBe('')
     })
+  })
+})
+
+describeForEachParser('parseHtml text nodes', (parse) => {
+  it('should parse a run of character references into one text node', () => {
+    const { body } = parse('&nbsp;&nbsp;Salt &amp; pepper')
+    const texts = Array.from(body.childNodes).map((node) => node.textContent)
+    const expected = ['\u00a0\u00a0Salt & pepper']
+
+    expect(texts).toEqual(expected)
   })
 })

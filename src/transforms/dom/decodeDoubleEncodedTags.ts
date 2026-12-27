@@ -21,8 +21,6 @@ const escapedParagraphCloseRegex = /<\/p>\s*$/
 // HTML a feed generator entity-escaped twice, so its tags ship as visible text.
 export const decodeDoubleEncodedTags: DomTransform = () => {
   return (document) => {
-    document.body.normalize()
-
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     let tempDiv: HTMLDivElement | null = null
     // Collected first: jsdom ends the walk once replaceWith detaches its current node.

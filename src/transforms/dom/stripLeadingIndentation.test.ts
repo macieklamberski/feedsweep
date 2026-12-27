@@ -119,4 +119,11 @@ describeForEachParser('stripLeadingIndentation in the pipeline', (parseHtml) => 
 
     expect(await convert(value)).toEqualHtml(expected)
   })
+
+  it('should leave no space for an inline wrapper that holds only the indent', async () => {
+    const value = '<p><span>&nbsp;</span><span style="color: red">Lorem ipsum</span></p>'
+    const expected = '<p><span style="color: red">Lorem ipsum</span></p>'
+
+    expect(await convert(value)).toBe(expected)
+  })
 })

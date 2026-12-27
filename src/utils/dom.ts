@@ -283,6 +283,8 @@ const doctypeRegex = /<!doctype\b[^>]*>/gi
 // Parses markup that did not come from the document, such as decoded text or a feed field.
 export const setInnerHtml = (element: Element, html: string): void => {
   element.innerHTML = html.replace(doctypeRegex, '')
+  // linkedom makes a text node per character reference, which cuts a url at its `&amp;`.
+  element.normalize()
 }
 
 const removableWrappers = ['a', 'figure']

@@ -1121,6 +1121,15 @@ describeForEachParser('setInnerHtml', (parseHtml) => {
 
     expect(textContent).toBe('Kosakata alat kesehatan.')
   })
+
+  it('should parse a run of character references into one text node', () => {
+    const element = parseHtml('').createElement('div')
+    setInnerHtml(element, '&nbsp;&nbsp;Salt &amp; pepper')
+    const texts = Array.from(element.childNodes).map((node) => node.textContent)
+    const expected = ['\u00a0\u00a0Salt & pepper']
+
+    expect(texts).toEqual(expected)
+  })
 })
 
 describeForEachParser('removeWithEmptyWrappers', (parseHtml) => {
