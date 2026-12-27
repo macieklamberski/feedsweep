@@ -13,6 +13,7 @@ import {
   fixEscapedAmpersands,
   fixMalformedQuery,
   flashExtensions,
+  getQueryPairs,
   getQueryParam,
   imageExtensions,
   installerExtensions,
@@ -364,6 +365,21 @@ export const cleanLoadedUrl = (
   return hooks.cleanUrl(hooks.resolveUrl(url, context.baseUrl))
 }
 
+const readQueryPairs = (url: URL): Array<string> => {
+  return getQueryPairs(url).map(([name, value]) => `${name}=${value}`)
+}
+
+// A forum or a wiki names its page in the query, `viewtopic.php?p=12`, so two urls that each hold
+// a param the other lacks are two pages. One that only adds a param, such as `utm_source`, is not.
+const isSameQuery = (target: URL, page: URL): boolean => {
+  const targetPairs = new Set(readQueryPairs(target))
+  const pagePairs = new Set(readQueryPairs(page))
+  const [fewer, more] =
+    targetPairs.size < pagePairs.size ? [targetPairs, pagePairs] : [pagePairs, targetPairs]
+
+  return [...fewer].every((pair) => more.has(pair))
+}
+
 export const isSamePage = (
   href: string,
   pageUrl: string | undefined,
@@ -383,5 +399,7 @@ export const isSamePage = (
     return false
   }
 
-  return target.origin === page.origin && target.pathname === page.pathname
+  return (
+    target.origin === page.origin && target.pathname === page.pathname && isSameQuery(target, page)
+  )
 }

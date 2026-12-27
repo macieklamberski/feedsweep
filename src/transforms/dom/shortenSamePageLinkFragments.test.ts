@@ -57,6 +57,68 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
     })
   })
 
+  describe('with a query', () => {
+    const queryContext: TransformContext = {
+      ...baseContext,
+      baseUrl: 'https://example.com/forum/viewtopic.php?p=121494#p121494',
+    }
+
+    it('should keep a link to another post named in the query', async () => {
+      const value =
+        '<p><a href="https://example.com/forum/viewtopic.php?p=114472#p114472">quote</a></p>'
+
+      expect(await transform(value, queryContext)).toEqualHtml(value)
+    })
+
+    it('should keep a link that names its page by another param', async () => {
+      const value =
+        '<p><a href="https://example.com/forum/viewtopic.php?t=33950#p114472">topic</a></p>'
+
+      expect(await transform(value, queryContext)).toEqualHtml(value)
+    })
+
+    it('should shorten a link to the post the page query names', async () => {
+      const value =
+        '<p><a href="https://example.com/forum/viewtopic.php?p=121494#p121494">this post</a></p>'
+      const expected = '<p><a href="#p121494">this post</a></p>'
+
+      expect(await transform(value, queryContext)).toEqualHtml(expected)
+    })
+
+    it('should shorten a link whose params are in another order', async () => {
+      const value = '<p><a href="https://example.com/post?b=2&amp;a=1#sec">jump</a></p>'
+      const context: TransformContext = {
+        ...baseContext,
+        baseUrl: 'https://example.com/post?a=1&b=2',
+      }
+      const expected = '<p><a href="#sec">jump</a></p>'
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should shorten a link when only the page url carries a tracking param', async () => {
+      const value = '<p><a href="https://example.com/post#sec">jump</a></p>'
+      const context: TransformContext = {
+        ...baseContext,
+        baseUrl: 'https://example.com/post?utm_source=rss',
+      }
+      const expected = '<p><a href="#sec">jump</a></p>'
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should shorten a link when only the link carries a tracking param', async () => {
+      const value = '<p><a href="https://example.com/post?utm_source=rss#sec">jump</a></p>'
+      const context: TransformContext = {
+        ...baseContext,
+        baseUrl: 'https://example.com/post',
+      }
+      const expected = '<p><a href="#sec">jump</a></p>'
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+  })
+
   describe('with a matchUrlFn', () => {
     it('should shorten a same-page link only the matcher unwraps', async () => {
       const value =
