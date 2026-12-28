@@ -16,7 +16,7 @@ const hosts = ['livid.com']
 // video id next.
 const videoRoutes = ['watch', 'embed']
 
-const iframeSrcRegex = /<iframe\s[^<>]*?\bsrc="([^"]+)"/i
+const iframeSrcRegex = /<iframe\s(?:(?!<iframe\s)[^>])*?\bsrc="([^"]+)"/i
 
 export const lividResolveEmbed: ResolveUrlEmbed = (url, element) => {
   const segments = getPathSegments(url)

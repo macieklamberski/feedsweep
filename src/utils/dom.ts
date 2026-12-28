@@ -273,7 +273,7 @@ export const isBlockElement = (node: Node): boolean => {
 }
 
 export const isEmptyElement = (element: Element): boolean => {
-  return element.children.length === 0 && !hasText(element)
+  return !element.firstElementChild && !hasText(element)
 }
 
 // linkedom takes a <!DOCTYPE> met in a fragment as the document's doctype and splices it into the

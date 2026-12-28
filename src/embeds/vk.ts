@@ -47,7 +47,7 @@ const podcastCallRegex =
 const pollCallRegex =
   /VK\.Widgets\.(?<kind>Poll)\(\s*(?<elementQuote>["'])(?<element>[^"']+)\k<elementQuote>\s*,\s*\{[^{}]*\}\s*,\s*(?<itemQuote>["'])(?<item>[^"']+)\k<itemQuote>/g
 // The page's `VK.init` call, whose `apiId` `openapi.js` adds to every widget frame as `app`.
-const initCallRegex = /VK\.init\(\s*\{[^{}]*?\bapiId\s*:\s*(?<app>\d+)/
+const initCallRegex = /VK\.init\(\s*\{(?:(?!VK\.init\(\s*\{)[^}])*?\bapiId\s*:\s*(?<app>\d+)/
 
 // A video's own page, `/video{owner}_{video}`, which plays on the player with the same ids. The
 // signed owner tells it from `/videos{owner}`, `/video_ext.php` and `/video_embed`.
