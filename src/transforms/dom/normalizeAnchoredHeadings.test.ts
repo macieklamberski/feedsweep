@@ -427,6 +427,17 @@ describeForEachParser('normalizeAnchoredHeadings', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(value)
     })
 
+    it('should leave a link to the same section of another page named in the query', async () => {
+      const value =
+        '<h2><a href="https://example.com/w/index.php?title=Cats#History">History</a></h2>'
+      const context: TransformContext = {
+        ...baseContext,
+        baseUrl: 'https://example.com/w/index.php?title=Dogs',
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
     it('should leave an absolute link untouched when the base URL does not resolve', async () => {
       const value = '<h2><a href="https://example.com/post#intro">Intro</a></h2>'
       const context: TransformContext = {

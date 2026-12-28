@@ -156,6 +156,38 @@ describeForEachParser('removeTrackingPixels', (parseHtml) => {
       expect(await transform(value)).toEqualHtml('')
     })
 
+    it('should keep an opacity:0 image sized by its attributes', async () => {
+      const value = html`
+        <img
+          class="size-full td-animation-stack-type0-2"
+          src="https://example.com/wp-content/uploads/2020/01/product.jpg"
+          alt="Product"
+          width="600"
+          height="450"
+          style="user-select: text !important; opacity: 0;"
+        >
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should keep an opacity:0 image sized by its inline style', async () => {
+      const value = html`
+        <img
+          src="https://example.com/wp-content/uploads/2020/11/notice.jpg"
+          style="opacity: 0; width: 1454px; height: 2021px;"
+        >
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should remove an opacity:0 image that states no size', async () => {
+      const value = '<img src="https://example.com/photo.jpg" style="opacity:0">'
+
+      expect(await transform(value)).toEqualHtml('')
+    })
+
     it('should still remove a tracking-host image even with a real raster src', async () => {
       const value = '<img src="https://stats.wordpress.com/b.png" width="0" height="0">'
 

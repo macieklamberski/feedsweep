@@ -271,6 +271,10 @@ const specimens: Record<string, string | [string, string]> = {
     '<drupal-render-placeholder callback="comment.lazy_builders:renderLinks" arguments="0=node:1"></drupal-render-placeholder>',
   '.mcnPreviewText': '<span class="mcnPreviewText" style="display:none">Preview text</span>',
   '.tmblr-alt-text-helper': '<span class="tmblr-alt-text-helper">ALT</span>',
+  'a.image-slide-anchor > .v6-visually-hidden': [
+    '<a role="presentation" class="image-slide-anchor content-fill" href="https://images.squarespace-cdn.com/content/v1/644c5a15c84155070969cf4e/1779302484333-F2XACLNKFSHYBIGHX74X/photo.jpg"><span class="v6-visually-hidden">View fullsize</span><img class="thumb-image" alt="Place filling" src="https://images.squarespace-cdn.com/content/v1/644c5a15c84155070969cf4e/1779302484333-F2XACLNKFSHYBIGHX74X/photo.jpg"></a>',
+    '<a role="presentation" class="image-slide-anchor content-fill" href="https://images.squarespace-cdn.com/content/v1/644c5a15c84155070969cf4e/1779302484333-F2XACLNKFSHYBIGHX74X/photo.jpg"><img class="thumb-image" alt="Place filling" src="https://images.squarespace-cdn.com/content/v1/644c5a15c84155070969cf4e/1779302484333-F2XACLNKFSHYBIGHX74X/photo.jpg"></a>',
+  ],
   'img[src*="steamcommunity.com" i][src*="placeholder" i]':
     '<img src="https://cdn.steamcommunity.com/news/placeholder_video.gif">',
   'script[consent-original-src-_]':
@@ -884,6 +888,12 @@ describeForEachParser('stripNonContentElements', (parseHtml) => {
           <img src="https://www.paypal.com/en_US/i/btn/btn_donateCC_LG.gif" alt="Donate">
         </a>
       `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should keep a visually hidden heading outside a Squarespace gallery link', async () => {
+      const value = '<h2 class="v6-visually-hidden">Opening hours</h2><p>Monday to Friday</p>'
 
       expect(await transform(value)).toEqualHtml(value)
     })
