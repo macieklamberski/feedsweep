@@ -9,6 +9,8 @@ import {
   getUrlDimensions,
   getUrlSizeHint,
   getVideoThumbnail,
+  isPlaceholderText,
+  type PosterEvidence,
   parseSrcset,
   pickLargerImageUrl,
   sizeKeywordLiterals,
@@ -818,6 +820,37 @@ describeForEachParser('findPosterEvidence', (parseHtml) => {
     const value = 'https//example.com/media/interview.jpg'
 
     expect(findPosterEvidence(value, video)).toBe('stem')
+  })
+
+  const evidenceCases: Array<[string, PosterEvidence]> = [
+    ['https://example.com/media/interview-300x169.jpg', 'same'],
+    ['https://example.com/media/interview-1280.jpg', 'stem'],
+  ]
+
+  it.each(evidenceCases)(
+    'should tell the thumbnail from a file named like it in %s',
+    (value, expected) => {
+      const document = parseHtml(
+        '<video src="https://example.com/media/clip.mp4" poster="https://example.com/media/interview.jpg"></video>',
+      )
+      const video = document.querySelector('video') as Element
+
+      expect(findPosterEvidence(value, video)).toBe(expected)
+    },
+  )
+})
+
+describe('isPlaceholderText', () => {
+  const fileNames = ['1399918141', 'harbour_tour', 'harbour-tour', 'harbour.tour-2', 'Harbour.jpg']
+
+  it.each(fileNames)('should take %s for a file name', (value) => {
+    expect(isPlaceholderText(value, baseContext)).toBe(true)
+  })
+
+  const descriptions = ['Harbour', 'Docks in 1920', 'harbour-tour!']
+
+  it.each(descriptions)('should not take %s for a file name', (value) => {
+    expect(isPlaceholderText(value, baseContext)).toBe(false)
   })
 })
 

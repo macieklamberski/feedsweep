@@ -1567,6 +1567,77 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(value)
     })
 
+    it('should not inject an image enclosure named like the thumbnail of a player', async () => {
+      const value = html`
+        <div
+          data-embed-src="https://example.com/embed/42"
+          data-embed-thumbnail="https://example.com/uploads/harbour-tour-poster.jpg"
+        ></div>
+      `
+      const context = withEnclosures([
+        { url: 'https://example.com/uploads/harbour-tour.png', type: 'image/png' },
+      ])
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    it('should inject an image enclosure with a title of its own named like the thumbnail of a player', async () => {
+      const value = html`
+        <div
+          data-embed-src="https://example.com/embed/42"
+          data-embed-thumbnail="https://example.com/uploads/harbour-tour-poster.jpg"
+        ></div>
+      `
+      const context = withEnclosures([
+        {
+          url: 'https://example.com/uploads/harbour-tour.png',
+          type: 'image/png',
+          title: 'A map of the docks',
+        },
+      ])
+      const expected = html`
+        <img
+          src="https://example.com/uploads/harbour-tour.png"
+          alt="A map of the docks"
+          data-enclosure=""
+        >
+        <div
+          data-embed-src="https://example.com/embed/42"
+          data-embed-thumbnail="https://example.com/uploads/harbour-tour-poster.jpg"
+        ></div>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should inject a captioned image enclosure named like the thumbnail of a player', async () => {
+      const value = html`
+        <div
+          data-embed-src="https://example.com/embed/42"
+          data-embed-thumbnail="https://example.com/uploads/harbour-tour-poster.jpg"
+        ></div>
+      `
+      const context = withEnclosures([
+        {
+          url: 'https://example.com/uploads/harbour-tour.png',
+          type: 'image/png',
+          description: 'The docks as they stood in 1920.',
+        },
+      ])
+      const expected = html`
+        <figure>
+          <img src="https://example.com/uploads/harbour-tour.png" data-enclosure="">
+          <figcaption>The docks as they stood in 1920.</figcaption>
+        </figure>
+        <div
+          data-embed-src="https://example.com/embed/42"
+          data-embed-thumbnail="https://example.com/uploads/harbour-tour-poster.jpg"
+        ></div>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
     it('should inject an image enclosure beside a player whose thumbnail is another picture', async () => {
       const value = html`
         <div

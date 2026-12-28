@@ -523,6 +523,229 @@ describeForEachParser('assignVideoPosters', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
+  it('should keep an image with alt text named like the video poster', async () => {
+    const value = html`
+      <video
+        src="https://example.org/uploads/puzzle-playground.mp4"
+        poster="https://example.org/uploads/puzzle-playground-poster.jpg"
+      ></video>
+      <img
+        src="https://example.org/uploads/puzzle-playground.png"
+        alt="A blue shape-sorter puzzle board with four recesses."
+      >
+    `
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should keep an image with a caption named like the video poster', async () => {
+    const value = html`
+      <video
+        src="https://example.org/uploads/puzzle-playground.mp4"
+        poster="https://example.org/uploads/puzzle-playground-poster.jpg"
+      ></video>
+      <figure>
+        <img src="https://example.org/uploads/puzzle-playground.png">
+        <figcaption>A board to slot the shapes in.</figcaption>
+      </figure>
+    `
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should keep an image with a WordPress caption named like the video poster', async () => {
+    const value = html`
+      <video
+        src="https://example.org/uploads/puzzle-playground.mp4"
+        poster="https://example.org/uploads/puzzle-playground-poster.jpg"
+      ></video>
+      <div class="wp-caption">
+        <img src="https://example.org/uploads/puzzle-playground.png">
+        <p class="wp-caption-text">A board to slot the shapes in.</p>
+      </div>
+    `
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should keep an image with alt text named after the video file', async () => {
+    const value = html`
+      <video>
+        <source src="https://example.org/posts/extension-emails-1.mp4">
+      </video>
+      <img
+        src="https://example.org/posts/extension-emails-1.webp"
+        alt="The suggestions panel of the extension"
+      >
+    `
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should move an image whose figure captions the video too', async () => {
+    const value = html`
+      <figure>
+        <video src="https://example.org/uploads/com-sona.mp4"></video>
+        <img src="https://example.org/uploads/com-sona.png">
+        <figcaption>The band on stage.</figcaption>
+      </figure>
+    `
+    const expected = html`
+      <figure>
+        <video
+          src="https://example.org/uploads/com-sona.mp4"
+          poster="https://example.org/uploads/com-sona.png"
+        ></video>
+        <figcaption>The band on stage.</figcaption>
+      </figure>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  // The file name spelled as a title, the file name itself, and the title of the post.
+  const nameOnlyAlts = ['Com Sona', 'com-sona.png', 'An evening with the band']
+
+  it.each(nameOnlyAlts)('should move an image whose alt text is only %s', async (alt) => {
+    const value = html`
+      <video src="https://example.org/uploads/com-sona.mp4"></video>
+      <img
+        src="https://example.org/uploads/com-sona.png"
+        alt="${alt}"
+      >
+    `
+    const expected = html`
+      <video
+        src="https://example.org/uploads/com-sona.mp4"
+        poster="https://example.org/uploads/com-sona.png"
+      ></video>
+    `
+    const context: TransformContext = {
+      ...baseContext,
+      articleTitle: 'An evening with the band',
+    }
+
+    expect(await transform(value, context)).toEqualHtml(expected)
+  })
+
+  it('should keep an image named like a poster taken from the post', async () => {
+    const value = html`
+      <video src="https://example.org/posts/extension-emails-1.mp4"></video>
+      <img src="https://example.org/posts/extension-emails-1.png">
+      <img src="https://example.org/posts/extension-emails-1.webp">
+    `
+    const expected = html`
+      <video
+        src="https://example.org/posts/extension-emails-1.mp4"
+        poster="https://example.org/posts/extension-emails-1.png"
+      ></video>
+      <img src="https://example.org/posts/extension-emails-1.webp">
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should drop another size of an image it moved to the poster', async () => {
+    const value = html`
+      <video src="https://example.org/posts/interview.mp4"></video>
+      <img src="https://example.org/posts/interview.jpg">
+      <img
+        src="https://example.org/posts/interview-300x169.jpg"
+        alt="The minister at her desk"
+      >
+    `
+    const expected = html`
+      <video
+        src="https://example.org/posts/interview.mp4"
+        poster="https://example.org/posts/interview.jpg"
+      ></video>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should move an image whose caption is only the file name', async () => {
+    const value = html`
+      <video src="https://example.org/uploads/com-sona.mp4"></video>
+      <figure>
+        <img src="https://example.org/uploads/com-sona.png">
+        <figcaption>com-sona.png</figcaption>
+      </figure>
+    `
+    const expected = html`
+      <video
+        src="https://example.org/uploads/com-sona.mp4"
+        poster="https://example.org/uploads/com-sona.png"
+      ></video>
+      <figure>
+        <figcaption>com-sona.png</figcaption>
+      </figure>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should take no enclosure for the poster beside a described one named after the video', async () => {
+    const value = html`
+      <img
+        src="https://example.org/uploads/harbour-tour.png"
+        alt="A map of the docks"
+        data-enclosure=""
+      >
+      <img src="https://example.org/uploads/logo.png" data-enclosure="">
+      <video src="https://example.org/uploads/harbour-tour.mp4"></video>
+    `
+    const expected = html`
+      <img
+        src="https://example.org/uploads/harbour-tour.png"
+        alt="A map of the docks"
+      >
+      <img src="https://example.org/uploads/logo.png">
+      <video src="https://example.org/uploads/harbour-tour.mp4"></video>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should drop an image with alt text that is the video poster in another size', async () => {
+    const value = html`
+      <img
+        src="https://example.org/uploads/interview-300x169.jpg"
+        alt="The minister at her desk"
+      >
+      <video
+        src="https://example.org/uploads/clip.mp4"
+        poster="https://example.org/uploads/interview.jpg"
+      ></video>
+    `
+    const expected = html`
+      <video
+        src="https://example.org/uploads/clip.mp4"
+        poster="https://example.org/uploads/interview.jpg"
+      ></video>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should move an image with alt text whose url names the video id', async () => {
+    const value = html`
+      <img
+        src="https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg"
+        alt="The singer in a trench coat"
+      >
+      <div data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"></div>
+    `
+    const expected = html`
+      <div
+        data-embed-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+        data-embed-thumbnail="https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg"
+      ></div>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
   it('should be idempotent', async () => {
     const value = html`
       <img src="https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg">
@@ -547,6 +770,25 @@ describeForEachParser('assignVideoPosters under heuristics', (parseHtml) => {
       heuristics: true,
     })
   }
+
+  it('should keep a captioned image named like the video poster', async () => {
+    const value = html`
+      <video
+        controls
+        src="https://example.org/uploads/puzzle-playground.mp4"
+        poster="https://example.org/uploads/puzzle-playground-poster.jpg"
+      ></video>
+      <figure>
+        <img
+          src="https://example.org/uploads/puzzle-playground.png"
+          alt="A blue shape-sorter puzzle board with four recesses."
+        >
+        <figcaption>A board to slot the shapes in.</figcaption>
+      </figure>
+    `
+
+    expect(await convert(value, [])).toEqualHtml(value)
+  })
 
   it('should keep every photo of an archive item beside its video', async () => {
     const value = '<p>The Lesbian Avengers Eat Fire, Too</p>'
