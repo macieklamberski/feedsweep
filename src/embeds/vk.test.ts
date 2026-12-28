@@ -573,6 +573,21 @@ describeForEachParser('vkWidgetEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    // Each opening runs to no end, so every one of them could read on through the rest.
+    const openCalls = [
+      'VK.Widgets.Post("a',
+      'VK.Widgets.Podcast("a',
+      'VK.Widgets.Poll("a',
+      'VK.Widgets.Poll("a",{',
+      'VK.init({',
+    ]
+
+    it.each(openCalls)('should read a script repeating the unfinished call %s', async (call) => {
+      const value = `<div id="vk_post_1"></div><script>${call.repeat(900000 / call.length)}</script>`
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
     it('should drop an empty hash', async () => {
       const value = html`
         <div id="vk_playlist_-224301543_164"></div>
