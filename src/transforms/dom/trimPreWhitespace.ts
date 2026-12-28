@@ -1,7 +1,7 @@
 import type { DomTransform } from '../../types.js'
 import { isText, setInnerHtml } from '../../utils/dom.js'
 
-const trailingWhitespaceRegex = /\s+$/
+const trailingWhitespaceRegex = /(?<!\s)\s+$/
 const leadingBlankLinesRegex = /^(\s*\n)+/
 
 // innerHTML serializes U+00A0 as an entity, so `\s` alone never sees an nbsp indent.
