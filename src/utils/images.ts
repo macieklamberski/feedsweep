@@ -318,9 +318,10 @@ export type PosterEvidence = 'id' | 'stem' | 'same'
 const minimumKeyLength = 6
 
 const extensionRegex = /\.[a-z0-9]{2,5}$/i
-// A size or a rendition word a file name ends with: `-300x250`, `-poster`, `_std`.
+// The sizes and rendition words a file name ends with: `-300x250`, `-poster`, `_std`. A lookbehind
+// reads them from the end of the name, so a long run of them is read once.
 const renditionSuffixRegex =
-  /(?:[-_.]?(?:\d{2,4}x\d{0,4}|poster|thumb|thumbnail|preview|still|cover|original|std|hd|sd))+$/
+  /$(?<=(?<suffix>(?:[-_.]?(?:\d{2,4}x\d{0,4}|poster|thumb|thumbnail|preview|still|cover|original|std|hd|sd))+))/
 // A bare width, `-1280`, tells two renditions apart only when one name lacks it: on both names it
 // is as likely a gallery's sequence number, as in `photo-107` beside `photo-108`.
 const widthSuffixRegex = /^[-_]\d{3,4}$/
@@ -351,9 +352,10 @@ const createIdRegex = (id: string): RegExp => {
 // share `clip` while a gallery's `clip_2.jpg` stays apart.
 const getFileStem = (url: URL | undefined): string | undefined => {
   const fileName = decodeUrl(url?.pathname.split('/').at(-1) ?? '')
-  const stem = fileName.replace(extensionRegex, '').toLowerCase().replace(renditionSuffixRegex, '')
+  const name = fileName.replace(extensionRegex, '').toLowerCase()
+  const suffix = renditionSuffixRegex.exec(name)?.groups?.suffix ?? ''
 
-  return stem || undefined
+  return name.slice(0, name.length - suffix.length) || undefined
 }
 
 const getFolder = (url: URL | undefined): string | undefined => {
