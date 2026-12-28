@@ -842,6 +842,14 @@ describeForEachParser('prepareEnclosures', (parseHtml) => {
       expect(prepareUrls(enclosures)).toEqual(expected)
     })
 
+    it('should keep a long run of the text u0026 in a file name', () => {
+      const value = `https://example.com/clip-${'u0026'.repeat(60000)}.mp4`
+      const enclosures: Array<Enclosure> = [{ url: value, type: 'video/mp4' }]
+      const expected = [value]
+
+      expect(prepareUrls(enclosures)).toEqual(expected)
+    })
+
     it('should keep the text u0026 in a file name', () => {
       const enclosures: Array<Enclosure> = [
         {
