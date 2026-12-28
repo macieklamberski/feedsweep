@@ -20,9 +20,11 @@ import {
   isHostOrSubdomainOf,
   type MatchedUrl,
   type Nullish,
+  normalizeUrl,
   pageExtensions,
   parseMatchedUrl,
   parseUrl,
+  type ResolvedUrl,
   subtitleExtensions,
   trimUrlValues,
   videoExtensions,
@@ -364,6 +366,22 @@ export const cleanLoadedUrl = (
   return hooks.cleanUrl(hooks.resolveUrl(url, context.baseUrl))
 }
 
+// A forum or a wiki names its page in the query, `viewtopic.php?p=12`, so the query counts once the
+// caller's cleaner has taken the tracking params off.
+const buildPageKey = (url: Nullish<ResolvedUrl>, hooks: ComposedUrlHooks): string | undefined => {
+  const compared = hooks.matchUrl(hooks.cleanUrl(url))
+
+  if (!compared) {
+    return
+  }
+
+  return normalizeUrl(compared, {
+    stripFragment: true,
+    sortQueryParams: true,
+    stripEmptyQuery: true,
+  })
+}
+
 export const isSamePage = (
   href: string,
   pageUrl: string | undefined,
@@ -376,12 +394,7 @@ export const isSamePage = (
   // A caller can name its page as `example.com/post`.
   const resolvedPageUrl = hooks.resolveTypedUrl(pageUrl)
   const resolvedHref = hooks.resolveUrl(href, resolvedPageUrl)
-  const target = parseMatchedUrl(hooks.matchUrl(resolvedHref))
-  const page = parseMatchedUrl(hooks.matchUrl(resolvedPageUrl))
+  const pageKey = buildPageKey(resolvedPageUrl, hooks)
 
-  if (!target || !page) {
-    return false
-  }
-
-  return target.origin === page.origin && target.pathname === page.pathname
+  return pageKey !== undefined && buildPageKey(resolvedHref, hooks) === pageKey
 }
