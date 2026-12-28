@@ -580,6 +580,13 @@ describeForEachParser('onePixelOutWidgetMediaResolver', (parseHtml) => {
 
       expect(await extract(value)).toEqual(expected)
     })
+
+    it('should ignore a script repeating an unclosed call', async () => {
+      const calls = 'AudioPlayer.embed("audioplayer_1", {'.repeat(30000)
+      const value = `<p id="audioplayer_1">[audio player]</p><script>${calls}</script>`
+
+      expect(await extract(value)).toBeUndefined()
+    })
   })
 })
 
