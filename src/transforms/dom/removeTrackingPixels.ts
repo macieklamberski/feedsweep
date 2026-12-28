@@ -86,12 +86,17 @@ export const removeTrackingPixels: DomTransform = (context) => {
     const images = document.querySelectorAll('img')
 
     for (const image of images) {
-      if (isElementHidden(image) || hasZeroOpacity(image)) {
+      if (isElementHidden(image)) {
         image.remove()
         continue
       }
 
       const dimensions = getElementDimensions(image)
+
+      if (hasZeroOpacity(image) && !isContentSized(dimensions)) {
+        image.remove()
+        continue
+      }
 
       if (isPixelSized(dimensions) && !hasContentImageSignal(image, dimensions)) {
         image.remove()

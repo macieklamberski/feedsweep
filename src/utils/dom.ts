@@ -962,9 +962,8 @@ export const isElementHidden = (element: Element): boolean => {
   )
 }
 
-// Kept out of isElementHidden because it only means hidden on an image, where it is a
-// tracking-beacon trick. Elsewhere `opacity:0` is usually the first frame of a fade-in,
-// so the caller decides what it is looking at.
+// Kept out of isElementHidden, since `opacity:0` alone does not prove an element is hidden: a
+// script may fade it in. The caller weighs it against the rest, such as the size an image states.
 export const hasZeroOpacity = (element: Element): boolean => {
   return styles.number(element, 'opacity') === 0
 }
