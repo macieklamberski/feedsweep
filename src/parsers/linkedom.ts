@@ -55,8 +55,7 @@ const normalizeAttributeCase = (document: Document): void => {
 // after it lands inside the title.
 const svgOpenRegex = /<svg\b/gi
 const svgCloseRegex = /<\/svg>/gi
-const tagStartRegex = /<(?<name>[a-z][a-z0-9-]*)/gi
-const leadingWhitespaceRegex = /^\s/
+const svgSelfCloseRegex = /<([a-z][a-z0-9-]*)((?:\s[^<>]*)?)\/>/gi
 
 // Void HTML elements per the HTML spec. Inside <foreignObject> a `</br>` parses as a second <br>.
 const voidElements = [
@@ -74,43 +73,6 @@ const voidElements = [
   'track',
   'wbr',
 ]
-
-// A tag runs from its `<` to the first `>` after it, so markup is cut at each `>` and every piece
-// is read once.
-const expandSelfClosedTag = (piece: string): string => {
-  if (!piece.endsWith('/>')) {
-    return piece
-  }
-
-  for (const match of piece.matchAll(tagStartRegex)) {
-    const name = match.groups?.name ?? ''
-    const attributes = piece.slice(match.index + match[0].length, -2)
-
-    if (attributes && !leadingWhitespaceRegex.test(attributes)) {
-      continue
-    }
-
-    if (isAnyOf(name, voidElements)) {
-      return piece
-    }
-
-    return `${piece.slice(0, match.index)}<${name}${attributes}></${name}>`
-  }
-
-  return piece
-}
-
-const expandSelfClosedTags = (markup: string): string => {
-  let expanded = ''
-  let start = 0
-
-  for (let end = markup.indexOf('>'); end !== -1; end = markup.indexOf('>', start)) {
-    expanded += expandSelfClosedTag(markup.slice(start, end + 1))
-    start = end + 1
-  }
-
-  return `${expanded}${markup.slice(start)}`
-}
 
 const expandSvgSelfClose = (html: string): string => {
   let result = ''
@@ -143,7 +105,16 @@ const expandSvgSelfClose = (html: string): string => {
 
     const svgBlock = html.slice(open.index, svgCloseRegex.lastIndex)
 
-    const expanded = expandSelfClosedTags(svgBlock)
+    const expanded = svgBlock.replace(
+      svgSelfCloseRegex,
+      (tag, name: string, attributes: string) => {
+        if (isAnyOf(name, voidElements)) {
+          return tag
+        }
+
+        return `<${name}${attributes}></${name}>`
+      },
+    )
 
     result += `${html.slice(position, open.index)}${expanded}`
     position = svgCloseRegex.lastIndex

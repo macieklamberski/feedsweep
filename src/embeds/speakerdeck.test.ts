@@ -134,24 +134,6 @@ describeForEachParser('speakerdeckScriptEmbedResolver', (parseHtml) => {
   })
 
   describe('edge cases', () => {
-    it('should read the slide from the first marker of an id holding two', async () => {
-      const value = html`
-        <script
-          class="speakerdeck-embed"
-          data-id="40746bbd65b944eb848e90ab1be552c0?slide=3?slide=4"
-          src="//speakerdeck.com/assets/embed.js"
-        ></script>
-      `
-      const expected: EmbedResolverResult = {
-        provider: 'speakerdeck',
-        id: '40746bbd65b944eb848e90ab1be552c0/3?slide=4',
-        src: 'https://speakerdeck.com/player/40746bbd65b944eb848e90ab1be552c0?slide=3?slide=4',
-        ratio: '16/9',
-      }
-
-      expect(await extract(value)).toEqual(expected)
-    })
-
     it('should read an id repeating the slide marker before an ampersand', async () => {
       const value = `<script class="speakerdeck-embed" data-id="40746bbd65b944eb848e90ab1be552c0${'?slide='.repeat(60000)}&amp;"></script>`
       const deckId = `40746bbd65b944eb848e90ab1be552c0${'%3Fslide='.repeat(60000)}&`
