@@ -58,6 +58,10 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
   })
 
   describe('with a query', () => {
+    const stripUtmSource = (url: string) => {
+      return url.replace('?utm_source=rss', '')
+    }
+
     const queryContext: TransformContext = {
       ...baseContext,
       baseUrl: 'https://example.com/forum/viewtopic.php?p=121494#p121494',
@@ -101,10 +105,31 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
       const context: TransformContext = {
         ...baseContext,
         baseUrl: 'https://example.com/post?utm_source=rss',
+        cleanUrlFn: stripUtmSource,
       }
       const expected = '<p><a href="#sec">jump</a></p>'
 
       expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should keep a link with a tracking param when the caller has no cleaner', async () => {
+      const value = '<p><a href="https://example.com/post?utm_source=rss#sec">jump</a></p>'
+      const context: TransformContext = {
+        ...baseContext,
+        baseUrl: 'https://example.com/post',
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
+    it('should keep a link to another part of a post split over pages', async () => {
+      const value = '<p><a href="https://example.com/post?page=2#sec">jump</a></p>'
+      const context: TransformContext = {
+        ...baseContext,
+        baseUrl: 'https://example.com/post',
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
     })
 
     it('should shorten a link when only the link carries a tracking param', async () => {
@@ -112,6 +137,7 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
       const context: TransformContext = {
         ...baseContext,
         baseUrl: 'https://example.com/post',
+        cleanUrlFn: stripUtmSource,
       }
       const expected = '<p><a href="#sec">jump</a></p>'
 

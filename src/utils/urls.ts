@@ -13,7 +13,6 @@ import {
   fixEscapedAmpersands,
   fixMalformedQuery,
   flashExtensions,
-  getQueryPairs,
   getQueryParam,
   imageExtensions,
   installerExtensions,
@@ -21,9 +20,11 @@ import {
   isHostOrSubdomainOf,
   type MatchedUrl,
   type Nullish,
+  normalizeUrl,
   pageExtensions,
   parseMatchedUrl,
   parseUrl,
+  type ResolvedUrl,
   subtitleExtensions,
   trimUrlValues,
   videoExtensions,
@@ -365,19 +366,20 @@ export const cleanLoadedUrl = (
   return hooks.cleanUrl(hooks.resolveUrl(url, context.baseUrl))
 }
 
-const readQueryPairs = (url: URL): Array<string> => {
-  return getQueryPairs(url).map(([name, value]) => `${name}=${value}`)
-}
+// A forum or a wiki names its page in the query, `viewtopic.php?p=12`, so the query counts once the
+// caller's cleaner has taken the tracking params off.
+const buildPageKey = (url: Nullish<ResolvedUrl>, hooks: ComposedUrlHooks): string | undefined => {
+  const compared = hooks.matchUrl(hooks.cleanUrl(url))
 
-// A forum or a wiki names its page in the query, `viewtopic.php?p=12`, so two urls that each hold
-// a param the other lacks are two pages. One that only adds a param, such as `utm_source`, is not.
-const isSameQuery = (target: URL, page: URL): boolean => {
-  const targetPairs = new Set(readQueryPairs(target))
-  const pagePairs = new Set(readQueryPairs(page))
-  const [fewer, more] =
-    targetPairs.size < pagePairs.size ? [targetPairs, pagePairs] : [pagePairs, targetPairs]
+  if (!compared) {
+    return
+  }
 
-  return [...fewer].every((pair) => more.has(pair))
+  return normalizeUrl(compared, {
+    stripFragment: true,
+    sortQueryParams: true,
+    stripEmptyQuery: true,
+  })
 }
 
 export const isSamePage = (
@@ -392,14 +394,7 @@ export const isSamePage = (
   // A caller can name its page as `example.com/post`.
   const resolvedPageUrl = hooks.resolveTypedUrl(pageUrl)
   const resolvedHref = hooks.resolveUrl(href, resolvedPageUrl)
-  const target = parseMatchedUrl(hooks.matchUrl(resolvedHref))
-  const page = parseMatchedUrl(hooks.matchUrl(resolvedPageUrl))
+  const pageKey = buildPageKey(resolvedPageUrl, hooks)
 
-  if (!target || !page) {
-    return false
-  }
-
-  return (
-    target.origin === page.origin && target.pathname === page.pathname && isSameQuery(target, page)
-  )
+  return pageKey !== undefined && buildPageKey(resolvedHref, hooks) === pageKey
 }
