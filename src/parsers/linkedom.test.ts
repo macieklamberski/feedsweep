@@ -117,6 +117,25 @@ describe('parseHtml', () => {
       expect(parentTagName).toBe('svg')
     })
 
+    it('should keep a path beside a self-closing tag with a prefixed name', () => {
+      const document = parseHtml('<svg><sodipodi:namedview /><path d="M0 0" /></svg>')
+      const parentTagName = queryElement(document, 'path').parentElement?.tagName.toLowerCase()
+
+      expect(parentTagName).toBe('svg')
+    })
+
+    it('should read a tag holding a long run of spaces', () => {
+      const document = parseHtml(`<svg><path${' '.repeat(400000)}></path></svg>`)
+
+      expect(document.querySelectorAll('path')).toHaveLength(1)
+    })
+
+    it('should read an svg repeating an unclosed tag', () => {
+      const document = parseHtml(`<svg>${'<a '.repeat(130000)}</svg>`)
+
+      expect(document.querySelectorAll('svg')).toHaveLength(1)
+    })
+
     it('should expand an svg before an unclosed one', () => {
       const document = parseHtml('<svg><title /><path d="M0 0" /></svg><svg><title />')
       const parentTagName = queryElement(document, 'path').parentElement?.tagName.toLowerCase()
