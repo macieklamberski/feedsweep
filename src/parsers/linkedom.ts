@@ -55,7 +55,7 @@ const normalizeAttributeCase = (document: Document): void => {
 // after it lands inside the title.
 const svgOpenRegex = /<svg\b/gi
 const svgCloseRegex = /<\/svg>/gi
-const svgSelfCloseRegex = /<([a-z][a-z0-9-]*)((?:\s[^>]*)?)\s*\/>/gi
+const svgSelfCloseRegex = /<([a-z][a-z0-9-]*)((?:\s[^>]*?)?)(\/?)>/gi
 
 // Void HTML elements per the HTML spec. Inside <foreignObject> a `</br>` parses as a second <br>.
 const voidElements = [
@@ -107,8 +107,8 @@ const expandSvgSelfClose = (html: string): string => {
 
     const expanded = svgBlock.replace(
       svgSelfCloseRegex,
-      (tag, name: string, attributes: string) => {
-        if (isAnyOf(name, voidElements)) {
+      (tag, name: string, attributes: string, slash: string) => {
+        if (!slash || isAnyOf(name, voidElements)) {
           return tag
         }
 

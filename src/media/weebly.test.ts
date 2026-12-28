@@ -62,6 +62,65 @@ describeForEachParser('weeblyVideoMediaResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should skip an uploads url with a quote inside it', async () => {
+      const value = html`
+        <div class="wsite-video-wrapper wsite-video-height-282">
+          <div
+            id="wsite-video-container-807467334470573958"
+            class="wsite-video-container"
+          >
+            <iframe
+              frameborder="0"
+              id="video-iframe-807467334470573958"
+              src="about:blank"
+            ></iframe>
+            <style>#video-iframe-807467334470573958{ background: url(//www.weebly.com/uploads/b/1/clip'176.png); } #wsite-video-container-807467334470573958{ background: url(//www.weebly.com/uploads/b/1/clip_176.jpg); }</style>
+          </div>
+        </div>
+      `
+      const expected: MediaResolverResult = {
+        tag: 'video',
+        src: '//www.weebly.com/uploads/b/1/clip_176.mp4',
+        poster: '//www.weebly.com/uploads/b/1/clip_176.jpg',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read a quoted poster after a css url that never closes', async () => {
+      const value = html`
+        <div class="wsite-video-wrapper wsite-video-height-282">
+          <div
+            id="wsite-video-container-807467334470573958"
+            class="wsite-video-container"
+          >
+            <iframe
+              frameborder="0"
+              id="video-iframe-807467334470573958"
+              src="about:blank"
+            ></iframe>
+            <style>#video-iframe-807467334470573958{ background: url('//cdn2.editmysite.com/images/play.png'; } #wsite-video-container-807467334470573958{ background: url('//www.weebly.com/uploads/b/1/clip_176.jpg'); }</style>
+          </div>
+        </div>
+      `
+      const expected: MediaResolverResult = {
+        tag: 'video',
+        src: '//www.weebly.com/uploads/b/1/clip_176.mp4',
+        poster: '//www.weebly.com/uploads/b/1/clip_176.jpg',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    const openUrls = ['url(', 'url(/uploads/', '/uploads/']
+
+    it.each(openUrls)('should read a style repeating %s in an unclosed url', async (text) => {
+      const styleText = `#a { background: url(${text.repeat(600000 / text.length)}; }`
+      const value = `<div class="wsite-video-wrapper"><style>${styleText}</style></div>`
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
     it('should drop the site origin concatenated onto the poster', async () => {
       const value = html`
         <div class="wsite-video-wrapper wsite-video-height-282">

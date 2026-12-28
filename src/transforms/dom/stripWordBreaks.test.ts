@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { parseHtml } from '../../parsers/linkedom.js'
 import type { TransformContext } from '../../types.js'
 import { baseContext, describeForEachParser, queryElement } from '../../utils/tests.js'
 import { applyDomTransforms } from '../../utils/transforms.js'
@@ -47,6 +48,34 @@ describeForEachParser('stripWordBreaks', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(value)
     })
 
+    it('should merge the text of nested elements that each hold a wbr', async () => {
+      const value = '<p>one<wbr>two<b>three<wbr>four</b><wbr>five</p>'
+      const document = parseHtml(value)
+      const expected = ['onetwo', 'threefour', 'five']
+
+      await applyDomTransforms(document, [stripWordBreaks(baseContext)])
+
+      const paragraph = queryElement(document, 'p')
+      const texts = [
+        paragraph.firstChild,
+        queryElement(document, 'b').firstChild,
+        paragraph.lastChild,
+      ]
+
+      expect(texts.map((node) => node?.textContent)).toEqual(expected)
+    })
+
+    it('should remove every wbr of a long paragraph', async () => {
+      const document = parseHtml(`<p>${'a<wbr>'.repeat(50000)}</p>`)
+      const expected = 50000
+
+      await applyDomTransforms(document, [stripWordBreaks(baseContext)])
+
+      const text = queryElement(document, 'p').firstChild?.textContent
+
+      expect(text).toHaveLength(expected)
+    })
+
     it('should be idempotent', async () => {
       const value = '<p>https://youtu.be/<wbr>HnLpU5vd5rI</p>'
       const once = await transform(value)
@@ -54,5 +83,25 @@ describeForEachParser('stripWordBreaks', (parseHtml) => {
 
       expect(twice).toEqualHtml(once)
     })
+  })
+})
+
+// linkedom only: jsdom's parser is itself superlinear in nesting depth.
+describe('stripWordBreaks with deep nesting', () => {
+  it('should remove a wbr at every level', async () => {
+    const document = parseHtml(`${'<b>a<wbr>'.repeat(20000)}${'</b>'.repeat(20000)}`)
+
+    await applyDomTransforms(document, [stripWordBreaks(baseContext)])
+
+    expect(document.querySelectorAll('wbr')).toHaveLength(0)
+  })
+
+  it('should merge the text of many elements inside one nested element', async () => {
+    const elements = '<b>one<wbr>two</b>'.repeat(120000)
+    const document = parseHtml(`${'<i>'.repeat(20000)}${elements}${'</i>'.repeat(20000)}`)
+
+    await applyDomTransforms(document, [stripWordBreaks(baseContext)])
+
+    expect(queryElement(document, 'b').firstChild?.textContent).toBe('onetwo')
   })
 })

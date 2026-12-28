@@ -21,7 +21,8 @@ const enclosureKinds = ['audio', 'video', 'image'] as const
 
 // A JSON-escaped `&` that lost its backslash, `\u0026` or `\u0026amp;` without its semicolon,
 // anywhere after the `?`. A file name can carry the text `u0026` as written.
-const strippedJsonAmpersandRegex = /(?<=\?.*)u0026(?:amp)?/g
+const strippedJsonAmpersandRegex = /u0026(?:amp)?/g
+const queryTextRegex = /\?.*/g
 const playableTypeRegex = /^(?:audio|video)\//i
 
 // The server never sees a url's hash, so a file's hash cannot name another file. A player page's
@@ -402,7 +403,7 @@ export const readEnclosure = (
   let url = extracted.url
 
   if (isString(url)) {
-    url = url.replace(strippedJsonAmpersandRegex, '&')
+    url = url.replace(queryTextRegex, (query) => query.replace(strippedJsonAmpersandRegex, '&'))
   }
 
   const { resolveUrl } = getUrlHooks(context)

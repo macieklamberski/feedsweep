@@ -107,7 +107,7 @@ const shortcodes = toMap(mergeEmojiNames([{ name: 'shortcodes', names: emojiShor
 // Applied to a filename in turn: the query and hash split, then the stock-file, icon-set and
 // resolution markers that are not part of the name.
 export const queryOrHashRegex = /[?#]/
-const proxiedFileRegex = /#(https?:\/\/.+)$/
+const proxiedFileRegex = /#(https?:\/\/.+)$/s
 const namePrefixRegex = /^(?:default_|face-|smiley-|sf-)/
 const nameVariantRegex = /@[0-9]+x$/
 

@@ -11,7 +11,7 @@ const captionBoundaryTags = ['figure', 'body']
 const captionAnchor = (figcaption: Element): Element => {
   let anchor = figcaption
 
-  while (anchor.parentElement && anchor.parentElement.children.length === 1) {
+  while (anchor.parentElement && !anchor.previousElementSibling && !anchor.nextElementSibling) {
     const parent = anchor.parentElement
 
     if (captionBoundaryTags.includes(parent.tagName.toLowerCase())) {

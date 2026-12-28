@@ -122,6 +122,14 @@ describe('resolveEmojiImage', () => {
     })
   })
 
+  it('should read a src repeating a proxied file before a line break', () => {
+    const image = getImage(
+      `<img src="https://example.com/smilies/a${'#https://'.repeat(50000)}\nb.png" alt="">`,
+    )
+
+    expect(resolveEmojiImage(image, { isStrong: false, names: mixedNames })).toBeUndefined()
+  })
+
   it('should convert a codepoint filename in a mixed set', () => {
     const image = getImage('<img src="https://example.com/smilies/1f600.png" alt="">')
 

@@ -250,6 +250,12 @@ describeForEachParser('mergeWrappedCaptionText', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
+  it('should leave a wrapper holding many figcaptions as it is', async () => {
+    const value = `<figure><div>${'<figcaption>Credit</figcaption>'.repeat(20000)}</div></figure>`
+
+    expect(await transform(value)).toBe(value)
+  })
+
   it('should be idempotent', async () => {
     const value = html`
       <figure>

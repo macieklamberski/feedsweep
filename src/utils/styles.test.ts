@@ -327,6 +327,13 @@ describeForEachParser('number', (parseHtml) => {
     expect(styles.number(element, 'opacity')).toBeUndefined()
   })
 
+  it('should ignore a long run of digits carrying a unit', () => {
+    const document = parseHtml(`<div style="opacity: ${'1'.repeat(200000)}px"></div>`)
+    const element = queryElement(document, 'div')
+
+    expect(styles.number(element, 'opacity')).toBeUndefined()
+  })
+
   it('should return undefined when the property is not stated', () => {
     const document = parseHtml('<div style="color: red"></div>')
     const element = queryElement(document, 'div')

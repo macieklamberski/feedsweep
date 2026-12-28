@@ -132,6 +132,15 @@ describeForEachParser('wrapCargoGalleryImages', (parseHtml) => {
     })
   })
 
+  it('should wrap a link holding many images once', async () => {
+    const image = '<img src="https://freight.cargo.site/i/aaa/piece.jpg">'
+    const value = `<a href="/project">${image.repeat(20000)}</a>`
+    const expected =
+      '<figure><a href="/project"><img src="https://freight.cargo.site/i/aaa/piece.jpg"><img'
+
+    expect(await transform(value)).toStartWith(expected)
+  })
+
   it('should be idempotent', async () => {
     const value =
       'Delta<img src="https://freight.cargo.site/i/aaa/1.jpg"><img src="https://freight.cargo.site/i/bbb/2.jpg">'

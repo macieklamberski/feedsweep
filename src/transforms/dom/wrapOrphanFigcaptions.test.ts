@@ -208,6 +208,12 @@ describeForEachParser('wrapOrphanFigcaptions', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should leave a long run of captions with no media as it is', async () => {
+    const value = '<figcaption>Caption</figcaption>'.repeat(40000)
+
+    expect(await transform(value)).toBe(value)
+  })
+
   it('should be idempotent', async () => {
     const value = html`
       <p><img src="checks-catalog.png"></p>

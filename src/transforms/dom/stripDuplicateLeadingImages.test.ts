@@ -305,6 +305,14 @@ describeForEachParser('stripDuplicateLeadingImages', (parseHtml) => {
     expect(await transform(value, context)).toEqualHtml(value)
   })
 
+  it('should keep one image of a long run', async () => {
+    const image = '<img src="https://example.com/uploads/photo.jpg">'
+    const value = `${image.repeat(20000)}<p>Content</p>`
+    const expected = '<img src="https://example.com/uploads/photo.jpg"><p>Content</p>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
   it('should be idempotent', async () => {
     const value = html`
       <img src="https://example.com/uploads/photo.jpg">

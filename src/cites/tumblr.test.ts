@@ -142,6 +142,18 @@ describeForEachParser('tumblrCiteResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should read an anchor text holding a long run of slashes', async () => {
+      const title = `${'/'.repeat(300000)}a`
+      const value = `<p class="npf_link" data-npf='{"type":"link","url":"https://example.com/post"}'><a href="https://example.com/post">${title}</a></p>`
+      const expected: CiteResolverResult = {
+        provider: 'tumblr',
+        url: 'https://example.com/post',
+        title,
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should fall back to the anchor when payload fields are not strings', async () => {
       const value = html`
         <p

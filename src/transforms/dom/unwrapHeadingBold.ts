@@ -49,12 +49,15 @@ export const unwrapHeadingBold: DomTransform = () => {
       let bold = soleContentElement(heading)
 
       while (bold && boldTags.includes(bold.localName)) {
+        // What stands beside the bold is ignorable, so only its own children matter.
+        const nested = soleContentElement(bold)
+
         while (bold.firstChild) {
           heading.insertBefore(bold.firstChild, bold)
         }
 
         bold.remove()
-        bold = soleContentElement(heading)
+        bold = nested
       }
     }
   }

@@ -8,7 +8,9 @@ import {
   completeNestedHost,
   escapeNestedQuery,
   getUrlHooks,
+  isMediaWikiFilePage,
   parseHostedUrl,
+  parseMediaWikiFileName,
   parseUrlOnHosts,
   parseWrittenUrl,
   repairCarrierUrl,
@@ -265,6 +267,22 @@ describe('escapeNestedQuery', () => {
     const value = `https://example.com/player?${'a=b/'.repeat(50_000)}`
 
     expect(escapeNestedQuery(value)).toBe(value)
+  })
+})
+
+describe('isMediaWikiFilePage', () => {
+  it('should refuse a path that goes on past a long run of colons', () => {
+    const value = `https://example.com/wiki/${':'.repeat(200000)}/clip.webm`
+
+    expect(isMediaWikiFilePage(value)).toBe(false)
+  })
+})
+
+describe('parseMediaWikiFileName', () => {
+  it('should refuse a path that goes on past a long run of colons', () => {
+    const value = `https://example.com/wiki/${':'.repeat(200000)}/index.php`
+
+    expect(parseMediaWikiFileName(value)).toBeUndefined()
   })
 })
 

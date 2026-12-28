@@ -1502,6 +1502,17 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
+    it('should caption an image enclosure that opens on a long number', async () => {
+      const value = '<p>Content</p>'
+      const description = `${'1'.repeat(200000)} boats`
+      const context = withEnclosures([
+        { url: 'https://example.com/photo.jpg', type: 'image/jpeg', description },
+      ])
+      const expected = '1 boats</figcaption></figure><p>Content</p>'
+
+      expect(await transform(value, context)).toEndWith(expected)
+    })
+
     it('should be idempotent over a captioned image enclosure', async () => {
       const value = '<p>Content</p>'
       const context = withEnclosures([

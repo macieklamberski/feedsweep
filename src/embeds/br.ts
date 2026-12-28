@@ -15,7 +15,9 @@ const mediaTokenRegex = /av:[^/]+$/
 
 const brResolveEmbed: ResolveUrlEmbed = (url) => {
   const [section, route, slot] = getPathSegments(url)
-  const token = mediaTokenRegex.exec(decodePathSegment(slot) ?? '')?.[0]
+  // An encoded slash decodes into the slot, and the token stands behind the last one.
+  const name = decodePathSegment(slot)?.split('/').at(-1)
+  const token = mediaTokenRegex.exec(name ?? '')?.[0]
 
   if (!isAnyOf(section, 'mediathek') || !isAnyOf(route, 'embed') || !token) {
     return

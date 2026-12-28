@@ -89,6 +89,15 @@ describeForEachParser('rebuildExternalVideoEmbeds', (parseHtml) => {
   })
 
   describe('edge cases', () => {
+    it('should read a script repeating an unclosed config', async () => {
+      const value = html`
+        <script>${'extVideoConfig={'.repeat(90000)}</script>
+        <script src="https://blog.seesaa.jp/contents/js/external_video.js"></script>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
     it('should be idempotent', async () => {
       const value = html`
         <script>extVideoConfig = {"width":"480","height":"320","url":"https://www.youtube.com/watch?v=yoOT0NiydEA"};</script>

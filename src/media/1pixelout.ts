@@ -109,7 +109,12 @@ export const onePixelOutWidgetMediaResolver: WidgetResolver = {
 
     // The call sits in a script beside the mount, or beside a wrapper around it.
     for (const script of element.ownerDocument.querySelectorAll('script')) {
-      for (const [, id, options] of script.textContent?.matchAll(embedCallRegex) ?? []) {
+      const code = script.textContent ?? ''
+      // Every call before the last `}` closes, so none is read to the end of the script and
+      // refused.
+      const calls = code.slice(0, code.lastIndexOf('}') + 1).matchAll(embedCallRegex)
+
+      for (const [, id, options] of calls) {
         if (id !== mountId) {
           continue
         }

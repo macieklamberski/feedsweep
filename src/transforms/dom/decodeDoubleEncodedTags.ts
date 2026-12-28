@@ -18,6 +18,15 @@ const opaqueTags = new Set(['code', 'pre', 'noscript', ...rawTextElements])
 const escapedParagraphOpenRegex = /^\s*<p>/
 const escapedParagraphCloseRegex = /<\/p>\s*$/
 
+// Shows the tags inside a code sample as text. A sample nested in it becomes part of that text.
+const showTagsAsText = (element: Element, nested: Set<Element>): void => {
+  for (const inner of element.querySelectorAll(element.localName)) {
+    nested.add(inner)
+  }
+
+  element.textContent = element.innerHTML
+}
+
 // HTML a feed generator entity-escaped twice, so its tags ship as visible text.
 export const decodeDoubleEncodedTags: DomTransform = () => {
   return (document) => {
@@ -51,14 +60,18 @@ export const decodeDoubleEncodedTags: DomTransform = () => {
 
       setInnerHtml(tempDiv, node.data)
 
+      const nested = new Set<Element>()
+
       // An escaped <pre> or <code> is a code sample, so the tags inside it are meant as text.
       for (const element of tempDiv.querySelectorAll('code')) {
-        element.textContent = element.innerHTML
+        if (!nested.has(element)) {
+          showTagsAsText(element, nested)
+        }
       }
 
       for (const element of tempDiv.querySelectorAll('pre')) {
-        if (!element.querySelector('code')) {
-          element.textContent = element.innerHTML
+        if (!nested.has(element) && !element.querySelector('code')) {
+          showTagsAsText(element, nested)
         }
       }
 

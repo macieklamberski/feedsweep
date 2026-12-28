@@ -28,17 +28,13 @@ const pickRemovableIndex = (firstSrc: string, secondSrc: string): number => {
 // A feed that prepends the featured image shows it twice when the post already opens with it.
 // WordPress feed plugins prepend it, and phpBB, EC-CUBE, Hexo and Drupal produce the same pair.
 export const stripDuplicateLeadingImages: DomTransform = (context) => (document) => {
-  // A single query leaves two of a run of three identical leading images.
-  while (true) {
-    const images = document.querySelectorAll('img[src]')
+  const [leading, ...rest] = document.querySelectorAll('img[src]')
+  let first = leading
 
-    if (images.length < 2) {
-      return
-    }
-
-    // Widening past the second image deletes a photo the author repeats beside its discussion.
-    const firstSrc = images[0].getAttribute('src') ?? ''
-    const secondSrc = images[1].getAttribute('src') ?? ''
+  // Going on past an image that differs deletes a photo the author repeats beside its discussion.
+  for (const second of rest) {
+    const firstSrc = first.getAttribute('src') ?? ''
+    const secondSrc = second.getAttribute('src') ?? ''
     const firstKey = getImageFingerprint(firstSrc, context)
     const secondKey = getImageFingerprint(secondSrc, context)
 
@@ -46,6 +42,12 @@ export const stripDuplicateLeadingImages: DomTransform = (context) => (document)
       return
     }
 
-    removeWithEmptyWrappers(images[pickRemovableIndex(firstSrc, secondSrc)])
+    if (pickRemovableIndex(firstSrc, secondSrc) === 0) {
+      removeWithEmptyWrappers(first)
+      first = second
+      continue
+    }
+
+    removeWithEmptyWrappers(second)
   }
 }

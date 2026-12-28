@@ -87,8 +87,9 @@ export const isFileName = (value: string): boolean => {
 // A MediaWiki file page sits at `/wiki/File:Clip.webm`, so its path ends in the media's own
 // extension while the response is HTML. Feeds carry the colon percent-encoded too, and the
 // `/w/index.php?title=File:Clip.webm` spelling moves the namespace into the query.
-const filePagePathRegex = /\/wiki\/[^/?#]*(?::|%3A)[^/?#]*$/i
-const filePageNameRegex = /\/wiki\/[^/?#]*?(?::|%3A)([^/?#]+)$/i
+// The lookahead refuses a path that goes on past the name before any colon is tried.
+const filePagePathRegex = /\/wiki\/(?=[^/?#]*$)[^/?#]*?(?::|%3A)[^/?#]*$/i
+const filePageNameRegex = /\/wiki\/(?=[^/?#]*$)[^/?#]*?(?::|%3A)([^/?#]+)$/i
 
 export const isMediaWikiFilePage = (value: string): boolean => {
   const path = value.split(queryOrHashRegex)[0]

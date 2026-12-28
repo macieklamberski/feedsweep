@@ -1111,6 +1111,14 @@ describeForEachParser('setInnerHtml', (parseHtml) => {
     expect(textContent).toBe('Kosakata alat kesehatan.')
   })
 
+  it('should parse markup before a repeated doctype that never closes', () => {
+    const element = parseHtml('').createElement('div')
+    setInnerHtml(element, `<p>Kosakata alat kesehatan.</p>${'<!doctype '.repeat(110000)}`)
+    const paragraph = element.querySelector('p')
+
+    expect(paragraph?.textContent).toBe('Kosakata alat kesehatan.')
+  })
+
   it('should parse markup that follows a doctype with a public identifier', () => {
     const element = parseHtml('').createElement('div')
     setInnerHtml(

@@ -4,11 +4,16 @@ import type { DomTransform } from '../../types.js'
 // Email clients emit `youtu.be/<wbr>{id}` for long links.
 export const stripWordBreaks: DomTransform = () => {
   return (document) => {
-    for (const wbr of Array.from(document.getElementsByTagName('wbr'))) {
-      const parent = wbr.parentElement
+    const wbrs = Array.from(document.getElementsByTagName('wbr'))
 
-      wbr.remove()
-      parent?.normalize()
+    if (wbrs.length === 0) {
+      return
     }
+
+    for (const wbr of wbrs) {
+      wbr.remove()
+    }
+
+    document.body.normalize()
   }
 }

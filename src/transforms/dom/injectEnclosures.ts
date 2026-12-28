@@ -43,7 +43,7 @@ const placeholderCaptions = [
 const mediaTags = ['audio', 'video'] as const
 
 // A single token holding a digit, an underscore or a hyphen: an upload's file name.
-const fileNameRegex = /^[\w.-]*[\d_-][\w.-]*$/
+const fileNameRegex = /^[a-z.]*[\d_-][\w.-]*$/i
 
 // The audio and video enclosure branches below produce the native element for a media result.
 const resolveEnclosure = (
