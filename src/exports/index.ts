@@ -50,6 +50,7 @@ export { markTimestamps, parseTimestampSeconds } from '../transforms/dom/markTim
 export { mergeConsecutiveOneLinerPres } from '../transforms/dom/mergeConsecutiveOneLinerPres.js'
 export { mergeFragmentedLists } from '../transforms/dom/mergeFragmentedLists.js'
 export { mergeWrappedCaptionText } from '../transforms/dom/mergeWrappedCaptionText.js'
+export { movePostOutOfPictures } from '../transforms/dom/movePostOutOfPictures.js'
 export { neutralizeUnsafeUrls } from '../transforms/dom/neutralizeUnsafeUrls.js'
 export { normalizeAnchoredHeadings } from '../transforms/dom/normalizeAnchoredHeadings.js'
 export { proxyAssetUrls } from '../transforms/dom/proxyAssetUrls.js'

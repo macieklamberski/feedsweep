@@ -40,6 +40,7 @@ import { markTimestamps } from '../transforms/dom/markTimestamps.js'
 import { mergeConsecutiveOneLinerPres } from '../transforms/dom/mergeConsecutiveOneLinerPres.js'
 import { mergeFragmentedLists } from '../transforms/dom/mergeFragmentedLists.js'
 import { mergeWrappedCaptionText } from '../transforms/dom/mergeWrappedCaptionText.js'
+import { movePostOutOfPictures } from '../transforms/dom/movePostOutOfPictures.js'
 import { neutralizeUnsafeUrls } from '../transforms/dom/neutralizeUnsafeUrls.js'
 import { normalizeAnchoredHeadings } from '../transforms/dom/normalizeAnchoredHeadings.js'
 import { proxyAssetUrls } from '../transforms/dom/proxyAssetUrls.js'
@@ -124,6 +125,10 @@ export const defaultStandardDomTransforms: Array<DomTransform> = [
   // kind, so every pass below (comment and hidden-element stripping, the rebuilds and
   // convertWidgets) has to see it.
   surfaceParkedMarkup,
+
+  // Runs after the two passes above, which can write a <picture>, and before every pass that reads
+  // one, so none of them takes the post for part of the image.
+  movePostOutOfPictures,
   stripComments,
 
   // Runs before stripHiddenElements, which deletes an album div the plugin hides with inline

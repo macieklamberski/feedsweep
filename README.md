@@ -41,6 +41,7 @@ Inventory of every transform exported from the package. Most are enabled by defa
 | `fixLazyAudios` | Promote a lazy `<audio>` src to real `src` |
 | `fixDropboxMediaUrls` | Force `raw=1` on a Dropbox share URL used as a media `src`, so it serves the file and not the preview page |
 | `convertLazyImageContainers` | Convert a container parking an image URL in a lazy attribute into a real `<img>` |
+| `movePostOutOfPictures` | Move text and blocks out of a `<picture>` and behind it, so a tag the feed never closes doesn't take the rest of the post |
 | `flattenPictureElements` | Collapse `<picture>` to one `<img>`, keeping the best modern-format source |
 | `hoistFigcaptionFromAnchor` | Move a `<figcaption>` out of the figure's click-through link |
 | `wrapOrphanFigcaptions` | Wrap an image and its detached `<figcaption>` in a `<figure>` |
