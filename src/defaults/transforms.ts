@@ -228,11 +228,6 @@ export const defaultStandardDomTransforms: Array<DomTransform> = [
   convertGiphyEmbeds,
   convertSmartframeEmbeds,
 
-  // Recovers a real <img> from a lazy-image container (a media-less <div>/<figure>
-  // carrying an image-shaped lazy src) before the image transforms run, so the
-  // resulting <img> is dimensioned and proxied like any other.
-  convertLazyImageContainers,
-
   // fixLazyImages resolves the real src before resolveMediaDimensions reads a size from
   // the URL; resolveMediaDimensions runs before flattenPictureElements dissolves the
   // <picture> it reads dimensions from. flattenPictureElements last also lets its modern
@@ -250,6 +245,12 @@ export const defaultStandardDomTransforms: Array<DomTransform> = [
   // declared `0` is what marks the dominant beacon shape, so reading it has to happen first.
   removeTrackingPixels,
   stripNonContentElements,
+
+  // Recovers a real <img> from a lazy-image container (a media-less <div>/<figure>
+  // carrying an image-shaped lazy src). Runs after stripNonContentElements, since a share bar can
+  // name its picture in data-image and no strip selector matches the <img> built from it, and
+  // before the url and size passes, so the <img> is resolved, dimensioned and proxied.
+  convertLazyImageContainers,
   resolveRelativeUrls,
   cleanAnchorUrls,
 
