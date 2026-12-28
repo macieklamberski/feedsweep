@@ -17,7 +17,7 @@ const deckRouteWords = ['player', 'embed']
 
 // Speaker Deck's embed.js appends `data-id` to the player path, so `{id}?slide=N` opens slide N
 // on the publisher's page.
-const slideSuffixRegex = /\?slide=([^&?]+)$/i
+const slideSuffixRegex = /\?slide=(.+)$/is
 const legacyScriptPathRegex = /^\/embed\/([^/]+)\.js$/i
 
 type DeckFields = { slide?: string; title?: string }
@@ -37,13 +37,25 @@ const composeEmbed = (deckId: string, { slide, title }: DeckFields): EmbedResolv
   }
 }
 
+type SplitDeckId = { deckId: string; slide?: string }
+
+// The slide starts at the first `?slide=` past the last `&`.
+const splitSlide = (value: string): SplitDeckId => {
+  const start = value.lastIndexOf('&') + 1
+  const match = slideSuffixRegex.exec(value.slice(start))
+
+  if (!match) {
+    return { deckId: value }
+  }
+
+  return { deckId: value.slice(0, start + match.index), slide: match[1] }
+}
+
 // Speaker Deck ships a deck as a bare <script data-id> whose embed.js builds the player at runtime.
 export const speakerdeckScriptEmbedResolver = createMarkupEmbedResolver(
   'script.speakerdeck-embed[data-id]',
   (element) => {
-    const raw = attr(element, 'data-id') ?? ''
-    const inlineSlide = slideSuffixRegex.exec(raw)?.[1]
-    const deckId = raw.replace(slideSuffixRegex, '')
+    const { deckId, slide: inlineSlide } = splitSlide(attr(element, 'data-id') ?? '')
 
     if (!deckId) {
       return
