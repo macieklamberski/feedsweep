@@ -93,6 +93,12 @@ describeForEachParser('rebuildVokiEmbeds', (parseHtml) => {
   })
 
   describe('edge cases', () => {
+    it('should read a script repeating an unfinished call', async () => {
+      const value = `<script>${'AC_Voki_Embed('.repeat(90000)}</script>`
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
     it('should be idempotent', async () => {
       const value = `<script>AC_Voki_Embed(200, 267, '007275daae1363c5599d3bae7e3ab08a', 2981757, 1,'', 0);</script>`
       const once = await transform(value)
