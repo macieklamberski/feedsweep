@@ -33,6 +33,19 @@ describeForEachParser('linkifyUrls', (parseHtml) => {
     expect(await transform(value, context)).toEqualHtml(value)
   })
 
+  it('should link a whole URL whose ampersand is escaped', async () => {
+    const value = '<p>https://example.com/path?key=value&amp;other=1</p>'
+    const expected = html`
+      <p>
+        <a
+          href="https://example.com/path?key=value&amp;other=1"
+        >https://example.com/path?key=value&amp;other=1</a>
+      </p>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
   it('should link URL with path and query', async () => {
     const value = '<p>See https://example.com/path?key=value&other=1#hash for details</p>'
     const expected = html`
