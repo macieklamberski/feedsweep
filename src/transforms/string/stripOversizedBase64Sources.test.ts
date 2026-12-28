@@ -103,6 +103,12 @@ describe('stripOversizedBase64Sources', () => {
     expect(await transform(value)).toBe(value)
   })
 
+  it('should leave an unclosed source untouched however often it names base64', async () => {
+    const value = `<img src="data:${';base64,'.repeat(70000)}`
+
+    expect(await transform(value)).toBe(value)
+  })
+
   it('should handle empty input', async () => {
     expect(await transform('')).toBe('')
   })
