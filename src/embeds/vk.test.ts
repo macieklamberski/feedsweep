@@ -573,7 +573,6 @@ describeForEachParser('vkWidgetEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
-    // Each opening runs to no end, so every one of them could read on through the rest.
     const openCalls = [
       'VK.Widgets.Post("a',
       'VK.Widgets.Podcast("a',

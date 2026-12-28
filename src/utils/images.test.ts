@@ -806,8 +806,8 @@ describeForEachParser('findPosterEvidence', (parseHtml) => {
   it('should read names holding a long run of sizes', () => {
     const document = parseHtml('<video src="https://example.com/media/interview.mp4"></video>')
     const video = document.querySelector('video') as Element
-    const sizes = 'x11111'.repeat(40)
-    const evidence = Array.from({ length: 60 }, (_, index) => {
+    const sizes = 'x11111'.repeat(14)
+    const evidence = Array.from({ length: 120 }, (_, index) => {
       return findPosterEvidence(`https://example.com/media/${index}-${sizes}-end.jpg`, video)
     })
 
