@@ -172,4 +172,35 @@ describeForEachParser('convertLazyImageContainers through the pipeline', (parseH
 
     expect(await convert(value)).toEqualHtml(expected)
   })
+
+  it('should leave a Yandex share row to the strip', async () => {
+    const value = html`
+      <p>Text</p>
+      <div
+        class="ya-share2"
+        data-curtain=""
+        data-shape="round"
+        data-services="vkontakte,facebook,odnoklassniki,telegram,twitter,viber"
+        data-image="https://example.com/images/logo.jpg"
+      ></div>
+    `
+    const expected = '<p>Text</p>'
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should leave the share bar of the Total theme to the strip', async () => {
+    const value = html`
+      <p>Text</p>
+      <div
+        class="wpex-social-share style-flat position-horizontal"
+        data-source="https%3A%2F%2Fexample.com%2F"
+        data-url="https%3A%2F%2Fexample.com%2Fpost"
+        data-image="https%3A%2F%2Fexample.com%2Fwp-content%2Fuploads%2Fphoto.jpg"
+      ></div>
+    `
+    const expected = '<p>Text</p>'
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
 })
