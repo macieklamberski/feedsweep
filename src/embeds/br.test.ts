@@ -158,6 +158,12 @@ describeForEachParser('brEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toEqual(expected)
     })
 
+    it('should ignore a slot repeating the token prefix before an encoded slash', async () => {
+      const value = `<iframe src="https://www.br.de/mediathek/embed/${'av:'.repeat(120000)}%2F"></iframe>`
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
     it('should drop a segment written after the token', async () => {
       const value =
         '<iframe src="https://www.br.de/mediathek/embed/av:6929a0fc6be9690008c09f76/extra"></iframe>'

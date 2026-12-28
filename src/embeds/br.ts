@@ -11,11 +11,13 @@ const sizes = {
 }
 
 // The slug BR writes in front of the token is decorative: the token alone names the media.
-const mediaTokenRegex = /av:[^/]+$/
+const mediaTokenRegex = /av:.+/s
 
 const brResolveEmbed: ResolveUrlEmbed = (url) => {
   const [section, route, slot] = getPathSegments(url)
-  const token = mediaTokenRegex.exec(decodePathSegment(slot) ?? '')?.[0]
+  // An encoded slash in the slot opens another segment.
+  const segment = decodePathSegment(slot)?.split('/').at(-1)
+  const token = mediaTokenRegex.exec(segment ?? '')?.[0]
 
   if (!isAnyOf(section, 'mediathek') || !isAnyOf(route, 'embed') || !token) {
     return
