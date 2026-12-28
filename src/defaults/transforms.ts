@@ -240,7 +240,7 @@ export const defaultStandardDomTransforms: Array<DomTransform> = [
   fixLazyVideos,
   fixLazyAudios,
 
-  // Runs after the lazy passes so a beacon is judged on its real src, and before
+  // Runs after fixLazyImages so a beacon is judged on its real src, and before
   // resolveMediaDimensions, which drops any width/height that is not a positive integer. A
   // declared `0` is what marks the dominant beacon shape, so reading it has to happen first.
   removeTrackingPixels,
