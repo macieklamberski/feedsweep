@@ -282,7 +282,10 @@ const doctypeRegex = /<!doctype\b[^>]*>/gi
 
 // Parses markup that did not come from the document, such as decoded text or a feed field.
 export const setInnerHtml = (element: Element, html: string): void => {
-  element.innerHTML = html.replace(doctypeRegex, '')
+  // Every doctype before the last `>` closes, so none is read to the end of the markup and refused.
+  const end = html.lastIndexOf('>') + 1
+
+  element.innerHTML = `${html.slice(0, end).replace(doctypeRegex, '')}${html.slice(end)}`
 }
 
 const removableWrappers = ['a', 'figure']
