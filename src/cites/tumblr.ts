@@ -20,7 +20,7 @@ type TumblrLinkData = {
 // Comparable form of a URL, or of anchor text showing one: Tumblr drops the scheme and may
 // truncate with an ellipsis when it renders a link as its own label.
 const urlSchemeRegex = /^https?:\/\//
-const urlTailRegex = /[…/]+$/ // Trailing ellipsis (U+2026) or slash characters
+const urlTailRegex = /(?<![…/])[…/]+$/ // Trailing ellipsis (U+2026) or slash characters
 
 const bareUrl = (value: string): string => {
   return value.replace(urlSchemeRegex, '').replace(urlTailRegex, '')
