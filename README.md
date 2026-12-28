@@ -53,7 +53,7 @@ Inventory of every transform exported from the package. Most are enabled by defa
 | `stripDuplicateTitleHeading` | Remove a leading heading that repeats the article title |
 | `demoteHeadings` | Shift headings down a level so they sit below the reader's page title |
 | `unwrapHeadingBold` | Unwrap redundant bold wrapping a whole heading |
-| `normalizeAnchoredHeadings` | Strip static-site-generator permalink anchors from headings (Sphinx/MkDocs, Docusaurus, AnchorJS, Zola) |
+| `normalizeAnchoredHeadings` | Replace a static-site generator's heading permalink with one empty anchor, and give a heading that has only an `id` the same anchor |
 | `cleanAnchorUrls` | Clean links (redirects, tracking params) via the `cleanUrlFn` option: `a` and `area` hrefs and `cite` urls |
 | `stripDeadAnchors` | Unwrap links with empty, `#`, or `javascript:` hrefs, and link one to the url it shows |
 | `stripNonContentElements` | Strip non-content chrome — subscribe/share/related widgets, ads, author bios |
@@ -99,7 +99,7 @@ Inventory of every transform exported from the package. Most are enabled by defa
 | `rebuildPiktochartEmbeds` | Rebuild a real `<iframe>` from a Piktochart script snippet's `div.piktowrapper-embed`, keeping any prose the publisher wrote inside it |
 | `linkifyGistEmbeds` | Replace a GitHub Gist script embed, an `<amp-gist>` or a gist loader's unfilled mount with a link to the gist |
 | `linkifyPodomaticPlaylists` | Replace a Podomatic Flash player set to a podcast's whole feed with a link to the podcast's page |
-| `linkifyPaypalDonateForms` | Replace a PayPal donate button form with its button image linked to PayPal's donate page |
+| `linkifyPaypalDonateForms` | Turn a PayPal donate form's button into an image linked to PayPal's donate page, keeping the text around it |
 | `fixSubstackMentions` | Rebuild a Substack @-mention (empty `span.mention-wrap`) into an inline `<a>@name</a>` link, so the name survives instead of vanishing mid-sentence |
 | `fixSubstackImageLinks` | Remint the `<img>` inside an emptied Substack lightbox anchor (`a.image-link` whose image child was stripped) from the anchor's own image href |
 | `convertNoteEmbeds` | Convert note.com's empty embed figures (`figure[embedded-service][data-src]`): media services become plain iframes for the widget pass, own-post embeds become plain links |
@@ -129,7 +129,7 @@ Inventory of every transform exported from the package. Most are enabled by defa
 | `stripOversizedBase64Sources` | Drop oversized inline base64 media sources before parsing |
 | `stripWordBreaks` | Remove `<wbr>` tags so split URLs rejoin before linkifying |
 | `linkifyUrls` | Wrap bare URLs in links |
-| `markTimestamps` | Wrap line-leading timestamps for player seeking |
+| `markTimestamps` | Wrap a timestamp that starts or ends a line, for player seeking |
 | `stripLeadingIndentation` | Strip fake leading indentation (nbsp / fixed-width spaces) from block text |
 | `trimPreWhitespace` | Remove shared leading indentation from `<pre>` blocks |
 | `unwrapNestedCodeWrappers` | Collapse redundant `code`-in-`code` / `pre`-in-`pre` double-wraps |
