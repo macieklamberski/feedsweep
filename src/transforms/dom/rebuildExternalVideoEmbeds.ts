@@ -11,7 +11,7 @@ type ExternalVideoConfig = {
 const loaderSelector = 'script[src*="/contents/js/external_video.js" i]'
 
 // The inline script assigns one global: extVideoConfig = {"width":"480","height":"320","url":"…"};
-const configRegex = /extVideoConfig\s*=\s*(\{[^}]*\})/
+const configRegex = /extVideoConfig\s*=\s*(\{[^{}]*\})/
 
 const readConfig = (script: Element): ExternalVideoConfig | undefined => {
   const json = configRegex.exec(script.textContent ?? '')?.[1]
