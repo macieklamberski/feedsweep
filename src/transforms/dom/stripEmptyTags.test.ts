@@ -381,6 +381,49 @@ describeForEachParser('stripEmptyTags', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
+  describe('math', () => {
+    it('should keep an empty cell so the equation stays aligned', async () => {
+      const value = html`
+        <math>
+          <mtable>
+            <mtr><mtd width="50%"></mtd><mtd><mi>x</mi></mtd><mtd><mo>=</mo><mn>2</mn></mtd><mtd width="50%"></mtd></mtr>
+          </mtable>
+        </math>
+      `
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should keep a space element', async () => {
+      const value = '<math><mi>a</mi><mspace width="1em"></mspace><mi>b</mi></math>'
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should keep the empty base of a subscript', async () => {
+      const value = '<math><msub><mrow></mrow><mn>2</mn></msub></math>'
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should keep a text element that holds only a space', async () => {
+      const value = '<math><mi>a</mi><mtext>&nbsp;</mtext><mi>b</mi></math>'
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should keep an empty element inside a nested math', async () => {
+      const value =
+        '<math><mtext><math><mi>a</mi><mspace width="1em"></mspace></math></mtext></math>'
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should strip a math element that holds nothing', async () => {
+      expect(await transform('<p>Text<math></math></p>')).toEqualHtml('<p>Text</p>')
+    })
+  })
+
   describe('anchor targets', () => {
     it('should preserve an empty named anchor', async () => {
       const value = '<a name="section"></a>'
