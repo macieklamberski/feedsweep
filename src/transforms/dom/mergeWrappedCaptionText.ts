@@ -17,12 +17,17 @@ const isCaptionText = (element: Element): boolean => {
 // so stripped of its classes the description reads as body prose.
 export const mergeWrappedCaptionText: DomTransform = () => {
   return (document) => {
+    const wrappers = new Set<Element>()
+
     for (const figcaption of document.querySelectorAll('figcaption')) {
       const wrapper = figcaption.parentElement
 
-      if (!wrapper || wrapper.tagName.toLowerCase() === 'figure') {
+      // A wrapper holding a second <figcaption> has no plain description beside either.
+      if (!wrapper || wrapper.tagName.toLowerCase() === 'figure' || wrappers.has(wrapper)) {
         continue
       }
+
+      wrappers.add(wrapper)
 
       if (!figcaption.closest('figure')) {
         continue

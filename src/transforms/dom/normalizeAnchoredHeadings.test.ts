@@ -488,6 +488,13 @@ describeForEachParser('normalizeAnchoredHeadings', (parseHtml) => {
     })
   })
 
+  it('should replace many glyph anchors of one heading with a single permalink', async () => {
+    const value = `<h2>The system${'<a href="#the-system">#</a>'.repeat(40000)}</h2>`
+    const expected = '<h2><a href="#the-system" id="the-system"></a>The system</h2>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
   it('should be idempotent', async () => {
     const value = html`
       <h2>The system<a href="#the-system">#</a>

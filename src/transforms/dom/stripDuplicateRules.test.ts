@@ -84,6 +84,13 @@ describeForEachParser('stripDuplicateRules', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should collapse a long run separated by comments', async () => {
+    const value = `<p>First</p>${'<hr><!---->'.repeat(80000)}<p>Second</p>`
+    const expected = '<p>First</p><hr><!----><!---->'
+
+    expect(await transform(value)).toStartWith(expected)
+  })
+
   it('should be idempotent', async () => {
     const value = '<p>First</p><hr><hr><hr><p>Second</p>'
     const once = await transform(value)

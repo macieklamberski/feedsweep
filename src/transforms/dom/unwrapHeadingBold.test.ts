@@ -151,6 +151,14 @@ describeForEachParser('unwrapHeadingBold', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(value)
     })
 
+    it('should unwrap nested bold beside many empty elements', async () => {
+      const spacers = '<i></i>'.repeat(30000)
+      const value = `<h2>${spacers}${'<b>'.repeat(200)}Title${'</b>'.repeat(200)}</h2>`
+      const expected = '<i></i>Title</h2>'
+
+      expect(await transform(value)).toEndWith(expected)
+    })
+
     it('should be idempotent', async () => {
       const value = '<h2><strong>Title</strong></h2>'
       const once = await transform(value)

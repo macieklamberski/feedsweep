@@ -447,6 +447,18 @@ describeForEachParser('unwrapWrappers', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
+  it('should keep a figure holding many elements in one child', async () => {
+    const value = `<figure><p>${'<b>word</b>'.repeat(20000)}</p></figure>`
+
+    expect(await transform(value)).toBe(value)
+  })
+
+  it('should keep a figure holding many placeholders', async () => {
+    const value = `<figure>${'<div data-embed-provider="youtube"></div>'.repeat(40000)}</figure>`
+
+    expect(await transform(value)).toBe(value)
+  })
+
   it('should be idempotent', async () => {
     const value = '<div><article><p>Content</p></article></div>'
     const once = await transform(value)
