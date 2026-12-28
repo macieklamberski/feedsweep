@@ -405,6 +405,40 @@ describeForEachParser('rtveFlashEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
+    it('should read the title from the last line of the beacon', async () => {
+      const value = html`
+        <embed
+          src="http://www.rtve.es/swf/FLVPlayer.swf"
+          flashvars="nielsen=assetID::420589,title::Encrucijada%0A,title::Videodrome&amp;config=http://www.rtve.es/swf/data/rtve_config_audio_embed.xml"
+        />
+      `
+      const expected: EmbedResolverResult = {
+        provider: 'rtve',
+        id: 'audio/420589',
+        src: 'https://www.rtve.es/drmn/embed/audio/420589/',
+        url: 'https://www.rtve.es/a/420589/',
+        thumbnail: 'https://img.rtve.es/a/420589/',
+        ratio: '16/9',
+        title: 'Videodrome',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
+    it('should read a beacon repeating the title marker before a line break', async () => {
+      const value = `<embed src="http://www.rtve.es/swf/FLVPlayer.swf" flashvars="nielsen=assetID::420589${',title::'.repeat(60000)}%0A.&amp;config=http://www.rtve.es/swf/data/rtve_config_audio_embed.xml">`
+      const expected: EmbedResolverResult = {
+        provider: 'rtve',
+        id: 'audio/420589',
+        src: 'https://www.rtve.es/drmn/embed/audio/420589/',
+        url: 'https://www.rtve.es/a/420589/',
+        thumbnail: 'https://img.rtve.es/a/420589/',
+        ratio: '16/9',
+      }
+
+      expect(await extract(value)).toEqual(expected)
+    })
+
     it('should return undefined for the FLVPlayer below another directory', async () => {
       const value = html`
         <embed
