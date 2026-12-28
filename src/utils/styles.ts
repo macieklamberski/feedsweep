@@ -165,7 +165,7 @@ export const pixels = (element: Nullish<Element>, property: string): string | un
 }
 
 // parseFloat alone answers 0 to `0x0`, which would read as a fully transparent element.
-const numberRegex = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?%?$/i
+const numberRegex = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?%?$/i
 
 // Opacity takes `50%` as 0.5.
 export const number = (element: Nullish<Element>, property: string): number | undefined => {
