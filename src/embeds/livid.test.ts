@@ -327,6 +327,16 @@ describeForEachParser('lividMetasliderEmbedResolver', (parseHtml) => {
       expect(await extract(value)).toBeUndefined()
     })
 
+    it('should ignore an embed repeating an unclosed iframe', async () => {
+      const value = html`
+        <li class="ms-livid">
+          <div class="ms-livid-lazy-wrap" data-embed="${'&lt;iframe '.repeat(60000)}"></div>
+        </li>
+      `
+
+      expect(await extract(value)).toBeUndefined()
+    })
+
     it('should ignore an embed with no iframe', async () => {
       const value = html`
         <li class="ms-livid">
