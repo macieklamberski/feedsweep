@@ -1,3 +1,4 @@
+import { decodePercent, trimArray } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { getUrlHooks, isSamePage } from '../../utils/urls.js'
 
@@ -31,14 +32,14 @@ export const shortenSamePageLinkFragments: DomTransform = (context) => {
   const hooks = getUrlHooks(context)
 
   return (document) => {
-    const otherSelfUrls = sameSiteUrls.filter((url) => url && url !== baseUrl)
+    // HTML-to-Atom bridges absolutise in-page fragments against the feed page, not the post.
+    const selfUrls = trimArray([baseUrl, ...sameSiteUrls], { keep: Boolean })
 
-    if (!baseUrl && otherSelfUrls.length === 0) {
+    if (!selfUrls) {
       return
     }
 
-    // Built lazily on the first cross-self-page candidate, so items without one
-    // never pay for the DOM scan.
+    // Built on the first link with a fragment, so a post without one never pays for the DOM scan.
     let targetFragments: Set<string> | undefined
 
     for (const anchor of document.querySelectorAll('a[href]')) {
@@ -54,31 +55,19 @@ export const shortenSamePageLinkFragments: DomTransform = (context) => {
         continue
       }
 
-      // A fragment on the item's own page is always an in-page anchor.
-      if (baseUrl && isSamePage(href, baseUrl, hooks)) {
-        anchor.setAttribute('href', href.slice(hashIndex))
-        continue
-      }
-
-      // Shortening a same-site link with no target in the content kills a link to another page.
-      // HTML-to-Atom bridges absolutise in-page fragments against the feed page, not the post.
-      if (otherSelfUrls.length === 0) {
-        continue
-      }
-
       if (targetFragments === undefined) {
         targetFragments = collectFragmentTargets(document)
       }
 
-      if (!targetFragments.has(href.slice(hashIndex + 1))) {
+      const fragment = href.slice(hashIndex + 1)
+
+      // A comment or another part of the page can be missing here, and only the full link opens it.
+      if (!targetFragments.has(fragment) && !targetFragments.has(decodePercent(fragment))) {
         continue
       }
 
-      for (const selfUrl of otherSelfUrls) {
-        if (isSamePage(href, selfUrl, hooks)) {
-          anchor.setAttribute('href', href.slice(hashIndex))
-          break
-        }
+      if (selfUrls.some((url) => isSamePage(href, url, hooks))) {
+        anchor.setAttribute('href', `#${fragment}`)
       }
     }
   }

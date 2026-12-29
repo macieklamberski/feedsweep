@@ -120,7 +120,7 @@ Inventory of every transform exported from the package. Most are enabled by defa
 | `neutralizeUnsafeUrls` | Replace dangerous-scheme URLs (and any the `isSafeUrlFn` option rejects) with an inert sentinel, keeping the element |
 | `proxyAssetUrls` | Rewrite media URLs through a caller-supplied proxy, keeping each original in `data-proxied-<attr>` |
 | `resolveRelativeUrls` | Resolve relative URLs to absolute against the base URL |
-| `shortenSamePageLinkFragments` | Shorten absolute in-page links back to bare `#fragment` hrefs |
+| `shortenSamePageLinkFragments` | Shorten absolute in-page links back to bare `#fragment` hrefs, when the content holds the target |
 | `unwrapWrappers` | Remove redundant outer `<div>` / `<article>` / `<section>` wrappers |
 | `unwrapDoublyNestedLists` | Unwrap a list that only wraps a single same-type list |
 | `wrapTablesForScroll` | Wrap tables in a horizontal-scroll container |

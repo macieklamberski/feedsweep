@@ -410,6 +410,30 @@ describeForEachParser('normalizeAnchoredHeadings', (parseHtml) => {
   })
 
   describe('baseUrl handling', () => {
+    it('should normalize a link to the id of the heading at the address of the site', async () => {
+      const value =
+        '<h3 id="layout"><a href="https://example.com/#layout" aria-hidden="true">Layout</a></h3>'
+      const expected = '<h3><a id="layout" href="#layout"></a>Layout</h3>'
+      const context = {
+        ...baseContext,
+        baseUrl: 'https://example.com/post',
+        sameSiteUrls: ['https://example.com/'],
+      }
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should leave a link to the address of the site when the heading has no id', async () => {
+      const value = '<h3><a href="https://example.com/#layout">Layout</a></h3>'
+      const context = {
+        ...baseContext,
+        baseUrl: 'https://example.com/post',
+        sameSiteUrls: ['https://example.com/'],
+      }
+
+      expect(await transform(value, context)).toEqualHtml(value)
+    })
+
     it('should normalize a bare-fragment link without a baseUrl', async () => {
       const value = '<h2><a href="#the-system">The system</a></h2>'
       const expected = '<h2><a id="the-system" href="#the-system"></a>The system</h2>'
