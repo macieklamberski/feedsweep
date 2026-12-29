@@ -1,46 +1,66 @@
 import type { DomTransform } from '../../types.js'
-import { isElement, isGeneratedWrapper, isText } from '../../utils/dom.js'
-
-const lineBlockTags = ['div', 'p']
+import { isBlockElement, isElement, isGeneratedWrapper, isText } from '../../utils/dom.js'
 
 // A no-break space is left out, since an editor writes one to hold an empty line open.
 const blankRegex = /^[ \t\r]*$/
 const openingNewlineRegex = /^[ \t\r]*\n/
 
+// WordPress writes a <p> per group of lines, and its margin is the gap between two groups.
+const hasLineGroups = (pre: Element): boolean => {
+  return Array.from(pre.querySelectorAll('p')).some((paragraph) => {
+    return !!paragraph.textContent?.trim().includes('\n')
+  })
+}
+
 // VS Code and other editors write a <div> or a <p> per code line, with no newline between them.
-const splitLineBlocks = (pre: Element): void => {
+const splitLineBlocks = (pre: Element, breaks: ReadonlySet<Node>): void => {
+  const lineBlockTags = hasLineGroups(pre) ? ['div'] : ['div', 'p']
   const blocks: Array<Element> = []
+  const openBlocks: Array<Element> = []
   const stack: Array<Node | undefined> = Array.from(pre.childNodes).reverse()
   let hasOpenLine = false
-  let isBreakDue = false
+  let closedBlock: Element | undefined
 
   while (stack.length > 0) {
     const node = stack.pop()
 
-    if (isText(node)) {
-      if (isBreakDue && !blankRegex.test(node.data)) {
-        node.data = openingNewlineRegex.test(node.data) ? node.data : `\n${node.data}`
-        isBreakDue = false
-      }
-
-      const lastLine = node.data.slice(node.data.lastIndexOf('\n') + 1)
-      const isNewLine = lastLine.length < node.data.length
-      hasOpenLine = !blankRegex.test(lastLine) || (hasOpenLine && !isNewLine)
-      isBreakDue = isBreakDue && !isNewLine
-
-      continue
-    }
-
-    // The end of a block, whose text the next one must not join.
+    // The end of a block, whose line the content after it must not join.
     if (!node) {
-      isBreakDue = hasOpenLine
+      const block = openBlocks.pop()
+      closedBlock = hasOpenLine ? block : undefined
       continue
     }
 
     if (isElement(node) && lineBlockTags.includes(node.localName) && !isGeneratedWrapper(node)) {
+      if (hasOpenLine) {
+        node.before('\n')
+      }
+
       blocks.push(node)
-      isBreakDue = hasOpenLine
+      openBlocks.push(node)
       stack.push(undefined)
+      hasOpenLine = false
+      closedBlock = undefined
+    } else if (isElement(node) && isBlockElement(node)) {
+      // A list, a table or a nested <pre> starts and ends its own lines.
+      hasOpenLine = false
+      closedBlock = undefined
+      continue
+    }
+
+    const isFilledText = isText(node) && !blankRegex.test(node.data)
+
+    if (isFilledText || (isElement(node) && node.localName === 'img')) {
+      const text = isFilledText ? node.data : ''
+
+      // A <br> right after a block is an empty line, where a newline there only ends the block.
+      if (closedBlock && (breaks.has(node) || !openingNewlineRegex.test(text))) {
+        closedBlock.after('\n')
+      }
+
+      const lastLine = text.slice(text.lastIndexOf('\n') + 1)
+      hasOpenLine = !text.includes('\n') || !blankRegex.test(lastLine)
+      closedBlock = undefined
     }
 
     for (let index = node.childNodes.length - 1; index >= 0; index--) {
@@ -61,19 +81,17 @@ const splitLineBlocks = (pre: Element): void => {
 // A <br> inside <pre> doubles the line break the preserved whitespace already renders.
 export const replacePreLineBreaks: DomTransform = () => {
   return (document) => {
-    const pres = document.querySelectorAll('pre')
+    const breaks = new Set<Node>()
 
     // Rewriting innerHTML instead mangles the entities in a <pre><code> sample.
-    for (const pre of pres) {
-      for (const br of pre.querySelectorAll('br')) {
-        const parent = br.parentNode
+    for (const br of document.querySelectorAll('pre br')) {
+      const newline = document.createTextNode('\n')
+      br.replaceWith(newline)
+      breaks.add(newline)
+    }
 
-        if (parent) {
-          parent.replaceChild(document.createTextNode('\n'), br)
-        }
-      }
-
-      splitLineBlocks(pre)
+    for (const pre of document.querySelectorAll('pre')) {
+      splitLineBlocks(pre, breaks)
     }
   }
 }

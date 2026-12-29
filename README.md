@@ -47,7 +47,7 @@ Inventory of every transform exported from the package. Most are enabled by defa
 | `mergeWrappedCaptionText` | Fold caption text sharing a wrapper with the `<figcaption>` into it |
 | `canonicalizeAlignment` | Normalize media alignment into a single `data-align` hook |
 | `mergeConsecutiveOneLinerPres` | Merge consecutive single-line `<pre>` blocks into one |
-| `replacePreLineBreaks` | Replace `<br>` with newlines inside `<pre>` |
+| `replacePreLineBreaks` | Turn a `<br>`, and a `<div>` or `<p>` per code line, into newlines inside `<pre>` |
 | `stripInterBlockBreaks` | Remove stray `<br>` tags between block elements |
 | `stripBoundaryBreaks` | Remove `<br>` tags at block boundaries |
 | `stripDuplicateTitleHeading` | Remove a leading heading that repeats the article title |

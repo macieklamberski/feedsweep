@@ -61,7 +61,7 @@ describeForEachParser('replacePreLineBreaks', (parseHtml) => {
   it('should break the line once between nested divs', async () => {
     const value =
       '<pre><div><div><span>a</span></div></div><div><div><span>b</span></div></div></pre>'
-    const expected = '<pre><span>a</span><span>\nb</span></pre>'
+    const expected = '<pre><span>a</span>\n<span>b</span></pre>'
 
     expect(await transform(value)).toEqualHtml(expected)
   })
@@ -90,6 +90,63 @@ describeForEachParser('replacePreLineBreaks', (parseHtml) => {
   it('should leave the spaces between divs on the line they follow', async () => {
     const value = '<pre><div>a</div> <div>b</div></pre>'
     const expected = '<pre>a \nb</pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep the indentation of a line written in its own span', async () => {
+    const value =
+      '<pre><div><span>if</span></div><div><span>  </span><span>return</span></div></pre>'
+    const expected = '<pre><span>if</span>\n<span>  </span><span>return</span></pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep the empty line of a br between two divs', async () => {
+    const value = '<pre><div>a</div><br><div>b</div></pre>'
+    const expected = '<pre>a\n\nb</pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep the empty line of a div that holds only a br', async () => {
+    const value = '<pre><div>a</div><div><br></div><div>b</div></pre>'
+    const expected = '<pre>a\n\nb</pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should break the line before an element that follows a paragraph', async () => {
+    const value = '<pre><p>config.js</p><code>const a</code></pre>'
+    const expected = '<pre>config.js\n<code>const a</code></pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should break the line before an image that starts it', async () => {
+    const value = '<pre><div>a</div><div><img src="https://example.com/b.png">b</div></pre>'
+    const expected = '<pre>a\n<img src="https://example.com/b.png">b</pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep the paragraphs that hold several lines each', async () => {
+    const value = '<pre><p>add A<br>add B</p>\n<p>checkin</p></pre>'
+    const expected = '<pre><p>add A\nadd B</p>\n<p>checkin</p></pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should leave the lines of a list to the list', async () => {
+    const value = '<pre>a<ol><li><div>b</div></li><li><div>c</div></li></ol></pre>'
+    const expected = '<pre>a<ol><li><div>b</div></li><li><div>c</div></li></ol></pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep an embed placeholder between the lines', async () => {
+    const value = '<pre><div>a</div><div data-embed-provider="youtube"></div><div>b</div></pre>'
+    const expected = '<pre>a<div data-embed-provider="youtube"></div>b</pre>'
 
     expect(await transform(value)).toEqualHtml(expected)
   })
