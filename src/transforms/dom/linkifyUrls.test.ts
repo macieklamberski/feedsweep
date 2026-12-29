@@ -322,6 +322,33 @@ describeForEachParser('linkifyUrls', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(expected)
     })
 
+    it('should keep a host that mixes Latin and Han letters after www', async () => {
+      const value = '<p>https://www.web制作.example/ です</p>'
+      const expected =
+        '<p><a href="https://www.web制作.example/">https://www.web制作.example/</a> です</p>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should end a url at a letter after a host with www', async () => {
+      const value = '<p>https://www.example.comをご覧ください</p>'
+      const expected =
+        '<p><a href="https://www.example.com">https://www.example.com</a>をご覧ください</p>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should keep a full-width colon in a path', async () => {
+      const value = '<p>https://zh.wikipedia.org/wiki/Re：從零開始的異世界生活 是</p>'
+      const expected = html`
+        <p><a
+          href="https://zh.wikipedia.org/wiki/Re：從零開始的異世界生活"
+        >https://zh.wikipedia.org/wiki/Re：從零開始的異世界生活</a> 是</p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
     it('should read a long run of urls with no space between them', async () => {
       const value = `<p>${'https://example.com/a、'.repeat(20000)}</p>`
       const result = await transform(value)

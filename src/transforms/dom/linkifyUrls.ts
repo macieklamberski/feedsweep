@@ -14,12 +14,13 @@ type FoundUrl = {
 
 const urlProtocolRegex = /^https?:\/\//i
 const asciiRunRegex = /[!-~]+/g
-const cjkPunctuationRegex = /[、。，；：）〉》」』】]/
+const cjkPunctuationRegex = /[、。，；）〉》」』】]/
 const cjkOpeningRegex = /[（〈《「『【]/
-const cjkLetterRegex = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u
-// A host with no path, or a page file such as `index.html`.
+const cjkTextRegex = /[：\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u
+// A host with no path, or a page file such as `index.html`. `www.` and one label is no whole host,
+// as in `www.web制作.com`.
 const completeUrlRegex = new RegExp(
-  `://[^/?#]*\\.[a-z]{2,}$|\\.(?:${pageExtensions.join('|')})$`,
+  `://(?!www\\.[^./?#]*$)[^/?#]*\\.[a-z]{2,}$|\\.(?:${pageExtensions.join('|')})$`,
   'i',
 )
 // A path that goes on, as the date before a post's title in `/entry/2020/06/01/【限定】`.
@@ -34,7 +35,8 @@ const shouldSkipElement = (element: Element): boolean => {
 }
 
 // Japanese and Chinese put no space after a url, and linkify reads their letters as part of it. A
-// letter ends only a url that is complete before it, since a path can hold one, as `/wiki/日本`.
+// letter or a colon ends only a url that is complete before it, since a path can hold one, as
+// `/wiki/日本`.
 const splitAfterUrls = (text: string): Array<string> => {
   const parts: Array<string> = []
   let start = 0
@@ -50,7 +52,7 @@ const splitAfterUrls = (text: string): Array<string> => {
     const isEnd =
       cjkPunctuationRegex.test(next) ||
       (cjkOpeningRegex.test(next) && !openPathRegex.test(match[0])) ||
-      (cjkLetterRegex.test(next) && completeUrlRegex.test(match[0]))
+      (cjkTextRegex.test(next) && completeUrlRegex.test(match[0]))
 
     if (isEnd) {
       parts.push(text.slice(start, end))
