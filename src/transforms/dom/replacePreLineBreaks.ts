@@ -33,7 +33,9 @@ const splitLineBlocks = (pre: Element, breaks: ReadonlySet<Node>): void => {
     }
 
     if (isElement(node) && lineBlockTags.includes(node.localName) && !isGeneratedWrapper(node)) {
-      if (hasOpenLine) {
+      if (closedBlock && closedBlock.parentNode !== node.parentNode) {
+        closedBlock.after('\n')
+      } else if (hasOpenLine) {
         node.before('\n')
       }
 
@@ -44,6 +46,7 @@ const splitLineBlocks = (pre: Element, breaks: ReadonlySet<Node>): void => {
       closedBlock = undefined
     } else if (isElement(node) && isBlockElement(node)) {
       // A list, a table or a nested <pre> starts and ends its own lines.
+      closedBlock?.after('\n')
       hasOpenLine = false
       closedBlock = undefined
       continue
@@ -62,6 +65,9 @@ const splitLineBlocks = (pre: Element, breaks: ReadonlySet<Node>): void => {
       const lastLine = text.slice(text.lastIndexOf('\n') + 1)
       hasOpenLine = !text.includes('\n') || !blankRegex.test(lastLine)
       closedBlock = undefined
+    } else if (isText(node) && node.data && openBlocks.length > 0 && !closedBlock) {
+      // A line of spaces is a line too. Without its break the spaces would indent the next one.
+      hasOpenLine = true
     }
 
     for (let index = node.childNodes.length - 1; index >= 0; index--) {

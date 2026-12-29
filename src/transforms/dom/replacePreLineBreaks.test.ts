@@ -146,7 +146,21 @@ describeForEachParser('replacePreLineBreaks', (parseHtml) => {
 
   it('should keep an embed placeholder between the lines', async () => {
     const value = '<pre><div>a</div><div data-embed-provider="youtube"></div><div>b</div></pre>'
-    const expected = '<pre>a<div data-embed-provider="youtube"></div>b</pre>'
+    const expected = '<pre>a\n<div data-embed-provider="youtube"></div>b</pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep a line that holds only spaces', async () => {
+    const value = '<pre><div>if x:</div><div>    </div><div>y()</div></pre>'
+    const expected = '<pre>if x:\n    \ny()</pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should break the line outside the code element that follows', async () => {
+    const value = '<pre><p>config.js</p><code><div>const a</div></code></pre>'
+    const expected = '<pre>config.js\n<code>const a</code></pre>'
 
     expect(await transform(value)).toEqualHtml(expected)
   })
