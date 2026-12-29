@@ -158,6 +158,20 @@ describeForEachParser('replacePreLineBreaks', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should keep a last line of only spaces in a div of two lines', async () => {
+    const value = '<pre><div>if x:\n    </div><div>y()</div></pre>'
+    const expected = '<pre>if x:\n    \ny()</pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should break the line after a code element that ends with a div', async () => {
+    const value = '<pre><code><div>a</div></code><p>b</p></pre>'
+    const expected = '<pre><code>a</code>\nb</pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
   it('should break the line outside the code element that follows', async () => {
     const value = '<pre><p>config.js</p><code><div>const a</div></code></pre>'
     const expected = '<pre>config.js\n<code>const a</code></pre>'
