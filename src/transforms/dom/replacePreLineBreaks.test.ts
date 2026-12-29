@@ -179,6 +179,19 @@ describeForEachParser('replacePreLineBreaks', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should add no line after a list that ends an indented div', async () => {
+    const value = '<pre><div>a\n  <ul><li>x</li></ul></div><div>b</div></pre>'
+    const expected = '<pre>a\n  <ul><li>x</li></ul>b</pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should read a long run of spans in a code element', async () => {
+    const value = `<pre><code>${'<span>a</span>'.repeat(20_000)}</code></pre>`
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
   it('should read a long run of divs in a code block', async () => {
     const value = `<pre>${'<div>a</div>'.repeat(5000)}</pre>`
     const result = await transform(value)

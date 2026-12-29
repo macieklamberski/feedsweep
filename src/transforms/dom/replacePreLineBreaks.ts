@@ -52,6 +52,7 @@ const splitLineBlocks = (pre: Element, breaks: ReadonlySet<Node>): void => {
       // A list, a table or a nested <pre> starts and ends its own lines.
       closedBlock?.after('\n')
       hasOpenLine = false
+      endsInSpaces = false
       closedBlock = undefined
       continue
     }
@@ -75,8 +76,11 @@ const splitLineBlocks = (pre: Element, breaks: ReadonlySet<Node>): void => {
       hasOpenLine = true
     }
 
-    for (let index = node.childNodes.length - 1; index >= 0; index--) {
-      stack.push(node.childNodes[index])
+    // linkedom builds the list again on every read.
+    const children = node.childNodes
+
+    for (let index = children.length - 1; index >= 0; index--) {
+      stack.push(children[index])
     }
   }
 
