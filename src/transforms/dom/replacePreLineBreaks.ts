@@ -17,6 +17,8 @@ const hasLineGroups = (pre: Element): boolean => {
 const splitLineBlocks = (pre: Element, breaks: ReadonlySet<Node>): void => {
   const lineBlockTags = hasLineGroups(pre) ? ['div'] : ['div', 'p']
   const blocks: Array<Element> = []
+  const lineEnds: Array<Element> = []
+  const lineStarts: Array<Element> = []
   const openBlocks: Array<Element> = []
   const stack: Array<Node | undefined> = Array.from(pre.childNodes).reverse()
   let hasOpenLine = false
@@ -37,9 +39,9 @@ const splitLineBlocks = (pre: Element, breaks: ReadonlySet<Node>): void => {
 
     if (isElement(node) && lineBlockTags.includes(node.localName) && !isGeneratedWrapper(node)) {
       if (closedBlock?.parentNode?.contains(node) && closedBlock.parentNode !== node.parentNode) {
-        closedBlock.after('\n')
+        lineEnds.push(closedBlock)
       } else if (hasOpenLine) {
-        node.before('\n')
+        lineStarts.push(node)
       }
 
       blocks.push(node)
@@ -49,12 +51,8 @@ const splitLineBlocks = (pre: Element, breaks: ReadonlySet<Node>): void => {
       endsInSpaces = false
       closedBlock = undefined
     } else if (isElement(node) && isBlockElement(node)) {
-      // A list, a table or a nested <pre> starts and ends its own lines.
-      closedBlock?.after('\n')
-      hasOpenLine = false
-      endsInSpaces = false
-      closedBlock = undefined
-      continue
+      // A list or a table ends its line with no newline, so the blocks beside it have to stay.
+      return
     }
 
     const isFilledText = isText(node) && !blankRegex.test(node.data)
@@ -64,7 +62,7 @@ const splitLineBlocks = (pre: Element, breaks: ReadonlySet<Node>): void => {
 
       // A <br> right after a block is an empty line, where a newline there only ends the block.
       if (closedBlock && (breaks.has(node) || !openingNewlineRegex.test(text))) {
-        closedBlock.after('\n')
+        lineEnds.push(closedBlock)
       }
 
       const lastLine = text.slice(text.lastIndexOf('\n') + 1)
@@ -82,6 +80,14 @@ const splitLineBlocks = (pre: Element, breaks: ReadonlySet<Node>): void => {
     for (let index = children.length - 1; index >= 0; index--) {
       stack.push(children[index])
     }
+  }
+
+  for (const block of lineEnds) {
+    block.after('\n')
+  }
+
+  for (const block of lineStarts) {
+    block.before('\n')
   }
 
   // In document order, so each node moves once however deep the blocks nest.
