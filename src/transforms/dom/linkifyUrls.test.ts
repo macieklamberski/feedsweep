@@ -240,6 +240,96 @@ describeForEachParser('linkifyUrls', (parseHtml) => {
     })
   })
 
+  describe('Japanese and Chinese text', () => {
+    it('should end a url at a full-width bracket', async () => {
+      const value = '<p>（https://www.harp.lg.jp/njPqHJs3）からお申込みください</p>'
+      const expected = html`
+        <p>（<a href="https://www.harp.lg.jp/njPqHJs3">https://www.harp.lg.jp/njPqHJs3</a>）からお申込みください</p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should end a url at a full-width full stop', async () => {
+      const value = '<p>见 https://www.example.com/。谢谢</p>'
+      const expected =
+        '<p>见 <a href="https://www.example.com/">https://www.example.com/</a>。谢谢</p>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should end a url at a letter after the host', async () => {
+      const value = '<p>https://example.comをご覧ください</p>'
+      const expected = '<p><a href="https://example.com">https://example.com</a>をご覧ください</p>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should end a url at a letter after a page file', async () => {
+      const value = '<p>http://example.com/therapist.htmlカードでのお支払い</p>'
+      const expected = html`
+        <p><a href="http://example.com/therapist.html">http://example.com/therapist.html</a>カードでのお支払い</p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should link both urls with only a comma between them', async () => {
+      const value = '<p>https://example.com/a、https://example.org/b</p>'
+      const expected = html`
+        <p><a href="https://example.com/a">https://example.com/a</a>、<a
+          href="https://example.org/b"
+        >https://example.org/b</a></p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should keep a letter in a path', async () => {
+      const value = '<p>https://ja.wikipedia.org/wiki/マイクロカーネル を参照</p>'
+      const expected = html`
+        <p><a
+          href="https://ja.wikipedia.org/wiki/マイクロカーネル"
+        >https://ja.wikipedia.org/wiki/マイクロカーネル</a> を参照</p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should end a url at an opening bracket after the host', async () => {
+      const value = '<p>https://example.com/（公式サイト）</p>'
+      const expected =
+        '<p><a href="https://example.com/">https://example.com/</a>（公式サイト）</p>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should keep an opening bracket that starts a path segment', async () => {
+      const value = '<p>https://example.com/entry/2020/06/01/【限定】オープン です</p>'
+      const expected = html`
+        <p><a
+          href="https://example.com/entry/2020/06/01/【限定】オープン"
+        >https://example.com/entry/2020/06/01/【限定】オープン</a> です</p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should keep a letter in a host', async () => {
+      const value = '<p>https://www.日本語.jp/ です</p>'
+      const expected = '<p><a href="https://www.日本語.jp/">https://www.日本語.jp/</a> です</p>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should read a long run of urls with no space between them', async () => {
+      const value = `<p>${'https://example.com/a、'.repeat(20000)}</p>`
+      const result = await transform(value)
+
+      expect(result.split('<a ')).toHaveLength(20001)
+    })
+  })
+
   it('should be idempotent', async () => {
     const value = '<p>Visit https://example.com for more</p>'
     const once = await transform(value)

@@ -1,11 +1,29 @@
 import { find as linkifyFind } from 'linkifyjs'
-import { isNonEmptyString } from 'trousse'
+import { isNonEmptyString, pageExtensions } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { collectTextNodes, rawTextElements } from '../../utils/dom.js'
 import { cleanUrl } from '../../utils/urls.js'
 import { createLink } from '../../utils/widgets.js'
 
+type FoundUrl = {
+  value: string
+  href: string
+  start: number
+  end: number
+}
+
 const urlProtocolRegex = /^https?:\/\//i
+const asciiRunRegex = /[!-~]+/g
+const cjkPunctuationRegex = /[、。，；：）〉》」』】]/
+const cjkOpeningRegex = /[（〈《「『【]/
+const cjkLetterRegex = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u
+// A host with no path, or a page file such as `index.html`.
+const completeUrlRegex = new RegExp(
+  `://[^/?#]*\\.[a-z]{2,}$|\\.(?:${pageExtensions.join('|')})$`,
+  'i',
+)
+// A path that goes on, as the date before a post's title in `/entry/2020/06/01/【限定】`.
+const openPathRegex = /[^/]\/[^/]+\/$|[_=-]$/
 
 const linkifyIgnoreTags = ['a', 'pre', 'code', 'kbd', 'samp', 'var', 'noscript']
 
@@ -13,6 +31,53 @@ const shouldSkipElement = (element: Element): boolean => {
   const tag = element.tagName.toLowerCase()
 
   return linkifyIgnoreTags.includes(tag) || rawTextElements.includes(tag)
+}
+
+// Japanese and Chinese put no space after a url, and linkify reads their letters as part of it. A
+// letter ends only a url that is complete before it, since a path can hold one, as `/wiki/日本`.
+const splitAfterUrls = (text: string): Array<string> => {
+  const parts: Array<string> = []
+  let start = 0
+
+  for (const match of text.matchAll(asciiRunRegex)) {
+    const end = match.index + match[0].length
+    const next = text.charAt(end)
+
+    if (!next || !match[0].includes('://')) {
+      continue
+    }
+
+    const isEnd =
+      cjkPunctuationRegex.test(next) ||
+      (cjkOpeningRegex.test(next) && !openPathRegex.test(match[0])) ||
+      (cjkLetterRegex.test(next) && completeUrlRegex.test(match[0]))
+
+    if (isEnd) {
+      parts.push(text.slice(start, end))
+      start = end
+    }
+  }
+
+  parts.push(text.slice(start))
+
+  return parts
+}
+
+const findUrls = (text: string): Array<FoundUrl> => {
+  const urls: Array<FoundUrl> = []
+  let offset = 0
+
+  for (const part of splitAfterUrls(text)) {
+    for (const { type, value, href, start, end } of linkifyFind(part)) {
+      if (type === 'url' && urlProtocolRegex.test(value)) {
+        urls.push({ value, href, start: offset + start, end: offset + end })
+      }
+    }
+
+    offset += part.length
+  }
+
+  return urls
 }
 
 // A bare url in running text, which the feed never wrapped in an anchor.
@@ -29,9 +94,7 @@ export const linkifyUrls: DomTransform = (context) => {
         continue
       }
 
-      const links = linkifyFind(text).filter(
-        (link) => link.type === 'url' && urlProtocolRegex.test(link.value),
-      )
+      const links = findUrls(text)
 
       if (links.length === 0) {
         continue
