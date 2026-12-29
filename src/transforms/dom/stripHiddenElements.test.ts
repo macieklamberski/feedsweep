@@ -26,6 +26,10 @@ const specimens: Record<string, [string, string]> = {
     '<div class="yrm-content yrm-content-1 yrm-content-hide" style="display:none">Panel</div>',
     '<div class="yrm-content yrm-content-1 yrm-content-hide">Panel</div>',
   ],
+  '.read_div': [
+    '<div class="read_div" id="read18520744" style="display: none;">Panel</div>',
+    '<div class="read_div" id="read18520744">Panel</div>',
+  ],
   '.ead-iframe': [
     '<iframe src="https://docs.google.com/viewer?url=https%3A%2F%2Fexample.com%2Freport.pdf&amp;embedded=true" class="ead-iframe" style="visibility: hidden;"></iframe>',
     '<iframe src="https://docs.google.com/viewer?url=https%3A%2F%2Fexample.com%2Freport.pdf&amp;embedded=true" class="ead-iframe"></iframe>',
