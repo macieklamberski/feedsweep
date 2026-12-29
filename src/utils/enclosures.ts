@@ -4,6 +4,7 @@ import { setInnerHtml } from './dom.js'
 import { getImageFingerprint, getSizeKeywordRank, getUrlSizeHint } from './images.js'
 import {
   cleanUrl,
+  digitsRegex,
   getUrlHooks,
   isMediaFile,
   isMediaWikiFilePage,
@@ -39,6 +40,11 @@ const mediaFingerprintOptions: NormalizeOptions = {
   normalizeUnicode: true,
 }
 
+// WordPress numbers the players of a page in `_`, as `a.mp3?_=1`. The attached file has none.
+const isPlayerNumber = (name: string, value: string | undefined): boolean => {
+  return name === '_' && digitsRegex.test(value ?? '')
+}
+
 export const isFileElement = (element: Element): boolean => {
   return fileElements.includes(element.localName)
 }
@@ -53,6 +59,7 @@ export const buildUrlFingerprint = (
   return normalizeUrl(getUrlHooks(context).matchUrl(url, context?.baseUrl), {
     ...mediaFingerprintOptions,
     stripFragment: isFile,
+    stripQueryParams: isFile ? isPlayerNumber : undefined,
   })
 }
 

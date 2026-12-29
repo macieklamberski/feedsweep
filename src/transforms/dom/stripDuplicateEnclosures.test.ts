@@ -31,6 +31,22 @@ describeForEachParser('stripDuplicateEnclosures', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should remove a marked recording that a WordPress player holds', async () => {
+    const value = html`
+      <audio src="https://example.com/episode.mp3" controls data-enclosure=""></audio>
+      <audio controls>
+        <source type="audio/mpeg" src="https://example.com/episode.mp3?_=1">
+      </audio>
+    `
+    const expected = html`
+      <audio controls>
+        <source type="audio/mpeg" src="https://example.com/episode.mp3?_=1">
+      </audio>
+    `
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
   describe('image enclosures', () => {
     it('should remove a marked image that exactly matches a content image', async () => {
       const value = html`
