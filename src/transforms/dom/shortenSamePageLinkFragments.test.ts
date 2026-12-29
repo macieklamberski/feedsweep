@@ -25,23 +25,33 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
 
   describe('shortens', () => {
     it('should shorten an absolute same-page link to a bare fragment', async () => {
-      const value = '<p><a href="https://example.com/blog/post#the-system">jump</a></p>'
-      const expected = '<p><a href="#the-system">jump</a></p>'
+      const value =
+        '<p><a href="https://example.com/blog/post#the-system">jump</a></p><p id="the-system">Section.</p>'
+      const expected = '<p><a href="#the-system">jump</a></p><p id="the-system">Section.</p>'
 
       expect(await transform(value)).toEqualHtml(expected)
     })
 
     it('should shorten a same-page link when the base url has no scheme', async () => {
-      const value = '<p><a href="https://example.com/blog/post#sec">jump</a></p>'
+      const value =
+        '<p><a href="https://example.com/blog/post#sec">jump</a></p><p id="sec">Section.</p>'
       const context: TransformContext = { ...baseContext, baseUrl: 'example.com/blog/post' }
-      const expected = '<p><a href="#sec">jump</a></p>'
+      const expected = '<p><a href="#sec">jump</a></p><p id="sec">Section.</p>'
 
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
     it('should shorten a protocol-relative same-page link', async () => {
-      const value = '<p><a href="//example.com/blog/post#sec">jump</a></p>'
-      const expected = '<p><a href="#sec">jump</a></p>'
+      const value = '<p><a href="//example.com/blog/post#sec">jump</a></p><p id="sec">Section.</p>'
+      const expected = '<p><a href="#sec">jump</a></p><p id="sec">Section.</p>'
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
+    it('should shorten a link whose fragment is a percent-encoded id', async () => {
+      const value =
+        '<p><a href="https://example.com/blog/post#%C3%A9t%C3%A9">jump</a></p><p id="été">Section.</p>'
+      const expected = '<p><a href="#%C3%A9t%C3%A9">jump</a></p><p id="été">Section.</p>'
 
       expect(await transform(value)).toEqualHtml(expected)
     })
@@ -83,31 +93,32 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
 
     it('should shorten a link to the post the page query names', async () => {
       const value =
-        '<p><a href="https://example.com/forum/viewtopic.php?p=121494#p121494">this post</a></p>'
-      const expected = '<p><a href="#p121494">this post</a></p>'
+        '<p><a href="https://example.com/forum/viewtopic.php?p=121494#p121494">this post</a></p><p id="p121494">Section.</p>'
+      const expected = '<p><a href="#p121494">this post</a></p><p id="p121494">Section.</p>'
 
       expect(await transform(value, queryContext)).toEqualHtml(expected)
     })
 
     it('should shorten a link whose params are in another order', async () => {
-      const value = '<p><a href="https://example.com/post?b=2&amp;a=1#sec">jump</a></p>'
+      const value =
+        '<p><a href="https://example.com/post?b=2&amp;a=1#sec">jump</a></p><p id="sec">Section.</p>'
       const context: TransformContext = {
         ...baseContext,
         baseUrl: 'https://example.com/post?a=1&b=2',
       }
-      const expected = '<p><a href="#sec">jump</a></p>'
+      const expected = '<p><a href="#sec">jump</a></p><p id="sec">Section.</p>'
 
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
     it('should shorten a link when only the page url carries a tracking param', async () => {
-      const value = '<p><a href="https://example.com/post#sec">jump</a></p>'
+      const value = '<p><a href="https://example.com/post#sec">jump</a></p><p id="sec">Section.</p>'
       const context: TransformContext = {
         ...baseContext,
         baseUrl: 'https://example.com/post?utm_source=rss',
         cleanUrlFn: stripUtmSource,
       }
-      const expected = '<p><a href="#sec">jump</a></p>'
+      const expected = '<p><a href="#sec">jump</a></p><p id="sec">Section.</p>'
 
       expect(await transform(value, context)).toEqualHtml(expected)
     })
@@ -133,13 +144,14 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
     })
 
     it('should shorten a link when only the link carries a tracking param', async () => {
-      const value = '<p><a href="https://example.com/post?utm_source=rss#sec">jump</a></p>'
+      const value =
+        '<p><a href="https://example.com/post?utm_source=rss#sec">jump</a></p><p id="sec">Section.</p>'
       const context: TransformContext = {
         ...baseContext,
         baseUrl: 'https://example.com/post',
         cleanUrlFn: stripUtmSource,
       }
-      const expected = '<p><a href="#sec">jump</a></p>'
+      const expected = '<p><a href="#sec">jump</a></p><p id="sec">Section.</p>'
 
       expect(await transform(value, context)).toEqualHtml(expected)
     })
@@ -148,9 +160,9 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
   describe('with a matchUrlFn', () => {
     it('should shorten a same-page link only the matcher unwraps', async () => {
       const value =
-        '<p><a href="https://redirect.example.org/?u=https://example.com/blog/post#sec">jump</a></p>'
+        '<p><a href="https://redirect.example.org/?u=https://example.com/blog/post#sec">jump</a></p><p id="sec">Section.</p>'
       const context: TransformContext = { ...pageContext, matchUrlFn: unwrapRedirect }
-      const expected = '<p><a href="#sec">jump</a></p>'
+      const expected = '<p><a href="#sec">jump</a></p><p id="sec">Section.</p>'
 
       expect(await transform(value, context)).toEqualHtml(expected)
     })
@@ -171,6 +183,13 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
 
     it('should leave an already-bare fragment', async () => {
       const value = '<p><a href="#sec">jump</a></p>'
+
+      expect(await transform(value)).toEqualHtml(value)
+    })
+
+    it('should leave a link to a comment the content does not hold', async () => {
+      const value =
+        '<p>In reply to <a href="https://example.com/blog/post#comment-301959">Anna</a>.</p>'
 
       expect(await transform(value)).toEqualHtml(value)
     })
@@ -234,19 +253,13 @@ describeForEachParser('shortenSamePageLinkFragments', (parseHtml) => {
 
       expect(await transform(value, siteContext)).toEqualHtml(value)
     })
-
-    it('should still shorten a link on the item permalink without needing a target', async () => {
-      const value = '<p><a href="https://example.com/blog/post#sec">jump</a></p>'
-      const expected = '<p><a href="#sec">jump</a></p>'
-
-      expect(await transform(value, siteContext)).toEqualHtml(expected)
-    })
   })
 
   describe('with a link written wrong', () => {
     it('should shorten a same-page link percent-encoded as a whole', async () => {
-      const value = '<p><a href="https%3A%2F%2Fexample.com%2Fblog%2Fpost%23sec">jump</a></p>'
-      const expected = '<p><a href="#sec">jump</a></p>'
+      const value =
+        '<p><a href="https%3A%2F%2Fexample.com%2Fblog%2Fpost%23sec">jump</a></p><p id="sec">Section.</p>'
+      const expected = '<p><a href="#sec">jump</a></p><p id="sec">Section.</p>'
 
       expect(await transform(value)).toEqualHtml(expected)
     })
@@ -277,16 +290,33 @@ describeForEachParser('shortenSamePageLinkFragments after the url passes', (pars
   }
 
   it('should shorten a relative same-page link resolveRelativeUrls made absolute', async () => {
-    const value = '<p><a href="/blog/post#sec">jump</a></p>'
-    const expected = '<p><a href="#sec">jump</a></p>'
+    const value = '<p><a href="/blog/post#sec">jump</a></p><p id="sec">Section.</p>'
+    const expected = '<p><a href="#sec">jump</a></p><p id="sec">Section.</p>'
+
+    expect(await convert(value)).toEqualHtml(expected)
+  })
+
+  it('should shorten a link to a heading that has only a permalink', async () => {
+    const value = html`
+      <p>
+        <a href="https://example.com/blog/post#intro">Intro</a>
+      </p>
+      <h2>Intro<a class="headerlink" href="https://example.com/blog/post#intro">¶</a></h2>
+    `
+    const expected = html`
+      <p>
+        <a href="#intro">Intro</a>
+      </p>
+      <h2><a id="intro" href="#intro"></a>Intro</h2>
+    `
 
     expect(await convert(value)).toEqualHtml(expected)
   })
 
   it('should shorten a same-page link cleanAnchorUrls unwrapped from a redirect', async () => {
     const value =
-      '<p><a href="https://redirect.example.org/?u=https%3A%2F%2Fexample.com%2Fblog%2Fpost%23sec">jump</a></p>'
-    const expected = '<p><a href="#sec">jump</a></p>'
+      '<p><a href="https://redirect.example.org/?u=https%3A%2F%2Fexample.com%2Fblog%2Fpost%23sec">jump</a></p><p id="sec">Section.</p>'
+    const expected = '<p><a href="#sec">jump</a></p><p id="sec">Section.</p>'
 
     expect(await convert(value)).toEqualHtml(expected)
   })

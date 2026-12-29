@@ -289,14 +289,14 @@ export const defaultStandardDomTransforms: Array<DomTransform> = [
   // Runs before wrapBareInlineInParagraphs, which puts the title in a paragraph of its own.
   convertUcozSpoilerButtons,
 
-  // Runs after cleanAnchorUrls, whose cleanUrlFn can unwrap a redirect around a link to this
-  // same page, and before normalizeAnchoredHeadings so heading permalinks are already bare
-  // `#fragment` when the canonical `<a name>` is built.
-  shortenSamePageLinkFragments,
-
   // Runs after cleanAnchorUrls so the href it inspects is already cleaned/resolved,
   // and before stripDeadAnchors so a `#`-only permalink isn't unwrapped first.
   normalizeAnchoredHeadings,
+
+  // Runs after cleanAnchorUrls, whose cleanUrlFn can unwrap a redirect around a link to this
+  // same page, and after normalizeAnchoredHeadings, which gives a heading with only a permalink
+  // the id its links point at. Before unwrapWrappers, which keeps the target of a bare fragment.
+  shortenSamePageLinkFragments,
 
   // Compares the first heading's text with the article title, so it runs after
   // normalizeAnchoredHeadings has dropped the permalink glyph (`#`, `¶`) a generator puts
