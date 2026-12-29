@@ -184,6 +184,12 @@ describeForEachParser('replacePreLineBreaks', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(value)
   })
 
+  it('should leave the divs of a code block inside another one', async () => {
+    const value = '<pre>intro<pre><div>a</div><div>b</div></pre></pre>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
   it('should read a long run of spans in a code element', async () => {
     const value = `<pre><code>${'<span>a</span>'.repeat(40_000)}</code></pre>`
 

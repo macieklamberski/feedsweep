@@ -113,7 +113,10 @@ export const replacePreLineBreaks: DomTransform = () => {
     }
 
     for (const pre of document.querySelectorAll('pre')) {
-      splitLineBlocks(pre, breaks)
+      // The text around a nested <pre> stays as it is, and its first line would join that text.
+      if (!pre.parentElement?.closest('pre')) {
+        splitLineBlocks(pre, breaks)
+      }
     }
   }
 }
