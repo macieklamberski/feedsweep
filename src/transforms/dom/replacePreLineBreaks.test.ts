@@ -44,6 +44,63 @@ describeForEachParser('replacePreLineBreaks', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should put each div of a code block on its own line', async () => {
+    const value = '<pre><code><div>const a = 1</div><div>&nbsp;&nbsp;return a</div></code></pre>'
+    const expected = '<pre><code>const a = 1\n&nbsp;&nbsp;return a</code></pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should put each paragraph of a code block on its own line', async () => {
+    const value = '<pre><p>if (a) {</p><p>&nbsp; b()</p><p>}</p></pre>'
+    const expected = '<pre>if (a) {\n&nbsp; b()\n}</pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should break the line once between nested divs', async () => {
+    const value =
+      '<pre><div><div><span>a</span></div></div><div><div><span>b</span></div></div></pre>'
+    const expected = '<pre><span>a</span><span>\nb</span></pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should break the line before text that follows a div', async () => {
+    const value = '<pre><div>a</div>b</pre>'
+    const expected = '<pre>a\nb</pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep the newline a div already ends or starts with', async () => {
+    const value = '<pre><div>a\n</div><div>b</div>\n<div>c</div></pre>'
+    const expected = '<pre>a\nb\nc</pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should keep an empty line held by a no-break space', async () => {
+    const value = '<pre><p>a</p><p>&nbsp;</p><p>b</p></pre>'
+    const expected = '<pre>a\n&nbsp;\nb</pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should leave the spaces between divs on the line they follow', async () => {
+    const value = '<pre><div>a</div> <div>b</div></pre>'
+    const expected = '<pre>a \nb</pre>'
+
+    expect(await transform(value)).toEqualHtml(expected)
+  })
+
+  it('should read a long run of divs in a code block', async () => {
+    const value = `<pre>${'<div>a</div>'.repeat(5000)}</pre>`
+    const result = await transform(value)
+
+    expect(result.split('\n')).toHaveLength(5000)
+  })
+
   it('should not affect br outside pre', async () => {
     const value = '<p>line 1<br>line 2</p>'
 
