@@ -3,12 +3,15 @@ import type { Enclosure, TransformContext } from '../types.js'
 import { setInnerHtml } from './dom.js'
 import { getImageFingerprint, getSizeKeywordRank, getUrlSizeHint } from './images.js'
 import {
+  audioFileRegex,
   cleanUrl,
   getUrlHooks,
+  imageFileRegex,
   isMediaFile,
   isMediaWikiFilePage,
   isUrlShaped,
   parseWrittenUrl,
+  videoFileRegex,
 } from './urls.js'
 import { getEmbedSize, resolveNestedUrl } from './widgets.js'
 
@@ -18,6 +21,7 @@ export const enclosureMarker = 'data-enclosure'
 
 const kindTypePrefixes = ['audio/', 'video/', 'image/'] as const
 const enclosureKinds = ['audio', 'video', 'image'] as const
+const kindFileRegexes = { audio: audioFileRegex, video: videoFileRegex, image: imageFileRegex }
 
 // A JSON-escaped `&` that lost its backslash, `\u0026` or `\u0026amp;` without its semicolon,
 // anywhere after the `?`. A file name can carry the text `u0026` as written.
@@ -73,7 +77,7 @@ export const buildMediaFingerprint = (element: Element, context?: TransformConte
 
 // PeerTube ships an audio-only rendition as `type="audio/mp4"` under `medium="video"`, so the
 // type decides whenever it names a kind. A type naming none, `text/html` or a stream manifest,
-// leaves the medium to answer.
+// leaves the medium to answer, and then the extension of the file.
 export const isEnclosureKind = (
   enclosure: Enclosure,
   kind: 'audio' | 'video' | 'image',
@@ -84,7 +88,15 @@ export const isEnclosureKind = (
     return typed === `${kind}/`
   }
 
-  return enclosure.medium === kind
+  const stated = enclosureKinds.find((known) => known === enclosure.medium)
+
+  if (stated) {
+    return stated === kind
+  }
+
+  const pathname = parseWrittenUrl(enclosure.url)?.pathname ?? ''
+
+  return kindFileRegexes[kind].test(pathname) && !isMediaWikiFilePage(pathname)
 }
 
 // An enclosure of a media kind names a file, and an untyped one may name a player page.
