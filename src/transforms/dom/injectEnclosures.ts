@@ -10,6 +10,7 @@ import {
 import type { DomTransform, EmbedResolverResult, Enclosure, TransformContext } from '../../types.js'
 import {
   buildUrlFingerprint,
+  decodeCharacterReferences,
   enclosureMarker,
   hasMediaFilePath,
   isEnclosureKind,
@@ -180,7 +181,9 @@ const readImageCaption = (
     return
   }
 
-  if (normalized === normalize(enclosure.title) || normalized === normalize(context.articleTitle)) {
+  const articleTitle = decodeCharacterReferences(context.articleTitle ?? '', document)
+
+  if (normalized === normalize(enclosure.title) || normalized === normalize(articleTitle)) {
     return
   }
 

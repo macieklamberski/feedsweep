@@ -24,6 +24,9 @@ const enclosureKinds = ['audio', 'video', 'image'] as const
 const strippedJsonAmpersandRegex = /(?<=\?.*)u0026(?:amp)?/g
 const playableTypeRegex = /^(?:audio|video)\//i
 
+// The semicolon is required, so a url quoted in the text keeps `&copy=1` as written.
+const characterReferenceRegex = /&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);/gi
+
 // The server never sees a url's hash, so a file's hash cannot name another file. A player page's
 // script reads its hash, which can name the item, as Issuu's `embed.html#{configId}` does.
 const fileElements = ['audio', 'video', 'source']
@@ -393,6 +396,17 @@ const extractEnclosureFromEmbed = (
   }
 }
 
+// Some feeds escape these fields twice, so parsing the feed leaves `&#039;` in plain text.
+export const decodeCharacterReferences = (value: string, document: Document): string => {
+  const holder = document.createElement('div')
+
+  return value.replace(characterReferenceRegex, (reference) => {
+    setInnerHtml(holder, reference)
+
+    return holder.textContent ?? reference
+  })
+}
+
 export const readEnclosure = (
   enclosure: Enclosure,
   document: Document,
@@ -406,13 +420,15 @@ export const readEnclosure = (
   }
 
   const { resolveUrl } = getUrlHooks(context)
-  const { playerUrl } = extracted
+  const { title, description, playerUrl } = extracted
 
   // A player url the resolver refuses stays as published, so the enclosure still counts as one
   // with a player: without it a page of a video would go into a <video>.
   return {
     ...extracted,
     url: resolveUrl(url, context.baseUrl),
+    ...(isString(title) && { title: decodeCharacterReferences(title, document) }),
+    ...(isString(description) && { description: decodeCharacterReferences(description, document) }),
     playerUrl: hasPlayerUrl(extracted)
       ? (resolveUrl(playerUrl, context.baseUrl) ?? playerUrl)
       : undefined,
