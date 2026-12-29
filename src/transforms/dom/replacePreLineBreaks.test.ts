@@ -87,7 +87,7 @@ describeForEachParser('replacePreLineBreaks', (parseHtml) => {
   })
 
   it('should leave a code block with text beside its divs', async () => {
-    const value = '<pre>intro<div>a</div><div>b</div></pre>'
+    const value = '<pre>intro\n<div>a</div><div>b</div></pre>'
 
     expect(await transform(value)).toEqualHtml(value)
   })
@@ -111,7 +111,7 @@ describeForEachParser('replacePreLineBreaks', (parseHtml) => {
   })
 
   it('should leave a code block that holds one paragraph', async () => {
-    const value = '<pre><p>a</p></pre>'
+    const value = '<pre><div><p>a</p></div></pre>'
 
     expect(await transform(value)).toEqualHtml(value)
   })
