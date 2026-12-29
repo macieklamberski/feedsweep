@@ -5,6 +5,7 @@ import {
   getHostname,
   getPathSegments,
   isHostOrSubdomainOf,
+  isString,
   type Nullish,
   trimString,
 } from 'trousse'
@@ -168,7 +169,7 @@ const readImageCaption = (
 ): string | undefined => {
   // A feed that escapes the caption twice does the same to its title and its body.
   const normalize = (value: Nullish<string>): string => {
-    return collapseWhitespace(decodeHTMLStrict(value ?? ''))?.toLowerCase() ?? ''
+    return collapseWhitespace(decodeHTMLStrict(isString(value) ? value : ''))?.toLowerCase() ?? ''
   }
 
   const caption = trimString(enclosure.description)

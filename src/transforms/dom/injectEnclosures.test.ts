@@ -1614,6 +1614,28 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
+    it('should caption an image enclosure whose title is a number', async () => {
+      const value = '<p>Content</p>'
+      const context = withEnclosures([
+        {
+          url: 'https://example.com/photo.jpg',
+          type: 'image/jpeg',
+          // @ts-expect-error: This is for testing purposes.
+          title: 2024,
+          description: 'The harbour at dawn.',
+        },
+      ])
+      const expected = html`
+        <figure>
+          <img src="https://example.com/photo.jpg" alt="2024" data-enclosure="">
+          <figcaption>The harbour at dawn.</figcaption>
+        </figure>
+        <p>Content</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
     it('should be idempotent over a captioned image enclosure', async () => {
       const value = '<p>Content</p>'
       const context = withEnclosures([
