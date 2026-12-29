@@ -142,10 +142,11 @@ export const normalizeAnchoredHeadings: DomTransform = (context) => {
         // plain text link qualifies only when it points back at its own heading
         // (fragment matches the heading's id or text slug) and is same-page.
         const fragmentSlug = slugify(fragment)
-        const idMatch = headingId !== null && slugify(headingId) === fragmentSlug
-        const slugMatch = idMatch || (headingSlug && headingSlug === fragmentSlug)
+        const slugMatch =
+          (headingId !== null && slugify(headingId) === fragmentSlug) ||
+          (headingSlug && headingSlug === fragmentSlug)
         // A generator can build the link from the site's address in place of the post's.
-        const pageUrls = idMatch ? [baseUrl, ...sameSiteUrls] : [baseUrl]
+        const pageUrls = headingId === fragment ? [baseUrl, ...sameSiteUrls] : [baseUrl]
         const qualifies =
           isSymbolOnly ||
           hasKnownClass ||
