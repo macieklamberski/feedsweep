@@ -1,3 +1,4 @@
+import { trimString } from 'trousse'
 import type { DomTransform } from '../../types.js'
 import { isBlockElement, isElement, isGeneratedWrapper, isText } from '../../utils/dom.js'
 
@@ -8,7 +9,7 @@ const openingNewlineRegex = /^[ \t\r]*\n/
 // WordPress writes a <p> per group of lines, and its margin is the gap between two groups.
 const hasLineGroups = (pre: Element): boolean => {
   return Array.from(pre.querySelectorAll('p')).some((paragraph) => {
-    return !!paragraph.textContent?.trim().includes('\n')
+    return !!trimString(paragraph.textContent)?.includes('\n')
   })
 }
 
