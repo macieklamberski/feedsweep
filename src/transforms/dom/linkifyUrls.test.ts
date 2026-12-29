@@ -275,11 +275,11 @@ describeForEachParser('linkifyUrls', (parseHtml) => {
     })
 
     it('should link both urls with only a comma between them', async () => {
-      const value = '<p>https://example.com/a、https://example.org/b</p>'
+      const value = '<p>https://example.com/、https://example.org/b/，谢谢</p>'
       const expected = html`
-        <p><a href="https://example.com/a">https://example.com/a</a>、<a
-          href="https://example.org/b"
-        >https://example.org/b</a></p>
+        <p><a href="https://example.com/">https://example.com/</a>、<a
+          href="https://example.org/b/"
+        >https://example.org/b/</a>，谢谢</p>
       `
 
       expect(await transform(value)).toEqualHtml(expected)
@@ -297,9 +297,8 @@ describeForEachParser('linkifyUrls', (parseHtml) => {
     })
 
     it('should end a url at an opening bracket after the host', async () => {
-      const value = '<p>https://example.com/（公式サイト）</p>'
-      const expected =
-        '<p><a href="https://example.com/">https://example.com/</a>（公式サイト）</p>'
+      const value = '<p>https://example.com（公式サイト）</p>'
+      const expected = '<p><a href="https://example.com">https://example.com</a>（公式サイト）</p>'
 
       expect(await transform(value)).toEqualHtml(expected)
     })
@@ -349,8 +348,19 @@ describeForEachParser('linkifyUrls', (parseHtml) => {
       expect(await transform(value)).toEqualHtml(expected)
     })
 
+    it('should keep a comma in a path', async () => {
+      const value = '<p>https://ja.wikipedia.org/wiki/1987、ある闘いの真実 を参照</p>'
+      const expected = html`
+        <p><a
+          href="https://ja.wikipedia.org/wiki/1987、ある闘いの真実"
+        >https://ja.wikipedia.org/wiki/1987、ある闘いの真実</a> を参照</p>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
+    })
+
     it('should read a long run of urls with no space between them', async () => {
-      const value = `<p>${'https://example.com/a、'.repeat(20000)}</p>`
+      const value = `<p>${'https://example.com/a/、'.repeat(20000)}</p>`
       const result = await transform(value)
 
       expect(result.split('<a ')).toHaveLength(20001)
