@@ -40,8 +40,7 @@ const mediaFingerprintOptions: NormalizeOptions = {
   normalizeUnicode: true,
 }
 
-// WordPress numbers the players of a page in `_`, as `episode.mp3?_=1`, and the file it attaches has
-// no number.
+// WordPress numbers the players of a page in `_`, as `a.mp3?_=1`. The attached file has none.
 const isPlayerNumber = (name: string, value: string | undefined): boolean => {
   return name === '_' && digitsRegex.test(value ?? '')
 }
