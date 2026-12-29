@@ -956,6 +956,27 @@ describeForEachParser('buildMediaFingerprint', (parseHtml) => {
     expect(buildMediaFingerprint(value1)).not.toBe(buildMediaFingerprint(value2))
   })
 
+  it('should key a file the same with and without the number of its WordPress player', () => {
+    const value1 = getElement(
+      '<audio><source type="audio/mpeg" src="https://example.com/episode.mp3?_=1"></audio>',
+    ).querySelector('source') as Element
+    const value2 = getElement('<audio src="https://example.com/episode.mp3"></audio>')
+
+    expect(buildMediaFingerprint(value1)).toBe(buildMediaFingerprint(value2))
+  })
+
+  it('should keep a word in the underscore param of a file', () => {
+    const value = getElement('<audio src="https://example.com/play.mp3?_=episode-1"></audio>')
+
+    expect(buildMediaFingerprint(value)).toBe('example.com/play.mp3?_=episode-1')
+  })
+
+  it('should keep the underscore param of an embed', () => {
+    const value = getElement('<div data-embed-src="https://example.com/player?_=42"></div>')
+
+    expect(buildMediaFingerprint(value)).toBe('example.com/player?_=42')
+  })
+
   it('should key an embed placeholder by its source', () => {
     const value = getElement('<div data-embed-src="https://www.youtube.com/embed/abc123"></div>')
 
