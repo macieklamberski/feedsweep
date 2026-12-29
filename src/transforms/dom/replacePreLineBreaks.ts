@@ -3,7 +3,6 @@ import type { DomTransform } from '../../types.js'
 import { isBlockElement, isElement, isPlaceholder, isText } from '../../utils/dom.js'
 
 const lineTags = ['div', 'p']
-const newlineRegex = /^\s*\n\s*$/
 
 const isLine = (element: Element): boolean => {
   const { textContent } = element
@@ -17,15 +16,13 @@ const isLine = (element: Element): boolean => {
 
 // VS Code and other editors write a <div> or a <p> per code line, with no newline between them.
 const unwrapLines = (pre: Element): void => {
-  let container = pre
-
-  while (container.childNodes.length === 1 && container.firstElementChild) {
-    container = container.firstElementChild
-  }
-
+  const wrapper = pre.childNodes.length === 1 ? pre.firstElementChild : undefined
+  const container = wrapper ?? pre
   const nodes = Array.from(container.childNodes)
   const lines = nodes.filter(isElement).filter((element) => element.localName !== 'br')
-  const hasOtherText = nodes.some((node) => isText(node) && !newlineRegex.test(node.data))
+  const hasOtherText = nodes.some((node) => {
+    return isText(node) && (!!trimString(node.data) || !node.data.includes('\n'))
+  })
 
   const tag = lineTags.find((name) => lines.every((line) => line.localName === name))
 
