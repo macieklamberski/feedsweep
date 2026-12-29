@@ -1,3 +1,4 @@
+import { decodeHTMLStrict } from 'entities'
 import { isString, type NormalizeOptions, normalizeUrl, stripUrlIgnorableChars } from 'trousse'
 import type { Enclosure, TransformContext } from '../types.js'
 import { setInnerHtml } from './dom.js'
@@ -23,9 +24,6 @@ const enclosureKinds = ['audio', 'video', 'image'] as const
 // anywhere after the `?`. A file name can carry the text `u0026` as written.
 const strippedJsonAmpersandRegex = /(?<=\?.*)u0026(?:amp)?/g
 const playableTypeRegex = /^(?:audio|video)\//i
-
-// The semicolon is required, so a url quoted in the text keeps `&copy=1` as written.
-const characterReferenceRegex = /&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);/gi
 
 // The server never sees a url's hash, so a file's hash cannot name another file. A player page's
 // script reads its hash, which can name the item, as Issuu's `embed.html#{configId}` does.
@@ -396,17 +394,6 @@ const extractEnclosureFromEmbed = (
   }
 }
 
-// Some feeds escape these fields twice, so parsing the feed leaves `&#039;` in plain text.
-export const decodeCharacterReferences = (value: string, document: Document): string => {
-  const holder = document.createElement('div')
-
-  return value.replace(characterReferenceRegex, (reference) => {
-    setInnerHtml(holder, reference)
-
-    return holder.textContent ?? reference
-  })
-}
-
 export const readEnclosure = (
   enclosure: Enclosure,
   document: Document,
@@ -427,8 +414,9 @@ export const readEnclosure = (
   return {
     ...extracted,
     url: resolveUrl(url, context.baseUrl),
-    ...(isString(title) && { title: decodeCharacterReferences(title, document) }),
-    ...(isString(description) && { description: decodeCharacterReferences(description, document) }),
+    // Some feeds escape these fields twice. The strict decoder leaves a quoted url's `&copy=1`.
+    ...(isString(title) && { title: decodeHTMLStrict(title) }),
+    ...(isString(description) && { description: decodeHTMLStrict(description) }),
     playerUrl: hasPlayerUrl(extracted)
       ? (resolveUrl(playerUrl, context.baseUrl) ?? playerUrl)
       : undefined,

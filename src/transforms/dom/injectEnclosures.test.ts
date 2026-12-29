@@ -1528,11 +1528,11 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
         {
           url: 'https://example.com/photo.jpg',
           type: 'image/jpeg',
-          title: 'Salt &amp; Pepper',
+          title: 'Salt &#039;n&#039; Pepper',
         },
       ])
       const expected = html`
-        <img src="https://example.com/photo.jpg" alt="Salt &amp; Pepper" data-enclosure="">
+        <img src="https://example.com/photo.jpg" alt="Salt 'n' Pepper" data-enclosure="">
         <p>Content</p>
       `
 
@@ -1545,13 +1545,14 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
         {
           url: 'https://example.com/photo.jpg',
           type: 'image/jpeg',
-          description: 'Fish & chips from https://example.com/?a=1&copy=2 in 4 < 5 minutes.',
+          description:
+            'Fish & chips from https://example.com/?a=1&copy=2&copyright;in 4 < 5 minutes.',
         },
       ])
       const expected = html`
         <figure>
           <img src="https://example.com/photo.jpg" data-enclosure="">
-          <figcaption>Fish &amp; chips from https://example.com/?a=1&amp;copy=2 in 4 &lt; 5 minutes.</figcaption>
+          <figcaption>Fish &amp; chips from https://example.com/?a=1&amp;copy=2&amp;copyright;in 4 &lt; 5 minutes.</figcaption>
         </figure>
         <p>Content</p>
       `
@@ -1591,6 +1592,23 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       const expected = html`
         <img src="https://example.com/photo.jpg" data-enclosure="">
         <p>The harbour's pier reopened on Monday.</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should not caption an image enclosure whose description the escaped content already carries', async () => {
+      const value = '<p>The harbour&amp;#039;s pier reopened on Monday.</p>'
+      const context = withEnclosures([
+        {
+          url: 'https://example.com/photo.jpg',
+          type: 'image/jpeg',
+          description: 'The harbour&#039;s pier reopened on Monday.',
+        },
+      ])
+      const expected = html`
+        <img src="https://example.com/photo.jpg" data-enclosure="">
+        <p>The harbour&amp;#039;s pier reopened on Monday.</p>
       `
 
       expect(await transform(value, context)).toEqualHtml(expected)

@@ -1,3 +1,4 @@
+import { decodeHTMLStrict } from 'entities'
 import {
   collapseWhitespace,
   decodePathSegment,
@@ -10,7 +11,6 @@ import {
 import type { DomTransform, EmbedResolverResult, Enclosure, TransformContext } from '../../types.js'
 import {
   buildUrlFingerprint,
-  decodeCharacterReferences,
   enclosureMarker,
   hasMediaFilePath,
   isEnclosureKind,
@@ -166,8 +166,9 @@ const readImageCaption = (
   document: Document,
   context: TransformContext,
 ): string | undefined => {
+  // A feed that escapes the caption twice does the same to its title and its body.
   const normalize = (value: Nullish<string>): string => {
-    return collapseWhitespace(value)?.toLowerCase() ?? ''
+    return collapseWhitespace(decodeHTMLStrict(value ?? ''))?.toLowerCase() ?? ''
   }
 
   const caption = trimString(enclosure.description)
@@ -181,9 +182,7 @@ const readImageCaption = (
     return
   }
 
-  const articleTitle = decodeCharacterReferences(context.articleTitle ?? '', document)
-
-  if (normalized === normalize(enclosure.title) || normalized === normalize(articleTitle)) {
+  if (normalized === normalize(enclosure.title) || normalized === normalize(context.articleTitle)) {
     return
   }
 
