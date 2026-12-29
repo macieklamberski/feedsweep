@@ -351,6 +351,7 @@ export const defaultRevealableSelectors = [
   // Read more toggles.
   '[id^="fv-more-text"]', // FV Read More.
   '.yrm-content', // Read More by Edmon.
+  '.read_div', // Read More Without Refresh.
 
   // Document viewers.
   '.ead-iframe', // Embed Any Document, whose script shows the frame on load.
@@ -375,4 +376,7 @@ export const defaultRevealableSelectors = [
   // Tabs.
   '[id^="rlta-panel"]', // Regular Labs Tabs and Accordions.
   '[id^="wiki-tab"]', // Wikidot tabs.
+
+  // Timetables.
+  '.mptt-shortcode-table[id="#all"]', // MP Timetable, whose other tables repeat one event of this one.
 ]

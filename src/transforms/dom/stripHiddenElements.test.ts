@@ -26,6 +26,10 @@ const specimens: Record<string, [string, string]> = {
     '<div class="yrm-content yrm-content-1 yrm-content-hide" style="display:none">Panel</div>',
     '<div class="yrm-content yrm-content-1 yrm-content-hide">Panel</div>',
   ],
+  '.read_div': [
+    '<div class="read_div" id="read18520744" style="display: none;">Panel</div>',
+    '<div class="read_div" id="read18520744">Panel</div>',
+  ],
   '.ead-iframe': [
     '<iframe src="https://docs.google.com/viewer?url=https%3A%2F%2Fexample.com%2Freport.pdf&amp;embedded=true" class="ead-iframe" style="visibility: hidden;"></iframe>',
     '<iframe src="https://docs.google.com/viewer?url=https%3A%2F%2Fexample.com%2Freport.pdf&amp;embedded=true" class="ead-iframe"></iframe>',
@@ -89,6 +93,10 @@ const specimens: Record<string, [string, string]> = {
   '[id^="wiki-tab"]': [
     '<div id="wiki-tab-0-2" style="display:none">Panel</div>',
     '<div id="wiki-tab-0-2">Panel</div>',
+  ],
+  '.mptt-shortcode-table[id="#all"]': [
+    '<table class="mptt-shortcode-table mptt-theme-mode" id="#all" style="display:none; "><tbody><tr><td>Panel</td></tr></tbody></table>',
+    '<table class="mptt-shortcode-table mptt-theme-mode" id="#all"><tbody><tr><td>Panel</td></tr></tbody></table>',
   ],
 }
 
@@ -329,6 +337,24 @@ describeForEachParser('stripHiddenElements', (parseHtml) => {
       })
 
       expect(specimenSelectors).toEqual(defaultSelectors)
+    })
+
+    it('should remove the tables of single events beside a full timetable', async () => {
+      const value = html`
+        <table class="mptt-shortcode-table" id="#all" style="display:none; ">
+          <tbody><tr><td>Boxing</td><td>Muay Thai</td></tr></tbody>
+        </table>
+        <table class="mptt-shortcode-table" id="#boxing" style="display:none; ">
+          <tbody><tr><td>Boxing</td></tr></tbody>
+        </table>
+      `
+      const expected = html`
+        <table class="mptt-shortcode-table" id="#all">
+          <tbody><tr><td>Boxing</td><td>Muay Thai</td></tr></tbody>
+        </table>
+      `
+
+      expect(await transform(value)).toEqualHtml(expected)
     })
 
     it('should keep a spoiler holding only text', async () => {
