@@ -376,7 +376,4 @@ export const defaultRevealableSelectors = [
   // Tabs.
   '[id^="rlta-panel"]', // Regular Labs Tabs and Accordions.
   '[id^="wiki-tab"]', // Wikidot tabs.
-
-  // Timetables.
-  '.mptt-shortcode-table[id="#all"]', // MP Timetable, whose other tables repeat one event of this one.
 ]

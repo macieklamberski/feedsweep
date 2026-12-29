@@ -94,10 +94,6 @@ const specimens: Record<string, [string, string]> = {
     '<div id="wiki-tab-0-2" style="display:none">Panel</div>',
     '<div id="wiki-tab-0-2">Panel</div>',
   ],
-  '.mptt-shortcode-table[id="#all"]': [
-    '<table class="mptt-shortcode-table mptt-theme-mode" id="#all" style="display:none; "><tbody><tr><td>Panel</td></tr></tbody></table>',
-    '<table class="mptt-shortcode-table mptt-theme-mode" id="#all"><tbody><tr><td>Panel</td></tr></tbody></table>',
-  ],
 }
 
 describeForEachParser('stripHiddenElements', (parseHtml) => {
@@ -337,24 +333,6 @@ describeForEachParser('stripHiddenElements', (parseHtml) => {
       })
 
       expect(specimenSelectors).toEqual(defaultSelectors)
-    })
-
-    it('should remove the tables of single events beside a full timetable', async () => {
-      const value = html`
-        <table class="mptt-shortcode-table" id="#all" style="display:none; ">
-          <tbody><tr><td>Boxing</td><td>Muay Thai</td></tr></tbody>
-        </table>
-        <table class="mptt-shortcode-table" id="#boxing" style="display:none; ">
-          <tbody><tr><td>Boxing</td></tr></tbody>
-        </table>
-      `
-      const expected = html`
-        <table class="mptt-shortcode-table" id="#all">
-          <tbody><tr><td>Boxing</td><td>Muay Thai</td></tr></tbody>
-        </table>
-      `
-
-      expect(await transform(value)).toEqualHtml(expected)
     })
 
     it('should keep a spoiler holding only text', async () => {
