@@ -2535,6 +2535,21 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
+    it('should inject a picture and a sound with no type as media, not as files', async () => {
+      const value = '<p>Content</p>'
+      const context = withEnclosures([
+        { url: 'https://example.com/photo.jpg', width: 644, height: 322 },
+        { url: 'https://example.com/episode.mp3', type: '' },
+      ])
+      const expected = html`
+        <img src="https://example.com/photo.jpg" width="644" height="322" data-enclosure="">
+        <audio src="https://example.com/episode.mp3" controls data-enclosure=""></audio>
+        <p>Content</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
     it('should inject a file of unknown type', async () => {
       const value = '<p>Content</p>'
       const context = withEnclosures([

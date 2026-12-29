@@ -909,6 +909,36 @@ describe('isEnclosureKind', () => {
     expect(isEnclosureKind({ type: 'audio/mpeg' }, 'audio')).toBe(true)
   })
 
+  it('should read the kind from the file when neither the type nor the medium names one', () => {
+    const audio: Enclosure = { url: 'https://example.com/episode.mp3' }
+    const video: Enclosure = { url: 'https://example.com/clip.mp4', type: 'video' }
+    const image: Enclosure = { url: 'https://example.com/photo.jpg?w=644', type: 'img/jpeg' }
+
+    expect(isEnclosureKind(audio, 'audio')).toBe(true)
+    expect(isEnclosureKind(video, 'video')).toBe(true)
+    expect(isEnclosureKind(image, 'image')).toBe(true)
+    expect(isEnclosureKind(image, 'audio')).toBe(false)
+  })
+
+  it('should read the kind from the medium when the file names another', () => {
+    const enclosure: Enclosure = { url: 'https://example.com/clip.mp4', medium: 'audio' }
+
+    expect(isEnclosureKind(enclosure, 'audio')).toBe(true)
+    expect(isEnclosureKind(enclosure, 'video')).toBe(false)
+  })
+
+  it('should report no kind for a wiki page about a file', () => {
+    const enclosure: Enclosure = { url: 'https://commons.wikimedia.org/wiki/File:Example.jpg' }
+
+    expect(isEnclosureKind(enclosure, 'image')).toBe(false)
+  })
+
+  it('should report no kind for a file name in the query', () => {
+    const enclosure: Enclosure = { url: 'https://example.com/view?file=photo.jpg' }
+
+    expect(isEnclosureKind(enclosure, 'image')).toBe(false)
+  })
+
   it('should report no kind when the enclosure states neither', () => {
     expect(isEnclosureKind({}, 'audio')).toBe(false)
     expect(isEnclosureKind({}, 'video')).toBe(false)
