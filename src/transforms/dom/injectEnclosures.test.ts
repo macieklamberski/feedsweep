@@ -1502,6 +1502,140 @@ describeForEachParser('injectEnclosures', (parseHtml) => {
       expect(await transform(value, context)).toEqualHtml(expected)
     })
 
+    it('should decode the entities a feed leaves in a caption', async () => {
+      const value = '<p>Content</p>'
+      const context = withEnclosures([
+        {
+          url: 'https://example.com/photo.jpg',
+          type: 'image/jpeg',
+          description: 'The harbour&#039;s new pier &amp; its lamps.',
+        },
+      ])
+      const expected = html`
+        <figure>
+          <img src="https://example.com/photo.jpg" data-enclosure="">
+          <figcaption>The harbour's new pier &amp; its lamps.</figcaption>
+        </figure>
+        <p>Content</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should decode the entities a feed leaves in a title', async () => {
+      const value = '<p>Content</p>'
+      const context = withEnclosures([
+        {
+          url: 'https://example.com/photo.jpg',
+          type: 'image/jpeg',
+          title: 'Salt &#039;n&#039; Pepper',
+        },
+      ])
+      const expected = html`
+        <img src="https://example.com/photo.jpg" alt="Salt 'n' Pepper" data-enclosure="">
+        <p>Content</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should keep an ampersand that starts no entity in a caption', async () => {
+      const value = '<p>Content</p>'
+      const context = withEnclosures([
+        {
+          url: 'https://example.com/photo.jpg',
+          type: 'image/jpeg',
+          description:
+            'Fish & chips from https://example.com/?a=1&copy=2&copyright;in 4 < 5 minutes.',
+        },
+      ])
+      const expected = html`
+        <figure>
+          <img src="https://example.com/photo.jpg" data-enclosure="">
+          <figcaption>Fish &amp; chips from https://example.com/?a=1&amp;copy=2&amp;copyright;in 4 &lt; 5 minutes.</figcaption>
+        </figure>
+        <p>Content</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should not caption an image enclosure whose escaped description repeats the escaped item title', async () => {
+      const value = '<p>Content</p>'
+      const context: TransformContext = {
+        ...withEnclosures([
+          {
+            url: 'https://example.com/photo.jpg',
+            type: 'image/jpeg',
+            description: 'The harbour&apos;s pier reopens',
+          },
+        ]),
+        articleTitle: 'The harbour&apos;s pier reopens',
+      }
+      const expected = html`
+        <img src="https://example.com/photo.jpg" data-enclosure="">
+        <p>Content</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should not caption an image enclosure whose escaped description the content already carries', async () => {
+      const value = "<p>The harbour's pier reopened on Monday.</p>"
+      const context = withEnclosures([
+        {
+          url: 'https://example.com/photo.jpg',
+          type: 'image/jpeg',
+          description: 'The harbour&#039;s pier reopened on Monday.',
+        },
+      ])
+      const expected = html`
+        <img src="https://example.com/photo.jpg" data-enclosure="">
+        <p>The harbour's pier reopened on Monday.</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should not caption an image enclosure whose description the escaped content already carries', async () => {
+      const value = '<p>The harbour&amp;#039;s pier reopened on Monday.</p>'
+      const context = withEnclosures([
+        {
+          url: 'https://example.com/photo.jpg',
+          type: 'image/jpeg',
+          description: 'The harbour&#039;s pier reopened on Monday.',
+        },
+      ])
+      const expected = html`
+        <img src="https://example.com/photo.jpg" data-enclosure="">
+        <p>The harbour&amp;#039;s pier reopened on Monday.</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
+    it('should caption an image enclosure whose title is a number', async () => {
+      const value = '<p>Content</p>'
+      const context = withEnclosures([
+        {
+          url: 'https://example.com/photo.jpg',
+          type: 'image/jpeg',
+          // @ts-expect-error: This is for testing purposes.
+          title: 2024,
+          description: 'The harbour at dawn.',
+        },
+      ])
+      const expected = html`
+        <figure>
+          <img src="https://example.com/photo.jpg" alt="2024" data-enclosure="">
+          <figcaption>The harbour at dawn.</figcaption>
+        </figure>
+        <p>Content</p>
+      `
+
+      expect(await transform(value, context)).toEqualHtml(expected)
+    })
+
     it('should be idempotent over a captioned image enclosure', async () => {
       const value = '<p>Content</p>'
       const context = withEnclosures([

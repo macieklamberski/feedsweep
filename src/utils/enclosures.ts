@@ -1,3 +1,4 @@
+import { decodeHTMLStrict } from 'entities'
 import { isString, type NormalizeOptions, normalizeUrl, stripUrlIgnorableChars } from 'trousse'
 import type { Enclosure, TransformContext } from '../types.js'
 import { setInnerHtml } from './dom.js'
@@ -406,13 +407,16 @@ export const readEnclosure = (
   }
 
   const { resolveUrl } = getUrlHooks(context)
-  const { playerUrl } = extracted
+  const { title, description, playerUrl } = extracted
 
   // A player url the resolver refuses stays as published, so the enclosure still counts as one
   // with a player: without it a page of a video would go into a <video>.
   return {
     ...extracted,
     url: resolveUrl(url, context.baseUrl),
+    // Some feeds escape these fields twice. The strict decoder leaves a quoted url's `&copy=1`.
+    ...(isString(title) && { title: decodeHTMLStrict(title) }),
+    ...(isString(description) && { description: decodeHTMLStrict(description) }),
     playerUrl: hasPlayerUrl(extracted)
       ? (resolveUrl(playerUrl, context.baseUrl) ?? playerUrl)
       : undefined,

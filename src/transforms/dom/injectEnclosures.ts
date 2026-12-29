@@ -1,9 +1,11 @@
+import { decodeHTMLStrict } from 'entities'
 import {
   collapseWhitespace,
   decodePathSegment,
   getHostname,
   getPathSegments,
   isHostOrSubdomainOf,
+  isString,
   type Nullish,
   trimString,
 } from 'trousse'
@@ -165,8 +167,9 @@ const readImageCaption = (
   document: Document,
   context: TransformContext,
 ): string | undefined => {
+  // A feed that escapes the caption twice does the same to its title and its body.
   const normalize = (value: Nullish<string>): string => {
-    return collapseWhitespace(value)?.toLowerCase() ?? ''
+    return collapseWhitespace(decodeHTMLStrict(isString(value) ? value : ''))?.toLowerCase() ?? ''
   }
 
   const caption = trimString(enclosure.description)
