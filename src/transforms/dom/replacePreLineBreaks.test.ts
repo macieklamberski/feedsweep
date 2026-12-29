@@ -86,6 +86,36 @@ describeForEachParser('replacePreLineBreaks', (parseHtml) => {
     expect(await transform(value)).toEqualHtml(expected)
   })
 
+  it('should leave a code block with text beside its divs', async () => {
+    const value = '<pre>intro<div>a</div><div>b</div></pre>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should leave a code block with spaces between its divs', async () => {
+    const value = '<pre><div>a</div> <div>b</div></pre>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should leave a code block with a div that holds a newline', async () => {
+    const value = '<pre><div>a\nb</div><div>c</div></pre>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should leave a code block with a div that holds another div', async () => {
+    const value = '<pre><div><div>a</div></div><div>b</div></pre>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
+  it('should leave a code block that holds one paragraph', async () => {
+    const value = '<pre><p>a</p></pre>'
+
+    expect(await transform(value)).toEqualHtml(value)
+  })
+
   it('should leave a code block that mixes divs with other elements', async () => {
     const value = '<pre><div>config.js</div><code>const a</code></pre>'
 
